@@ -29,6 +29,7 @@ import { buildStorefronts, storefrontIdentity } from './storefronts.js';
 import { buildMall } from './landmarks/mall.js';
 import { buildUnionTerraces } from './landmarks/union-terraces.js';
 import { buildAcademic } from './landmarks/academic.js';
+import { buildSaintToms } from './landmarks/saint-toms.js';
 import { buildChemistry } from './landmarks/chemistry.js';
 import { buildChaneyHale } from './landmarks/chaney-hale.js';
 import { buildMonuments, monuments } from './landmarks/monuments.js';
@@ -82,6 +83,7 @@ const landmarks=[
   ['Physics Building','Physics Building (PHYS)',22.5,-165.1,[85,-183,.10],null,[64,-170],[61,-167]],
   ['Mechanical Engineering Building','Mechanical Engineering (ME)',83,51.4,[-3,61,.11],null,[22,47],[24.3,49.4]],
   ['Brown Family Hall of Electrical Engineering','Max W & Maileen Brown Family Hall of Electrical Engineering (BHEE)',151.7,8.1,[209,63,.1],null,[191,40],[189.3,38.2]],
+  ['St. Thomas Aquinas Catholic Center','St. Thomas Aquinas',31,534.2,[23.5,493.8,.025],'535 Mitch Daniels Boulevard',[19,510.1],[25,517]],
   ['Purdue Memorial Union Terraces','Purdue Memorial Union Terraces',226.0,452.0,[214,470,.01],null,[211,460],[207,451]],
   ['Phi Delta Theta Basketball Court','Phi Delta Theta Basketball Court',59.7,557.8,[61,545,.035],null,[61,548],[59.7,561]],
   ['Historic Alpha Tau Omega House','Alpha Tau Omega Fraternity - Gamma Omicron',-488.6,-108.35,[-456.7,-99.9,.03],'314 Russell St.',null,[-476.2,-97.4]],
@@ -113,6 +115,7 @@ async function boot(){
   buildMonuments(scene,world,finishMaterial);buildChapters(scene,world,finishMaterial);
   buildMcDonalds(scene,world,finishMaterial);
   buildPhiGrounds(scene,world,finishMaterial);buildUnionTerraces(scene,world,finishMaterial);
+  buildSaintToms(scene,world,finishMaterial);
   buildVerve(scene,world);buildEdge(scene,world);buildRiseSigns(scene,world);
   const fires=campusFires(scene,world);
   const paintable=scene.children.slice();
@@ -142,7 +145,9 @@ async function boot(){
     approach:[554.6,507.3],lookAt:[554.9,509.0]});
   const map=campusMap(world,poi,shops,guide,{walk:follow,visit:travel});
   const position=avatar.model.position, velocity=new T.Vector3();
-  const phiDoor=$('#phi-door'), paintDialog=$('#paint-dialog'), igniteButton=$('#ignite-button');
+  const phiDoor=$('#phi-door'), phiEntry=$('#phi-entry'), phiForm=$('#phi-entry-form');
+  const phiAnswer=$('#phi-answer'), phiSubmit=$('#phi-submit'), phiFeedback=$('#phi-entry-feedback');
+  const paintDialog=$('#paint-dialog'), igniteButton=$('#ignite-button');
   const paintSetting=$('#show-player-paint'), worldMessage=$('#world-message');
   const healthStatus=$('#health-status'), healthMeter=$('#health-meter');
   const phiExterior=[108.8,518.9];
@@ -299,6 +304,7 @@ async function boot(){
     if(chatDialog.open)chatDialog.close();
     if(studentDialog.open)studentDialog.close();
     if(paintDialog.open)paintDialog.close();
+    if(phiEntry.open)phiEntry.close();
     talking=null;
   }
   function setIndoors(value){
@@ -367,12 +373,43 @@ async function boot(){
   }
   function nearDoor(){
     const point=indoors?phi.exit:phiExterior;
-    return playing&&!riding&&!bus&&!anchor&&!isCaught()&&ampmArrest===null&&
+    const surface=indoors?phi.floor:world.ground(position.x,position.z);
+    return Math.abs(position.y-surface)<1.8&&playing&&!riding&&!bus&&!anchor&&!isCaught()&&ampmArrest===null&&
       Math.hypot(position.x-point[0],position.z-point[1])<(indoors?1.8:3.3);
   }
   function useDoor(){
     if(!nearDoor())return;
-    const enter=!indoors;
+    if(indoors){crossPhiDoor(false);return;}
+    if(phiEntry.open)return;
+    phiForm.reset();
+    phiAnswer.disabled=phiSubmit.disabled=true;
+    phiFeedback.textContent='';
+    velocity.set(0,0,0);
+    open(phiEntry);
+  }
+  phiForm.addEventListener('change',event=>{
+    if(event.target.name!=='question')return;
+    phiAnswer.value='';
+    phiAnswer.disabled=phiSubmit.disabled=false;
+    phiFeedback.textContent='';
+    phiAnswer.focus();
+  });
+  phiAnswer.addEventListener('input',()=>{phiFeedback.textContent='';});
+  phiForm.addEventListener('submit',event=>{
+    event.preventDefault();
+    if(!phiEntry.open||indoors||!nearDoor())return;
+    const question=new FormData(phiForm).get('question');
+    const answers={password:'morrison',immortal:'varun rao'};
+    const answer=phiAnswer.value.trim().replace(/\s+/g,' ').toLowerCase();
+    if(!Object.hasOwn(answers,question)||answer!==answers[question]){
+      phiFeedback.textContent='That answer is incorrect. Try again or choose the other question.';
+      phiAnswer.focus();phiAnswer.select();
+      return;
+    }
+    phiEntry.close();
+    crossPhiDoor(true);
+  });
+  function crossPhiDoor(enter){
     const [x,z]=enter?phi.spawn:phiExterior;
     const [targetX,targetZ]=enter?phi.lookAt:[x,z-5];
     setIndoors(enter);
@@ -493,7 +530,7 @@ async function boot(){
   addEventListener('blur',clear);
   document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==canvas)clear();});
   addEventListener('keydown',event=>{
-    if(dialogMap.open||settings.open||chatDialog.open||studentDialog.open||paintDialog.open||isCaught()||ampmArrest!==null)return;
+    if(dialogMap.open||settings.open||chatDialog.open||studentDialog.open||paintDialog.open||phiEntry.open||isCaught()||ampmArrest!==null)return;
     if(event.code==='KeyM'){event.preventDefault();open(dialogMap);return;}
     if(!playing)return;
     if(event.code==='KeyT'&&!event.repeat){event.preventDefault();open(chatDialog);return;}
@@ -753,6 +790,8 @@ async function boot(){
     'phi-lawn':[108,508,2.2,108.8,524,3.3],
     'phi-court':[65,544,2.2,59.7,562,.5],
     'union-west':[188,474,2.4,193,450,1.1],
+    'saint-toms-west':[-4.5,492,2.3,22,519,6.8],
+    'saint-toms-east':[53.8,491,2.1,34,520,5.6],
     'union-east':[255,472,2.4,245,449,1.3],
     wetherill:[66,298,2.2,59,264,8],
     'brown-chemistry':[155,266,2.2,162,240,8],
@@ -876,7 +915,7 @@ async function boot(){
     position.set(spawn.x,world.ground(spawn.x,spawn.z)+.3,spawn.z);
   }
   function updatePlayer(dt){
-    if(!playing||caught.open||ampmResult.open||paintDialog.open)return;
+    if(!playing||caught.open||ampmResult.open||paintDialog.open||phiEntry.open)return;
     if(ampmArrest!==null){
       const elapsed=runtime-ampmArrest;
       avatar.pose(0,false);

@@ -214,7 +214,7 @@ try{
     }
     await page.locator('#map-button').click();
     assert.ok(await page.locator('#map').isVisible());
-    for(const name of ['Neon Cactus','Target','Harry’s Chocolate Shop','Shreve Hall','Hicks Undergraduate Library','Stewart Center','CoRec','Phi Delta Theta Basketball Court','Purdue Memorial Union Terraces','Red Wok','VERVE West Lafayette','Campus Edge on Pierce','RISE on Chauncey',"Henni's Hair Shop",'Eclectic Massage Studio','Neil Armstrong Statue','John Purdue Statue','John Purdue Gravesite',
+    for(const name of ['Neon Cactus','Target','Harry’s Chocolate Shop','Shreve Hall','Hicks Undergraduate Library','Stewart Center','CoRec','Phi Delta Theta Basketball Court','Purdue Memorial Union Terraces','St. Thomas Aquinas Catholic Center','Red Wok','VERVE West Lafayette','Campus Edge on Pierce','RISE on Chauncey',"Henni's Hair Shop",'Eclectic Massage Studio','Neil Armstrong Statue','John Purdue Statue','John Purdue Gravesite',
       'Tommy Johnston Neighborhood Park','Wetherill Laboratory of Chemistry','Brown Laboratory of Chemistry',
       'Chaney-Hale Hall of Science','Forney Hall of Chemical Engineering','Grissom Hall','Physics Building',
       'Mechanical Engineering Building','Brown Family Hall of Electrical Engineering','AM:PM General Store','Delta Tau Delta','Kappa Sigma','Historic Alpha Tau Omega House',
@@ -365,6 +365,7 @@ try{
         ['John Purdue Gravesite','john-purdue-gravesite'],['Stadium Avenue','stadium-mcdonalds'],
         ['Delta Tau Delta','delta-tau-delta'],['Tommy Johnston Neighborhood Park','tommy-johnston-cookout'],
         ['Phi Delta Theta Basketball Court','phi-basketball-court'],['Purdue Memorial Union Terraces','pmu-terraces'],
+        ['St. Thomas Aquinas Catholic Center','saint-toms'],
         ['Wetherill Laboratory of Chemistry','wetherill'],['Brown Laboratory of Chemistry','brown-chemistry'],
         ['Chaney-Hale Hall of Science','chaney-hale'],['Forney Hall of Chemical Engineering','forney'],
         ['Grissom Hall','grissom'],['Physics Building','physics'],['Mechanical Engineering Building','mechanical-engineering'],
@@ -425,6 +426,15 @@ try{
       });
       await page.locator('#phi-door').waitFor();
       await page.keyboard.press('KeyI');
+      await page.locator('#phi-entry').waitFor();
+      assert.ok(await page.locator('#phi-submit').isDisabled());
+      await page.getByRole('radio',{name:"What's the password",exact:true}).check();
+      await page.getByLabel('Your answer',{exact:true}).fill('incorrect');
+      await page.getByRole('button',{name:'Enter',exact:true}).click();
+      await page.locator('#phi-entry-feedback').getByText(/incorrect/).waitFor();
+      assert.equal(await page.evaluate(()=>campusDebug.worldEffects().indoors),false);
+      await page.getByLabel('Your answer',{exact:true}).fill('mOrRiSoN');
+      await page.getByLabel('Your answer',{exact:true}).press('Enter');
       await page.waitForFunction(()=>campusDebug.worldEffects().indoors);
       await page.screenshot({path:'labs/phi-interior.png'});
       await page.evaluate(()=>{campusDebug.aim(Math.PI,-.47);campusDebug.step(2);});
@@ -432,6 +442,13 @@ try{
       await page.waitForFunction(()=>campusDebug.worldEffects().paintRendered===1);
       await page.keyboard.press('KeyI');
       await page.waitForFunction(()=>!campusDebug.worldEffects().indoors&&campusDebug.worldEffects().paintRendered===0);
+      await page.keyboard.press('KeyI');
+      await page.getByRole('radio',{name:'Who is the 7th immortal phi',exact:true}).check();
+      await page.getByLabel('Your answer',{exact:true}).fill('VaRuN   RaO');
+      await page.getByRole('button',{name:'Enter',exact:true}).click();
+      await page.waitForFunction(()=>campusDebug.worldEffects().indoors);
+      await page.keyboard.press('KeyI');
+      await page.waitForFunction(()=>!campusDebug.worldEffects().indoors);
 
       await page.evaluate(()=>{
         campusDebug.travel('Engineering Mall');

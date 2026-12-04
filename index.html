@@ -56,6 +56,20 @@
 <label>Purdue Pete encounters<input id="pete-enabled" type="checkbox" checked></label>
 <label>Chase sound effects<input id="pete-sound" type="checkbox" checked></label>
 <button id="reset">Return to Engineering Mall</button></dialog>
+<dialog id="phi-entry" aria-labelledby="phi-entry-heading">
+  <div class="dialog-head"><h2 id="phi-entry-heading">Phi Delta Theta</h2><button data-close>Close</button></div>
+  <form id="phi-entry-form">
+    <fieldset>
+      <legend>Choose one question to enter.</legend>
+      <label><input type="radio" name="question" value="password" required> What's the password</label>
+      <label><input type="radio" name="question" value="immortal" required> Who is the 7th immortal phi</label>
+    </fieldset>
+    <label for="phi-answer">Your answer</label>
+    <input id="phi-answer" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60" required disabled>
+    <p id="phi-entry-feedback" role="status"></p>
+    <button id="phi-submit" class="primary" type="submit" disabled>Enter</button>
+  </form>
+</dialog>
 <dialog id="paint-dialog" aria-labelledby="paint-heading">
   <div class="dialog-head"><h2 id="paint-heading">Spray paint</h2><button data-close>Close</button></div>
   <canvas id="paint-canvas" width="256" height="256" aria-label="Draw your paint design"></canvas>

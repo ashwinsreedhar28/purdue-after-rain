@@ -124,3 +124,11 @@ body.inside #minimap,body.inside #touch-web,body.inside #touch-bus,body.inside #
 }
 #paint-feedback{margin-top:.45rem;color:#dbbe88;font-size:.81rem}
 #paint-feedback:empty{display:none}
+
+#phi-entry{width:min(92vw,440px)}
+#phi-entry fieldset{margin:0 0 .8rem;border:1px solid var(--edge);border-radius:6px;padding:.35rem .8rem}
+#phi-entry legend{font-size:.85rem;color:var(--gold);padding:0 .3rem}
+#phi-entry fieldset label{justify-content:flex-start;gap:.55rem;min-height:35px;margin:.12rem 0}
+#phi-entry label[for="phi-answer"]{margin:.65rem 0 .32rem}
+#phi-answer{width:100%;background:#202831;border:1px solid var(--edge);border-radius:5px;padding:.5rem .6rem;font:inherit;color:inherit}
+#phi-entry-feedback{color:#ffc2ae;font-size:.82rem;margin:.5rem 0;min-height:1.24em}
