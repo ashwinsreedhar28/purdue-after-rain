@@ -78,6 +78,7 @@ import { buildDiscoveryPark, discoveryParkLandmarks } from './landmarks/discover
 import { addEverFootprint, buildEver, everLandmark } from './landmarks/ever.js';
 import { buildParkingLots } from './parking-lots.js';
 import { buildAircraft } from './aircraft.js';
+import { buildBoilermakerSpecial } from './boilermaker-special.js';
 import { buildRoadMarkings } from './road-markings.js';
 
 const $=selector=>document.querySelector(selector);
@@ -228,6 +229,7 @@ async function boot(){
   scene.add(avatar.model);
   const pedestrians=students(scene,world,poi), transit=campusBuses(scene,world,poi);
   const traffic=buildTraffic(scene,world), vehicles=streetLife(scene,world,traffic);
+  const special=buildBoilermakerSpecial(scene,world,traffic);
   const guide=navigation(world);
   const shops=corridorShops(world,poi);
   shops.push({name:'Red Wok',x:399.4,z:603.8,type:'restaurant',shop:true,buildingId:1040689750,address:'128 Pierce St.'});
@@ -525,7 +527,7 @@ async function boot(){
   }
   function start(join=false){
     if(playing)return;
-    playing=true;if(soundSetting.checked)sound.unlock();document.body.classList.add('playing');
+    playing=true;if(soundSetting.checked){sound.unlock();special.unlockAudio();}document.body.classList.add('playing');
     $('#title').hidden=true;$('#hud').hidden=false;chatButton.hidden=false;avatar.model.visible=true;
     travel(spawn);
     if(join){onlineSetting.checked=true;online.setEnabled(true);}
@@ -615,7 +617,7 @@ async function boot(){
     yaw=Math.atan2(targetX-x,z-targetZ);pitch=-.02;
     avatar.model.rotation.y=Math.PI-yaw;
     grounded=true;focus=room===phi?'Phi Delta Theta':'AM:PM General Store';nextHud=0;
-    if(enter){pete.reset(true);sound.silence();}
+    if(enter){pete.reset(true);sound.silence();special.silence();}
   }
   phiDoor.addEventListener('click',useDoor);
   function useStoreDoor(){
@@ -702,7 +704,7 @@ async function boot(){
   }
   igniteButton.addEventListener('click',ignite);
 
-  $('#pete-retry').addEventListener('click',()=>{if(soundSetting.checked)sound.unlock();travel(spawn);});
+  $('#pete-retry').addEventListener('click',()=>{if(soundSetting.checked){sound.unlock();special.unlockAudio();}travel(spawn);});
   $('#pete-disable').addEventListener('click',()=>{setPeteEnabled(false);travel(spawn);});
   caught.addEventListener('cancel',event=>event.preventDefault());
   chaseSetting.addEventListener('change',()=>setPeteEnabled(chaseSetting.checked));
@@ -710,7 +712,7 @@ async function boot(){
   peteToggle.addEventListener('click',()=>setPeteEnabled(!chaseSetting.checked));
   soundSetting.addEventListener('change',()=>{
     localStorage.setItem('purdue-pete-sound',soundSetting.checked?'on':'off');
-    if(soundSetting.checked)sound.unlock();else sound.silence();
+    if(soundSetting.checked){sound.unlock();special.unlockAudio();}else{sound.silence();special.silence();}
   });
   $('#settings-button').addEventListener('click',()=>open(settings));
   $('#map-button').addEventListener('click',()=>open(dialogMap));
@@ -1348,7 +1350,7 @@ async function boot(){
     runtime+=dt;climate();
     const tier=materials.tier.value, evening=world.evening.value;
     if((import.meta.env?.PROD||!reviewView)&&!dialogMap.open&&!settings.open){
-      transit.update(dt,evening);pedestrians.update(dt,clock,position,talking,tier,weather);vehicles.update(dt,runtime,position,evening,tier);
+      transit.update(dt,evening);pedestrians.update(dt,clock,position,talking,tier,weather);vehicles.update(dt,runtime,position,evening,tier);special.update(dt,runtime,position,yaw,evening,tier,indoors,soundSetting.checked);
       if(!studentDialog.open)updatePlayer(dt);
     }
     if(playing)online.update(dt,position,avatar.model.rotation.y,
@@ -1475,7 +1477,7 @@ async function boot(){
         quality.value=mode;qualityScale=1;autoTierOffset=0;resize();clockPreview=hour;
         weatherOverride={kind:weatherKind,strength:weatherKind==='clear'?0:1};nextClimate=-1;
         sky(hour,camera,world,weatherOverride,position,runtime);
-        transit.update(0,world.evening.value);pedestrians.update(0,hour,position,null,materials.tier.value,weatherOverride);vehicles.update(0,0,position,world.evening.value,materials.tier.value);
+        transit.update(0,world.evening.value);pedestrians.update(0,hour,position,null,materials.tier.value,weatherOverride);vehicles.update(0,0,position,world.evening.value,materials.tier.value);special.update(0,0,position,yaw,world.evening.value,materials.tier.value,false,false);
         updateStorefronts(x,z,true);
         await (world.detailsReady??Promise.resolve());
         const frames=[];
@@ -1540,6 +1542,9 @@ async function boot(){
       places:()=>({landmarks:poi,shops:map.shops}),
       goToBus(index=1){const b=transit.buses[index];position.set(b.x+6,world.ground(b.x+6,b.z)+.3,b.z);nextHud=0;},
       buses:()=>transit.buses.map(({x,z,wait,arrived})=>({x,z,wait,stop:transit.destinations[arrived]})),
+      boilermakerSpecial:()=>special.pose(),
+      honkSpecial:()=>special.honk(position,yaw,soundSetting.checked),
+      goToSpecial(dist=10,side=5){const p=special.pose(),sh=Math.sin(p.heading),ch=Math.cos(p.heading);const sx=p.x+sh*dist+ch*side,sz=p.z+ch*dist-sh*side;position.set(sx,world.ground(sx,sz)+.3,sz);yaw=Math.atan2(p.x-sx,p.z-sz);pitch=.04;nextHud=0;},
       heading:()=>yaw,
       aim:(angle,tilt=0)=>{yaw=angle;pitch=tilt;},
       bench(n=30){
