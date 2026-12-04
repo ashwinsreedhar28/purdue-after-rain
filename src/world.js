@@ -504,6 +504,15 @@ export function buildWorld(scene, data, rawHeight, materials) {
       [gx+ux*hl+vx*hw,gz+uz*hl+vz*hw],[gx-ux*hl+vx*hw,gz-uz*hl+vz*hw],
     ],5,.281,12);
   }
+  // 4. Hovde Hall <-> Elliott Hall of Music wall-to-wall paved pedestrian breezeway & courtyard plaza
+  {
+    const hx=-54.30, hz=40.05, c=Math.cos(-.8701), s=Math.sin(-.8701);
+    const toW=(u,v)=>[hx+u*c+v*s,hz-u*s+v*c];
+    addFilledPlaza([
+      toW(-35.2,9.8),toW(34.5,9.8),toW(34.5,24.2),toW(24.5,24.2),
+      toW(16.0,22.4),toW(-16.0,21.8),toW(-26.5,23.6),toW(-35.2,23.6),
+    ],5,.281,12);
+  }
   const surfaceMaterial=groundDetail(materials,T.DoubleSide,snowCover,groundFX);
   batches(scene,surface,surfaceMaterial,false,surfaceChunks,250);
   const evening={value:.8};
@@ -616,6 +625,11 @@ export function buildWorld(scene, data, rawHeight, materials) {
     if(x>-9&&x<24&&z>105&&z<160)return true; // WALC plaza
     if(Math.hypot(x+22.7,z-146)<10.5||Math.hypot(x-3,z-174)<7.5)return true; // Bell Tower & camera
     if(Math.hypot(x+64.6,z-117.8)<7.5)return true; // Hail Purdue Wall plaza & sightline
+    {
+      const ox=x+54.30, oz=z-40.05, c=.64475, s=-.76439;
+      const hu=ox*c-oz*s, hv=ox*s+oz*c;
+      if(hu>-36&&hu<35&&hv>9&&hv<24.5)return true; // Hovde-Elliott paved breezeway courtyard
+    }
     if(Math.hypot(x+31.15,z-168.85)<10.5)return true; // Sinninger Pond
     if(Math.hypot(x-.8,z+4.7)<18.5||Math.hypot(x+10,z-22)<9)return true; // Engineering Fountain
     if(Math.hypot(x+173,z-397.1)<13||Math.hypot(x+76.3,z-367.5)<8||Math.hypot(x+65.3,z-367.5)<7)return true; // Loeb & John Purdue fountains

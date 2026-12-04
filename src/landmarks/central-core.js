@@ -543,12 +543,34 @@ function buildElliott(scene, b, material) {
   const signs = [];
 
   const mainRoofH = 18.5;
+  const lowWingH = 9.6; // Real-world 2-story NE connector/backstage wing receiving the Hovde skybridge
   const stageH = 25.0;
 
-  // 1. Exact OSM footprint extrusions: heavy Bedford limestone plinth + Purdue brick auditorium
+  function extrudeSubRing(subRing, height, color, finish, base) {
+    const shape = new T.Shape(subRing.map(([px, pz]) => new T.Vector2(px - b.x, -(pz - b.z))));
+    builder.add(
+      new T.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, base, 0),
+      color,
+      finish,
+    );
+  }
+
+  // 1. Exact OSM footprint split along E00..E17 (ellU ≈ +31.7):
+  //    - Unified Bedford limestone plinth across full footprint (y = -0.8 .. 2.6)
+  //    - Tall main auditorium hall E00..E17 (y = 2.6 .. 18.5)
+  //    - Low 2-story NE backstage/bridge-landing wing E17..E28..E00 (y = 2.6 .. 9.6)
   builder.footprint(3.4, PAL.limestonePlinth, 3, -0.8); // y = -0.8 .. 2.6
-  builder.footprint(mainRoofH - 2.6, PAL.brickElliott, 1, 2.6); // y = 2.6 .. 18.5
-  builder.footprint(0.14, PAL.slateDark, 2, mainRoofH - 0.04); // dark roof membrane cap
+  if (b.ring.length >= 29) {
+    const mainHallRing = b.ring.slice(0, 18);
+    const lowWingRing = [b.ring[17], ...b.ring.slice(18), b.ring[0]];
+    extrudeSubRing(mainHallRing, mainRoofH - 2.6, PAL.brickElliott, 1, 2.6);
+    extrudeSubRing(mainHallRing, 0.14, PAL.slateDark, 2, mainRoofH - 0.04);
+    extrudeSubRing(lowWingRing, lowWingH - 2.6, PAL.brickElliott, 1, 2.6);
+    extrudeSubRing(lowWingRing, 0.14, PAL.slateDark, 2, lowWingH - 0.04);
+  } else {
+    builder.footprint(mainRoofH - 2.6, PAL.brickElliott, 1, 2.6);
+    builder.footprint(0.14, PAL.slateDark, 2, mainRoofH - 0.04);
+  }
 
   // 2. Perimeter Art Deco horizontal speed-line stringcourses, stepped limestone parapet & curved apse pilasters
   forEachEdge(b.ring, b.x, b.z, (e) => {
@@ -559,12 +581,20 @@ function buildElliott(scene, b, material) {
     const isCurvedApse = uMid < -24.5;
     const isSEFront = vMid > 29.5 && e.len > 40;
     const isNWWall = vMid < -26.5 && e.len > 40;
+    const isLowWing = b.ring.length >= 29 && uMid > 31.85;
+    const edgeRoofH = isLowWing ? lowWingH : mainRoofH;
 
-    // Continuous limestone water-table & stepped Art Deco crown parapet around every wall
+    // Continuous limestone water-table & stepped Art Deco crown parapet at the true wing height
     builder.box(e.len + 0.16, 0.30, 0.24, e.mx + e.nx * 0.08, 2.62, e.mz + e.nz * 0.08, PAL.limestoneLight, 3, e.facingYaw);
-    builder.box(e.len + 0.16, 0.26, 0.20, e.mx + e.nx * 0.07, 11.4, e.mz + e.nz * 0.07, PAL.limestone, 3, e.facingYaw);
-    builder.box(e.len + 0.20, 0.92, 0.34, e.mx + e.nx * 0.10, mainRoofH - 0.38, e.mz + e.nz * 0.10, PAL.limestone, 3, e.facingYaw);
-    builder.box(e.len + 0.24, 0.36, 0.44, e.mx + e.nx * 0.12, mainRoofH + 0.22, e.mz + e.nz * 0.12, PAL.limestoneLight, 3, e.facingYaw);
+    if (isLowWing) {
+      builder.box(e.len + 0.16, 0.22, 0.20, e.mx + e.nx * 0.07, 5.65, e.mz + e.nz * 0.07, PAL.limestone, 3, e.facingYaw);
+      builder.box(e.len + 0.20, 0.62, 0.30, e.mx + e.nx * 0.10, edgeRoofH - 0.26, e.mz + e.nz * 0.10, PAL.limestone, 3, e.facingYaw);
+      builder.box(e.len + 0.24, 0.28, 0.38, e.mx + e.nx * 0.12, edgeRoofH + 0.16, e.mz + e.nz * 0.12, PAL.limestoneLight, 3, e.facingYaw);
+    } else {
+      builder.box(e.len + 0.16, 0.26, 0.20, e.mx + e.nx * 0.07, 11.4, e.mz + e.nz * 0.07, PAL.limestone, 3, e.facingYaw);
+      builder.box(e.len + 0.20, 0.92, 0.34, e.mx + e.nx * 0.10, edgeRoofH - 0.38, e.mz + e.nz * 0.10, PAL.limestone, 3, e.facingYaw);
+      builder.box(e.len + 0.24, 0.36, 0.44, e.mx + e.nx * 0.12, edgeRoofH + 0.22, e.mz + e.nz * 0.12, PAL.limestoneLight, 3, e.facingYaw);
+    }
 
     // Grand curved SW/West Art Deco auditorium apse: tall fluted limestone pilasters + multi-story lobby glazing
     if (isCurvedApse) {
@@ -635,8 +665,31 @@ function buildElliott(scene, b, material) {
           builder.box(0.95, 0.36, 0.56, px + e.nx * 0.20, 17.65, pz + e.nz * 0.20, PAL.limestoneLight, 3, e.facingYaw);
         }
       }
+    } else if (isLowWing && e.len > 6.5) {
+      // Low 2-story NE connector wing along the Hovde-Elliott breezeway: crisp 1st/2nd-floor windows
+      // cleanly skipping the 2nd-floor skybridge junction at ellV = -3.4 .. +5.8
+      const bays = Math.max(2, Math.floor(e.len / 5.2));
+      for (let k = 0; k < bays; k++) {
+        const t = (k + 0.5) / bays;
+        const wx = e.ax + (e.px - e.ax) * t;
+        const wz = e.az + (e.pz - e.az) * t;
+        const [, wv] = f.toUV(wx + b.x, wz + b.z, b.x, b.z);
+        const atBridge = wv > -3.4 && wv < 5.8 && uMid > 40.5;
+        if (!atBridge) {
+          const pFrame = new T.PlaneGeometry(1.75, 2.25).rotateY(e.facingYaw).translate(wx + e.nx * 0.04, 7.25, wz + e.nz * 0.04);
+          builder.add(pFrame, PAL.bronze, 0);
+          const pGlass = new T.PlaneGeometry(1.55, 2.05).rotateY(e.facingYaw).translate(wx + e.nx * 0.06, 7.25, wz + e.nz * 0.06);
+          builder.add(pGlass, k % 2 ? PAL.glassWarmB : PAL.glassCoolC, k % 2 ? 5 : 6);
+          builder.box(1.9, 0.14, 0.18, wx + e.nx * 0.07, 6.08, wz + e.nz * 0.07, PAL.limestone, 3, e.facingYaw);
+        }
+        // Ground-floor breezeway accent window
+        const pFrameG = new T.PlaneGeometry(1.65, 1.85).rotateY(e.facingYaw).translate(wx + e.nx * 0.04, 4.15, wz + e.nz * 0.04);
+        builder.add(pFrameG, PAL.bronze, 0);
+        const pGlassG = new T.PlaneGeometry(1.45, 1.65).rotateY(e.facingYaw).translate(wx + e.nx * 0.06, 4.15, wz + e.nz * 0.06);
+        builder.add(pGlassG, k % 2 ? PAL.glassCoolB : PAL.glassWarmA, k % 2 ? 6 : 5);
+      }
     } else if (!isSEFront && e.len > 6.5) {
-      // Side wings near Hovde connector: recessed vertical brick pilasters & accent windows
+      // Side wings: recessed vertical brick pilasters & accent windows
       const bays = Math.max(2, Math.floor(e.len / 5.2));
       for (let k = 0; k < bays; k++) {
         const t = (k + 0.5) / bays;
@@ -649,6 +702,30 @@ function buildElliott(scene, b, material) {
       }
     }
   });
+
+  // Upper NE main-hall wall facing Hovde above the low 9.6m connector wing (along E00..E17, ellU ≈ +31.7)
+  if (b.ring.length >= 29) {
+    const neU = 31.72;
+    const neLen = 58.2;
+    const neCenterV = 1.33;
+    f.box(0.24, 0.26, neLen, neU + 0.06, 11.4, neCenterV, PAL.limestone, 3);
+    f.box(0.34, 0.92, neLen + 0.2, neU + 0.08, mainRoofH - 0.38, neCenterV, PAL.limestone, 3);
+    f.box(0.44, 0.36, neLen + 0.24, neU + 0.10, mainRoofH + 0.22, neCenterV, PAL.limestoneLight, 3);
+    for (let i = 0; i < 7; i++) {
+      const pv = -22.5 + (i / 6) * 47.5;
+      f.box(0.46, 8.2, 0.92, neU + 0.16, 13.8, pv, PAL.brickElliottDark, 1);
+      f.box(0.54, 0.30, 1.02, neU + 0.18, 17.95, pv, PAL.limestoneLight, 3);
+      if (i < 6) {
+        const wv = pv + 47.5 / 12;
+        f.win(neU + 0.02, 14.3, wv, 2.3, 4.2, Math.PI * 0.5, 40 + i, {
+          mullionCols: 1,
+          mullionRows: 2,
+          frameColor: PAL.bronze,
+          warmBias: 3,
+        });
+      }
+    }
+  }
 
   // 3. GRAND CENTENNIAL MALL / BELL TOWER SE ART DECO FRONT (edge 16->17: v = +30.57, u = -24.3..+31.86)
   const frontV = 30.57;
@@ -743,11 +820,11 @@ function buildElliott(scene, b, material) {
     engrave: true,
   });
 
-  // 4. TALL RECTANGULAR STAGEHOUSE / FLY-LOFT (h = 25.0m, strictly inside OSM rectangular stage half)
-  const stU0 = 10.2;
-  const stU1 = 37.8;
-  const stV0 = -22.4;
-  const stV1 = 22.4;
+  // 4. TALL RECTANGULAR STAGEHOUSE / FLY-LOFT (h = 25.0m, strictly inside tall main hall ellU <= 31.7)
+  const stU0 = 6.5;
+  const stU1 = 30.8;
+  const stV0 = -22.0;
+  const stV1 = 22.0;
   const stW = stU1 - stU0; // 27.6m
   const stD = stV1 - stV0; // 44.8m
   const stUC = (stU0 + stU1) * 0.5;
@@ -798,9 +875,9 @@ function buildHovde(scene, b, material) {
   const roofRise = 3.2; // main hipped slate roof peaks at 17.0m; cupola reaches 19.2m
 
   // 1. Symmetrical Neo-Georgian 5-part massing matching exact OSM wings & end pavilions
-  // Main central wing (u = -35.2..+35.5, v = -10.2..+10.7)
+  // Main central wing (u = -35.2..+35.5, v = -10.20..+9.95 — matching exact OSM central SW recess!)
   // Rusticated Bedford Indiana limestone ground floor (y = -0.8..3.4)
-  f.box(70.7, baseTop + 0.8, 20.9, 0.15, (baseTop - 0.8) * 0.5, 0.25, PAL.limestonePlinth, 3);
+  f.box(70.7, baseTop + 0.8, 20.15, 0.15, (baseTop - 0.8) * 0.5, -0.125, PAL.limestonePlinth, 3);
   // Flanking slightly projecting end pavilions (matching OSM step-outs u = -35.2..-21.6 & +22.9..+35.6)
   f.box(13.6, baseTop + 0.8, 22.1, -28.4, (baseTop - 0.8) * 0.5, -0.35, PAL.limestonePlinth, 3);
   f.box(12.8, baseTop + 0.8, 21.6, 29.2, (baseTop - 0.8) * 0.5, 0.35, PAL.limestonePlinth, 3);
@@ -808,7 +885,7 @@ function buildHovde(scene, b, material) {
   // Upper 3 stories in rich Purdue red-brown brick (y = 3.4..13.8)
   const brickH = eaveY - baseTop;
   const brickMidY = (baseTop + eaveY) * 0.5;
-  f.box(70.4, brickH, 20.6, 0.15, brickMidY, 0.25, PAL.brickHovde, 1);
+  f.box(70.4, brickH, 19.9, 0.15, brickMidY, -0.125, PAL.brickHovde, 1);
   f.box(13.5, brickH, 21.8, -28.4, brickMidY, -0.35, PAL.brickHovde, 1);
   f.box(12.7, brickH, 21.3, 29.2, brickMidY, 0.35, PAL.brickHovde, 1);
 
@@ -821,7 +898,7 @@ function buildHovde(scene, b, material) {
     [eaveY - 0.52, 0.62, 0.34, PAL.limestone],
     [eaveY - 0.04, 0.34, 0.56, PAL.limestoneLight],
   ]) {
-    f.box(70.6 + pad, bandH, 20.8 + pad, 0.15, bandY, 0.25, col, 3);
+    f.box(70.6 + pad, bandH, 20.05 + pad, 0.15, bandY, -0.125, col, 3);
     f.box(13.6 + pad, bandH, 22.0 + pad, -28.4, bandY, -0.35, col, 3);
     f.box(12.8 + pad, bandH, 21.5 + pad, 29.2, bandY, 0.35, col, 3);
   }
@@ -938,12 +1015,14 @@ function buildHovde(scene, b, material) {
     }
   }
 
-  // SW rear facade (facing Elliott Hall, v = +10.60 main / +11.10 end pavilions)
+  // SW rear facade (facing Elliott Hall, v = +9.95 central / +10.70 & +11.15 end pavilions)
   const backUs = [-31.6, -26.2, -17.6, -12.2, -6.2, -0.4, 5.4, 11.4, 17.4, 26.2, 31.6];
   for (let wi = 0; wi < backUs.length; wi++) {
     const wu = backUs[wi];
-    const wv = wu < -21.6 ? 10.65 : wu > 22.9 ? 11.05 : 10.62;
+    const wv = wu < -21.6 ? 10.72 : wu > 22.9 ? 11.17 : 9.98;
     for (let fi = 0; fi < floorYs.length; fi++) {
+      // Skip 2nd-story center window where the Hovde-Elliott skybridge attaches cleanly
+      if (fi === 1 && Math.abs(wu) < 3.4) continue;
       const fl = floorYs[fi];
       f.win(wu, fl.y, wv, 1.52, fl.h, 0, wi * 11 + fi * 5 + 2, {
         keystone: fl.key,
@@ -974,7 +1053,7 @@ function buildHovde(scene, b, material) {
   }
 
   // 4. Steep Hipped Dark-Slate Roof (y = 13.8..17.0) + Cross-Hipped End Wings + Central Cupola Lantern (19.2m)
-  f.hipRoof(-35.6, 36.0, -10.8, 11.1, eaveY, roofRise, PAL.slateDark, 2);
+  f.hipRoof(-35.6, 36.0, -10.8, 10.35, eaveY, roofRise, PAL.slateDark, 2);
   // Subtle cross-hip accents over the two slightly projecting end pavilions
   f.hipRoof(-35.6, -21.2, -11.7, 11.1, eaveY, roofRise - 0.15, PAL.slateMid, 2);
   f.hipRoof(22.5, 36.0, -10.8, 11.5, eaveY, roofRise - 0.15, PAL.slateMid, 2);

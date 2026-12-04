@@ -4,18 +4,21 @@ import { landmarkBuilder } from '../landmark-builder.js';
 const MSEE_PHYS = 1033674918;
 const MSEE_BHEE = 1033674919;
 const RAWLS_DANIELS = 942369305;
+const HOVDE_ELLIOTT = 1033674920;
 
-export const skybridgeIds = [MSEE_PHYS, MSEE_BHEE, RAWLS_DANIELS];
+export const skybridgeIds = [MSEE_PHYS, MSEE_BHEE, RAWLS_DANIELS, HOVDE_ELLIOTT];
 export const skybridgeHeights = {
   [MSEE_PHYS]: 8.7,
   [MSEE_BHEE]: 8.7,
   [RAWLS_DANIELS]: 10.6,
+  [HOVDE_ELLIOTT]: 8.7,
 };
 
 const CLEARANCE = {
   [MSEE_PHYS]: 4.5,
   [MSEE_BHEE]: 4.5,
   [RAWLS_DANIELS]: 5.7,
+  [HOVDE_ELLIOTT]: 4.35,
 };
 
 export function belowSkybridge(building, x, y, z) {
@@ -375,12 +378,94 @@ function buildRawlsDanielsSkywalk(scene, b, material) {
   m.finish('Rawls–Daniels Grant St Skywalk');
 }
 
+// 1938–1940 Walter Scholer PWA Art Deco / Neo-Georgian elevated limestone-and-brick enclosed
+// bridge connecting Hovde Hall (2nd floor) to Elliott Hall of Music (NE backstage/foyer wing).
+// Clearance: 4.35m open walkable breezeway underneath; limestone parapet roof at 8.70m.
+function buildHovdeElliottBridge(scene, b, material) {
+  const m = landmarkBuilder(scene, b, material);
+  const f = bridgeFrame(m, b);
+  const { span, width } = f;
+  const halfS = span * 0.5;
+  const halfW = width * 0.5;
+  const embed = 1.15; // seats cleanly into Hovde SW wall (v=9.95) & Elliott NE low wing
+  const fullSpan = span + embed * 2;
+
+  // 1. Open walkable breezeway underside: coffered Indiana limestone soffit + twin warm dusk strips
+  f.box(fullSpan, 0.34, width + 0.08, 0, 4.54, 0, P.limestoneShade, 3);
+  f.box(span - 0.6, 0.08, width - 0.36, 0, 4.36, 0, P.limestone, 3);
+  for (let i = 0; i <= 4; i++) {
+    const s = -halfS + 0.55 + (i / 4) * (span - 1.1);
+    f.box(0.24, 0.16, width + 0.06, s, 4.36, 0, P.limestoneShade, 3);
+  }
+  for (const side of [-1, 1]) {
+    f.box(span - 2.4, 0.03, 0.18, 0, 4.31, side * (halfW - 1.55), P.soffitGlow, 5);
+  }
+  // Wall-hugging stepped Indiana limestone corbel haunches strictly at the two host faces (y = 4.00..4.36)
+  for (const end of [-1, 1]) {
+    const haunchS = end * (halfS - 0.02 + embed * 0.45);
+    f.box(0.42 + embed * 0.72, 0.34, width + 0.22, haunchS, 4.18, 0, P.limestoneShade, 3);
+  }
+
+  // 2. 2nd-story enclosed brick & Indiana limestone gallery (y = 4.70 .. 8.05)
+  // Core brick enclosure slightly inset so pilasters & windows read with authentic masonry depth
+  f.box(fullSpan, 3.36, width - 0.14, 0, 6.38, 0, P.brick, 1);
+
+  // Continuous Indiana limestone lower architrave belt & upper frieze matching Hovde & Elliott
+  f.box(fullSpan + 0.04, 0.46, width + 0.22, 0, 4.92, 0, P.limestone, 3);
+  f.box(fullSpan + 0.04, 0.14, width + 0.30, 0, 5.18, 0, P.limestoneShade, 3);
+
+  // Rhythmic 3-bay classical window gallery framed by 4 fluted Indiana limestone pilasters per side
+  const bays = 3;
+  const baySpan = span - 1.75;
+  const bayLen = baySpan / bays;
+  for (const side of [-1, 1]) {
+    const pilT = side * (halfW + 0.05);
+    const frameT = side * (halfW - 0.05);
+    const glassT = side * (halfW - 0.01);
+    const mullionT = side * (halfW + 0.025);
+
+    for (let i = 0; i <= bays; i++) {
+      const sPil = -baySpan * 0.5 + i * bayLen;
+      f.box(0.54, 2.94, 0.24, sPil, 6.62, pilT, P.limestone, 3);
+      f.box(0.28, 2.86, 0.14, sPil, 6.62, side * (halfW + 0.16), P.limestoneShade, 3);
+
+      if (i < bays) {
+        const sMid = sPil + bayLen * 0.5;
+        const winW = bayLen - 0.78;
+        const warmLit = i === 1;
+        // Limestone sill & lintel with raised keystone
+        f.box(winW + 0.22, 0.14, 0.22, sMid, 5.34, glassT, P.limestone, 3);
+        f.box(winW + 0.24, 0.20, 0.20, sMid, 7.80, glassT, P.limestone, 3);
+        f.box(0.24, 0.30, 0.22, sMid, 7.84, pilT, P.limestone, 3);
+        // Dark bronze recessed frame, reflective daytime / warm dusk gallery glass & slim mullions
+        f.box(winW + 0.12, 2.34, 0.06, sMid, 6.56, frameT, P.bronzeDark);
+        f.box(winW, 2.24, 0.05, sMid, 6.56, glassT, warmLit ? P.glassWarm : P.glassCool, warmLit ? 5 : 6);
+        f.box(0.055, 2.24, 0.05, sMid, 6.56, mullionT, P.bronzeMullion);
+        f.box(winW, 0.055, 0.05, sMid, 6.32, mullionT, P.bronzeMullion);
+        f.box(winW, 0.055, 0.05, sMid, 7.06, mullionT, P.bronzeMullion);
+      }
+    }
+  }
+
+  // 3. Stepped Indiana limestone crown cornice & flat roof parapet (y = 8.05 .. 8.70)
+  f.box(fullSpan + 0.08, 0.34, width + 0.30, 0, 8.20, 0, P.limestone, 3);
+  f.box(fullSpan + 0.16, 0.20, width + 0.44, 0, 8.46, 0, P.limestone, 3);
+  for (const side of [-1, 1]) {
+    f.box(fullSpan + 0.06, 0.18, 0.26, 0, 8.61, side * (halfW + 0.04), P.limestoneShade, 3);
+  }
+  // Recessed flat gray roof deck membrane (matches satellite flat pale roof deck)
+  f.box(fullSpan - 0.12, 0.12, width - 0.18, 0, 8.50, 0, P.soffitLight, 4);
+
+  m.finish('Hovde–Elliott Skybridge');
+}
+
 export function buildSkybridges(scene, world, finishMaterial) {
   if (!scene || !world || !Array.isArray(world.buildings)) return;
   const specs = [
     [MSEE_PHYS, (b) => buildMseeSkybridge(scene, b, finishMaterial, 'MSEE–PHYS Skybridge')],
     [MSEE_BHEE, (b) => buildMseeSkybridge(scene, b, finishMaterial, 'MSEE–BHEE Skybridge')],
     [RAWLS_DANIELS, (b) => buildRawlsDanielsSkywalk(scene, b, finishMaterial)],
+    [HOVDE_ELLIOTT, (b) => buildHovdeElliottBridge(scene, b, finishMaterial)],
   ];
   for (const [id, build] of specs) {
     const b = world.buildings.find((item) => item.id === id);

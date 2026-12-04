@@ -239,13 +239,15 @@ export function vegetation(scene,world,library){
   }
 
   for(const [x,z] of world.trees){
-    const shape=hash(x,z,48), conifer=shape>.84, ornamental=shape<.11;
+    const hox=x+54.30, hoz=z-40.05, hu=hox*.64475+hoz*.76439, hv=-hox*.76439+hoz*.64475;
+    const hovdeElliottAlley=hu>-34&&hu<34&&hv>9&&hv<24;
+    const shape=hash(x,z,48), conifer=!hovdeElliottAlley&&shape>.84, ornamental=hovdeElliottAlley||shape<.11;
     const trimmed=(x>96&&x<123&&z>490&&z<523)||(x>-353&&x<-325&&z>-375&&z<-325)||(x>-14&&x<24&&z>105&&z<160);
     const urbanCurb=x>290&&x<630&&z>275&&z<565;
     const bellGrove=Math.hypot(x+22.7,z-145.9)<82;
     const newChaunceyMature=x>120&&x<1240&&z>-1025&&z<195;
-    const baseScale=trimmed?.56:urbanCurb?.66:ornamental?.68:bellGrove?1.08:newChaunceyMature?1.06:1.0;
-    const r=baseScale*(.80+hash(x,z,333)*.62);
+    const baseScale=hovdeElliottAlley?.44:trimmed?.56:urbanCurb?.66:ornamental?.68:bellGrove?1.08:newChaunceyMature?1.06:1.0;
+    const r=hovdeElliottAlley?baseScale*(.88+hash(x,z,333)*.22):baseScale*(.80+hash(x,z,333)*.62);
     const palette=conifer?coniferColors:ornamental?ornamentalColors:deciduousColors;
     const color=palette[Math.floor(hash(x,z,1777)*(palette.length-.001))];
     collect(trees,x,z,130,{x,z,y:world.ground(x,z)+.30,r,conifer,ornamental,spin:hash(x,z,27)*tau,color});
@@ -530,6 +532,10 @@ export function vegetation(scene,world,library){
     if(x>65&&x<112&&z>-80&&z<-46)return true;            // MSEE SW atrium landing & stairs
     if(x>175&&x<288&&z>430&&z<468)return true;           // PMU South Terraces
     if(x>295&&x<720&&z>315&&z<675)return true;           // Chauncey Village urban sidewalks & plazas
+    {
+      const ox=x+54.30, oz=z-40.05, hu=ox*.64475+oz*.76439, hv=-ox*.76439+oz*.64475;
+      if(hu>-36&&hu<35&&hv>9&&hv<24.5)return true;       // Hovde-Elliott paved breezeway courtyard
+    }
     return false;
   }
   const grassSpots=new Map();
