@@ -290,12 +290,6 @@ async function boot(){
       }velocity.set(0,0,0);guide.clear();
       document.exitPointerLock?.();nextHud=0;
     },
-    protect(){
-      if(story.active||!squirrels.protect())return false;
-      sound.silence();nextHud=0;
-      worldNotice('Get Out of Pete card used. You escaped!');
-      return true;
-    },
     down(){caught.showModal();},
     escape(){escapeUntil=runtime+3;nextHud=0;},
   });
@@ -473,10 +467,8 @@ async function boot(){
       !policeChase&&ampmArrest===null&&squirrels.nearby(position);
   }
   function meetSquirrel(){
-    if(!squirrelNearby())return;
-    const squirrel=squirrels.collect(position);
-    if(!squirrel)return;
-    worldNotice(squirrel.card?'Found a Get Out of Pete card. It will be used if Pete catches you.':'You met a campus squirrel.');
+    if(!squirrelNearby()||!squirrels.collect(position))return;
+    worldNotice('You met a campus squirrel.');
     nextHud=0;
   }
   squirrelButton.addEventListener('click',meetSquirrel);
@@ -1181,7 +1173,7 @@ async function boot(){
     if(runtime>=nextWorldMessage)worldMessage.textContent='';
     squirrelButton.hidden=!squirrelNearby();
     squirrelScore.hidden=story.active;
-    const squirrelText='Squirrels '+squirrels.found+'/'+squirrelCount+' · Pete cards '+squirrels.cards;
+    const squirrelText='Squirrels '+squirrels.found+'/'+squirrelCount;
     if(squirrelScore.textContent!==squirrelText)squirrelScore.textContent=squirrelText;
     const nearby=studentNearby();
     talkButton.hidden=!nearby;
@@ -1405,9 +1397,10 @@ async function boot(){
       encounter(close=false){const started=pete.begin(position,yaw,close);nextHud=-1;render(0);return started;},
       threat:()=>({phase:pete.phase,stunned:pete.stunned,position:pete.marker()?.toArray()}),
       emotes:()=>({local:(crouching?crouchFlag:0)|currentGesture(),remote:online.peerEmotes()}),
-      squirrels:()=>({total:squirrels.spots.length,carriers:squirrels.spots.filter(spot=>spot.card).length,found:squirrels.found,cards:squirrels.cards}),
-      approachSquirrel(card){
-        const target=squirrels.spots.find(spot=>!spot.collected&&spot.card===card);
+      squirrels:()=>({total:squirrels.spots.length,found:squirrels.found}),
+      approachSquirrel(){
+        const target=squirrels.spots.find(spot=>!spot.collected);
+        if(!target)return;
         travel({name:'Campus squirrel',x:target.x,z:target.z,arrival:[target.x,target.z+1.7,.30]});
       },
       approachStudent(){

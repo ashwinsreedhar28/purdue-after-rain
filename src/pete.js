@@ -108,7 +108,6 @@ export function peteEncounter(scene, world, plan, events, random = Math.random) 
     const dy=player.y-point.y;
     const direct=distance<65&&clearLine(point.x,point.z,player.x,player.z);
     if(distance<reach&&Math.abs(dy)<1.8&&direct){
-      if(events.protect?.()){reset();return;}
       phase='caught';
       elapsed=0;
       face(player.x,player.z);

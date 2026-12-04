@@ -41,7 +41,7 @@ The campus clock completes a day every 36 real minutes. Rain and snow roll throu
 
 ## Campus squirrels
 
-In **Explore campus** and **Play online**, find 100 squirrels near trees and paths. Press **K** or tap **Meet squirrel** when you get close. Ten squirrels carry a **Get Out of Pete** card. If Pete catches you, a card is spent automatically to end the chase. The counter and card inventory are personal to each player for their current session.
+In **Explore campus** and **Play online**, find 100 squirrels near trees and paths. Press **K** or tap **Meet squirrel** when you get close. Each player has their own squirrel counter for the current session.
 
 ## Story Mode
 

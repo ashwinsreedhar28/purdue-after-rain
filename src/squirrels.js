@@ -16,29 +16,28 @@ export function squirrelSpots(world){
   const pondAreas=world.areas.filter(([kind])=>kind==='water').map(([,points])=>points);
   const clear=[[0,0],[-1.3,0],[1.3,0],[0,-1.3],[0,1.3]];
   const spots=[];
-  function add(x,z,card){
+  function add(x,z){
     const [west,north,east,south]=world.bounds;
     if(x<west+5||z<north+5||x>east-5||z>south-5||
         spots.some(spot=>Math.hypot(spot.x-x,spot.z-z)<minimumSpacing)||
         clear.some(([dx,dz])=>world.buildingAt(x+dx,z+dz))||
         pondAreas.some(points=>inRing(x,z,points)))return false;
-    spots.push({x,z,card,phase:random()*Math.PI*2});
+    spots.push({x,z,phase:random()*Math.PI*2});
     return true;
   }
   for(const [i,[cx,cz]] of neighborhoods.entries()){
-    const winner=Math.floor(random()*perNeighborhood);
     const candidates=world.trees.filter(([x,z])=>Math.hypot(x-cx,z-cz)<170);
     let count=0;
-    if(i===0&&add(5,28,winner===0))count++;
+    if(i===0&&add(5,28))count++;
     // Prefer a little clearing beside a mapped tree, away from building footprints.
     while(count<perNeighborhood&&candidates.length){
       const [x,z]=candidates.splice(Math.floor(random()*candidates.length),1)[0];
       const yaw=random()*Math.PI*2;
-      if(add(x+Math.sin(yaw)*2.6,z+Math.cos(yaw)*2.6,count===winner))count++;
+      if(add(x+Math.sin(yaw)*2.6,z+Math.cos(yaw)*2.6))count++;
     }
     for(let attempts=0;count<perNeighborhood&&attempts<500;attempts++){
       const angle=random()*Math.PI*2,radius=12+random()*155;
-      if(add(cx+Math.sin(angle)*radius,cz+Math.cos(angle)*radius,count===winner))count++;
+      if(add(cx+Math.sin(angle)*radius,cz+Math.cos(angle)*radius))count++;
     }
   }
   return spots;
@@ -77,7 +76,7 @@ export function campusSquirrels(scene,world){
     ],'#442714'),
   ];
   const pose=new T.Object3D();
-  let found=0,cards=0;
+  let found=0;
   function update(now,player,enabled,reducedMotion){
     let visible=0;
     for(const spot of spots){
@@ -107,15 +106,9 @@ export function campusSquirrels(scene,world){
   }
   function collect(player){
     const spot=nearby(player);
-    if(!spot)return null;
+    if(!spot)return false;
     spot.collected=true;found++;
-    if(spot.card)cards++;
-    return spot;
-  }
-  function protect(){
-    if(cards===0)return false;
-    cards--;
     return true;
   }
-  return {update,nearby,collect,protect,spots,get found(){return found;},get cards(){return cards;}};
+  return {update,nearby,collect,spots,get found(){return found;}};
 }
