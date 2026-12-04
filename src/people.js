@@ -1,6 +1,7 @@
 import { punchFlag, waveFlag } from './emotes.js';
 import { studentProfile } from './majors.js';
 import * as T from 'three';
+import { enhanceCharacterMaterial } from './character-lighting.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRouter } from './routing.js';
 
@@ -37,7 +38,7 @@ function mergeColored(parts) {
   return merged;
 }
 
-const detailMaterial = new T.MeshLambertMaterial({ vertexColors: true });
+const detailMaterial = enhanceCharacterMaterial(new T.MeshLambertMaterial({ vertexColors: true }));
 
 // Shared character geometries (merged per animated segment for minimal draw calls)
 const chestGeometry = mergePlain([
@@ -167,8 +168,8 @@ export const jacketColors = ['#d4b782', '#8a5963', '#79949d'];
 
 export function person(jacket, skin = '#ac765b', styleSeed) {
   const model = new T.Group();
-  const coat = new T.MeshLambertMaterial({ color: jacket });
-  const tone = new T.MeshLambertMaterial({ color: skin });
+  const coat = enhanceCharacterMaterial(new T.MeshLambertMaterial({ color: jacket }));
+  const tone = enhanceCharacterMaterial(new T.MeshLambertMaterial({ color: skin }));
   const torso = new T.Group();
   model.add(torso);
 
@@ -402,7 +403,7 @@ function getCrowdAssets() {
     coloredGeo(new T.CylinderGeometry(.013, .013, .82, 4, 1, true), '#343940', 0, .41, 0),
   ]);
 
-  const sharedMat = new T.MeshLambertMaterial({ color: 0xffffff, vertexColors: true });
+  const sharedMat = enhanceCharacterMaterial(new T.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }));
 
   crowdAssets = {
     torsoGeo,

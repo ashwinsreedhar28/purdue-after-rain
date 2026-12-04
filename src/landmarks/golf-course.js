@@ -2,8 +2,8 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Birck Boilermaker Golf Complex — Ackerman-Allen Course (wrapping Tower Acres on the NW)
-// + The Iconic Purdue Water Tower ("Tower Acres" namesake hilltop landmark at -918, -558).
-// Audited against April 2026 Google Satellite & Street View (Cherry Ln, McCormick Rd, W Stadium Ave, Tower Dr).
+// + The Iconic Purdue Water Tower ("Tower Acres" namesake hilltop landmark at -924.8, -577.2).
+// Audited against Tippecanoe Spring 2025 3 cm/px true-ortho aerials & April 2026 Google Street View.
 // All 3D props & structures are merged into low-draw-call batches and strictly distance-culled
 // so central campus viewpoints (Engineering Fountain, Bell Tower, WALC, State St) take 0 tris / 0 calls.
 
@@ -15,7 +15,8 @@ export const golfCourseHeights = {
 };
 export const golfCourseIds = [1326355761, 1326355762];
 
-export const WATER_TOWER_POS = { x: -918.0, z: -558.0 };
+// Exact ground center fitted from 2025 3 cm/px aerial concrete column footings (NW corner of Tower Dr & Slayter Dr)
+export const WATER_TOWER_POS = { x: -924.8, z: -577.2 };
 
 export const golfCourseLandmarks = [
   [
@@ -33,9 +34,9 @@ export const golfCourseLandmarks = [
     'Purdue Water Tower',
     WATER_TOWER_POS.x,
     WATER_TOWER_POS.z,
-    [-932.0, -522.0, 0.05],
-    'Tower Acres · Tower Dr & David Ross Rd',
-    [-930.0, -518.0],
+    [-926.0, -536.0, 0.04],
+    'Tower Acres · Tower Dr & Slayter Dr',
+    [-925.8, -535.7],
     [WATER_TOWER_POS.x, WATER_TOWER_POS.z],
   ],
 ];
@@ -450,7 +451,44 @@ function createWaterTowerLogoMaterial() {
   return new T.MeshLambertMaterial({ map: tex, transparent: true, depthWrite: false, side: T.DoubleSide });
 }
 
-// Build the iconic Purdue Water Tower at (-918, -558) — 34m gleaming white spheroid tank on 6 legs
+// Soft radial glow CanvasTexture for the FAA red aviation obstruction beacon & side markers
+function createBeaconHaloTexture(inner, mid, outer) {
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 64;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0.0, inner);
+  g.addColorStop(0.28, mid);
+  g.addColorStop(1.0, outer);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  const tex = new T.CanvasTexture(c);
+  tex.colorSpace = T.SRGBColorSpace;
+  return tex;
+}
+
+// Helper: build crossed additive glow billboard quad geometry centered at (x, y, z)
+function makeGlowCross(x, y, z, size) {
+  const parts = [
+    new T.PlaneGeometry(size, size).translate(x, y, z),
+    new T.PlaneGeometry(size, size).rotateY(Math.PI * 0.5).translate(x, y, z),
+    new T.PlaneGeometry(size * 0.85, size * 0.85).rotateX(-Math.PI * 0.5).translate(x, y, z),
+  ];
+  const nonIdx = parts.map(g => {
+    const ni = g.index ? g.toNonIndexed() : g;
+    if (ni !== g) g.dispose();
+    return ni;
+  });
+  const merged = mergeGeometries(nonIdx, false);
+  for (const g of nonIdx) g.dispose();
+  return merged;
+}
+
+// Build the iconic Purdue University Water Tower at (-924.8, -577.2):
+// Real 1960 1.5-million-gallon CB&I radial-cone elevated tank — 142 ft (43.3 m) tall × 92 ft (28.0 m) wide
+// on 12 battered tubular steel columns + central riser, X-bracing, rooftop safety rail, adjacent NE pump house,
+// perimeter chain-link fence, 3 Motion "P" logos, and authentic FAA flashing red apex beacon + 4 steady red side markers.
+// (Authentic night lighting: un-floodlit white tank silhouette topped by a live-flashing FAA L-864 red beacon!)
 function buildWaterTower(world, finishMaterial) {
   const group = new T.Group();
   group.name = 'Purdue Water Tower';
@@ -458,78 +496,176 @@ function buildWaterTower(world, finishMaterial) {
   const { x, z } = WATER_TOWER_POS;
   const gy = world.ground(x, z);
 
-  const legH = 22.0;
-  const tankMidY = gy + legH + 4.8;
-  const tankR = 7.4;
+  const legH = 29.2;           // Column height to tank lower knuckle
+  const tankR = 14.0;          // 92 ft wide = 28.0 m diameter
+  const tankBellyBot = gy + legH + 1.4; // +30.6 m
+  const tankBellyTop = gy + legH + 7.6; // +36.8 m
+  const roofPeakY = gy + 40.9;          // Domed roof crown (+40.9 m)
+  const apexY = gy + 43.3;              // 142 ft (43.3 m) FAA beacon apex
 
-  // Concrete foundation pad & perimeter base plinth
-  batch.cyl(7.6, 8.2, 1.4, 14, x, gy - 0.2, z, '#9e9b93', 4);
-  // Thick central white steel riser column
-  batch.cyl(1.45, 1.65, legH + 2.5, 12, x, gy + (legH + 2.5) * 0.5, z, '#eaece9', 2);
+  // Central concrete foundation plinth + thick central white steel riser cylinder
+  batch.cyl(3.1, 3.6, 1.8, 12, x, gy - 0.1, z, '#9e9b93', 4);
+  batch.cyl(1.95, 2.15, legH + 1.6, 12, x, gy + (legH + 1.6) * 0.5, z, '#eaece9', 2);
 
-  // 6 battered outer fluted steel legs + mid-height ring tie struts
-  const legCount = 6;
-  const botR = 6.6, topR = 5.5;
+  // 12 battered outer tubular steel columns (fitted to 2025 aerial footings: R_bot = 13.1 m -> R_top = 12.5 m)
+  const legCount = 12;
+  const botR = 13.1, topR = 12.5;
   const lean = Math.atan2(botR - topR, legH);
   const legLen = Math.hypot(legH, botR - topR);
+  const legAngle0 = -0.26; // Matches exact azimuth of footings on 2025 aerial
   for (let i = 0; i < legCount; i++) {
-    const a = (i / legCount) * Math.PI * 2;
-    const mx = x + Math.cos(a) * ((botR + topR) * 0.5);
-    const mz = z + Math.sin(a) * ((botR + topR) * 0.5);
-    const g = new T.CylinderGeometry(0.46, 0.58, legLen, 8);
+    const a = legAngle0 + (i / legCount) * Math.PI * 2;
+    const ca = Math.cos(a), sa = Math.sin(a);
+    const midR = (botR + topR) * 0.5;
+    const g = new T.CylinderGeometry(0.46, 0.56, legLen, 7);
     g.rotateZ(lean);
     g.rotateY(-a);
-    g.translate(mx, gy + legH * 0.5, mz);
+    g.translate(x + ca * midR, gy + legH * 0.5, z + sa * midR);
     batch.add(g, '#edf0ed', 2);
 
-    // Concrete leg footing pier
-    const fx = x + Math.cos(a) * botR;
-    const fz = z + Math.sin(a) * botR;
-    batch.box(1.35, 1.6, 1.35, fx, gy + 0.2, fz, '#aba79e', 4, -a);
+    // Square concrete footing pier grounded onto terrain slope
+    const fx = x + ca * botR, fz = z + sa * botR;
+    const fgy = world.ground(fx, fz);
+    batch.box(1.75, 2.2, 1.75, fx, fgy - 0.15, fz, '#b0aca2', 4, -a);
 
-    // Mid-height & upper horizontal steel cross-brace ring beams between legs
-    const a2 = ((i + 1) / legCount) * Math.PI * 2;
-    for (const frac of [0.42, 0.80]) {
+    // 2 tiers of horizontal compression struts + diagonal X-bracing tie rods between adjacent columns
+    const a2 = legAngle0 + ((i + 1) / legCount) * Math.PI * 2;
+    const ca2 = Math.cos(a2), sa2 = Math.sin(a2);
+    const tierFracs = [0.36, 0.72];
+    for (const frac of tierFracs) {
       const rr = botR + (topR - botR) * frac;
-      const p1x = x + Math.cos(a) * rr, p1z = z + Math.sin(a) * rr;
-      const p2x = x + Math.cos(a2) * rr, p2z = z + Math.sin(a2) * rr;
+      const p1x = x + ca * rr, p1z = z + sa * rr;
+      const p2x = x + ca2 * rr, p2z = z + sa2 * rr;
       const dx = p2x - p1x, dz = p2z - p1z;
       const span = Math.hypot(dx, dz);
-      batch.box(0.22, 0.26, span, (p1x + p2x) * 0.5, gy + legH * frac, (p1z + p2z) * 0.5, '#dde1df', 2, Math.atan2(dx, dz));
+      batch.box(0.24, 0.28, span, (p1x + p2x) * 0.5, gy + legH * frac, (p1z + p2z) * 0.5, '#dde1df', 2, Math.atan2(dx, dz));
+    }
+    // Single cross-brace X in upper & middle bays (subtle crisp steel tie rods)
+    for (const [f0, f1] of [[0.04, 0.36], [0.36, 0.72], [0.72, 0.96]]) {
+      const r0 = botR + (topR - botR) * f0;
+      const r1 = botR + (topR - botR) * f1;
+      const y0 = gy + legH * f0, y1 = gy + legH * f1;
+      for (const flip of [0, 1]) {
+        const ax = x + (flip ? ca2 : ca) * r0, az = z + (flip ? sa2 : sa) * r0;
+        const bx = x + (flip ? ca : ca2) * r1, bz = z + (flip ? sa : sa2) * r1;
+        const dx = bx - ax, dy = y1 - y0, dz = bz - az;
+        const len = Math.hypot(dx, dy, dz);
+        const horiz = Math.hypot(dx, dz);
+        const yaw = Math.atan2(dx, dz);
+        const pitch = -Math.atan2(dy, horiz);
+        const rod = new T.BoxGeometry(0.085, 0.085, len);
+        rod.rotateX(pitch);
+        rod.rotateY(yaw);
+        rod.translate((ax + bx) * 0.5, (y0 + y1) * 0.5, (az + bz) * 0.5);
+        batch.add(rod, '#d6dcda', 2);
+      }
     }
   }
 
-  // Iconic white oblate spheroid / toroid tank (16x10 sphere squashed vertically for classic municipal water-tower silhouette)
-  const tankGeo = new T.SphereGeometry(tankR, 18, 12);
-  tankGeo.scale(1.0, 0.66, 1.0);
-  tankGeo.translate(x, tankMidY, z);
+  // Authentic CB&I 1.5 MG radial-cone / toro-ellipsoidal elevated steel tank (LatheGeometry, 24 segments)
+  const lathePts = [
+    new T.Vector2(1.95, 28.0),
+    new T.Vector2(6.2, 28.55),
+    new T.Vector2(10.8, 29.35),
+    new T.Vector2(13.3, 30.15),
+    new T.Vector2(13.95, 30.85),
+    new T.Vector2(14.0, 36.8),
+    new T.Vector2(13.75, 37.8),
+    new T.Vector2(12.6, 38.95),
+    new T.Vector2(9.2, 40.15),
+    new T.Vector2(4.6, 40.75),
+    new T.Vector2(0.01, 40.95),
+  ];
+  const tankGeo = new T.LatheGeometry(lathePts, 24);
+  tankGeo.translate(x, gy, z);
   batch.add(tankGeo, '#f2f3f0', 2);
 
-  // Subtle metallic catwalk gallery ring & safety rail around tank equator
-  const catGeo = new T.TorusGeometry(tankR + 0.55, 0.16, 6, 20);
+  // Balcony catwalk ring & safety handrail around the tank lower knuckle (y = gy + 30.45 m)
+  const catGeo = new T.TorusGeometry(tankR + 0.58, 0.18, 5, 24);
   catGeo.rotateX(Math.PI * 0.5);
-  catGeo.translate(x, tankMidY - 1.35, z);
-  batch.add(catGeo, '#d5dad8', 2);
+  catGeo.translate(x, tankBellyBot - 0.15, z);
+  batch.add(catGeo, '#d7dcd9', 2);
 
-  const railGeo = new T.TorusGeometry(tankR + 0.68, 0.06, 5, 20);
+  const railGeo = new T.TorusGeometry(tankR + 0.72, 0.07, 4, 24);
   railGeo.rotateX(Math.PI * 0.5);
-  railGeo.translate(x, tankMidY - 0.50, z);
+  railGeo.translate(x, tankBellyBot + 0.85, z);
   batch.add(railGeo, '#cfd4d2', 2);
 
-  // Top vent cupola & finial mast
-  batch.cyl(0.85, 1.05, 0.75, 10, x, tankMidY + tankR * 0.66 + 0.25, z, '#e3e6e4', 2);
-  batch.cyl(0.08, 0.10, 2.1, 6, x, tankMidY + tankR * 0.66 + 1.45, z, '#cfd4d2', 2);
+  // Rooftop circular safety handrail ring (R = 8.9 m, clearly visible on 2025 aerial) + rooftop service grating
+  const roofRailGeo = new T.TorusGeometry(8.9, 0.08, 4, 24);
+  roofRailGeo.rotateX(Math.PI * 0.5);
+  roofRailGeo.translate(x, gy + 41.05, z);
+  batch.add(roofRailGeo, '#d4d8d6', 2);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    batch.box(0.08, 0.95, 0.08, x + Math.cos(a) * 8.9, gy + 40.6, z + Math.sin(a) * 8.9, '#cfd4d2', 2);
+  }
+
+  // Central rooftop access platform, vent cupola & FAA obstruction beacon mast rising to 142 ft (43.3 m)
+  batch.box(3.4, 0.16, 4.2, x - 0.6, roofPeakY + 0.22, z - 0.8, '#bfc6c8', 2, 0.52);
+  batch.cyl(0.95, 1.15, 0.75, 10, x, roofPeakY + 0.35, z, '#e3e6e4', 2);
+  batch.cyl(0.09, 0.13, 2.05, 6, x, roofPeakY + 1.45, z, '#cfd4d2', 2);
+
+  // Adjacent NE gabled water-utility pump house (measured from 2025 aerial: center -918.2, -594.2, ~16.5m x 5.2m, angled -32 deg)
+  {
+    const px = -918.2, pz = -594.2, pYaw = -0.56;
+    const pgy = world.ground(px, pz);
+    const pw = 16.4, pd = 5.2, peave = 3.2, pridge = 1.25;
+    batch.box(pw + 0.25, 1.3, pd + 0.25, px, pgy - 0.3, pz, '#949087', 4, pYaw);
+    batch.box(pw, peave, pd, px, pgy + peave * 0.5, pz, '#b9b4a8', 0, pYaw);
+    const halfSpan = pd * 0.5 + 0.35;
+    const slopeLen = Math.hypot(halfSpan, pridge);
+    const tilt = Math.atan2(pridge, halfSpan);
+    const cY = Math.cos(pYaw), sY = Math.sin(pYaw);
+    for (const s of [-1, 1]) {
+      const lx = 0, lz = s * halfSpan * 0.5;
+      const wx = px + lx * cY + lz * sY;
+      const wz = pz - lx * sY + lz * cY;
+      const roof = new T.BoxGeometry(pw + 0.5, 0.14, slopeLen);
+      roof.rotateX(s * tilt);
+      roof.rotateY(pYaw);
+      roof.translate(wx, pgy + peave + pridge * 0.5, wz);
+      batch.add(roof, '#7d8286', 2);
+    }
+    // Pump house steel service door facing SE toward the access drive
+    const doorWx = px + (pw * 0.36) * cY + (pd * 0.5 + 0.05) * sY;
+    const doorWz = pz - (pw * 0.36) * sY + (pd * 0.5 + 0.05) * cY;
+    batch.box(1.15, 2.2, 0.10, doorWx, pgy + 1.12, doorWz, '#4c5257', 2, pYaw);
+  }
+
+  // Perimeter security fence posts & top rail around the circular compound lawn (R = 18.6 m, clear of NE pump house)
+  const fenceR = 18.6;
+  const fenceN = 28;
+  for (let i = 0; i < fenceN; i++) {
+    const a1 = (i / fenceN) * Math.PI * 2;
+    const a2 = ((i + 1) / fenceN) * Math.PI * 2;
+    const fx1 = x + Math.cos(a1) * fenceR, fz1 = z + Math.sin(a1) * fenceR;
+    const fx2 = x + Math.cos(a2) * fenceR, fz2 = z + Math.sin(a2) * fenceR;
+    // Skip northern segment overlapping the NE pump house footprint
+    if (fx1 > -927 && fx1 < -908 && fz1 < -588) continue;
+    const fy1 = world.ground(fx1, fz1), fy2 = world.ground(fx2, fz2);
+    batch.cyl(0.045, 0.045, 2.15, 4, fx1, fy1 + 1.05, fz1, '#7a8084', 2);
+    if (fx2 > -927 && fx2 < -908 && fz2 < -588) continue;
+    const dx = fx2 - fx1, dy = fy2 - fy1, dz = fz2 - fz1;
+    const len = Math.hypot(dx, dy, dz);
+    const rail = new T.BoxGeometry(0.05, 0.05, len);
+    rail.rotateX(-Math.atan2(dy, Math.hypot(dx, dz)));
+    rail.rotateY(Math.atan2(dx, dz));
+    rail.translate((fx1 + fx2) * 0.5, (fy1 + fy2) * 0.5 + 2.02, (fz1 + fz2) * 0.5);
+    batch.add(rail, '#858b90', 2);
+  }
 
   const towerMesh = batch.finishMesh(finishMaterial, 'Purdue Water Tower Structure', true);
   if (towerMesh) group.add(towerMesh);
 
-  // Curved Purdue Motion "P" decals wrapping NW/SW (golf/David Ross) and SE/NE (Tower Acres/campus) faces of tank
+  // 3 Curved Purdue Motion "P" logos wrapping the cylindrical belly wall (South toward Slayter/Tower Dr, ENE toward Mackey/Ross-Ade, WNW toward Golf/Cherry Ln)
   const logoMat = createWaterTowerLogoMaterial();
   const logoParts = [];
-  for (const rotY of [Math.PI * 0.25, Math.PI * 1.25]) {
-    const patch = new T.CylinderGeometry(tankR + 0.12, tankR + 0.12, 4.4, 10, 1, true, -0.58, 1.16);
+  const logoMidY = (tankBellyBot + tankBellyTop) * 0.5;
+  for (const rotY of [0.02, Math.PI * 0.68, Math.PI * 1.35]) {
+    const patch = new T.CylinderGeometry(tankR + 0.14, tankR + 0.14, 5.5, 12, 1, true, -0.44, 0.88);
     patch.rotateY(rotY);
-    patch.translate(x, tankMidY + 0.15, z);
+    patch.translate(x, logoMidY, z);
     const ni = patch.index ? patch.toNonIndexed() : patch;
     if (patch.index) patch.dispose();
     logoParts.push(ni);
@@ -540,19 +676,64 @@ function buildWaterTower(world, finishMaterial) {
   logoMesh.name = 'Purdue Water Tower Logo';
   group.add(logoMesh);
 
-  // Subtle red aviation obstruction beacon atop mast
-  const beaconMat = new T.MeshStandardMaterial({
-    color: '#ff4238',
-    emissive: '#ff2820',
-    emissiveIntensity: 0.45,
-    roughness: 0.3,
-  });
-  const beacon = new T.Mesh(new T.SphereGeometry(0.26, 8, 6), beaconMat);
-  beacon.position.set(x, tankMidY + tankR * 0.66 + 2.55, z);
-  beacon.name = 'Purdue Water Tower Beacon';
+  // --- Authentic FAA Aviation Obstruction Lighting (NO floodlighting on tank; flashing red apex beacon + 4 steady red side markers) ---
+  // 1. Primary Flashing Red FAA L-864 Aviation Beacon at 142 ft (43.3 m) apex + soft additive red glow halo
+  const beaconMat = new T.MeshBasicMaterial({ color: '#ff362b' });
+  const beacon = new T.Mesh(new T.SphereGeometry(0.32, 8, 6), beaconMat);
+  beacon.position.set(x, apexY, z);
+  beacon.name = 'Purdue Water Tower FAA Beacon';
   group.add(beacon);
 
-  return { group, beaconMat };
+  const redHaloTex = createBeaconHaloTexture('rgba(255,90,70,1.0)', 'rgba(255,36,24,0.48)', 'rgba(220,12,8,0.0)');
+  const apexHaloMat = new T.MeshBasicMaterial({
+    map: redHaloTex,
+    transparent: true,
+    opacity: 0.0,
+    blending: T.AdditiveBlending,
+    depthWrite: false,
+    side: T.DoubleSide,
+  });
+  const apexHalo = new T.Mesh(makeGlowCross(x, apexY, z, 6.2), apexHaloMat);
+  apexHalo.name = 'Purdue Water Tower FAA Beacon Halo';
+  apexHalo.visible = false;
+  group.add(apexHalo);
+
+  // 2. 4 Steady Red FAA Side-Marker Obstruction Lights around the tank balcony ring (merged into 1 lens + 1 halo draw call)
+  const sideLensParts = [];
+  const sideHaloParts = [];
+  const sideMarkerY = tankBellyBot + 1.02;
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI * 0.5 + Math.PI * 0.25;
+    const sx = x + Math.cos(a) * (tankR + 0.72);
+    const sz = z + Math.sin(a) * (tankR + 0.72);
+    const sph = new T.SphereGeometry(0.16, 6, 5);
+    sph.translate(sx, sideMarkerY, sz);
+    const ni = sph.index ? sph.toNonIndexed() : sph;
+    if (ni !== sph) sph.dispose();
+    sideLensParts.push(ni);
+    sideHaloParts.push(makeGlowCross(sx, sideMarkerY, sz, 2.3));
+  }
+  const sideLensMat = new T.MeshBasicMaterial({ color: '#9c2420' });
+  const sideLensMesh = new T.Mesh(mergeGeometries(sideLensParts, false), sideLensMat);
+  for (const p of sideLensParts) p.dispose();
+  sideLensMesh.name = 'Purdue Water Tower Side Markers';
+  group.add(sideLensMesh);
+
+  const sideHaloMat = new T.MeshBasicMaterial({
+    map: redHaloTex,
+    transparent: true,
+    opacity: 0.0,
+    blending: T.AdditiveBlending,
+    depthWrite: false,
+    side: T.DoubleSide,
+  });
+  const sideHaloMesh = new T.Mesh(mergeGeometries(sideHaloParts, false), sideHaloMat);
+  for (const p of sideHaloParts) p.dispose();
+  sideHaloMesh.name = 'Purdue Water Tower Side Marker Halos';
+  sideHaloMesh.visible = false;
+  group.add(sideHaloMesh);
+
+  return { group, beaconMat, apexHalo, apexHaloMat, sideLensMat, sideHaloMesh, sideHaloMat };
 }
 
 export function buildGolfCourse(scene, world, finishMaterial) {
@@ -691,35 +872,56 @@ export function buildGolfCourse(scene, world, finishMaterial) {
   }
   scene.add(golfGroup);
 
-  // 8. The Iconic Purdue Water Tower (separate cluster w/ wider visibility radius across Tower Acres & Golf Course,
-  //    yet still > 1,074m from Engineering Fountain so central campus takes 0 tris / 0 draw calls!)
-  const { group: waterTowerGroup, beaconMat } = buildWaterTower(world, finishMaterial);
+  // 8. The Iconic Purdue Water Tower (separate cluster w/ wider visibility radius across Tower Acres, Slayter Hill, CoRec, Ross-Ade & Golf Course,
+  //    yet > 1,088 m from Engineering Fountain & > 1,547 m from PMU so central campus takes 0 tris / 0 draw calls!)
+  const { group: waterTowerGroup, beaconMat, apexHalo, apexHaloMat, sideLensMat, sideHaloMesh, sideHaloMat } = buildWaterTower(world, finishMaterial);
   scene.add(waterTowerGroup);
 
-  let lastX = Infinity, lastZ = Infinity, lastTier = -1, lastEvening = -1;
+  let lastX = Infinity, lastZ = Infinity, lastTier = -1;
 
   return function updateGolfCourse(camera, tier = 1) {
-    const evening = world.evening?.value ?? 0;
-    if (Math.abs(evening - lastEvening) > 0.02) {
-      lastEvening = evening;
-      const dusk = T.MathUtils.smoothstep(evening, 0.25, 0.72);
-      beaconMat.emissiveIntensity = 0.35 + dusk * 2.4;
+    if (camera) {
+      const { x, z } = camera.position;
+      if (tier !== lastTier || Math.abs(x - lastX) + Math.abs(z - lastZ) >= 16) {
+        lastX = x;
+        lastZ = z;
+        lastTier = tier;
+
+        // Golf complex distance culling (center -1090, -720 -> ~1306m from Engineering Fountain)
+        const golfR = tier === 0 ? 480 : tier === 1 ? 620 : 1050;
+        const gdx = -1090 - x, gdz = -720 - z;
+        golfGroup.visible = gdx * gdx + gdz * gdz < golfR * golfR;
+
+        // Purdue Water Tower visibility (center -924.8, -577.2 -> 1,088 m from Engineering Fountain, 1,547 m from PMU)
+        const wtR = tier === 0 ? 540 : tier === 1 ? 780 : 1020;
+        const wdx = WATER_TOWER_POS.x - x, wdz = WATER_TOWER_POS.z - z;
+        waterTowerGroup.visible = wdx * wdx + wdz * wdz < wtR * wtR;
+      }
     }
-    if (!camera) return;
-    const { x, z } = camera.position;
-    if (tier === lastTier && Math.abs(x - lastX) + Math.abs(z - lastZ) < 16) return;
-    lastX = x;
-    lastZ = z;
-    lastTier = tier;
+    if (waterTowerGroup.visible) {
+      const evening = world.evening?.value ?? 0;
+      const dusk = T.MathUtils.smoothstep(evening, 0.22, 0.68);
+      // Authentic FAA L-864 red aviation beacon flash cycle (~30 flashes/min = 2.0 s period)
+      const t = world.evening?.clock?.value?.y ?? 0;
+      const phase = ((t % 2.0) + 2.0) % 2.0;
+      const pulse = phase < 0.85
+        ? Math.sin((phase / 0.85) * Math.PI)
+        : 0.0;
+      const flash = 0.12 + 0.88 * Math.pow(pulse, 0.65);
+      const dayBase = 0.48;
+      const beaconR = T.MathUtils.lerp(dayBase, 0.35 + 0.65 * flash, dusk);
+      const beaconG = T.MathUtils.lerp(0.12, 0.08 + 0.22 * flash, dusk);
+      const beaconB = T.MathUtils.lerp(0.10, 0.06 + 0.14 * flash, dusk);
+      beaconMat.color.setRGB(beaconR, beaconG, beaconB);
+      const apexOp = dusk * flash * 0.92;
+      apexHalo.visible = apexOp > 0.02;
+      apexHaloMat.opacity = apexOp;
 
-    // Golf complex distance culling (center -1090, -720 -> ~1306m from Engineering Fountain)
-    const golfR = tier === 0 ? 480 : tier === 1 ? 620 : 1050;
-    const gdx = -1090 - x, gdz = -720 - z;
-    golfGroup.visible = gdx * gdx + gdz * gdz < golfR * golfR;
-
-    // Purdue Water Tower visibility (center -918, -558 -> 1074m from Engineering Fountain)
-    const wtR = tier === 0 ? 520 : tier === 1 ? 720 : 1300;
-    const wdx = WATER_TOWER_POS.x - x, wdz = WATER_TOWER_POS.z - z;
-    waterTowerGroup.visible = wdx * wdx + wdz * wdz < wtR * wtR;
+      // 4 steady red FAA side-marker obstruction lights around the tank catwalk
+      sideLensMat.color.setRGB(0.45 + dusk * 0.55, 0.10 + dusk * 0.09, 0.09 + dusk * 0.06);
+      const sideOp = dusk * 0.58;
+      sideHaloMesh.visible = sideOp > 0.02;
+      sideHaloMat.opacity = sideOp;
+    }
   };
 }

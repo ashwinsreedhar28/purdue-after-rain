@@ -85,7 +85,9 @@ export function facadeAttributes(geometry,style,id,origin,base,wallTop){
     const isWall=Math.abs(ny)<.32;
     (isWall?wall:roof).toArray(colors,i*3);
     coordinates.set([x*nz-z*nx,p.getY(i)-base,wallTop-p.getY(i)],i*3);
-    details.set([floorHeight,style.bay,style.type,style.seed??(Math.abs(id)%1021)/13],i*4);
+    // Keep Gumball Alley facing walls (Underground Printing east face & Where Else west face) solid windowless brick for Tom Torluemke's murals
+    const blankAlleyWall=isWall&&((id===116427226&&nx>.7)||(id===116427249&&nx<-.7));
+    details.set([floorHeight,style.bay,blankAlleyWall?9:style.type,style.seed??(Math.abs(id)%1021)/13],i*4);
   }
   geometry.setAttribute('color',new T.BufferAttribute(colors,3));
   geometry.setAttribute('facadeUV',new T.BufferAttribute(coordinates,3));

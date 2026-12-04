@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { studentProfile } from './majors.js';
+import { enhanceCharacterMaterial } from './character-lighting.js';
 
 // Nighttime packed bar crowds for Harry's Chocolate Shop (329 W State St)
 // and Brothers Bar & Grill (306 W State St).
@@ -202,7 +203,7 @@ export function createBarNightlife(scene, world) {
 
   const dummy = new T.Object3D();
   const tint = new T.Color();
-  const paint = new T.MeshLambertMaterial({ color: '#ffffff' });
+  const paint = enhanceCharacterMaterial(new T.MeshLambertMaterial({ color: '#ffffff' }));
   // Ultra-lean stylized silhouettes (~15k tris total across all 83 patrons when active!)
   const shapes = {
     body: new T.CylinderGeometry(0.16, 0.175, 0.54, 6),

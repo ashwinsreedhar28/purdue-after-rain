@@ -58,17 +58,19 @@ export function addBuildingTrim(ring,holes,style,id,base,wallTop,roof,inside,app
     let nx=-dz/length,nz=dx/length;
     if(!inside(x+nx*.31,z+nz*.31,ring)){nx=-nx;nz=-nz;}
     edges[i].nx=nx;edges[i].nz=nz;edges[i].x=x;edges[i].z=z;edges[i].theta=theta;
+    // Skip protruding plinth/cornice/pilasters/canopies on the two Gumball Alley mural walls (308 & 314 W State St)
+    const isGumballAlleyEdge=(id===116427226&&nx<-.7)||(id===116427249&&nx>.7);
 
     // Grounded foundation plinth trim
-    add(length+.09,.82,.19,x-nx*.025,base+.41,z-nz*.025,theta,parking?'#827e76':brick?'#7a7165':'#767574',true);
+    if(!isGumballAlleyEdge)add(length+.09,.82,.19,x-nx*.025,base+.41,z-nz*.025,theta,parking?'#827e76':brick?'#7a7165':'#767574',true);
 
     // Brick/limestone overhanging top cornice & mid-height water-table belt course
-    if(brick&&height>7&&length>1.8){
+    if(!isGumballAlleyEdge&&brick&&height>7&&length>1.8){
       add(length+.12,.26,.28,x-nx*.06,wallTop-.63,z-nz*.06,theta,copingColor);
       if(height>14&&length>4.2){
         add(length+.08,.20,.20,x-nx*.04,base+3.65,z-nz*.04,theta,copingColor);
       }
-    }else if(apartment&&height>11&&length>8){
+    }else if(!isGumballAlleyEdge&&apartment&&height>11&&length>8){
       add(length+.08,.18,.18,x-nx*.04,base+3.65,z-nz*.04,theta,copingColor);
     }
 
@@ -82,7 +84,7 @@ export function addBuildingTrim(ring,holes,style,id,base,wallTop,roof,inside,app
     }
 
     // 3D Vertical Masonry Pilasters / Precast Structural Piers on significant walls (skip type 8 chapter/co-op mid-wall pilasters so centered porticos stay unobstructed)
-    if(pilasterStyle&&style.type!==8&&length>=16&&height>=7.5){
+    if(!isGumballAlleyEdge&&pilasterStyle&&style.type!==8&&length>=16&&height>=7.5){
       const spacing=parking?12.8:13.2;
       const count=Math.min(5,Math.max(1,Math.floor(length/spacing)-1));
       const pw=parking?.54:.42, pd=parking?.30:.24;
@@ -98,7 +100,7 @@ export function addBuildingTrim(ring,holes,style,id,base,wallTop,roof,inside,app
     }
 
     // Track 1–2 longest walls for 3D ground-floor entrance canopies (skip type 8 chapters/co-ops which receive bespoke porticos/porches)
-    if(style.type!==3&&style.type!==4&&style.type!==8&&!parking&&length>=18&&height>=7){
+    if(!isGumballAlleyEdge&&style.type!==3&&style.type!==4&&style.type!==8&&!parking&&length>=18&&height>=7){
       const cand=edges[i];
       if(!bestEdge||length>bestEdge.length){
         if(bestEdge&&(!secondEdge||bestEdge.length>secondEdge.length))secondEdge=bestEdge;
@@ -121,6 +123,7 @@ export function addBuildingTrim(ring,holes,style,id,base,wallTop,roof,inside,app
       const dot=(prev.dx*curr.dx+prev.dz*curr.dz)/(prev.length*curr.length);
       if(Math.abs(dot)>.35)continue;
       const [vx,vz]=ring[i];
+      if((id===116427226&&vx>439)||(id===116427249&&vx<445))continue;
       add(cw,ph,cw,vx,py,vz,curr.theta,pilasterColor,true);
       placed++;
     }

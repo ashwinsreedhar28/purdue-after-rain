@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { enhanceCharacterMaterial } from './character-lighting.js';
 
 const skin = '#98755e', gold = '#c29b4d', brightGold = '#dbb462', cloth = '#222024', trim = '#624b33';
 const iron = '#3c3f44', leather = '#211b1a', ivory = '#d9bfa0';
@@ -27,6 +28,8 @@ material.onBeforeCompile = shader => {
     `);
 };
 const hatMaterial = new T.MeshStandardMaterial({ vertexColors: true, roughness: .30, metalness: .38 });
+enhanceCharacterMaterial(material);
+enhanceCharacterMaterial(hatMaterial);
 
 function buildBatch(build) {
   const parts = [];

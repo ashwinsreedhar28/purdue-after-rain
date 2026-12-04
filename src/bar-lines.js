@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { studentProfile } from './majors.js';
+import { enhanceCharacterMaterial } from './character-lighting.js';
 
 // Nighttime crowd-control railings & massive street queues for:
 // 1. Harry's Chocolate Shop (329 W State St) — black steel railing + packed line
@@ -543,9 +544,9 @@ export function createBarLines(scene, world) {
   const shared = {
     dummy: new T.Object3D(),
     tint: new T.Color(),
-    paintMat: new T.MeshLambertMaterial({ color: '#ffffff' }),
+    paintMat: enhanceCharacterMaterial(new T.MeshLambertMaterial({ color: '#ffffff' })),
     phoneMat: new T.MeshBasicMaterial({ color: '#ffffff' }),
-    railMat: new T.MeshLambertMaterial({ vertexColors: true }),
+    railMat: enhanceCharacterMaterial(new T.MeshLambertMaterial({ vertexColors: true })),
     shapes: {
       body: new T.CylinderGeometry(0.16, 0.175, 0.54, 6),
       head: new T.IcosahedronGeometry(0.13, 1),

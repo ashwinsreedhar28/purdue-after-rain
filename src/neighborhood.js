@@ -8,6 +8,7 @@ import { buildJohnstonPark } from './landmarks/johnston-park.js';
 import { createBarNightlife } from './bar-crowds.js';
 import { createBarLighting } from './bar-lighting.js';
 import { createBarLines } from './bar-lines.js';
+import { enhanceCharacterMaterial } from './character-lighting.js';
 
 export const parkCenter={x:491,z:750};
 export const rawlsLawnCenter={x:359.7,z:555.8};
@@ -27,7 +28,7 @@ function dance(scene,world){
   const {x,z}=parkCenter;
   const crowd=new T.Group();crowd.name='Tommy Johnston Neighborhood Park cookout';scene.add(crowd);
   const dummy=new T.Object3D(), tint=new T.Color();
-  const paint=new T.MeshLambertMaterial({color:'#ffffff'});
+  const paint=enhanceCharacterMaterial(new T.MeshLambertMaterial({color:'#ffffff'}));
   const shapes={
     body:new T.CapsuleGeometry(.185,.28,3,8),
     head:new T.SphereGeometry(.132,10,8), hair:new T.IcosahedronGeometry(1,1),
@@ -151,7 +152,7 @@ function barbecue(scene,world,material){
   };
 }
 
-const navy=new T.MeshLambertMaterial({color:'#25303a'});
+const navy=enhanceCharacterMaterial(new T.MeshLambertMaterial({color:'#25303a'}));
 const badge=new T.MeshLambertMaterial({color:'#a68b56'});
 function uniform(officer){
   const cap=new T.Mesh(new T.CylinderGeometry(.118,.138,.074,12),navy);

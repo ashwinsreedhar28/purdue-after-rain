@@ -66,15 +66,93 @@ function archedFront(m, width, spring, top, depth, x, y, z, color, yaw = 0) {
   m.shape(outer, depth, x, y, z, color, yaw);
 }
 
+function bellTowerMaterial(material) {
+  const towerMat = material.clone();
+  const baseCompile = material.onBeforeCompile;
+  towerMat.userData.evening = material.userData.evening;
+  towerMat.customProgramCacheKey = () => 'purdue-bell-tower-uplight-v2';
+  towerMat.onBeforeCompile = (shader, renderer) => {
+    baseCompile(shader, renderer);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 btLocalPos, btLocalNorm;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nbtLocalPos = position; btLocalNorm = normalize(normal);');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 btLocalPos, btLocalNorm;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        float btNight = smoothstep(.18, .72, landmarkEvening);
+        if (btNight > .005 && isClockDial < .5 && isFixtureGlow < .5) {
+          vec3 bp = btLocalPos;
+          vec3 bn = normalize(btLocalNorm);
+          float bh = max(0., bp.y);
+          float bRad = length(bp.xz);
+
+          // Ground-mounted bottom floodlights (8 paired face fixtures + 4 corner uplight wells)
+          // sculpt the entire 160-ft tower upward from base piers through red brick & ledges to spire.
+          float underCatch = smoothstep(.10, -.72, bn.y);
+          float wallCatch = 1. - smoothstep(.35, .86, abs(bn.y));
+          float spireCatch = smoothstep(.15, .74, bn.y) * smoothstep(42.0, 42.9, bh);
+
+          // Distinct dual floodlight cones fanning upward along each face + corner pilaster edge grazing
+          float faceU = abs(bn.x) > abs(bn.z) ? bp.z : bp.x;
+          float beamSpread = .88 + bh * .115;
+          float bLeft = exp(-pow((faceU + 1.35) / beamSpread, 2.) * 1.35);
+          float bRight = exp(-pow((faceU - 1.35) / beamSpread, 2.) * 1.35);
+          float cornerWell = smoothstep(2.15, 3.05, bRad) * (.50 + .50 * exp(-bh * .065));
+          float faceBeam = clamp((bLeft + bRight) * .80 + cornerWell * .30 + .12, 0., 1.24);
+
+          // Physically-inspired bottom-to-top falloff: warm bright base piers, sculpted gradient up the
+          // 160-ft red-brick shaft (never flat), crisp underside catch on limestone stringcourses,
+          // restrained clock-tier wash so the 4 backlit ivory clocks pop dramatically, and subtle spire rim.
+          float baseGlow = exp(-bh * .135) * .46;
+          float shaftWash = (1. / (1. + bh * .062)) * (1. - smoothstep(31.2, 33.2, bh)) * .86;
+          float clockTierWash = smoothstep(31.0, 32.0, bh) * (1. - smoothstep(36.7, 38.2, bh)) * (.22 + exp(-max(0., bh - 31.8) * .28) * .30);
+          float spireGlow = exp(-max(0., bh - 42.2) * .28) * .36;
+
+          // Recessed limestone stringcourse & cornice underside bounce (grazing uplight hits overhanging ledges)
+          float ledgeBounce = underCatch * (1.15 + faceBeam * .38) * (1. / (1. + bh * .038));
+
+          // Ground archway vaulted interior & inner pier uplight (y = 0 .. 9.1m)
+          float archInterior = (1. - smoothstep(1.90, 2.52, bRad)) * (1. - smoothstep(8.7, 9.25, bh)) * (.44 + underCatch * .72);
+
+          // Warm spill ring on the stepped brick/limestone plaza apron around the 8 ground floodlights
+          float apronRing = (1. - smoothstep(.18, .34, bh)) * smoothstep(2.55, 3.35, bRad) * (1. - smoothstep(4.20, 5.15, bRad)) * .42;
+
+          // Gently compress bright limestone albedo so base piers & trim stay sculpted creamy stone (never clipped white)
+          float stoneDamp = mix(1.0, .64, smoothstep(.22, .48, dot(diffuseColor.rgb, vec3(.299, .587, .114))));
+
+          float upIrr = ((baseGlow + shaftWash + clockTierWash) * wallCatch * faceBeam + ledgeBounce * .62 + archInterior * .60 + spireGlow * spireCatch + apronRing) * stoneDamp;
+
+          vec3 warmFlood = mix(vec3(1.00, .74, .42), vec3(1.00, .83, .56), smoothstep(6.0, 30.0, bh));
+          totalEmissiveRadiance += diffuseColor.rgb * warmFlood * upIrr * btNight * 1.12;
+
+          // Open carillon belfry interior uplighting (y = 37.4 .. 42.5m, matching real Purdue night photos):
+          // crisp warm-white interior uplight illuminating inner limestone arches, crossbars, soffit & hanging bronze bells,
+          // while keeping outer cornice edges sculpted and contrasted against the night sky.
+          float inBelfry = smoothstep(37.3, 38.2, bh) * (1. - smoothstep(42.20, 42.75, bh));
+          if (inBelfry > .005) {
+            vec2 radDir = bRad > .05 ? bp.xz / bRad : vec2(0., 0.);
+            float inward = clamp(-dot(bn.xz, radDir), 0., 1.);
+            float belfryCatch = .16 + inward * .92 + underCatch * 1.05;
+            float bellCatch = (1. - smoothstep(.90, 1.50, bRad)) * (.62 + underCatch * .95);
+            vec3 belfryCol = vec3(1.00, .96, .84);
+            totalEmissiveRadiance += diffuseColor.rgb * belfryCol * inBelfry * max(belfryCatch, bellCatch) * stoneDamp * btNight * 1.38;
+          }
+        }
+      `);
+  };
+  return towerMat;
+}
+
 function buildTower(scene, material, b) {
-  const m = masonry(scene, material, 'Purdue Bell Tower', b.x, b.y, b.z, .72);
+  const towerMat = bellTowerMaterial(material);
+  const m = masonry(scene, towerMat, 'Purdue Bell Tower', b.x, b.y, b.z, .72);
   const { add, box } = m;
   // Authentic octagonal-stepped brick plaza apron & Indiana limestone curb ring at base
   add(new T.CylinderGeometry(5.12, 5.20, .12, 16), limestone, 0, .03, 0, 0, 0, 0, 3);
   add(new T.CylinderGeometry(4.82, 4.86, .14, 16), '#855c4e', 0, .04, 0, 0, 0, 0, 1);
   add(new T.CylinderGeometry(4.12, 4.18, .15, 16), band, 0, .05, 0, 0, 0, 0, 3);
   box(5.76, .34, 5.76, 0, .14, 0, limestone);
-  box(5.05, 23.35, 5.05, 0, 20.05, 0, brick);
+  box(5.05, 22.95, 5.05, 0, 20.25, 0, brick);
   for (const x of [-2.04, 2.04]) for (const z of [-2.04, 2.04]) {
     box(1.14, 8.1, 1.14, x, 4.25, z, limestone);
     box(1.42, .44, 1.42, x, .62, z, band);
@@ -112,7 +190,23 @@ function buildTower(scene, material, b) {
     mark(Math.PI * .69, .39, .058, .84, 2.650, dark);
     mark(Math.PI * .69, .40, .022, .72, 2.654, '#d4b262');
     add(new T.CircleGeometry(.088, 12), '#d4b262', sx * 2.660, 34.0, cz * 2.660, 0, angle, 0, 0);
+    // Authentic sloped limestone light-hood ledge centered directly beneath each clock face
+    add(new T.BoxGeometry(1.48, .22, .42).translate(0, 31.86, 2.70).rotateY(angle), band, 0, 0, 0, 0, 0, 0, 3);
+    add(new T.BoxGeometry(1.36, .08, .36).translate(0, 31.72, 2.68).rotateY(angle), limestone, 0, 0, 0, 0, 0, 0, 3);
+    // Ground-mounted paired architectural LED uplight floodlights flanking each face (clear of archway walkways)
+    for (const side of [-1.35, 1.35]) {
+      add(new T.BoxGeometry(.22, .12, .22).translate(side, .12, 3.82).rotateY(angle), dark, 0, 0, 0, 0, 0, 0, 0);
+      add(new T.BoxGeometry(.34, .18, .24).rotateX(-.42).translate(side, .25, 3.78).rotateY(angle), '#24272c', 0, 0, 0, 0, 0, 0, 0);
+      add(new T.BoxGeometry(.28, .04, .19).rotateX(-.42).translate(side, .325, 3.74).rotateY(angle), '#fff0cb', 0, 0, 0, 0, 0, 0, 5);
+    }
     add(new T.BoxGeometry(4.66, .20, .24).translate(0, 38.8, 2.31).rotateY(angle), band, 0, 0, 0, 0, 0, 0, 3);
+  }
+  // 4 recessed corner ground-uplight wells + 4 belfry-floor uplight pods aimed up the corner pilasters & belfry arches
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    add(new T.CylinderGeometry(.22, .25, .08, 10), '#25282e', sx * 3.16, .11, sz * 3.16, 0, 0, 0, 0);
+    add(new T.CylinderGeometry(.15, .15, .04, 10), '#ffeec4', sx * 3.16, .145, sz * 3.16, 0, 0, 0, 5);
+    box(.24, .14, .24, sx * 1.36, 38.84, sz * 1.36, dark, 0);
+    box(.17, .05, .17, sx * 1.36, 38.92, sz * 1.36, '#fff6df', 5);
   }
   for (const h of [9.3, 21.2, 31.4]) {
     box(5.48, .20, 5.48, 0, h, 0, band);
@@ -156,26 +250,52 @@ function buildTower(scene, material, b) {
   add(new T.CylinderGeometry(.022, .085, 1.05, 6), '#cfa85c', 0, 48.68, 0, 0, 0, 0, 0);
   m.finish();
 
-  // Warm additive interior lantern glow inside the open carillon belfry — off in daytime, glowing warmly at dusk (1 draw call)
+  // Merged atmospheric night uplight beams (8 subtle upward ground floodlight cones + ground lens halos + crisp belfry glow) — 1 draw call total
   const glowMat = new T.MeshBasicMaterial({
-    map: softGlowTexture(),
+    map: softGlowTexture('rgba(255,244,214,0.95)', 'rgba(255,212,138,0.42)', 'rgba(245,175,86,0)'),
+    vertexColors: true,
     transparent: true,
     opacity: .0,
     blending: T.AdditiveBlending,
     depthWrite: false,
     side: T.DoubleSide,
   });
-  const g1 = new T.PlaneGeometry(3.2, 2.6);
-  const g2 = new T.PlaneGeometry(3.2, 2.6).rotateY(Math.PI / 2);
-  const belfryGeo = mergeGeometries([g1, g2]);
-  g1.dispose(); g2.dispose();
-  const belfryGlow = new T.Mesh(belfryGeo, glowMat);
-  belfryGlow.position.set(0, 40.35, 0);
-  m.model.add(belfryGlow);
+  const fxParts = [];
+  function addFxGeo(geo, hex) {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    if (g !== geo) geo.dispose();
+    const count = g.attributes.position.count;
+    const col = new T.Color(hex);
+    const arr = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) col.toArray(arr, i * 3);
+    g.setAttribute('color', new T.BufferAttribute(arr, 3));
+    fxParts.push(g);
+  }
+  // Open carillon belfry crisp warm-white interior halo
+  addFxGeo(new T.PlaneGeometry(3.4, 3.0).translate(0, 40.25, 0), '#fff4d8');
+  addFxGeo(new T.PlaneGeometry(3.4, 3.0).rotateY(Math.PI / 2).translate(0, 40.25, 0), '#fff4d8');
+  // Ground archway subtle warm interior halo
+  addFxGeo(new T.PlaneGeometry(3.2, 3.2).translate(0, 6.4, 0), '#9b7444');
+  addFxGeo(new T.PlaneGeometry(3.2, 3.2).rotateY(Math.PI / 2).translate(0, 6.4, 0), '#9b7444');
+  // 8 subtle upward floodlight air-beams (hugging tightly inside the shaft silhouette) + fixture ground glow pools
+  for (const angle of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+    for (const side of [-1.35, 1.35]) {
+      // Soft upward atmospheric light cone hugging the lower shaft without overhanging the tower silhouette
+      const beam = new T.PlaneGeometry(1.45, 9.5);
+      beam.rotateX(.095).translate(side, 4.9, 3.16).rotateY(angle);
+      addFxGeo(beam, '#2a1f11');
+      // Soft ground-level lens glow right around each floodlight fixture
+      addFxGeo(new T.PlaneGeometry(1.75, 1.75).rotateX(-Math.PI / 2).translate(side, .22, 3.74).rotateY(angle), '#d49e56');
+    }
+  }
+  const fxGeo = mergeGeometries(fxParts);
+  for (const p of fxParts) p.dispose();
+  const uplightFx = new T.Mesh(fxGeo, glowMat);
+  m.model.add(uplightFx);
   return evening => {
-    const d = Math.max(0, Math.min(1, (evening - .20) / .70));
-    glowMat.opacity = d * d * .40;
-    belfryGlow.visible = d > .02;
+    const d = Math.max(0, Math.min(1, (evening - .18) / .64));
+    glowMat.opacity = d * d * .44;
+    uplightFx.visible = d > .02;
   };
 }
 
@@ -387,7 +507,7 @@ function buildUnion(scene, material, b) {
   }
   // Central monumental entrance portico & limestone pilasters
   box(13.8, 9.1, .66, 0, 4.57, .50, limestone, 3);
-  box(9.8, 9.8, .34, 0, 8.95, .91, band, 3);
+  box(9.8, 6.65, .34, 0, 10.52, .91, band, 3);
   for (const x of [-5.75, 5.75]) {
     box(1.36, 13.6, .92, x, 6.85, .82, limestone, 3);
     box(1.52, .30, 1.06, x, 13.75, .82, band, 3);
@@ -406,22 +526,11 @@ function buildUnion(scene, material, b) {
     box(inset, .12, .095, x, y + h * .58, z + .22, band, 3);
     box(w + .26, .16, .24, x, y - .06, z + .11, band, 3);
   }
-  // Iconic central glowing arched entrance & Great Hall stained-glass windows
-  windows(0, 1.0, 7.95, 3.16, 1.13, 8);
+  // Iconic Great Hall stained-glass windows (Grand 3-flight South Entrance stairs & Gothic portal live in pmu-entrance.js)
   box(8.30, 5.18, .12, 0, 11.20, 1.12, windowLight, 5);
   for (let i = -3; i <= 3; i++) box(.10, 5.22, .10, i * 1.12, 11.20, 1.22, band, 3);
   for (const y of [10.45, 12.65]) box(8.30, .13, .10, 0, y, 1.22, band, 3);
   windows(0, 15.3, 8.8, 3.8, .20, 7);
-  // Grand limestone entry steps with grounded Indiana limestone cheek-wall balustrades
-  for (let i = 0; i < 4; i++) {
-    box(11.4 + i * .36, .26, 3.1 + i * .92, 0, .87 - i * .25, .94 - i * .05, band, 3);
-  }
-  for (const sx of [-6.08, 6.08]) {
-    box(.64, 1.24, 3.10, sx, .62, 1.38, limestone, 3);
-    box(.74, .14, 3.22, sx, 1.29, 1.38, band, 3);
-    box(.76, 1.46, .76, sx, .73, 2.78, limestone, 3);
-    box(.86, .16, .86, sx, 1.52, 2.78, band, 3);
-  }
   const roof = (left, right, z, width) => {
     // Long wing roofs are triangular prisms with the ridge aligned to State Street.
     const g = new T.ExtrudeGeometry(new T.Shape([

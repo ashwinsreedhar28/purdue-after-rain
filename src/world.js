@@ -22,6 +22,7 @@ import { pmuDrivewayLift, belowPmuPorteCochere, isPmuGrantIslandCycleway } from 
 import { isInHicksPit, isHicksPitSurface, hicksPitOffset } from './landmarks/hicks-pit.js';
 import { stewartPmuHillLift } from './landmarks/stewart-pmu-hill.js';
 import { isStewartPmuCourtyardSurface, isStewartPmuHardscape, stewartPmuCourtyardLift } from './landmarks/stewart-pmu-courtyard.js';
+import { isPmuEntranceSurface, pmuEntranceLift } from './landmarks/pmu-entrance.js';
 import { UNIVERSITY_CHURCH_ID, UNIVERSITY_CHURCH_HEIGHT } from './landmarks/university-church.js';
 import { isSinningerPondRing } from './landmarks/sinninger-pond.js';
 import { centralCoreIds, centralCoreHeights } from './landmarks/central-core.js';
@@ -121,7 +122,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
   const earthworks=createEarthworks(areas,baseGround,inRing,terraceRings);
   function ground(x,z){
     const tLift=terraceLift(x,z);
-    return baseGround(x,z)+(tLift>0?tLift:earthworks.groundLift(x,z))+mseeEmbankmentLift(x,z)+unionTerraceOffset(x,z)+pmuDrivewayLift(x,z)+hicksPitOffset(x,z)+stewartPmuHillLift(x,z)+stewartPmuCourtyardLift(x,z);
+    return baseGround(x,z)+(tLift>0?tLift:earthworks.groundLift(x,z))+mseeEmbankmentLift(x,z)+unionTerraceOffset(x,z)+pmuDrivewayLift(x,z)+hicksPitOffset(x,z)+stewartPmuHillLift(x,z)+stewartPmuCourtyardLift(x,z)+pmuEntranceLift(x,z);
   }
   const snowCover={value:0};
   const evening={value:.8,clock:{value:new T.Vector3(12.5,0,.8)}};
@@ -512,7 +513,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
       const sax=ax-tx*e0, saz=az-tz*e0, sbx=bx+tx*e1, sbz=bz+tz*e1;
       const segLen=rawLen+e0+e1;
       const mx=(ax+bx)*.5, mz=(az+bz)*.5;
-      if(narrow&&(isUnionTerraceSurface(mx,mz)||isHicksPitSurface(mx,mz)||isStewartPmuCourtyardSurface(type,mx,mz))){along+=rawLen;continue;}
+      if(narrow&&(isUnionTerraceSurface(mx,mz)||isHicksPitSurface(mx,mz)||isStewartPmuCourtyardSurface(type,mx,mz)||isPmuEntranceSurface(type,mx,mz))){along+=rawLen;continue;}
       if(type==='cycleway'&&isPmuGrantIslandCycleway(mx,mz)){along+=rawLen;continue;}
       const {surf,yOff}=classifySegment(type,name,mx,mz);
       const roadColor=surfPalette[surf];
@@ -784,7 +785,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     if(x>830&&x<886&&z>292&&z<324)return true; // Littleton cul-de-sac / north chapter parking loop
     if(Math.hypot(x+764,z-761.5)<11||(x>-798&&x<-777&&z>555&&z<588))return true; // Discovery Park VOSS Sun & McGinley plazas
     if(x>303&&x<319.4&&z>31.8&&z<46.2)return true; // Delta Tau Delta purple/gold basketball court
-    if(Math.hypot(x-WATER_TOWER_POS.x,z-WATER_TOWER_POS.z)<16)return true; // Purdue Water Tower
+    if(Math.hypot(x-WATER_TOWER_POS.x,z-WATER_TOWER_POS.z)<22)return true; // Purdue Water Tower
     if(x<-1000&&z>1050)return true; // Purdue Airport open approach
     return false;
   }

@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { enhanceCharacterMaterial } from '../character-lighting.js';
 
 // Authentic Chauncey Village outdoor seating patios verified against Tippecanoe Spring 2025 aerials:
 // 1. Noodles & Company (102 N Chauncey Ave, Building 302408404):
@@ -548,7 +549,7 @@ export function buildChaunceyPatios(scene, world) {
   group.add(staticMesh);
 
   const patronGeo = patronCol.merge();
-  const patronMat = new T.MeshLambertMaterial({ vertexColors: true });
+  const patronMat = enhanceCharacterMaterial(new T.MeshLambertMaterial({ vertexColors: true }));
   const patronMesh = new T.Mesh(patronGeo, patronMat);
   patronMesh.castShadow = false;
   patronMesh.receiveShadow = true;
