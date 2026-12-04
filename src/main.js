@@ -52,6 +52,8 @@ import { buildSinningerPond, sinningerPondLandmark } from './landmarks/sinninger
 import { buildCentralCore, centralCoreLandmarks } from './landmarks/central-core.js';
 import { buildEngineeringIcons, engineeringIconLandmarks } from './landmarks/engineering-icons.js';
 import { buildCampusLifeIcons, campusLifeLandmarks } from './landmarks/campus-life-icons.js';
+import { buildAthletics, athleticsLandmarks } from './landmarks/athletics.js';
+import { buildSportsFields, sportsFieldLandmarks } from './landmarks/sports-fields.js';
 import { buildRoadMarkings } from './road-markings.js';
 
 const $=selector=>document.querySelector(selector);
@@ -106,6 +108,8 @@ const landmarks=[
   ...engineeringIconLandmarks,
   ...campusLifeLandmarks,
   ...monumentLandmarks,
+  ...athleticsLandmarks,
+  ...sportsFieldLandmarks,
 ];
 const timeout=setTimeout(()=>status.textContent='Still preparing the campus…',12000);
 
@@ -140,6 +144,8 @@ async function boot(){
   buildSkybridges(scene,world,finishMaterial);buildMseeEmbankments(scene,world,finishMaterial);buildMath(scene,world,finishMaterial);
   buildCentralCore(scene,world,finishMaterial);buildEngineeringIcons(scene,world,finishMaterial);buildCampusLifeIcons(scene,world,finishMaterial);
   const updateSinningerPond=buildSinningerPond(scene,world,finishMaterial);
+  const updateAthletics=buildAthletics(scene,world,finishMaterial);
+  const updateSportsFields=buildSportsFields(scene,world);
   buildPhiGrounds(scene,world,finishMaterial);buildUnionTerraces(scene,world,finishMaterial);
   buildSaintToms(scene,world,finishMaterial);
   buildVerve(scene,world);buildEdge(scene,world);buildRiseSigns(scene,world);
@@ -334,6 +340,8 @@ async function boot(){
     renderer.setSize(innerWidth,innerHeight,false);
     camera.aspect=innerWidth/Math.max(1,innerHeight);camera.fov=camera.aspect<.8?71:57;camera.updateProjectionMatrix();
     world.updateCulling(camera,materials.tier.value);
+    updateAthletics(camera,materials.tier.value);
+    updateSportsFields(camera,materials.tier.value);
   }
   function clear(){
     pressed.clear();stick.x=stick.z=0;sprinting=false;touchWebHeld=false;anchor=null;pointer=null;jump=false;
@@ -1210,7 +1218,7 @@ async function boot(){
       if(health===0){travel(spawn);worldNotice('You passed out and returned to Engineering Mall.');}
     }else if(runtime-lastHeat>3)health=Math.min(100,health+dt*14);
     traffic.update(runtime,evening);updateMall(dt);updateSinningerPond(dt);updateMonuments(dt);view(dt);neighborhood.update(clock,runtime,camera.position,position,ampmArrest===null?null:runtime-ampmArrest);
-    world.updateCulling(camera,tier);updateRoadMarkings(camera,tier);updateVegetation(camera,runtime);sky(clock,camera,world,weather,position,runtime,playing&&!indoors?boundaryProximity(position.x,position.z):0);updateProps(camera,tier);
+    world.updateCulling(camera,tier);updateRoadMarkings(camera,tier);updateVegetation(camera,runtime);updateAthletics(camera,tier);updateSportsFields(camera,tier);sky(clock,camera,world,weather,position,runtime,playing&&!indoors?boundaryProximity(position.x,position.z):0);updateProps(camera,tier);
     world.snowCover.value=weather.kind==='snow'?weather.strength:0;
     updatePrecipitation(indoors?{kind:'clear',strength:0}:weather,camera,runtime,1-world.evening.value,tier);
     renderer.render(scene,camera);

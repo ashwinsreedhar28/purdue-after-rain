@@ -314,7 +314,7 @@ function buildPhi(scene,world,b,masonry) {
 }
 
 function buildMackey(scene,b,annex,masonry) {
-  const m=model(masonry), y=b.y, segments=72;
+  const m=model(masonry), y=b.y, segments=54;
   const x=b.x-0.5,z=b.z;
   m.extrusion(b.ring,y-1,3.2,'#a29886');
   m.extrusion(b.ring,y+2.2,11.8,'#8a6357');
@@ -322,9 +322,19 @@ function buildMackey(scene,b,annex,masonry) {
   m.extrusion(annex.ring,annex.y+5.6,.40,stone);
   m.extrusion(annex.ring,annex.y+.09,.23,'#b1a997');
   m.cylinder(48.8,48.7,.48,x,y+6.1,z,stone,segments);
-  m.cylinder(48.85,48.9,.51,x,y+13.8,z,'#b6a18c',segments);
-  const profile=[[0,19.2],[12,19.05],[22,18.6],[32,17.76],[41,16.56],[48.8,14.7],[48.8,13.95]];
-  m.add(new T.LatheGeometry(profile.toReversed().map(([rr,yy])=>new T.Vector2(rr,yy)),segments).toNonIndexed().translate(x,y,z),'#8d7768');
+  m.cylinder(49.05,49.05,.38,x,y+13.42,z,'#cfb991',segments);
+  m.cylinder(48.85,48.9,.51,x,y+13.85,z,'#b6a18c',segments);
+  const profile=[[0,19.35],[12,19.15],[22,18.65],[32,17.8],[41,16.58],[48.8,14.7],[48.8,13.95]];
+  m.add(new T.LatheGeometry(profile.toReversed().map(([rr,yy])=>new T.Vector2(rr,yy)),segments).toNonIndexed().translate(x,y,z),'#948b81');
+  // Iconic Mackey Arena radial aluminum dome ribs & central acoustic crown lantern
+  m.cylinder(9.6,10.2,.55,x,y+19.38,z,'#6d747a',24);
+  m.cylinder(8.2,8.4,.28,x,y+19.72,z,'#cfb991',24);
+  for(let r=0;r<18;r++){
+    const a=r*2*Math.PI/18;
+    const g=new T.BoxGeometry(.36,.34,39.5).toNonIndexed().rotateX(.115).rotateY(a);
+    g.translate(x+Math.sin(a)*28.5,y+17.0,z+Math.cos(a)*28.5);
+    m.add(g,'#c6bfb2');
+  }
   for(let i=0;i<54;i++){
     const a=i*2*Math.PI/54;
     const dx=Math.sin(a),dz=Math.cos(a);
@@ -340,6 +350,10 @@ function buildMackey(scene,b,annex,masonry) {
     const [xx,zz]=across(0,1.7);
     m.box(xx,y+3,zz,side.width,4.5,4.2,'#744e42',a);
     m.box(xx,y+5.58,zz,side.width+.8,.52,4.7,stone,a);
+    // Projecting dark-metal & Purdue Gold game-day entrance canopy over plaza doors
+    const [cxp,czp]=across(0,4.5);
+    m.box(cxp,y+4.68,czp,side.width*.86,.26,2.8,'#31373e',a);
+    m.box(cxp,y+4.86,czp,side.width*.88,.14,2.9,'#cfb991',a);
     for(let i=-4;i<=4;i++){
       const [gx,gz]=across(i*1.62,3.85);
       m.box(gx,y+2.8,gz,1.42,2.45,.15,Math.abs(i)<=2?warmGlassSoft:'#3f4c54',a);
@@ -349,6 +363,7 @@ function buildMackey(scene,b,annex,masonry) {
   }
   const eastWall=x+64.75;
   m.box(eastWall-1.5,y+8.34,z,5.8,5.3,31,'#886052',Math.PI);
+  m.box(eastWall-1.4,y+11.15,z,6.2,.42,31.6,'#cfb991',Math.PI);
   for(const side of [-1,1]) {
     const cz=z+side*18.2;
     m.box(eastWall-1.6,y+8,cz,5.7,6.5,5.8,'#8a6357');
@@ -361,8 +376,8 @@ function buildMackey(scene,b,annex,masonry) {
   }
   m.finish(scene,'Mackey Arena');
   const signAngle=-Math.PI*.27;
-  sign(scene,'MACKEY ARENA',x+Math.sin(signAngle)*56.08,y+5.52,z+Math.cos(signAngle)*56.08,13,1.1,signAngle,{foreground:'#342f2d'});
-  sign(scene,'MACKEY ARENA',eastWall+1.47,y+8.4,z,24,4.2,Math.PI/2,{background:'#353c42'});
+  sign(scene,'MACKEY ARENA',x+Math.sin(signAngle)*56.08,y+5.52,z+Math.cos(signAngle)*56.08,13,1.1,signAngle,{foreground:'#f0e6d2',background:'#24272c'});
+  sign(scene,'MACKEY ARENA',eastWall+1.47,y+8.4,z,24,4.2,Math.PI/2,{background:'#24272c',foreground:'#cfb991'});
 }
 
 export function buildCampus(scene,world) {
