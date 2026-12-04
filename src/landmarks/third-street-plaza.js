@@ -391,17 +391,19 @@ export function buildThirdStreetPlaza(scene, world, finishMaterial) {
   const plazaY = (x, z) => world.ground(x, z) - baseY + 0.286;
   const grassY = (x, z) => world.ground(x, z) - baseY + 0.255;
 
-  // 1. Two outdoor Purdue weatherproof foosball tables in the open east-central Krach south plaza bay
-  addFoosballTable(m, ox, oz, -623.8, plazaY(-623.8, 134.2), 134.2, 0.02);
-  addFoosballTable(m, ox, oz, -628.2, plazaY(-628.2, 134.2), 134.2, -0.02);
+  // 1. Two outdoor Purdue weatherproof foosball tables on the SOUTH side of the 3rd St bike path
+  // in the wide open concrete game bay between the piano lawn corner and Windsor north lawn (verified on Esri aerial)
+  addFoosballTable(m, ox, oz, -669.8, plazaY(-669.8, 146.4), 146.4, 0.02);
+  addFoosballTable(m, ox, oz, -669.8, plazaY(-669.8, 150.4), 150.4, -0.02);
 
-  // 2. Two full outdoor Purdue cornhole courts (4 boards + scattered bean bags) in the open west Krach plaza bay
-  // Court 1 along the 3rd St Mall edge (z = 134.5)
-  addCornholeBoard(m, ox, oz, -648.0, plazaY(-648.0, 134.5), 134.5, -Math.PI / 2, 0);
-  addCornholeBoard(m, ox, oz, -656.5, plazaY(-656.5, 134.5), 134.5, Math.PI / 2, 1);
-  // Court 2 parallel closer to Krach Leadership Center's glass facade (z = 131.2)
-  addCornholeBoard(m, ox, oz, -648.0, plazaY(-648.0, 131.2), 131.2, -Math.PI / 2, 2);
-  addCornholeBoard(m, ox, oz, -656.5, plazaY(-656.5, 131.2), 131.2, Math.PI / 2, 3);
+  // 2. Two regulation outdoor Purdue cornhole courts (4 boards + scattered bean bags) on the SOUTH side
+  // of the 3rd St bike path (z = 142.8..143.2, ~5m south of bikeway and right beside the piano guy & foosball tables)
+  // Court 1 (closest to the piano guy at -682.8, 147.8)
+  addCornholeBoard(m, ox, oz, -668.7, plazaY(-668.7, 142.8), 142.8, -Math.PI / 2, 0);
+  addCornholeBoard(m, ox, oz, -677.2, plazaY(-677.2, 142.8), 142.8, Math.PI / 2, 1);
+  // Court 2 (continuing east along the south promenade, clear of Krach & trees)
+  addCornholeBoard(m, ox, oz, -653.7, plazaY(-653.7, 143.2), 143.2, -Math.PI / 2, 2);
+  addCornholeBoard(m, ox, oz, -662.2, plazaY(-662.2, 143.2), 143.2, Math.PI / 2, 3);
 
   // 3. Outdoor painted Purdue upright piano + bench on the SE grass corner of 3rd St & N Martin Jischke Dr
   const px = thirdStreetPianoCenter.x;
