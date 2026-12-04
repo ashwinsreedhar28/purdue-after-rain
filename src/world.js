@@ -571,53 +571,175 @@ export function buildWorld(scene, data, rawHeight, materials) {
   const treePoints=data.trees.map(meters)
     .filter(([x,z])=>Math.hypot(x+10,z-22)>7)
     .map(([x,z])=>Math.hypot(x-401.9,z-505.4)<1.5?[399.8,505.9]:[x,z]);
-  const treeOccupied=new Set(treePoints.map(([x,z])=>Math.round(x/6.5)+','+Math.round(z/6.5)));
-  function tryPlantTree(x,z,minSpacing=6.5){
-    const gx=Math.round(x/minSpacing), gz=Math.round(z/minSpacing);
-    const key=gx+','+gz;
-    if(treeOccupied.has(key))return false;
-    const walcPlaza=x>-9&&x<24&&z>105&&z<160;
-    const bellBase=Math.hypot(x+22.7,z-146)<10.5;
-    const bellCamera=Math.hypot(x-3,z-174)<7.5;
-    if(walcPlaza||bellBase||bellCamera||Math.hypot(x-.8,z+4.7)<18||Math.hypot(x+10,z-22)<9||Math.hypot(x+173,z-397.1)<12||Math.hypot(x+237.2,z+294.2)<9.5)return false;
-    if(buildingAt(x,z)||nearPath(streetSegments,x,z,2.3)||nearPath(walkSegments,x,z,1.75))return false;
-    treeOccupied.add(key);
+  const treeCells=new Map();
+  function indexTree(x,z){
+    const key=Math.floor(x/12)+','+Math.floor(z/12);
+    if(!treeCells.has(key))treeCells.set(key,[]);
+    treeCells.get(key).push([x,z]);
+  }
+  for(const [x,z] of treePoints)indexTree(x,z);
+  function hasTreeWithin(x,z,minDist){
+    const cx=Math.floor(x/12), cz=Math.floor(z/12);
+    for(let ox=-1;ox<=1;ox++)for(let oz=-1;oz<=1;oz++){
+      const list=treeCells.get((cx+ox)+','+(cz+oz));
+      if(!list)continue;
+      for(const [tx,tz] of list)if(Math.hypot(tx-x,tz-z)<minDist)return true;
+    }
+    return false;
+  }
+  const excludedAreas=new Map();
+  for(const [type,ring] of areas){
+    if(type!=='parking'&&type!=='pitch'&&type!=='water')continue;
+    const xs=ring.map(p=>p[0]), zs=ring.map(p=>p[1]);
+    const box=[Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)];
+    for(let gx=Math.floor(box[0]/80);gx<=Math.floor(box[2]/80);gx++)
+      for(let gz=Math.floor(box[1]/80);gz<=Math.floor(box[3]/80);gz++){
+        const key=gx+','+gz;
+        if(!excludedAreas.has(key))excludedAreas.set(key,[]);
+        excludedAreas.get(key).push({box,ring});
+      }
+  }
+  function inExcludedArea(x,z){
+    const list=excludedAreas.get(Math.floor(x/80)+','+Math.floor(z/80));
+    if(!list)return false;
+    for(const a of list){
+      if(x<a.box[0]||x>a.box[2]||z<a.box[1]||z>a.box[3])continue;
+      if(inRing(x,z,a.ring))return true;
+    }
+    return false;
+  }
+  function nearBuilding(x,z,pad=2.2){
+    return !!(buildingAt(x,z)||buildingAt(x+pad,z)||buildingAt(x-pad,z)||buildingAt(x,z+pad)||buildingAt(x,z-pad));
+  }
+  function inSpecialTreeExclusion(x,z){
+    if(x<bounds[0]+8||x>bounds[2]-8||z<bounds[1]+8||z>bounds[3]-8)return true;
+    if(x>-9&&x<24&&z>105&&z<160)return true; // WALC plaza
+    if(Math.hypot(x+22.7,z-146)<10.5||Math.hypot(x-3,z-174)<7.5)return true; // Bell Tower & camera
+    if(Math.hypot(x+31.15,z-168.85)<10.5)return true; // Sinninger Pond
+    if(Math.hypot(x-.8,z+4.7)<18.5||Math.hypot(x+10,z-22)<9)return true; // Engineering Fountain
+    if(Math.hypot(x+173,z-397.1)<13||Math.hypot(x+76.3,z-367.5)<8||Math.hypot(x+65.3,z-367.5)<7)return true; // Loeb & John Purdue fountains
+    if(Math.hypot(x+237.2,z+294.2)<11||Math.hypot(x-56.9,z-321.6)<9||Math.hypot(x-162.8,z-310.7)<13)return true; // Gateway, Block P, Clapping Circle
+    if(Math.hypot(x+274,z+660)<10||Math.hypot(x+268,z+562)<10||Math.hypot(x+933.5,z-351.5)<9)return true; // Athletic & Earhart monuments
+    if(Math.hypot(x-404.6,z-499)<8.5)return true; // Mad Mushroom storefront sign clearance
+    if(x>-812&&x<-692&&z>-306&&z<-104)return true; // Dave Rankin Track & Field Complex
+    if(x>110&&x<275&&z>-875&&z<-740)return true; // WLHS Gordon Straley Track & Field
+    if(Math.hypot(x+765,z+565)<52)return true; // Slayter Hill central grassy amphitheater bowl
+    if(x>172&&x<290&&z>430&&z<472)return true; // PMU Union Terraces
+    if(x>-355&&x<-312&&z>-375&&z<-320)return true; // Phi Delta Theta grounds
+    if(x<-1000&&z>1050)return true; // Purdue Airport open approach
+    return false;
+  }
+  function tryPlantTree(x,z,minSpacing=7.0,streetPad=2.1,walkPad=1.55){
+    if(inSpecialTreeExclusion(x,z)||hasTreeWithin(x,z,minSpacing))return false;
+    if(nearBuilding(x,z,2.1)||inExcludedArea(x,z)||nearPath(streetSegments,x,z,streetPad)||nearPath(walkSegments,x,z,walkPad))return false;
+    indexTree(x,z);
     treePoints.push([x,z]);
     return true;
   }
+  // 1) Parks, natural woodlands/bluffs, gardens & campus lawns (clamped to world.bounds so outer forests fill accurately)
   for(const [type,ring] of areas){
     const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]);
-    const l=Math.min(...xs),r=Math.max(...xs),t=Math.min(...zs),b=Math.max(...zs);
+    const l=Math.max(bounds[0]+10,Math.min(...xs)), r=Math.min(bounds[2]-10,Math.max(...xs));
+    const t=Math.max(bounds[1]+10,Math.min(...zs)), b=Math.min(bounds[3]-10,Math.max(...zs));
+    if(r<=l+4||b<=t+4)continue;
     const cx=(l+r)/2, cz=(t+b)/2;
     const nearBellTower=Math.hypot(cx+22.7,cz-146)<175;
-    const inCampusCore=cx>-680&&cx<440&&cz>-420&&cz<610;
-    const isPark=['park','wood','forest','garden'].includes(type);
-    const isCampusLawn=type==='grass'&&(nearBellTower||inCampusCore);
-    if(!isPark&&!isCampusLawn)continue;
+    const inCampusLawnZone=cx>-1240&&cx<640&&cz>-840&&cz<1060;
+    const isWood=type==='wood'||type==='forest';
+    const isPark=type==='park'||type==='garden';
+    const isCampusLawn=type==='grass'&&(nearBellTower||inCampusLawnZone);
+    if(!isWood&&!isPark&&!isCampusLawn)continue;
     const area=(r-l)*(b-t);
-    const densityDiv=nearBellTower?105:isPark?360:260;
-    const cap=nearBellTower?180:isPark?420:90;
+    const isTapawingo=cx>1150&&cx<1410&&cz>720&&cz<1090;
+    const densityDiv=nearBellTower?105:isWood?295:isTapawingo?950:isPark?380:320;
+    const cap=nearBellTower?180:isWood?640:isTapawingo?115:isPark?620:90;
     const tries=Math.min(cap,Math.ceil(area/densityDiv));
+    const spacing=nearBellTower?5.8:isWood?9.4:8.8;
     for(let i=0;i<tries;i++){
       const x=l+random()*(r-l),z=t+random()*(b-t);
-      if(inRing(x,z,ring))tryPlantTree(x,z,nearBellTower?5.8:6.8);
+      if(inRing(x,z,ring))tryPlantTree(x,z,spacing);
     }
   }
-  // Lush boulevard street trees framing State Street, Northwestern Ave, Grant St, University St & Stadium Ave.
+  // 2) Street-View-calibrated boulevard & neighborhood street trees across Purdue & West Lafayette
   for(const [type,name,width,points] of roads){
-    if(walkTypes.has(type)||!/State Street|Northwestern Avenue|Grant Street|University Street|Stadium Avenue/.test(name))continue;
+    if(walkTypes.has(type)||type==='service'||type==='corridor'||!points.length)continue;
+    const n=name||'';
+    const mid=points[points.length>>1];
+    const inNewChauncey=mid[0]>105&&mid[0]<1260&&mid[1]>-1030&&mid[1]<210;
+    const inChaunceyVillage=mid[0]>275&&mid[0]<635&&mid[1]>=210&&mid[1]<565;
+    const inSouthChauncey=mid[0]>150&&mid[0]<960&&mid[1]>=545&&mid[1]<1180;
+    const inNWResidential=mid[0]>-1260&&mid[0]<140&&mid[1]>-1030&&mid[1]<-440;
+    let step=0, prob=0, minSp=9.2;
+    if(/Mitch Daniels Boulevard|State Street|Northwestern Avenue|Grant Street|University Street|Stadium Avenue|Harrison Street|Martin Jischke Drive|Russell Street|Waldron Street|MacArthur Drive|David Ross Road|Tower Drive|Hilltop Drive|South Street|Chauncey Avenue|Tapawingo Drive|North River Road/.test(n)){
+      if(inChaunceyVillage){ step=20; prob=.72; minSp=10.2; }
+      else { step=19; prob=.76; minSp=8.8; }
+    }else if(inNewChauncey&&(type==='residential'||type==='tertiary'||type==='unclassified'||type==='secondary')){
+      step=15; prob=.84; minSp=8.8;
+    }else if(inSouthChauncey&&(type==='residential'||type==='tertiary'||type==='unclassified')){
+      step=21; prob=.68; minSp=10.0;
+    }else if(inNWResidential&&(type==='residential'||type==='tertiary'||type==='unclassified')){
+      step=18; prob=.76; minSp=9.0;
+    }else if(type==='residential'&&mid[0]>900){
+      step=22; prob=.66; minSp=9.8;
+    }
+    if(!step)continue;
     for(let i=1;i<points.length;i++){
       const [ax,az]=points[i-1],[bx,bz]=points[i],len=Math.hypot(bx-ax,bz-az);
-      if(len<12)continue;
+      if(len<11)continue;
       const nx=(bz-az)/len, nz=-(bx-ax)/len;
-      const offset=width*.5+3.4;
-      for(let d=10;d<len-8;d+=20){
+      for(let d=9;d<len-6;d+=step){
         const px=ax+(bx-ax)*d/len, pz=az+(bz-az)*d/len;
         for(const side of [-1,1]){
-          if(random()<.72)tryPlantTree(px+nx*offset*side,pz+nz*offset*side,8.5);
+          if(random()<prob){
+            // Try grass tree-lawn between curb & sidewalk first, then outer setback past sidewalk/cycleway
+            if(!tryPlantTree(px+nx*(width*.5+1.85)*side,pz+nz*(width*.5+1.85)*side,minSp,1.2,0.95)){
+              if(!tryPlantTree(px+nx*(width*.5+3.3)*side,pz+nz*(width*.5+3.3)*side,minSp,1.4,1.15)){
+                tryPlantTree(px+nx*(width*.5+5.8)*side,pz+nz*(width*.5+5.8)*side,minSp,1.6,1.3);
+              }
+            }
+          }
         }
       }
     }
+  }
+  // 3) Mature residential yard canopy (New Chauncey & Hills and Dales dense Midwest urban forest; South Chauncey lighter)
+  for(const b of buildings){
+    const w=b.box[2]-b.box[0], h=b.box[3]-b.box[1];
+    if(w>32||h>32||w<4||h<4)continue;
+    const inNewChauncey=b.x>120&&b.x<1240&&b.z>-1025&&b.z<195;
+    const inHillsNorth=b.x>-180&&b.x<=120&&b.z>-1025&&b.z<-575;
+    const inSouthChauncey=b.x>180&&b.x<920&&b.z>545&&b.z<1160;
+    if(!inNewChauncey&&!inHillsNorth&&!inSouthChauncey)continue;
+    if(b.x>275&&b.x<635&&b.z>195&&b.z<545)continue; // keep tight Chauncey Village urban blocks realistic
+    const attempts=inSouthChauncey?1:3;
+    const prob=inSouthChauncey?.56:.86;
+    const minSp=inSouthChauncey?11.2:9.2;
+    for(let k=0;k<attempts;k++){
+      if(random()>prob)continue;
+      const ang=random()*Math.PI*2;
+      const rad=Math.max(w,h)*.55+4.4+random()*7.8;
+      tryPlantTree(b.x+Math.cos(ang)*rad,b.z+Math.sin(ang)*rad,minSp);
+    }
+  }
+  // 4) Wooded ridges & groves around Slayter Hill ridge, Hilltop/Tower Acres, and Street-View-verified frontage alcoves
+  for(const [rx,rz,rad,count,minSp] of [
+    [-810,-630,95,42,8.8],  // Slayter Hill west/north wooded ridge (amphitheater bowl excluded)
+    [-895,-505,85,32,9.2],  // Hilltop Drive / Tower Acres wooded ravine
+    [-645,-720,90,34,9.2],  // Tower Acres / David Ross Rd Greek woodlots
+  ]){
+    for(let i=0;i<count;i++){
+      const ang=random()*Math.PI*2, dist=Math.sqrt(random())*rad;
+      tryPlantTree(rx+Math.cos(ang)*dist,rz+Math.sin(ang)*dist,minSp);
+    }
+  }
+  // Street-View-verified micro-spots: MSEE/Northwestern skybridge alcoves, Northwestern 121-240 block, Mitch Daniels frontage
+  for(const [tx,tz,sp,wp] of [
+    [90,-136,8.0,1.0],[99,-124,8.0,1.0],[145,-62,8.0,1.0],[156,-48,8.0,1.0],[164,-34,8.0,1.0], // MSEE skybridge alcoves along Northwestern Ave
+    [483.5,442,7.5,0.8],[498.2,434,7.5,0.8],[483.2,414,7.5,0.8],[498.5,396,7.5,0.8],[483.5,376,7.5,0.8],[498.5,368,7.5,0.8],[482.5,342,7.5,0.8],[498.2,336,7.5,0.8],[474,296,8.0,0.85],[494,292,8.0,0.85], // Northwestern Ave 121-240 block parkway strips
+    [25,492,9.0,0.9],[54,492.5,9.0,0.9],[84,493,9.0,0.9],[112,493.5,9.0,0.9],[204,496.5,9.0,0.9],[232,497,9.0,0.9],[258,497.5,9.0,0.9], // Mitch Daniels Blvd landscaped north strip west of Grant St
+    [542,511,9.0,0.9],[566,511,9.0,0.9],[596,511,9.0,0.9],[626,511,9.0,0.9],[575,546,9.0,0.9],[590,492,9.0,0.9],[590,462,9.0,0.9], // Chauncey Hill / South St / Chauncey Ave
+  ]){
+    tryPlantTree(tx,tz,sp,1.15,wp);
   }
   const lamps=data.lamps.map(meters);
   for(const [,name,,points] of roads) if(/State Street|Centennial Mall|Northwestern Avenue/.test(name)){

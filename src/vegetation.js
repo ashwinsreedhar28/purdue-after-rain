@@ -61,16 +61,16 @@ function cylinder(from,to,base,tip,segs=5,bottomHex='#665549',topHex='#756355',o
 function woodGeometry(){
   const parts=[];
   // Grounded dark soil/mulch mound disc (y = -0.12..0.04, r ~0.85m) so every tree sits planted even on gentle slopes.
-  const mulch=new T.CylinderGeometry(.66,.90,.16,8,1,false).toNonIndexed();
+  const mulch=new T.CylinderGeometry(.66,.90,.16,6,1,false).toNonIndexed();
   paintVertical(mulch,'#281e17','#3a2c21',-.08,.08);
   mulch.translate(0,-.04,0);
   parts.push(mulch);
 
   // Flared root collar sunk cleanly into soil/mulch (y = -0.34..0.52)
-  parts.push(cylinder([0,-.34,0],[0,.52,0],.42,.255,6,'#44372f','#68574a',true));
+  parts.push(cylinder([0,-.34,0],[0,.52,0],.42,.255,5,'#44372f','#68574a',true));
   // Lower & upper trunk with organic taper (strictly capped below crown apex)
-  parts.push(cylinder([0,.48,0],[.06,2.28,-.03],.255,.185,6,'#68574a','#766456',true));
-  parts.push(cylinder([.06,2.28,-.03],[.10,3.68,-.05],.185,.102,5,'#766456','#5e4f44',true));
+  parts.push(cylinder([0,.48,0],[.06,2.28,-.03],.255,.185,5,'#68574a','#766456',true));
+  parts.push(cylinder([.06,2.28,-.03],[.10,3.68,-.05],.185,.102,4,'#766456','#5e4f44',true));
 
   // 5 primary forked limbs + secondary forks tucked cleanly inside lower/mid canopy (all y <= 4.24m)
   for(let i=0;i<5;i++){
@@ -80,10 +80,10 @@ function woodGeometry(){
     const reach=1.28-i*.09;
     const endY=Math.min(4.12,3.40+i*.17);
     const a=[.04,startY,-.02], b=[ca*reach,endY,sa*reach];
-    parts.push(cylinder(a,b,.115-i*.012,.040,5,'#6a594c','#55483d',true));
+    parts.push(cylinder(a,b,.115-i*.012,.040,4,'#6a594c','#55483d',true));
     const subA=angle+(i%2?.42:-.42);
     const c=[b[0]+Math.cos(subA)*.34,Math.min(4.24,b[1]+.15),b[2]+Math.sin(subA)*.34];
-    parts.push(cylinder(b,c,.042,.018,4,'#55483d','#493e35',true));
+    parts.push(cylinder(b,c,.042,.018,3,'#55483d','#493e35',true));
   }
   const result=mergeGeometries(parts);
   parts.forEach(item=>item.dispose());
@@ -241,12 +241,14 @@ export function vegetation(scene,world,library){
   for(const [x,z] of world.trees){
     const shape=hash(x,z,48), conifer=shape>.84, ornamental=shape<.11;
     const trimmed=(x>96&&x<123&&z>490&&z<523)||(x>-353&&x<-325&&z>-375&&z<-325)||(x>-14&&x<24&&z>105&&z<160);
+    const urbanCurb=x>290&&x<630&&z>275&&z<565;
     const bellGrove=Math.hypot(x+22.7,z-145.9)<82;
-    const baseScale=trimmed?.56:ornamental?.68:bellGrove?1.08:1.0;
+    const newChaunceyMature=x>120&&x<1240&&z>-1025&&z<195;
+    const baseScale=trimmed?.56:urbanCurb?.66:ornamental?.68:bellGrove?1.08:newChaunceyMature?1.06:1.0;
     const r=baseScale*(.80+hash(x,z,333)*.62);
     const palette=conifer?coniferColors:ornamental?ornamentalColors:deciduousColors;
     const color=palette[Math.floor(hash(x,z,1777)*(palette.length-.001))];
-    collect(trees,x,z,140,{x,z,y:world.ground(x,z)+.30,r,conifer,ornamental,spin:hash(x,z,27)*tau,color});
+    collect(trees,x,z,130,{x,z,y:world.ground(x,z)+.30,r,conifer,ornamental,spin:hash(x,z,27)*tau,color});
   }
 
   function cardBatch(list,close){
@@ -585,8 +587,8 @@ export function vegetation(scene,world,library){
     const {x,z}=camera.position,tier=library.tier.value,snowy=world.snowCover.value>.35?1:0;
     if(tier===lastTier&&snowy===lastSnow&&Math.abs(x-lastX)+Math.abs(z-lastZ)<8)return;
     lastX=x;lastZ=z;lastTier=tier;lastSnow=snowy;
-    const nearDist=tier===2?160:135;
-    const farDist=tier===2?560:tier===1?460:360;
+    const nearDist=tier===2?155:115;
+    const farDist=tier===2?560:tier===1?450:360;
     const hedgeDist=tier===2?215:175;
     const grassDist=tier===2?115:85;
     for(const chunk of cameraChunks){
