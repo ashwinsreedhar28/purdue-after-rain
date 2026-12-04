@@ -6,6 +6,8 @@ const vehicleMaterial = new T.MeshLambertMaterial({ vertexColors: true });
 const instancedPaintMaterial = new T.MeshLambertMaterial({ color: 0xffffff, vertexColors: true });
 const windshieldMaterial = new T.MeshLambertMaterial({ color: '#5c7a86', transparent: true, opacity: .60, depthWrite: false });
 const lampGlowMaterial = new T.MeshBasicMaterial({ vertexColors: true });
+const policeBeaconMat = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide });
+const constructionBeaconMat = new T.MeshBasicMaterial({ color: '#ffaa18' });
 
 const colors = [
   '#7e747a', '#a84e3d', '#c5c9be', '#476b7e', '#b6975d', '#344755', '#5e6b5c',
@@ -13,6 +15,10 @@ const colors = [
   '#e4e2dc', '#1f252b', '#7b2f35', '#2c4a66', '#8d969e', '#c9b382', '#3b4a42',
 ];
 const carPaintPalette = colors.map(c => new T.Color(c));
+const pickupPaintPalette = [
+  '#e6e5df', '#263340', '#8d2f2c', '#3c454d', '#b8bcc2', '#384c3e',
+  '#22272d', '#8c6943', '#395572', '#d2cdc1', '#6e2c32', '#525b61',
+].map(c => new T.Color(c));
 const riderJackets = ['#b69458', '#7d525a', '#55727e', '#4f5d52', '#9d6a4c'];
 const helmetColors = ['#262b30', '#c7a259', '#d8d3c8', '#7e484a', '#395264'];
 const scooterTintPalette = [
@@ -200,28 +206,51 @@ function vehicleMesh(scooter, index, rider = true) {
   return car;
 }
 
-// Lean GPU-instanced car geometry builder (separates tinted paint panels from multi-colored trim/wheels)
-// Allows 100+ moving vehicles across 3 body profiles in only 12 max draw calls total (~340 tris/car)!
+// Single shared normalized headlight + taillight geometry scaled per vehicle style in 1 draw call total
+let sharedVehicleLampGeo = null;
+function getSharedVehicleLampGeo() {
+  if (sharedVehicleLampGeo) return sharedVehicleLampGeo;
+  const parts = [];
+  for (const x of [-.59, .59]) {
+    parts.push(
+      paint(new T.BoxGeometry(.34, .14, .035).translate(x, 0, 1.0), '#fff3cf'),
+      paint(new T.BoxGeometry(.11, .12, .035).translate(x * 1.26, -.01, .985), '#ffb648'),
+      paint(new T.BoxGeometry(.36, .13, .035).translate(x, .03, -1.0), '#ff433a'),
+    );
+  }
+  sharedVehicleLampGeo = mergeAndDispose(parts);
+  return sharedVehicleLampGeo;
+}
+
+// Lean GPU-instanced vehicle geometry builders across 7 campus & city profiles:
+// 0 = sedan, 1 = hatchback, 2 = SUV, 3 = pickup truck,
+// 4 = PUPD / West Lafayette PD patrol cruiser (with animated alternating red/blue lightbars),
+// 5 = commercial box / delivery truck, 6 = construction dump truck (with gravel load & amber roof strobe).
 let instancedCarGeos = null;
 function getInstancedCarGeos() {
   if (instancedCarGeos) return instancedCarGeos;
-  instancedCarGeos = [0, 1, 2].map(style => {
+
+  function addPart(list, geo, color) {
+    list.push(paint(geo, color));
+  }
+  function box(list, w, h, d, x, y, z, color, rx = 0, ry = 0, rz = 0) {
+    const g = new T.BoxGeometry(w, h, d);
+    if (rx) g.rotateX(rx);
+    if (ry) g.rotateY(ry);
+    if (rz) g.rotateZ(rz);
+    g.translate(x, y, z);
+    addPart(list, g, color);
+  }
+  function wheel(list, x, y, z, r, w, rimColor = '#b6bdc2') {
+    addPart(list, new T.CylinderGeometry(r, r, w, 8).rotateZ(Math.PI / 2).translate(x, y, z), '#1a2023');
+    addPart(list, new T.CylinderGeometry(r * .56, r * .56, w + .018, 6).rotateZ(Math.PI / 2).translate(x, y, z), rimColor);
+  }
+
+  // Styles 0..2: Passenger sedan, hatchback, SUV
+  const passenger = [0, 1, 2].map(style => {
     const paintParts = [];
     const trimParts = [];
     const glassParts = [];
-    const lampParts = [];
-
-    function addPart(list, geo, color) {
-      list.push(paint(geo, color));
-    }
-    function box(list, w, h, d, x, y, z, color, rx = 0, ry = 0, rz = 0) {
-      const g = new T.BoxGeometry(w, h, d);
-      if (rx) g.rotateX(rx);
-      if (ry) g.rotateY(ry);
-      if (rz) g.rotateZ(rz);
-      g.translate(x, y, z);
-      addPart(list, g, color);
-    }
 
     const length = 4.18 + style * .24;
     const half = length / 2;
@@ -264,8 +293,7 @@ function getInstancedCarGeos() {
     for (const x of [-.86, .86]) {
       for (const z of [-length * .31, length * .31]) {
         box(trimParts, .12, .16, .74, x * .98, .58, z, '#22282d');
-        addPart(trimParts, new T.CylinderGeometry(.30, .30, .20, 8).rotateZ(Math.PI / 2).translate(x, .30, z), '#1a2023');
-        addPart(trimParts, new T.CylinderGeometry(.17, .17, .218, 6).rotateZ(Math.PI / 2).translate(x, .30, z), '#b6bdc2');
+        wheel(trimParts, x, .30, z, .30, .20);
       }
     }
 
@@ -276,21 +304,267 @@ function getInstancedCarGeos() {
       prep(new T.BoxGeometry(1.42, .45, .06).rotateX(style === 1 ? .22 : .32).translate(0, 1.11, backGlassZ + .05)),
     );
 
-    // Headlights & ruby taillights
-    for (const x of [-.59, .59]) {
-      box(lampParts, .36, .14, .05, x, .67, half + .01, '#fff3cf');
-      box(lampParts, .12, .12, .05, x * 1.26, .66, half - .02, '#ffb648');
-      box(lampParts, .38, .13, .05, x, .70, -half - .005, '#ff433a');
-    }
-    box(lampParts, .36, .045, .04, 0, roofY - .06, backGlassZ - .01, '#ff4a40');
-
     return {
       paintGeo: mergeAndDispose(paintParts),
       trimGeo: mergeAndDispose(trimParts),
       glassGeo: mergeAndDispose(glassParts),
-      lampGeo: mergeAndDispose(lampParts),
+      lamp: { sx: 1.0, y: .67, sz: half + .01 },
     };
   });
+
+  // Style 3: Crew-Cab Pickup Truck (F-150 / Silverado silhouette with open lined bed & aluminum toolbox)
+  const pickup = (() => {
+    const paintParts = [];
+    const trimParts = [];
+    const length = 5.10;
+    const half = length / 2;
+
+    // Painted hood, cab lower doors, roof & open rear bed outer panels
+    box(paintParts, 1.90, .52, 1.44, 0, .86, 1.76, '#f6f6f6');          // tall square front hood
+    box(paintParts, 1.88, .50, 1.48, 0, .82, .34, '#ffffff');           // crew cab lower body
+    box(paintParts, 1.56, .12, 1.38, 0, 1.64, .30, '#fcfcfc');          // cab roof
+    for (const x of [-.78, .78]) {
+      box(paintParts, .09, .58, .10, x, 1.34, .98, '#ececec', -.24);    // A-pillar
+      box(paintParts, .11, .56, .14, x, 1.34, -.34, '#ececec');         // rear C-pillar
+      box(paintParts, .18, .11, .11, x * 1.28, 1.14, .88, '#e2e2e2');   // side mirrors
+      box(paintParts, .14, .56, 2.08, x * 1.12, .88, -1.44, '#f8f8f8'); // pickup bed side walls
+    }
+    box(paintParts, 1.88, .56, .12, 0, .88, -2.44, '#f2f2f2');          // rear tailgate
+
+    // Chassis, bumpers, chrome grille, spray-in dark bed liner, silver truck toolbox, tinted cab glass & wheels
+    box(trimParts, 1.82, .24, length * .94, 0, .44, 0, '#22282d');
+    box(trimParts, 1.94, .18, .15, 0, .50, half - .02, '#a7afb6');      // chrome/steel front bumper
+    box(trimParts, 1.94, .18, .14, 0, .50, -half + .02, '#2a3036');     // rear step bumper
+    box(trimParts, 1.04, .34, .08, 0, .86, half - .02, '#1d2226');      // bold truck grille
+    box(trimParts, 1.00, .06, .09, 0, .92, half - .01, '#c4cbd1');      // chrome grille bars
+    box(trimParts, 1.00, .06, .09, 0, .79, half - .01, '#c4cbd1');
+    box(trimParts, .34, .11, .04, 0, .51, half + .06, '#e8e4d8');
+    box(trimParts, .34, .11, .04, 0, .53, -half - .05, '#e8e4d8');
+    // Bed liner floor + rail caps + diamond-plate aluminum toolbox behind cab
+    box(trimParts, 1.66, .10, 2.00, 0, .64, -1.44, '#24292e');
+    for (const x of [-.87, .87]) {
+      box(trimParts, .15, .05, 2.08, x, 1.18, -1.44, '#20262b');        // black bed rail caps
+      box(trimParts, .14, .06, 1.56, x * 1.14, .38, .32, '#23292e');    // side running boards
+      box(trimParts, .08, .54, .10, x * .88, 1.34, .32, '#22282d');     // B-pillars
+    }
+    box(trimParts, 1.62, .36, .48, 0, .86, -.70, '#b9c1c8');            // aluminum bed toolbox
+    box(trimParts, 1.64, .05, .50, 0, 1.05, -.70, '#cfd6dc');           // toolbox lid
+    // Sleek dark tinted cab windows baked cleanly into trimGeo (zero extra alpha pass)
+    box(trimParts, 1.62, .50, 1.24, 0, 1.34, .32, '#2f4552');
+    box(trimParts, 1.56, .54, .07, 0, 1.34, .99, '#3d5866', -.24);
+    box(trimParts, 1.52, .48, .07, 0, 1.34, -.36, '#334b59');
+    // Larger truck tires & wheel wells (bottom flush at y = 0)
+    for (const x of [-.92, .92]) {
+      for (const z of [-1.62, 1.62]) {
+        box(trimParts, .14, .18, .86, x * .98, .72, z, '#20252a');
+        wheel(trimParts, x, .36, z, .36, .24, '#c2c8ce');
+      }
+    }
+
+    return {
+      paintGeo: mergeAndDispose(paintParts),
+      trimGeo: mergeAndDispose(trimParts),
+      glassGeo: null,
+      lamp: { sx: 1.14, y: .86, sz: half + .01 },
+    };
+  })();
+
+  // Style 4: Patrolling Police Cruiser (PUPD / West Lafayette PD Black-White-Gold Interceptor Utility)
+  const police = (() => {
+    const bodyParts = [];
+    const beaconParts = [];
+    const length = 4.72;
+    const half = length / 2;
+    const cabinZ = -.20;
+    const cabinLen = 2.54;
+    const roofY = 1.46;
+    const frontGlassZ = cabinZ + cabinLen * .48;
+    const backGlassZ = cabinZ - cabinLen * .48;
+
+    // Two-tone Police Interceptor SUV body: gloss black nose/rear + crisp white center doors & roof
+    box(bodyParts, 1.88, .48, 1.36, 0, .70, 1.62, '#1d2229');           // black front fenders/nose
+    box(bodyParts, 1.72, .16, 1.32, 0, .92, 1.54, '#212730', .05);      // black hood
+    box(bodyParts, 1.88, .48, 1.88, 0, .70, .02, '#eef1f4');            // white patrol doors
+    box(bodyParts, 1.88, .48, 1.36, 0, .70, -1.58, '#1d2229');          // black rear quarters
+    box(bodyParts, 1.52, .12, cabinLen * .84, 0, roofY, cabinZ - .04, '#eef1f4'); // white roof
+    // Iconic Purdue Old Gold & Navy patrol stripe + shield emblem on both sides
+    for (const side of [-1, 1]) {
+      box(bodyParts, .028, .12, 3.86, side * .948, .72, -.02, '#cfb991'); // Purdue Gold stripe
+      box(bodyParts, .028, .05, 3.86, side * .950, .63, -.02, '#202c3d'); // Navy trim line
+      box(bodyParts, .030, .18, .22, side * .952, .74, .44, '#d9bf78');   // gold door shield badge
+      box(bodyParts, .09, .54, .10, side * .76, 1.17, frontGlassZ - .06, '#1f252c', -.32);
+      box(bodyParts, .09, .52, .10, side * .76, 1.17, cabinZ + .04, '#1d2229');
+      box(bodyParts, .10, .52, .16, side * .76, 1.17, backGlassZ + .08, '#1f252c', .26);
+      box(bodyParts, .17, .10, .10, side * .94, .96, frontGlassZ - .14, '#1d2229');
+    }
+    // Heavy black steel front push-bumper / bullbar + grille + plates
+    box(bodyParts, 1.84, .24, length * .96, 0, .38, 0, '#1a1f24');
+    box(bodyParts, 1.82, .18, .14, 0, .46, half - .01, '#1a1f24');
+    box(bodyParts, 1.82, .18, .14, 0, .46, -half + .01, '#1a1f24');
+    box(bodyParts, .92, .22, .08, 0, .68, half + .02, '#161b20');
+    for (const x of [-.38, .38]) {
+      box(bodyParts, .07, .44, .10, x, .66, half + .11, '#171c21');
+    }
+    box(bodyParts, .86, .06, .08, 0, .82, half + .12, '#171c21');
+    box(bodyParts, .86, .06, .08, 0, .58, half + .12, '#171c21');
+    box(bodyParts, .34, .11, .04, 0, .48, half + .07, '#e8e4d8');
+    box(bodyParts, .34, .11, .04, 0, .52, -half - .05, '#e8e4d8');
+    // Sleek roof lightbar base housing + rear radio whip antenna
+    box(bodyParts, 1.14, .085, .24, 0, roofY + .095, .04, '#20262e');
+    box(bodyParts, .026, .62, .026, -.44, roofY + .36, -.96, '#262d34');
+    // Dark tinted cruiser interceptor windows baked cleanly into bodyGeo
+    box(bodyParts, 1.56, .46, cabinLen * .88, 0, 1.17, cabinZ, '#283c48');
+    box(bodyParts, 1.50, .49, .07, 0, 1.17, frontGlassZ - .03, '#385261', -.34);
+    box(bodyParts, 1.48, .47, .07, 0, 1.17, backGlassZ + .05, '#2b404c', .26);
+    // Interceptor steel wheels (dark steelies w/ bright center cap, flush at y = 0)
+    for (const x of [-.88, .88]) {
+      for (const z of [-1.48, 1.48]) {
+        box(bodyParts, .12, .16, .78, x * .98, .63, z, '#1b2025');
+        wheel(bodyParts, x, .33, z, .33, .22, '#2d343b');
+        addPart(bodyParts, new T.CylinderGeometry(.09, .09, .248, 6).rotateZ(Math.PI / 2).translate(x, .33, z), '#cfd6dc');
+      }
+    }
+
+    // Combined Red/Blue wig-wag lightbar + push-bar grille strobes (alternated via scale.x in 1 single draw call!)
+    box(beaconParts, .48, .105, .20, -.30, roofY + .155, .04, '#ff3526');
+    box(beaconParts, .17, .07, .055, .20, .82, half + .165, '#ff3526');
+    box(beaconParts, .48, .105, .20, .30, roofY + .155, .04, '#2d8cff');
+    box(beaconParts, .17, .07, .055, -.20, .82, half + .165, '#2d8cff');
+
+    return {
+      paintGeo: null,
+      trimGeo: mergeAndDispose(bodyParts),
+      glassGeo: null,
+      extraGeos: [mergeAndDispose(beaconParts)],
+      lamp: { sx: 1.05, y: .71, sz: half + .02 },
+    };
+  })();
+
+  // Style 5: Commercial Box / Delivery Truck (campus logistics, freight & parcel van)
+  const boxTruck = (() => {
+    const bodyParts = [];
+    const length = 6.10;
+    const half = length / 2;
+
+    // White medium-duty forward cab
+    box(bodyParts, 1.96, .84, 1.56, 0, 1.02, 2.22, '#ecebe6');          // lower cab
+    box(bodyParts, 1.90, .86, 1.44, 0, 1.84, 2.12, '#f2f1ec');          // upper cab & roof
+    box(bodyParts, 1.98, .22, .18, 0, .54, half - .02, '#242a30');      // heavy steel front bumper
+    box(bodyParts, 1.18, .38, .08, 0, .98, half - .02, '#1e242a');      // commercial front grille
+    box(bodyParts, .34, .11, .04, 0, .55, half + .08, '#e8e4d8');
+    // Tall commercial side mirrors
+    for (const side of [-1, 1]) {
+      box(bodyParts, .08, .34, .10, side * 1.14, 1.72, 2.52, '#20262c');
+      box(bodyParts, .20, .04, .05, side * 1.04, 1.82, 2.52, '#262d34');
+      box(bodyParts, .20, .04, .05, side * 1.04, 1.62, 2.52, '#262d34');
+    }
+    // Tall corrugated white cargo box (roof at y = 2.96m)
+    box(bodyParts, 2.18, 2.08, 4.30, 0, 1.92, -.82, '#f2f1ec');
+    box(bodyParts, 2.22, .09, 4.34, 0, 2.94, -.82, '#bcc3ca');          // aluminum roof rail
+    box(bodyParts, 2.22, .11, 4.34, 0, .90, -.82, '#a7afb7');           // aluminum skirt rail
+    for (const side of [-1, 1]) {
+      box(bodyParts, .025, .24, 3.96, side * 1.10, 1.76, -.82, '#344f6e'); // navy fleet band
+      box(bodyParts, .025, .08, 3.96, side * 1.10, 1.58, -.82, '#c89b44'); // gold trim line
+    }
+    // Rear roll-up cargo door panel + horizontal slats + rear ICC step bumper
+    box(bodyParts, 1.92, 1.76, .06, 0, 1.88, -2.97, '#dfe2e6');
+    for (let k = 0; k < 4; k++) {
+      box(bodyParts, 1.88, .03, .08, 0, 1.24 + k * .42, -2.98, '#b4bac2');
+    }
+    box(bodyParts, 2.12, .18, .22, 0, .58, -2.96, '#23282e');           // rear step bumper
+    box(bodyParts, 1.86, .06, .04, 0, .86, -3.00, '#d84538');           // DOT reflective safety strip
+    // Amber cargo-box roof clearance markers
+    for (const x of [-.86, -.42, 0, .42, .86]) {
+      box(bodyParts, .11, .065, .05, x, 2.90, 1.34, '#f5a623');
+    }
+    // Chassis frame rails, aluminum side fuel tank & mudflaps
+    box(bodyParts, 1.56, .28, 5.20, 0, .64, -.10, '#22272c');
+    box(bodyParts, .36, .34, .92, .88, .66, .66, '#7a828a');
+    for (const x of [-.98, .98]) {
+      box(bodyParts, .28, .44, .05, x, .52, -2.28, '#1b2024');
+    }
+    // Heavy commercial wheels (front + wide dual rear tires, flush at y = 0)
+    for (const x of [-.96, .96]) {
+      wheel(bodyParts, x, .42, 2.12, .42, .25, '#bcc3ca');
+      wheel(bodyParts, x, .42, -1.72, .42, .34, '#aeb6be');
+    }
+    // Tall commercial windshield & cab door windows baked cleanly into bodyGeo
+    box(bodyParts, 1.74, .66, .07, 0, 1.82, 2.86, '#3d5866', -.12);
+    box(bodyParts, 1.94, .60, .94, 0, 1.80, 2.16, '#2f4552');
+
+    return {
+      paintGeo: null,
+      trimGeo: mergeAndDispose(bodyParts),
+      glassGeo: null,
+      lamp: { sx: 1.22, y: .84, sz: half },
+    };
+  })();
+
+  // Style 6: Construction Dump Truck (Cat-yellow heavy cab, tandem rear axles, ribbed dump bed w/ gravel & amber roof strobe)
+  const dumpTruck = (() => {
+    const bodyParts = [];
+    const strobeParts = [];
+    const length = 6.16;
+    const half = length / 2;
+
+    // Caterpillar safety-yellow heavy conventional hood & cab
+    box(bodyParts, 1.56, .94, 1.38, 0, 1.24, 2.24, '#dfa019');          // bold square front hood
+    box(bodyParts, 2.08, .44, 1.06, 0, .96, 2.10, '#cf9114');           // wide heavy front fenders
+    box(bodyParts, 1.94, 1.58, 1.16, 0, 1.66, 1.02, '#e2a31c');         // cab body (roof y = 2.45)
+    box(bodyParts, 2.10, .26, .20, 0, .58, half - .02, '#1f2428');      // heavy black steel bumper
+    box(bodyParts, 1.12, .64, .08, 0, 1.24, 2.94, '#1b2024');           // tall radiator grille
+    for (const x of [-.34, -.12, .12, .34]) {
+      box(bodyParts, .05, .56, .10, x, 1.24, 2.95, '#bfc6cc');          // chrome vertical grille bars
+    }
+    // Tall chrome vertical exhaust stack + big side mirrors + fuel tank
+    addPart(bodyParts, new T.CylinderGeometry(.068, .068, 1.56, 7).translate(1.04, 2.18, .56), '#cfd6dc');
+    box(bodyParts, .10, .34, .10, 1.12, 1.84, 1.38, '#20262b');
+    box(bodyParts, .10, .34, .10, -1.12, 1.84, 1.38, '#20262b');
+    box(bodyParts, .36, .34, .88, -.88, .66, .88, '#8a929a');
+    box(bodyParts, 1.56, .28, 5.42, 0, .64, -.10, '#20252a');
+
+    // Heavy charcoal-steel ribbed dump bed + cab-protector visor + heaped crushed gravel load!
+    box(bodyParts, 2.18, 1.18, 3.52, 0, 1.64, -1.24, '#3a424a');
+    box(bodyParts, 2.16, .12, .96, 0, 2.54, .88, '#363e46');            // cab-shield canopy over cab
+    box(bodyParts, 2.18, .38, .12, 0, 2.38, .48, '#343c44');            // headboard wall
+    for (const side of [-1, 1]) {
+      for (const z of [-2.68, -1.96, -1.24, -.52, .20]) {
+        box(bodyParts, .07, 1.14, .11, side * 1.11, 1.64, z, '#2b3238');
+      }
+      box(bodyParts, .08, .09, 3.56, side * 1.10, 2.24, -1.24, '#2b3238');
+      box(bodyParts, .30, .44, .05, side * .98, .50, -2.86, '#1a1f23');
+    }
+    // Heaped dark gravel / aggregate mound rising out of the open dump bed
+    box(bodyParts, 1.86, .34, 3.16, 0, 2.28, -1.26, '#6e665c');
+    box(bodyParts, 1.40, .26, 2.46, 0, 2.48, -1.28, '#7a7267');
+    box(bodyParts, .92, .16, 1.66, 0, 2.62, -1.30, '#857d71');
+    // Rear safety-yellow hazard tailgate stripe & steel bumper
+    box(bodyParts, 2.02, .16, .06, 0, 1.18, -3.02, '#e6b124');
+    box(bodyParts, 1.98, .18, .18, 0, .62, -2.98, '#23282e');
+    // Cab windows baked cleanly into bodyGeo
+    box(bodyParts, 1.74, .56, .07, 0, 1.98, 1.61, '#3d5866', -.10);
+    box(bodyParts, 1.98, .54, .82, 0, 1.98, 1.04, '#2f4552');
+
+    // Heavy 3-axle construction tires (front + tandem dual rear axles, flush at y = 0)
+    for (const x of [-.98, .98]) {
+      wheel(bodyParts, x, .44, 2.02, .44, .28, '#9fa7ae');
+      wheel(bodyParts, x, .44, -1.22, .44, .34, '#8d969e');
+      wheel(bodyParts, x, .44, -2.24, .44, .34, '#8d969e');
+    }
+
+    // Pulsing amber construction strobe beacon atop cab-shield canopy
+    addPart(strobeParts, new T.CylinderGeometry(.11, .13, .16, 7).translate(0, 2.68, .96), '#ffffff');
+
+    return {
+      paintGeo: null,
+      trimGeo: mergeAndDispose(bodyParts),
+      glassGeo: null,
+      extraGeos: [mergeAndDispose(strobeParts)],
+      lamp: { sx: 1.24, y: .92, sz: 2.98 },
+    };
+  })();
+
+  instancedCarGeos = [...passenger, pickup, police, boxTruck, dumpTruck];
   return instancedCarGeos;
 }
 
@@ -604,7 +878,17 @@ export function streetLife(scene, world, traffic) {
   const agents = [];
   const carAgents = [];
   const scooterAgents = [];
-  const styleCounts = [0, 0, 0];
+  const STYLE_COUNT = 7;
+  const styleCounts = new Array(STYLE_COUNT).fill(0);
+  // Balanced 24-slot Purdue / West Lafayette traffic mix (zero adjacent special vehicles):
+  // 62.5% passenger cars (0=sedan, 1=hatchback, 2=SUV), 12.5% pickups (3),
+  // 8.3% patrolling PUPD/WLPD cruisers (4), 8.3% commercial delivery box trucks (5), 8.3% construction dump trucks (6).
+  const FLEET_PATTERN = [
+    0, 3, 1, 4, 2, 0, 5, 1,
+    2, 3, 0, 6, 1, 2, 0, 4,
+    3, 1, 5, 2, 0, 1, 6, 2,
+  ];
+  const STYLE_HALF_LEN = [2.25, 2.25, 2.28, 2.60, 2.42, 3.14, 3.16];
 
   function spawnGroup(specs, router, scooter) {
     specs.forEach((spec, routeIndex) => {
@@ -636,11 +920,17 @@ export function streetLife(scene, world, traffic) {
           offset -= path[index].length;
           index++;
         }
-        const topSpeed = scooter
+        const style = scooter ? 0 : FLEET_PATTERN[(i + routeIndex * 7) % FLEET_PATTERN.length];
+        const heavyTruck = !scooter && (style === 5 || style === 6);
+        const rawTopSpeed = scooter
           ? 4.6 + ((i + routeIndex) % 4) * .42
           : spec.baseSpeed + (((i * 5 + routeIndex * 3) % 5) - 2) * (spec.speedSpread * .28);
-        const style = (routeIndex * 7 + i) % 3;
-        const colorIdx = (routeIndex * 11 + i * 3) % (scooter ? scooterTintPalette.length : carPaintPalette.length);
+        const topSpeed = heavyTruck ? rawTopSpeed * 0.86 : (style === 4 ? rawTopSpeed * 1.03 : rawTopSpeed);
+        const paletteLen = scooter
+          ? scooterTintPalette.length
+          : (style === 3 ? pickupPaintPalette.length : carPaintPalette.length);
+        const colorIdx = (routeIndex * 11 + i * 3) % paletteLen;
+        const halfLen = scooter ? 0.55 : STYLE_HALF_LEN[style];
         const seg = path[index];
         const lane = scooter ? .76 : (spec.lane ?? 1.46);
         const laneSlot = (i + routeIndex) % 6;
@@ -661,7 +951,7 @@ export function streetLife(scene, world, traffic) {
           offset,
           s,
           topSpeed,
-          maxAccel: scooter ? 2.8 : 2.7 + ((i + routeIndex) % 4) * 0.22,
+          maxAccel: scooter ? 2.8 : (heavyTruck ? 1.95 : 2.7 + ((i + routeIndex) % 4) * 0.22),
           speed: topSpeed * .85,
           prevSpeed: topSpeed * .85,
           wait: 0,
@@ -670,6 +960,7 @@ export function streetLife(scene, world, traffic) {
           yieldStall: 0,
           held: -1,
           scooter,
+          halfLen,
           lane,
           laneSlot,
           curLane,
@@ -700,18 +991,36 @@ export function streetLife(scene, world, traffic) {
   spawnGroup(carRouteSpecs, carRouter, false);
   spawnGroup(scooterRouteSpecs, scooterRouter, true);
 
-  // Build GPU-instanced meshes (12 max draw calls for ALL 104 cars + 2 for ALL 18 scooters!)
+  // Build GPU-instanced meshes across all 7 vehicle profiles + 1 shared headlight/taillight mesh + scooters
   const carGeos = getInstancedCarGeos();
-  const carBatches = [0, 1, 2].map(style => {
+  const extraMatsByStyle = {
+    4: [policeBeaconMat],
+    6: [constructionBeaconMat],
+  };
+  const carBatches = carGeos.map((g, style) => {
     const cap = Math.max(1, styleCounts[style]);
-    const g = carGeos[style];
-    const paintMesh = makeInstancedMesh(g.paintGeo, instancedPaintMaterial, cap, true);
+    const paintMesh = g.paintGeo ? makeInstancedMesh(g.paintGeo, instancedPaintMaterial, cap, true) : null;
     const trimMesh = makeInstancedMesh(g.trimGeo, vehicleMaterial, cap, false);
-    const glassMesh = makeInstancedMesh(g.glassGeo, windshieldMaterial, cap, false);
-    const lampMesh = makeInstancedMesh(g.lampGeo, lampGlowMaterial, cap, false);
-    scene.add(paintMesh, trimMesh, glassMesh, lampMesh);
-    return { paintMesh, trimMesh, glassMesh, lampMesh, count: 0 };
+    const glassMesh = g.glassGeo ? makeInstancedMesh(g.glassGeo, windshieldMaterial, cap, false) : null;
+    const extraMats = extraMatsByStyle[style] || [];
+    const extraMeshes = (g.extraGeos || []).map((eg, idx) => makeInstancedMesh(eg, extraMats[idx], cap, false));
+    if (paintMesh) scene.add(paintMesh);
+    scene.add(trimMesh);
+    if (glassMesh) scene.add(glassMesh);
+    for (let k = 0; k < extraMeshes.length; k++) scene.add(extraMeshes[k]);
+    return {
+      paintMesh,
+      trimMesh,
+      glassMesh,
+      extraMeshes,
+      lamp: g.lamp,
+      mirrorExtra: style === 4,
+      palette: style === 3 ? pickupPaintPalette : carPaintPalette,
+      count: 0,
+    };
   });
+  const sharedLampMesh = makeInstancedMesh(getSharedVehicleLampGeo(), lampGlowMaterial, Math.max(1, carAgents.length), false);
+  scene.add(sharedLampMesh);
 
   const scooterCap = Math.max(1, scooterAgents.length);
   const scooterBodyMesh = makeInstancedMesh(getInstancedScooterBodyGeo(), instancedPaintMaterial, scooterCap, true);
@@ -737,6 +1046,16 @@ export function streetLife(scene, world, traffic) {
     const stepDt = Math.min(Math.max(Number.isFinite(dt) ? dt : 0, 0), .1);
     const glow = T.MathUtils.clamp(evening, 0, 1);
     lampGlowMaterial.color.setScalar(.68 + glow * .42);
+    // Live alternating red/blue lightbars on patrolling police cruisers + pulsing amber strobe on dump trucks
+    const policePhase = Math.floor(seconds * 5.2) % 2 === 0;
+    const beaconBoost = .92 + glow * .26;
+    policeBeaconMat.color.setScalar(beaconBoost);
+    const amberPulse = Math.sin(seconds * 7.5) > 0.05;
+    if (amberPulse) {
+      constructionBeaconMat.color.setRGB(1.0 * beaconBoost, .68 * beaconBoost, .10 * beaconBoost);
+    } else {
+      constructionBeaconMat.color.setRGB(.42, .26, .06);
+    }
 
     const budget = vehicleBudget(tier);
     const maxDistSq = budget.rangeSq;
@@ -789,8 +1108,8 @@ export function streetLife(scene, world, traffic) {
 
       const shouldHold = rule?.kind === 'stop' && a.held !== ruleIdx;
       const red = rule?.kind === 'traffic_signals' && !traffic.green(rule, seconds);
-      // Offset stopLine by vehicle front-bumper half-length (+2.25m cars, +0.55m scooters) so bumpers stay behind crosswalks.
-      const halfLen = a.scooter ? 0.55 : 2.25;
+      // Offset stopLine by each vehicle's real front-bumper half-length so long box & dump trucks stop cleanly behind crosswalks.
+      const halfLen = a.halfLen;
       const stopLine = rule
         ? (a.scooter ? Math.max(2.0, (rule.stopBack ?? 2.4) - 1.2) : (rule.stopBack ?? 2.4) + halfLen)
         : 1.5;
@@ -813,14 +1132,14 @@ export function streetLife(scene, world, traffic) {
         if (stopGoal < goal) goal = stopGoal;
       }
 
-      // 1c. Same-loop car-following headway (IDM time-headway + minimum standstill bumper gap)
+      // 1c. Same-loop car-following headway (length-aware IDM time-headway + minimum standstill bumper gap)
       const loopList = a.loopAgents;
       let maxFollowAdvance = Infinity;
       if (loopList.length > 1) {
         const leader = loopList[(a.loopPos + 1) % loopList.length];
         let gap = leader.s - a.s;
         if (gap <= 0) gap += a.total;
-        const minGap = a.scooter ? 3.2 : 7.0;
+        const minGap = a.scooter ? 3.2 : (a.halfLen + leader.halfLen + 2.5);
         const desiredGap = minGap + a.speed * (a.scooter ? 0.35 : 0.62);
         if (gap < desiredGap + 14.0) {
           const netGap = Math.max(0, gap - minGap);
@@ -847,28 +1166,29 @@ export function streetLife(scene, world, traffic) {
               const rx = other.x - a.x;
               const rz = other.z - a.z;
               const d2 = rx * rx + rz * rz;
-              if (d2 > 440 || d2 < 1e-4) continue;
+              if (d2 > 490 || d2 < 1e-4) continue;
               const fwd = rx * fx + rz * fz;
-              if (fwd <= 0.4 || fwd > 20.5) continue;
+              if (fwd <= 0.4 || fwd > 22.0) continue;
               const lat = Math.abs(rx * fz - rz * fx);
               const align = fx * other.fwdX + fz * other.fwdZ;
-              if (align > 0.65 && lat < 1.95) {
-                // Another car ahead in the same lane (possibly on a different overlapping route!)
-                const minGap = 6.8;
+              if (align > 0.65 && lat < 2.05) {
+                // Another vehicle ahead in the same lane (possibly on a different overlapping route!)
+                const pairHalf = a.halfLen + other.halfLen;
+                const minGap = pairHalf + 2.3;
                 const netGap = Math.max(0, fwd - minGap);
                 const followSpeed = Math.sqrt(2 * 3.4 * netGap) + Math.min(other.speed, a.topSpeed) * 0.30 * Math.min(1, netGap / 5.0);
                 if (followSpeed < goal) goal = followSpeed;
                 if (fwd < minGap + 1.6) hardBrake = true;
-                const capAdv = Math.max(0, fwd - 5.6);
+                const capAdv = Math.max(0, fwd - (pairHalf + 1.1));
                 if (capAdv < maxFollowAdvance) maxFollowAdvance = capAdv;
-              } else if (align > -0.55 && align <= 0.65 && fwd > 1.6 && fwd < 12.0 && lat < 3.4) {
+              } else if (align > -0.55 && align <= 0.65 && fwd > 1.6 && fwd < 12.8 && lat < 3.6) {
                 // Cross-traffic conflict inside an intersection: yield cleanly with deterministic tie-break
                 const otherCloser = (other.speed > 1.8 && fwd > 4.0) || (other.id < a.id);
                 if (otherCloser && a.yieldStall < 2.6) {
                   crossYielding = true;
-                  const yieldGoal = Math.sqrt(2 * 3.8 * Math.max(0, fwd - 4.4));
+                  const yieldGoal = Math.sqrt(2 * 3.8 * Math.max(0, fwd - (a.halfLen + 2.2)));
                   if (yieldGoal < goal) goal = yieldGoal;
-                  if (fwd < 6.0) hardBrake = true;
+                  if (fwd < a.halfLen + 3.8) hardBrake = true;
                 }
               }
             }
@@ -877,16 +1197,16 @@ export function streetLife(scene, world, traffic) {
       }
       a.yieldStall = crossYielding && a.speed < 0.8 ? a.yieldStall + stepDt : Math.max(0, a.yieldStall - stepDt * 1.5);
 
-      // 1e. Pedestrian / player yielding so cars brake respectfully instead of phasing through the player
+      // 1e. Pedestrian / player yielding so cars & trucks brake respectfully instead of phasing through the player
       const pdx = px - a.x;
       const pdz = pz - a.z;
       const pDistSq = pdx * pdx + pdz * pdz;
-      if (pDistSq < 225) {
+      if (pDistSq < 256) {
         const pfwd = pdx * a.fwdX + pdz * a.fwdZ;
         const plat = Math.abs(pdx * a.fwdZ - pdz * a.fwdX);
-        const pLatLim = a.scooter ? 1.0 : 1.45;
-        const pStop = a.scooter ? 2.2 : 3.9;
-        if (pfwd > 1.1 && pfwd < 14.5 && plat < pLatLim) {
+        const pLatLim = a.scooter ? 1.0 : (a.style >= 5 ? 1.65 : 1.45);
+        const pStop = a.scooter ? 2.2 : a.halfLen + 1.65;
+        if (pfwd > 1.1 && pfwd < 15.5 && plat < pLatLim) {
           const pGoal = Math.sqrt(2 * 4.2 * Math.max(0, pfwd - pStop));
           if (pGoal < goal) goal = pGoal;
           if (pfwd < pStop + 1.2) hardBrake = true;
@@ -964,7 +1284,7 @@ export function streetLife(scene, world, traffic) {
         a.fwdZ = Math.cos(a.heading);
 
         // Real hill-grade pitch (front vs rear wheels) + suspension brake dive / accel squat + cornering body roll
-        const wheelHalf = a.scooter ? 0.55 : 1.45;
+        const wheelHalf = a.scooter ? 0.55 : a.halfLen * 0.65;
         const yFront = world.ground(x + a.fwdX * wheelHalf, z + a.fwdZ * wheelHalf);
         const yRear = world.ground(x - a.fwdX * wheelHalf, z - a.fwdZ * wheelHalf);
         const accel = stepDt > 1e-4 ? (a.speed - a.prevSpeed) / stepDt : 0;
@@ -1015,8 +1335,9 @@ export function streetLife(scene, world, traffic) {
       }
     }
 
-    // Write car instanced matrices & paint colors
-    for (let b = 0; b < 3; b++) carBatches[b].count = 0;
+    // Write vehicle instanced matrices & paint colors across all 7 profiles + 1 shared lamp batch
+    for (let b = 0; b < STYLE_COUNT; b++) carBatches[b].count = 0;
+    const policeMirrorX = policePhase ? 1 : -1;
     for (let i = 0; i < nearCarCount; i++) {
       const a = carAgents[visibleCarIdx[i]];
       const batch = carBatches[a.style];
@@ -1025,29 +1346,59 @@ export function streetLife(scene, world, traffic) {
       _dummy.rotation.set(a.pitch, a.heading, a.roll, 'YXZ');
       _dummy.scale.set(1, 1, 1);
       _dummy.updateMatrix();
-      batch.paintMesh.setMatrixAt(slot, _dummy.matrix);
-      batch.paintMesh.setColorAt(slot, carPaintPalette[a.colorIdx]);
+      if (batch.paintMesh) {
+        batch.paintMesh.setMatrixAt(slot, _dummy.matrix);
+        batch.paintMesh.setColorAt(slot, batch.palette[a.colorIdx]);
+      }
       batch.trimMesh.setMatrixAt(slot, _dummy.matrix);
-      batch.glassMesh.setMatrixAt(slot, _dummy.matrix);
-      batch.lampMesh.setMatrixAt(slot, _dummy.matrix);
+      if (batch.glassMesh) batch.glassMesh.setMatrixAt(slot, _dummy.matrix);
+      if (batch.extraMeshes.length) {
+        if (batch.mirrorExtra && policeMirrorX < 0) {
+          _dummy.scale.set(-1, 1, 1);
+          _dummy.updateMatrix();
+        }
+        for (let k = 0; k < batch.extraMeshes.length; k++) {
+          batch.extraMeshes[k].setMatrixAt(slot, _dummy.matrix);
+        }
+      }
+      // Shared headlight + taillight strip scaled cleanly to each vehicle's exact width, height & length
+      const lm = batch.lamp;
+      _dummy.position.set(a.x, a.y, a.z);
+      _dummy.rotation.set(a.pitch, a.heading, a.roll, 'YXZ');
+      _dummy.translateY(lm.y);
+      _dummy.scale.set(lm.sx, 1, lm.sz);
+      _dummy.updateMatrix();
+      sharedLampMesh.setMatrixAt(i, _dummy.matrix);
     }
-    for (let b = 0; b < 3; b++) {
+    const hasCars = nearCarCount > 0;
+    sharedLampMesh.count = nearCarCount;
+    sharedLampMesh.visible = hasCars;
+    if (hasCars) sharedLampMesh.instanceMatrix.needsUpdate = true;
+
+    for (let b = 0; b < STYLE_COUNT; b++) {
       const batch = carBatches[b];
       const has = batch.count > 0;
-      batch.paintMesh.count = batch.count;
+      if (batch.paintMesh) {
+        batch.paintMesh.count = batch.count;
+        batch.paintMesh.visible = has;
+        if (has) {
+          batch.paintMesh.instanceMatrix.needsUpdate = true;
+          batch.paintMesh.instanceColor.needsUpdate = true;
+        }
+      }
       batch.trimMesh.count = batch.count;
-      batch.glassMesh.count = batch.count;
-      batch.lampMesh.count = batch.count;
-      batch.paintMesh.visible = has;
       batch.trimMesh.visible = has;
-      batch.glassMesh.visible = has;
-      batch.lampMesh.visible = has;
-      if (has) {
-        batch.paintMesh.instanceMatrix.needsUpdate = true;
-        batch.paintMesh.instanceColor.needsUpdate = true;
-        batch.trimMesh.instanceMatrix.needsUpdate = true;
-        batch.glassMesh.instanceMatrix.needsUpdate = true;
-        batch.lampMesh.instanceMatrix.needsUpdate = true;
+      if (has) batch.trimMesh.instanceMatrix.needsUpdate = true;
+      if (batch.glassMesh) {
+        batch.glassMesh.count = batch.count;
+        batch.glassMesh.visible = has;
+        if (has) batch.glassMesh.instanceMatrix.needsUpdate = true;
+      }
+      for (let k = 0; k < batch.extraMeshes.length; k++) {
+        const em = batch.extraMeshes[k];
+        em.count = batch.count;
+        em.visible = has;
+        if (has) em.instanceMatrix.needsUpdate = true;
       }
     }
 

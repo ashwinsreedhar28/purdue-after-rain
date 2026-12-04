@@ -337,17 +337,11 @@ function buildApartment(scene, world, material, spec, index, signs) {
         // Skip center ground-floor window on street entrances, and skip SW wing overlap on 210 W Wood
         if (isStreet && floor === 0 && c === 1 && !spec.swWing) continue;
         if (isFront && spec.swWing && floor < 2 && c === 0) continue;
-        const isBalconyBay = isStreet && floor > 0 && c === 1 && spec.style !== 'marathon';
-        if (isBalconyBay) {
-          addPatioDoor(b, cx + cols[c], 0.38 + floor * floorH + 1.12, facingZ, 2.15, 2.08, yaw, paneColor(index * 31 + floor * 7 + c), spec.trim);
-          addBalcony(b, cx + cols[c], 0.38 + floor * floorH, facingZ, 3.85, 1.22, yaw, spec.deck, spec.railing);
-        } else {
-          addWindow(
-            b, cx + cols[c], fy, facingZ, 1.72, 1.32, yaw,
-            paneColor(index * 31 + floor * 7 + c * 3 + (isFront ? 1 : 2)),
-            spec.trim, isStreet && spec.style !== 'westwood'
-          );
-        }
+        addWindow(
+          b, cx + cols[c], fy, facingZ, 1.72, 1.32, yaw,
+          paneColor(index * 31 + floor * 7 + c * 3 + (isFront ? 1 : 2)),
+          spec.trim, isStreet && spec.style !== 'westwood'
+        );
       }
     }
 
@@ -421,18 +415,11 @@ function buildApartment(scene, world, material, spec, index, signs) {
       const fy = 0.42 + (floor + 0.52) * floorH;
       for (let i = 0; i < sideBays; i++) {
         const dz = cz - halfD + ((i + 0.5) / sideBays) * depth;
-        const hasBalc = floor > 0 && ((spec.style === 'westwood' && side > 0 && i === Math.floor(sideBays / 2)) ||
-          (spec.style === 'hybrid' && side > 0 && floor === 1 && i === 1));
-        if (hasBalc) {
-          addPatioDoor(b, faceX, 0.38 + floor * floorH + 1.08, dz, 1.95, 2.02, yaw, paneColor(index * 47 + floor * 13 + i * 5), spec.trim);
-          addBalcony(b, faceX, 0.38 + floor * floorH, dz, 3.15, 1.12, yaw, spec.deck, spec.railing);
-        } else {
-          addWindow(
-            b, faceX, fy, dz, 1.58, 1.28, yaw,
-            paneColor(index * 47 + floor * 13 + i * 5 + (side > 0 ? 3 : 0)),
-            spec.trim, false
-          );
-        }
+        addWindow(
+          b, faceX, fy, dz, 1.58, 1.28, yaw,
+          paneColor(index * 47 + floor * 13 + i * 5 + (side > 0 ? 3 : 0)),
+          spec.trim, false
+        );
       }
     }
     // Realistic ground-level A/C condenser units tucked along courtyard walls

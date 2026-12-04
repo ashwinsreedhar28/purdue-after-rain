@@ -22,8 +22,8 @@ export const woodStreetFootballLandmark = [
 const CREW = [
   {
     name: 'Xavier',
-    x: 506.6, z: 699.4,
-    jacket: '#d4b782', skin: '#7d533d', style: 3,
+    x: 506.4, z: 697.8,
+    jacket: '#d4b782', skin: '#dcb494', style: 3,
     major: { name: 'Computer Engineering' },
     complaint: 'Nothing beats tossing a few spirals in the West Wood lot after lab.',
     reply: 'Jump in anytime — press F and call for the ball!',
@@ -32,8 +32,8 @@ const CREW = [
   },
   {
     name: 'Abhiram',
-    x: 506.2, z: 690.2,
-    jacket: '#2d435c', skin: '#9a684a', style: 0,
+    x: 506.6, z: 690.6,
+    jacket: '#2d435c', skin: '#5d3826', style: 0,
     major: { name: 'Computer Science' },
     complaint: 'If one more pass lands on top of a parked Honda Civic we are running laps.',
     reply: 'We got plenty of open asphalt out here — press F to hop in!',
@@ -42,8 +42,8 @@ const CREW = [
   },
   {
     name: 'Hayyan',
-    x: 511.8, z: 686.4,
-    jacket: '#3d634a', skin: '#b48262', style: 2,
+    x: 511.2, z: 686.0,
+    jacket: '#3d634a', skin: '#a4704f', style: 2,
     major: { name: 'Electrical Engineering' },
     complaint: 'The Westwood roof eaves are way closer than they look when you overthrow.',
     reply: 'Watch the lamppost and run a slant — press F to join!',
@@ -52,8 +52,8 @@ const CREW = [
   },
   {
     name: 'Samarth',
-    x: 519.6, z: 686.4,
-    jacket: '#7c3c47', skin: '#9f6b4d', style: 0,
+    x: 518.2, z: 685.8,
+    jacket: '#7c3c47', skin: '#966243', style: 0,
     major: { name: 'Data Science' },
     complaint: 'Tracking completion percentage in this parking lot is a full-time job.',
     reply: 'Your catch streak starts now — press F to jump in!',
@@ -62,7 +62,7 @@ const CREW = [
   },
   {
     name: 'Rahul',
-    x: 524.2, z: 690.8,
+    x: 523.4, z: 689.8,
     jacket: '#4d738b', skin: '#926145', style: 1,
     major: { name: 'Mechanical Engineering' },
     complaint: 'Calculating the Magnus lift on a wet football beats studying thermo.',
@@ -72,8 +72,8 @@ const CREW = [
   },
   {
     name: 'Ashwin',
-    x: 523.8, z: 699.4,
-    jacket: '#363c44', skin: '#956347', style: 0,
+    x: 524.0, z: 696.4,
+    jacket: '#363c44', skin: '#8e5c3e', style: 0,
     major: { name: 'Computer Engineering' },
     complaint: 'Wait till you see the new West Wood lot — best pickup turf on Chauncey Hill.',
     reply: 'Press F to join the circle and X to rifle it back!',
@@ -82,8 +82,8 @@ const CREW = [
   },
   {
     name: 'Shiv',
-    x: 518.6, z: 704.2,
-    jacket: '#9b523c', skin: '#8f5e42', style: 3,
+    x: 520.6, z: 702.4,
+    jacket: '#9b523c', skin: '#855539', style: 3,
     major: { name: 'Industrial Engineering' },
     complaint: 'Two-hand touch rules apply if anyone steps over the curb into Wood Street.',
     reply: 'Hop in with F — I am always open on the corner route.',
@@ -92,13 +92,23 @@ const CREW = [
   },
   {
     name: 'Kirby',
-    x: 511.4, z: 704.0,
-    jacket: '#cfc5b2', skin: '#c99b7c', style: 4,
+    x: 514.2, z: 704.0,
+    jacket: '#cfc5b2', skin: '#e2be9f', style: 4,
     major: { name: 'Aeronautical Engineering' },
     complaint: 'Best golden-hour hangout spot across from Tommy Johnston Park, hands down.',
     reply: 'Press F and get ready — I am throwing it right at you!',
     throwLines: ['All yours!', 'Launch sequence!', 'Got you!'],
     catchLines: ['Butter!', 'Nice throw!', 'Locked!'],
+  },
+  {
+    name: 'Enzo',
+    x: 508.4, z: 702.6,
+    jacket: '#52627a', skin: '#d6aa89', style: 2,
+    major: { name: 'Mechanical Engineering' },
+    complaint: 'Nobody in West Lafayette throws a tighter spiral across this asphalt than our crew.',
+    reply: 'Hop in with F — I am cutting across the middle!',
+    throwLines: ['Dot incoming!', 'Right to the chest!', 'Send it!'],
+    catchLines: ['Snagged it!', 'Clean!', 'Easy catch!'],
   },
 ];
 
@@ -309,7 +319,7 @@ export function buildWoodStreetFootball(scene, world) {
     };
   });
 
-  // Shared GPU-instanced arms, hands, and legs for all 8 crew members (3 draw calls total instead of 32!)
+  // Shared GPU-instanced arms, hands, and legs for all crew members (3 draw calls total!)
   const lotBound = new T.Sphere(new T.Vector3(lotX, world.ground(lotX, lotZ) + 1.5, lotZ), 22);
   const armInst = new T.InstancedMesh(sharedArmGeo, limbMat, members.length * 2);
   const handInst = new T.InstancedMesh(handGeo, limbMat, members.length * 2);
@@ -590,7 +600,7 @@ export function buildWoodStreetFootball(scene, world) {
       }
     }
 
-    // Animate all 8 crew members & floating name badges
+    // Animate all crew members & floating name badges
     const showBadges = camDistSq < 34 * 34;
     const badgeOpacity = showBadges ? T.MathUtils.clamp(1 - (Math.sqrt(camDistSq) - 24) / 10, 0, 1) : 0;
 

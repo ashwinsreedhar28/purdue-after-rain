@@ -346,6 +346,83 @@ const umbrellaPalette = [
   '#467358', '#4f5a68', '#7e4f71', '#c7903e', '#d9d2c4',
 ].map(c => new T.Color(c));
 
+// Role-specific palettes (Professors / Faculty, PUPD & WLPD Police, Facilities & Construction)
+const profJacketPalette = [
+  '#3e4652', '#5b4e41', '#2c384a', '#64594c',
+  '#475348', '#6f5a46', '#383d46', '#56474c',
+].map(c => new T.Color(c));
+
+const profPantsPalette = [
+  '#4b4f56', '#7a7061', '#3b424d', '#686258', '#52565c',
+].map(c => new T.Color(c));
+
+const profSatchelPalette = [
+  '#6c462c', '#4a3324', '#825536', '#3c3029',
+].map(c => new T.Color(c));
+
+const policeNavyColor = new T.Color('#1c2638');
+const policePantsColor = new T.Color('#18202e');
+const policeTintColor = new T.Color('#ffffff');
+
+const workerShirtPalette = [
+  '#485463', '#5c554c', '#3c4959', '#6b5e50', '#455148',
+].map(c => new T.Color(c));
+
+const workerPantsPalette = [
+  '#4d5e73', '#635c4e', '#435061', '#5a5347',
+].map(c => new T.Color(c));
+
+const workerVestPalette = [
+  '#d8eb34', '#f07c24', '#d4e83a', '#e86f20',
+].map(c => new T.Color(c));
+
+const PROF_PROFILES = [
+  ['Dr. Evelyn Chen', 'Professor · Aeronautics & Astronautics', 'Half my 8:30 lecture in Armstrong is still holding coffee and the other half is debugging lab 4.', 'Come to office hours before Friday — the wind-tunnel data makes way more sense on a whiteboard.'],
+  ['Prof. David Kowalski', 'Professor · Electrical & Computer Engineering', 'If the Bell Tower chimes while I am deriving Maxwell’s equations, I lose the room for thirty seconds.', 'Check your ground rail before blaming the oscilloscope, Boiler Up!'],
+  ['Dr. Priya Subramanian', 'Professor · Computer Science', 'Office hours were completely empty all week until ninety minutes before the compiler deadline.', 'Start early, test your edge cases, and take a walk by the fountain when you get stuck.'],
+  ['Prof. Arthur Vance', 'Professor · Mechanical Engineering', 'My thermo students swear the wind tunnel between Hovde and Beering violates the second law.', 'Keep your units straight and you will survive ME 200 just fine.'],
+  ['Dr. Hannah Lindqvist', 'Professor · Physics & Astronomy', 'I left my chalk in PHYS 112 and somehow walked all the way to WALC before noticing.', 'Stop by the Friday colloquium — there are always leftover cookies in the lounge.'],
+  ['Prof. Marcus Brooks', 'Professor · Daniels School of Business', 'Every group project meets at PMU or Greyhouse until someone forgets to book a study room.', 'Good presentation deck beats fifty crowded slides every time.'],
+  ['Dr. Mei-Ling Zhou', 'Professor · Chemistry', 'Wetherill smells like autumn rain today instead of organic synthesis lab for once.', 'Always label your flasks — future you will thank present you.'],
+  ['Prof. Robert Gallagher', 'Professor · Mathematics', 'Calculus exams at Elliott Hall still feel like walking into a concert venue.', 'Review the past exam archive and get some actual sleep tonight.'],
+  ['Dr. Nadia Al-Mansoor', 'Professor · Civil Engineering', 'I catch myself grading the concrete curbs on State Street every time I walk to lunch.', 'Good infrastructure is invisible until it rains — enjoy campus!'],
+  ['Prof. Samuel Okafor', 'Professor · Agriculture & Biological Eng.', 'The south ag mall is the quietest walk on campus between classes.', 'Swing by Lilly Hall anytime if you want to see the new greenhouse rigs.'],
+];
+
+const POLICE_PROFILES = [
+  ['Officer Ramirez', 'Purdue Police Dept. (PUPD)', 'Keep your eyes up near the Stadium Mall bike lane — scooters come flying through during passing period.', 'Stay safe out there, and flag us down anytime you need a hand.'],
+  ['Sgt. Patel', 'Purdue Police Dept. (PUPD)', 'Pretty smooth patrol from Engineering Mall over to Chauncey so far — knock on wood.', 'Need a Safe Walk escort back to the dorms after dark? Give PUPD a ring anytime.'],
+  ['Officer Kowalczyk', 'West Lafayette Police Dept.', 'State Street crosswalks get packed right at the :20 class change — always wait for the walk signal.', 'Have a good one, Boilermaker — watch out for puddles after the rain.'],
+  ['Officer Dawson', 'Purdue Police Dept. (PUPD)', 'Checking in along Northwestern and Mackey before the evening crowd rolls in.', 'Lock your bike frame and front wheel to the rack, not just the tire!'],
+  ['Officer Morales', 'West Lafayette Police Dept.', 'Cruiser units are rotating through Chauncey and River Road while we cover foot patrol here.', 'Everything’s calm today — enjoy the walk around campus.'],
+  ['Officer Bennett', 'Purdue Police Dept. (PUPD)', 'Saw the Boilermaker Special rolling down Grant Street a few minutes ago — always stops traffic.', 'Boiler Up, and stay warm if the wind picks up!'],
+];
+
+const WORKER_PROFILES = [
+  ['Mike', 'Purdue Facilities & Construction', 'Two seasons in West Lafayette: winter and campus construction season.', 'Watch your step near the cones — dump truck is bringing fresh gravel up Northwestern.'],
+  ['Carlos', 'Purdue Grounds & Facilities', 'We just finished resetting those limestone curb blocks before the rain rolled through.', 'Appreciate folks staying on the crosswalks while we haul gear across campus!'],
+  ['Tanya', 'Campus Utilities & Construction', 'Every time we open a utility trench near State Street we find pipes older than the Bell Tower.', 'Keep clear of the staging trucks and have a great semester!'],
+  ['Greg', 'Purdue Physical Facilities', 'Just wrapping a steam-tunnel inspection over by Hovde — keeps the sidewalks melted in January.', 'Hard hat stays on till five, then I’m grabbing coffee in Chauncey.'],
+  ['Darnell', 'West Lafayette Public Works', 'Fresh striping on Northwestern and Grant finally looks sharp — just waiting on the next crane delivery.', 'Watch out for the big orange trucks turning off Stadium Ave!'],
+  ['Brenda', 'Purdue Grounds & Maintenance', 'Keeping 5,000 campus trees and every plaza drain clear after rain is a full-time sport.', 'Enjoy the dry sidewalks — took half the morning to clear the leaves!'],
+];
+
+function roleProfile(role, idx) {
+  if (role === 'professor') {
+    const [name, dept, complaint, reply] = PROF_PROFILES[idx % PROF_PROFILES.length];
+    return { name, major: { name: dept }, complaint, reply };
+  }
+  if (role === 'police') {
+    const [name, dept, complaint, reply] = POLICE_PROFILES[idx % POLICE_PROFILES.length];
+    return { name, major: { name: dept }, complaint, reply };
+  }
+  if (role === 'worker') {
+    const [name, dept, complaint, reply] = WORKER_PROFILES[idx % WORKER_PROFILES.length];
+    return { name, major: { name: dept }, complaint, reply };
+  }
+  return studentProfile(idx);
+}
+
 // Module-scoped scratch objects for zero per-frame JS allocations
 const _dummy = new T.Object3D();
 const _limb = new T.Object3D();
@@ -404,6 +481,49 @@ function getCrowdAssets() {
     coloredGeo(new T.CylinderGeometry(.013, .013, .82, 4, 1, true), '#343940', 0, .41, 0),
   ]);
 
+  // 8. Professor leather briefcase/satchel + subtle collared shirt V & silver-gray temples (torso space)
+  const profGearGeo = mergeColored([
+    // Leather briefcase carried at left side
+    coloredGeo(new T.BoxGeometry(.095, .28, .37), '#ffffff', -.28, .79, .02),
+    coloredGeo(new T.BoxGeometry(.105, .045, .14), '#3b2b20', -.28, .945, .02),
+    coloredGeo(new T.BoxGeometry(.102, .028, .35), '#d8be7c', -.28, .85, .02),
+    // Crisp white dress shirt collar & tie V on front chest
+    coloredGeo(new T.BoxGeometry(.12, .18, .04), '#ece9e1', 0, 1.35, .178),
+    coloredGeo(new T.BoxGeometry(.045, .24, .045), '#7a3138', 0, 1.24, .184),
+  ]);
+
+  // 9. PUPD / WLPD officer peaked patrol cap w/ gold shield + gold chest badge + tactical duty belt (torso space)
+  const policeGearGeo = mergeColored([
+    // Peaked navy patrol cap crown, dark band, glossy visor & gold cap emblem
+    coloredGeo(new T.CylinderGeometry(.152, .138, .085, 8), '#1c2638', 0, 1.745, .012),
+    coloredGeo(new T.CylinderGeometry(.141, .141, .026, 8), '#121822', 0, 1.702, .012),
+    coloredGeo(new T.BoxGeometry(.18, .018, .12), '#11151c', 0, 1.692, .115, .16),
+    coloredGeo(new T.BoxGeometry(.042, .045, .02), '#e3be58', 0, 1.735, .155),
+    // Gold breast shield badge & shoulder radio mic
+    coloredGeo(new T.BoxGeometry(.052, .058, .025), '#e8c45e', .088, 1.31, .188),
+    coloredGeo(new T.BoxGeometry(.046, .062, .035), '#171c24', -.14, 1.38, .14),
+    // Black tactical duty belt with silver/gold buckle & hip pouches
+    coloredGeo(new T.CylinderGeometry(.206, .206, .072, 8), '#151920', 0, .91, 0),
+    coloredGeo(new T.BoxGeometry(.065, .065, .04), '#d8b454', 0, .91, .205),
+    coloredGeo(new T.BoxGeometry(.06, .11, .09), '#1b2029', .205, .89, -.02),
+    coloredGeo(new T.BoxGeometry(.06, .10, .08), '#1b2029', -.205, .89, .01),
+  ]);
+
+  // 10. Construction / Facilities worker high-vis vest (tinted lime/orange) + retroreflective stripes + safety hard hat (torso space)
+  const workerGearGeo = mergeColored([
+    // High-vis vest overlay shell (tinted by workerVestPalette via instanceColor)
+    coloredGeo(new T.CylinderGeometry(.196, .208, .48, 6), '#ffffff', 0, 1.14, 0),
+    // Bright silver-white reflective safety bands (front, back & shoulders)
+    coloredGeo(new T.CylinderGeometry(.209, .212, .055, 6), '#f0f4f7', 0, 1.00, 0),
+    coloredGeo(new T.BoxGeometry(.052, .42, .39), '#f0f4f7', -.105, 1.19, 0),
+    coloredGeo(new T.BoxGeometry(.052, .42, .39), '#f0f4f7', .105, 1.19, 0),
+    // Safety hard hat dome + stiff front brim + top ridge
+    coloredGeo(new T.SphereGeometry(.152, 8, 5, 0, Math.PI * 2, 0, Math.PI * .56), '#f5cb2e', 0, 1.675, .016),
+    coloredGeo(new T.CylinderGeometry(.168, .172, .022, 8), '#f5cb2e', 0, 1.675, .026),
+    coloredGeo(new T.BoxGeometry(.16, .02, .085), '#f5cb2e', 0, 1.672, .148, .08),
+    coloredGeo(new T.BoxGeometry(.045, .032, .22), '#e8bc22', 0, 1.815, .016),
+  ]);
+
   const sharedMat = enhanceCharacterMaterial(new T.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }));
 
   crowdAssets = {
@@ -414,6 +534,9 @@ function getCrowdAssets() {
     packGeo,
     beanieGeo,
     umbrellaGeo,
+    profGearGeo,
+    policeGearGeo,
+    workerGearGeo,
     mat: sharedMat,
   };
   return crowdAssets;
@@ -654,7 +777,7 @@ export function students(scene, world, landmarks) {
   const rng = makeRng(20260417);
   const assets = getCrowdAssets();
 
-  // 6 permanent draw calls + 1 rain-only umbrella draw call
+  // 6 core draw calls + selective role/weather batches (only drawn when count > 0)
   const torsoMesh = makeInstancedPart(assets.torsoGeo, assets.mat, MAX_VISIBLE);
   const headMesh = makeInstancedPart(assets.headGeo, assets.mat, MAX_VISIBLE);
   const legsMesh = makeInstancedPart(assets.legGeo, assets.mat, MAX_VISIBLE * 2);
@@ -662,7 +785,13 @@ export function students(scene, world, landmarks) {
   const packMesh = makeInstancedPart(assets.packGeo, assets.mat, MAX_VISIBLE);
   const beanieMesh = makeInstancedPart(assets.beanieGeo, assets.mat, MAX_VISIBLE);
   const umbrellaMesh = makeInstancedPart(assets.umbrellaGeo, assets.mat, MAX_VISIBLE);
-  scene.add(torsoMesh, headMesh, legsMesh, armsMesh, packMesh, beanieMesh, umbrellaMesh);
+  const profGearMesh = makeInstancedPart(assets.profGearGeo, assets.mat, MAX_VISIBLE);
+  const policeGearMesh = makeInstancedPart(assets.policeGearGeo, assets.mat, MAX_VISIBLE);
+  const workerGearMesh = makeInstancedPart(assets.workerGearGeo, assets.mat, MAX_VISIBLE);
+  scene.add(
+    torsoMesh, headMesh, legsMesh, armsMesh, packMesh, beanieMesh, umbrellaMesh,
+    profGearMesh, policeGearMesh, workerGearMesh
+  );
 
   // Resolve ~30+ real Purdue campus routing hubs
   const landmarkByName = new Map();
@@ -818,19 +947,70 @@ export function students(scene, world, landmarks) {
     return null;
   }
 
-  // Helper to build visual appearance attributes for each student
-  function makeStyle(idx) {
+  // Helper to assign realistic Purdue campus roles & appearance:
+  // ~78% college students, ~13% professors/faculty (higher in academic/core), ~4% PUPD/WLPD officers, ~5% facilities/construction workers
+  function pickRole(zone, kind, forceRole = null) {
+    if (forceRole) return forceRole;
+    const r = rng();
+    if (kind === 'hangout') {
+      // Hangout circles are mostly students with occasional faculty chats near academic/core hubs
+      if ((zone === 'academic' || zone === 'core') && r < 0.08) return 'professor';
+      if (r < 0.025) return 'police';
+      return 'student';
+    }
+    if (zone === 'academic') {
+      if (r < 0.22) return 'professor';
+      if (r < 0.265) return 'police';
+      if (r < 0.335) return 'worker';
+      return 'student';
+    }
+    if (zone === 'core') {
+      if (r < 0.16) return 'professor';
+      if (r < 0.215) return 'police';
+      if (r < 0.275) return 'worker';
+      return 'student';
+    }
+    if (zone === 'chauncey') {
+      if (r < 0.08) return 'professor';
+      if (r < 0.135) return 'police';
+      if (r < 0.185) return 'worker';
+      return 'student';
+    }
+    // residential
+    if (r < 0.06) return 'professor';
+    if (r < 0.095) return 'police';
+    if (r < 0.14) return 'worker';
+    return 'student';
+  }
+
+  function makeStyle(idx, role = 'student') {
+    const isProf = role === 'professor';
+    const isCop = role === 'police';
+    const isWorker = role === 'worker';
     return {
-      jacketIdx: Math.floor(rng() * jacketPalette.length),
+      role,
+      jacketIdx: isProf
+        ? Math.floor(rng() * profJacketPalette.length)
+        : isWorker
+          ? Math.floor(rng() * workerShirtPalette.length)
+          : Math.floor(rng() * jacketPalette.length),
       skinIdx: Math.floor(rng() * skinPalette.length),
-      pantsIdx: Math.floor(rng() * pantsPalette.length),
-      packIdx: Math.floor(rng() * packPalette.length),
+      pantsIdx: isProf
+        ? Math.floor(rng() * profPantsPalette.length)
+        : isWorker
+          ? Math.floor(rng() * workerPantsPalette.length)
+          : Math.floor(rng() * pantsPalette.length),
+      packIdx: isProf
+        ? Math.floor(rng() * profSatchelPalette.length)
+        : isWorker
+          ? Math.floor(rng() * workerVestPalette.length)
+          : Math.floor(rng() * packPalette.length),
       beanieIdx: Math.floor(rng() * beaniePalette.length),
       umbrellaIdx: Math.floor(rng() * umbrellaPalette.length),
-      beanieThreshold: rng(), // < 0.34 in clear, < 0.52 in rain, < 0.90 in snow
-      hasUmbrella: rng() < .58,
-      scaleY: .93 + rng() * .14,
-      scaleXZ: .94 + rng() * .12,
+      beanieThreshold: role === 'student' ? rng() : 2.0, // only students wear knit beanies
+      hasUmbrella: (role === 'student' || isProf) ? rng() < .58 : false,
+      scaleY: isCop ? (1.00 + rng() * .07) : isProf ? (.97 + rng() * .10) : (.93 + rng() * .14),
+      scaleXZ: isCop ? (1.00 + rng() * .07) : isWorker ? (.98 + rng() * .08) : (.94 + rng() * .12),
       phase: rng() * Math.PI * 2,
       priority: ((idx * 0.61803398875) % 1), // low-discrepancy golden ratio spread
     };
@@ -869,7 +1049,8 @@ export function students(scene, world, landmarks) {
         sx = alt[0]; sz = alt[1];
       }
       const sy = world.ground(sx, sz) + .29;
-      const style = makeStyle(people.length);
+      const role = pickRole(zone, 'hangout');
+      const style = makeStyle(people.length, role);
       // Group members share similar threshold so whole friend circles appear/disappear organically
       style.priority = T.MathUtils.clamp(clusterPriority + (m / members) * .08, 0, .995);
       const yaw = Math.atan2(cx - sx, cz - sz) + (rng() - .5) * .24;
@@ -877,7 +1058,7 @@ export function students(scene, world, landmarks) {
         kind: 'hangout',
         zone,
         position: new T.Vector3(sx, sy, sz),
-        profile: studentProfile(people.length),
+        profile: roleProfile(role, people.length),
         yaw,
         baseYaw: yaw,
         hit: 0,
@@ -1004,25 +1185,30 @@ export function students(scene, world, landmarks) {
         ? 'core'
         : hubs[a].zone;
 
-    const countInGroup = makeFriendPair ? 2 : 1;
+    const groupRole = pickRole(zone, 'walker');
+    const countInGroup = (makeFriendPair && groupRole === 'student') ? 2 : 1;
     let leader = null;
     for (let m = 0; m < countInGroup; m++) {
       const frac = T.MathUtils.clamp(baseFrac - m * .004, .02, .98);
       const st = pointAlongPath(path, frac);
-      const lane = makeFriendPair ? (m === 0 ? -.42 : .42) : (rng() - .5) * 1.45;
+      const lane = countInGroup > 1 ? (m === 0 ? -.42 : .42) : (rng() - .5) * 1.45;
       let px = st.cx + st.nx * lane;
       let pz = st.cz + st.nz * lane;
       if (world.buildingAt(px, pz)) { px = st.cx; pz = st.cz; }
       const py = world.ground(px, pz) + .29;
-      const style = makeStyle(people.length);
+      const style = makeStyle(people.length, groupRole);
       if (leader) {
         style.priority = leader.priority;
       }
+      const roleSpeed = groupRole === 'professor' ? (1.06 + rng() * .26)
+        : groupRole === 'police' ? (1.18 + rng() * .20)
+        : groupRole === 'worker' ? (1.12 + rng() * .24)
+        : speed;
       const student = {
         kind: 'walker',
         zone,
         position: new T.Vector3(px, py, pz),
-        profile: studentProfile(people.length),
+        profile: roleProfile(groupRole, people.length),
         a,
         b,
         path,
@@ -1036,7 +1222,7 @@ export function students(scene, world, landmarks) {
         pause: 0,
         hit: 0,
         distance: rng() * 12,
-        speed: leader ? leader.speed : speed,
+        speed: leader ? leader.speed : roleSpeed,
         active: true,
         visible: false,
         leader,
@@ -1233,9 +1419,13 @@ export function students(scene, world, landmarks) {
       }
     }
 
-    // --- Pass 2: Write GPU instance matrices & colors for the selected visible students ---
+    // --- Pass 2: Write GPU instance matrices & colors for the selected visible campus pedestrians ---
+    let packCount = 0;
     let beanieCount = 0;
     let umbrellaCount = 0;
+    let profGearCount = 0;
+    let policeGearCount = 0;
+    let workerGearCount = 0;
 
     for (let slot = 0; slot < visibleCount; slot++) {
       const p = people[heapIdx[slot]];
@@ -1246,6 +1436,22 @@ export function students(scene, world, landmarks) {
       const isWalker = p.kind === 'walker';
       const moving = isWalker && !isTalking && p.pause <= 0 && p.hit <= 0;
       const carryingUmbrella = umbrellaActive && isWalker && p.hasUmbrella && p.hit <= 0;
+      const role = p.role || 'student';
+
+      const jacketColor = role === 'police'
+        ? policeNavyColor
+        : role === 'professor'
+          ? profJacketPalette[p.jacketIdx]
+          : role === 'worker'
+            ? workerShirtPalette[p.jacketIdx]
+            : jacketPalette[p.jacketIdx];
+      const pantsColor = role === 'police'
+        ? policePantsColor
+        : role === 'professor'
+          ? profPantsPalette[p.pantsIdx]
+          : role === 'worker'
+            ? workerPantsPalette[p.pantsIdx]
+            : pantsPalette[p.pantsIdx];
 
       // Snowball hit duck / recoil
       const recoil = p.hit > 0 ? Math.min(1, p.hit * 1.45) : 0;
@@ -1283,21 +1489,38 @@ export function students(scene, world, landmarks) {
       _torsoMat.multiplyMatrices(_rootMat, _limb.matrix);
 
       torsoMesh.setMatrixAt(slot, _torsoMat);
-      torsoMesh.setColorAt(slot, jacketPalette[p.jacketIdx]);
+      torsoMesh.setColorAt(slot, jacketColor);
 
-      packMesh.setMatrixAt(slot, _torsoMat);
-      packMesh.setColorAt(slot, packPalette[p.packIdx]);
+      if (role === 'student') {
+        packMesh.setMatrixAt(packCount, _torsoMat);
+        packMesh.setColorAt(packCount, packPalette[p.packIdx]);
+        packCount++;
+      } else if (role === 'professor') {
+        profGearMesh.setMatrixAt(profGearCount, _torsoMat);
+        profGearMesh.setColorAt(profGearCount, profSatchelPalette[p.packIdx]);
+        profGearCount++;
+      } else if (role === 'police') {
+        policeGearMesh.setMatrixAt(policeGearCount, _torsoMat);
+        policeGearMesh.setColorAt(policeGearCount, policeTintColor);
+        policeGearCount++;
+      } else if (role === 'worker') {
+        workerGearMesh.setMatrixAt(workerGearCount, _torsoMat);
+        workerGearMesh.setColorAt(workerGearCount, workerVestPalette[p.packIdx]);
+        workerGearCount++;
+      }
 
       // Head (+ optional knit beanie) transform in torso space
       let headPitch = 0;
       let headYaw = 0;
-      if (isTalking) {
-        headPitch = Math.sin(animTime * 3.4 + p.phase) * .06;
-      } else if (!isWalker) {
-        headYaw = Math.sin(animTime * .85 + p.talkPhase) * .18;
-        headPitch = Math.sin(animTime * 2.6 + p.gestureSeed) * .05;
-      } else if (rainLean > 0 && !carryingUmbrella) {
-        headPitch = .14 * wStrength;
+      if (role !== 'police' && role !== 'worker') {
+        if (isTalking) {
+          headPitch = Math.sin(animTime * 3.4 + p.phase) * .06;
+        } else if (!isWalker) {
+          headYaw = Math.sin(animTime * .85 + p.talkPhase) * .18;
+          headPitch = Math.sin(animTime * 2.6 + p.gestureSeed) * .05;
+        } else if (rainLean > 0 && !carryingUmbrella) {
+          headPitch = .14 * wStrength;
+        }
       }
       _limb.position.set(0, 1.54, .02);
       _limb.rotation.set(headPitch, headYaw, 0, 'YXZ');
@@ -1308,7 +1531,7 @@ export function students(scene, world, landmarks) {
       headMesh.setMatrixAt(slot, _worldMat);
       headMesh.setColorAt(slot, skinPalette[p.skinIdx]);
 
-      if (p.beanieThreshold < beanieChance) {
+      if (role === 'student' && p.beanieThreshold < beanieChance) {
         beanieMesh.setMatrixAt(beanieCount, _worldMat);
         beanieMesh.setColorAt(beanieCount, beaniePalette[p.beanieIdx]);
         beanieCount++;
@@ -1316,7 +1539,6 @@ export function students(scene, world, landmarks) {
 
       // Legs (left & right in 1 shared InstancedMesh)
       const legBaseSlot = slot * 2;
-      const pantsColor = pantsPalette[p.pantsIdx];
       const legScaleY = 1 - duck * .26;
       const hipY = .86 - duck * .20;
       for (let sideIdx = 0; sideIdx < 2; sideIdx++) {
@@ -1333,7 +1555,6 @@ export function students(scene, world, landmarks) {
 
       // Arms (left & right in 1 shared InstancedMesh)
       const armBaseSlot = slot * 2;
-      const jacketColor = jacketPalette[p.jacketIdx];
       const hangoutTalker = !isWalker && !isTalking && Math.sin(animTime * .55 + p.gestureSeed) > .45;
       for (let sideIdx = 0; sideIdx < 2; sideIdx++) {
         const side = sideIdx === 0 ? -1 : 1;
@@ -1345,6 +1566,10 @@ export function students(scene, world, landmarks) {
         } else if (carryingUmbrella && sideIdx === 1) {
           armX = -.78 + Math.sin(stridePhase) * .04;
           armZ = .08;
+        } else if (role === 'professor' && sideIdx === 0) {
+          // Left hand carries briefcase steadier at side
+          armX = moving ? -Math.sin(stridePhase) * .18 : 0;
+          armZ = -.08;
         } else if (moving) {
           armX = -Math.sin(stridePhase + sideIdx * Math.PI) * strideAmp * .82;
           armZ = side * .06;
@@ -1379,31 +1604,39 @@ export function students(scene, world, landmarks) {
     const hasVisible = visibleCount > 0;
     torsoMesh.count = visibleCount;
     headMesh.count = visibleCount;
-    packMesh.count = visibleCount;
+    packMesh.count = packCount;
     legsMesh.count = visibleCount * 2;
     armsMesh.count = visibleCount * 2;
     beanieMesh.count = beanieCount;
     umbrellaMesh.count = umbrellaCount;
+    profGearMesh.count = profGearCount;
+    policeGearMesh.count = policeGearCount;
+    workerGearMesh.count = workerGearCount;
 
     torsoMesh.visible = hasVisible;
     headMesh.visible = hasVisible;
-    packMesh.visible = hasVisible;
+    packMesh.visible = packCount > 0;
     legsMesh.visible = hasVisible;
     armsMesh.visible = hasVisible;
     beanieMesh.visible = beanieCount > 0;
     umbrellaMesh.visible = umbrellaCount > 0;
+    profGearMesh.visible = profGearCount > 0;
+    policeGearMesh.visible = policeGearCount > 0;
+    workerGearMesh.visible = workerGearCount > 0;
 
     if (hasVisible) {
       torsoMesh.instanceMatrix.needsUpdate = true;
       torsoMesh.instanceColor.needsUpdate = true;
       headMesh.instanceMatrix.needsUpdate = true;
       headMesh.instanceColor.needsUpdate = true;
-      packMesh.instanceMatrix.needsUpdate = true;
-      packMesh.instanceColor.needsUpdate = true;
       legsMesh.instanceMatrix.needsUpdate = true;
       legsMesh.instanceColor.needsUpdate = true;
       armsMesh.instanceMatrix.needsUpdate = true;
       armsMesh.instanceColor.needsUpdate = true;
+    }
+    if (packCount > 0) {
+      packMesh.instanceMatrix.needsUpdate = true;
+      packMesh.instanceColor.needsUpdate = true;
     }
     if (beanieCount > 0) {
       beanieMesh.instanceMatrix.needsUpdate = true;
@@ -1412,6 +1645,18 @@ export function students(scene, world, landmarks) {
     if (umbrellaCount > 0) {
       umbrellaMesh.instanceMatrix.needsUpdate = true;
       umbrellaMesh.instanceColor.needsUpdate = true;
+    }
+    if (profGearCount > 0) {
+      profGearMesh.instanceMatrix.needsUpdate = true;
+      profGearMesh.instanceColor.needsUpdate = true;
+    }
+    if (policeGearCount > 0) {
+      policeGearMesh.instanceMatrix.needsUpdate = true;
+      policeGearMesh.instanceColor.needsUpdate = true;
+    }
+    if (workerGearCount > 0) {
+      workerGearMesh.instanceMatrix.needsUpdate = true;
+      workerGearMesh.instanceColor.needsUpdate = true;
     }
   }
 
