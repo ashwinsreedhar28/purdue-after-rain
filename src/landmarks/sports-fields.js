@@ -14,6 +14,16 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const sportsFieldLandmarks = [
   [
+    'Rankin Track & Field',
+    'Dave Rankin Track & Field Complex',
+    -752.0,
+    -202.5,
+    [-772.0, -148.0, 0.06],
+    '1205 W. Stadium Ave. (behind CoRec)',
+    [-766.0, -162.0],
+    [-752.0, -218.0],
+  ],
+  [
     'West Lafayette Track & Field',
     'Gordon Straley Field & Track',
     172.3,
@@ -465,6 +475,163 @@ function createTrackAndFieldTexture() {
   });
 }
 
+function createRankinTrackTexture() {
+  return makeCanvasTexture(1024, 512, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+
+    const cx = w * 0.5, cy = h * 0.5;
+    const straightHalf = 258; // N-S straightaway half-length in px (maps to ~96m straight)
+    const rOuter = 236;       // outer radius (maps to 42.5m)
+    const trackW = 64;        // 9 NCAA competition lanes
+    const rInner = rOuter - trackW; // 172 px inner radius (maps to 31.5m)
+
+    const traceOval = (r) => {
+      ctx.beginPath();
+      ctx.moveTo(cx - straightHalf, cy - r);
+      ctx.lineTo(cx + straightHalf, cy - r);
+      ctx.arc(cx + straightHalf, cy, r, -Math.PI * 0.5, Math.PI * 0.5);
+      ctx.lineTo(cx - straightHalf, cy + r);
+      ctx.arc(cx - straightHalf, cy, r, Math.PI * 0.5, Math.PI * 1.5);
+      ctx.closePath();
+    };
+
+    // Dark charcoal outer asphalt/concrete collar border
+    traceOval(rOuter + 10);
+    ctx.fillStyle = '#383d44';
+    ctx.fill();
+
+    // Beynon Sports NCAA competition crimson-terracotta 9-lane polyurethane track
+    traceOval(rOuter);
+    ctx.fillStyle = '#9c382c';
+    ctx.fill();
+
+    // 9 crisp white lane lines (10 strokes from inner to outer curb)
+    ctx.strokeStyle = 'rgba(248, 248, 245, 0.9)';
+    for (let lane = 0; lane <= 9; lane++) {
+      const r = rInner + (lane / 9) * trackW;
+      ctx.lineWidth = lane === 0 || lane === 9 ? 3.2 : 1.45;
+      traceOval(r);
+      ctx.stroke();
+    }
+
+    // West Homestretch Finish Line (bottom straightaway in UV space maps to West side)
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(cx + 42, cy + rInner);
+    ctx.lineTo(cx + 42, cy + rOuter);
+    ctx.stroke();
+
+    // Gold 4x100m relay exchange zone ticks & staggered start arcs
+    ctx.strokeStyle = '#e6c15c';
+    ctx.lineWidth = 2.4;
+    for (const dx of [-160, -25, 130]) {
+      ctx.beginPath();
+      ctx.moveTo(cx + dx, cy + rInner + 2);
+      ctx.lineTo(cx + dx, cy + rOuter - 2);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.0;
+    for (let lane = 0; lane < 9; lane++) {
+      const r = rInner + ((lane + 0.5) / 9) * trackW;
+      const sx = cx - 190 + lane * 11;
+      ctx.beginPath();
+      ctx.moveTo(sx, cy + r - 3);
+      ctx.lineTo(sx, cy + r + 3);
+      ctx.stroke();
+    }
+
+    // Inner lush mowed emerald grass infield
+    traceOval(rInner - 2);
+    ctx.fillStyle = '#3d7936';
+    ctx.fill();
+
+    ctx.save();
+    traceOval(rInner - 3);
+    ctx.clip();
+
+    // Alternating mowed turf bands across infield
+    for (let i = 0; i < 18; i++) {
+      ctx.fillStyle = i % 2 === 0 ? '#3d7936' : '#47883f';
+      ctx.fillRect(i * (w / 18), 0, w / 18 + 1, h);
+    }
+
+    // North & South Synthetic Terracotta D-Zone Aprons (High Jump, Pole Vault, Steeplechase)
+    ctx.fillStyle = '#96372b';
+    ctx.fillRect(0, 0, cx - straightHalf + 26, h);
+    ctx.fillRect(cx + straightHalf - 26, 0, w, h);
+
+    // Dual Pole-Vault & High-Jump white runway lanes on South D-Zone (right side in UV)
+    ctx.strokeStyle = 'rgba(246, 246, 242, 0.85)';
+    ctx.lineWidth = 2;
+    for (const py of [cy - 62, cy + 62]) {
+      ctx.strokeRect(cx + straightHalf - 115, py - 9, 130, 18);
+    }
+
+    // Steeplechase Water Jump Pit blue-tiled trough inside North D-Zone (left side in UV)
+    ctx.fillStyle = '#2c6f9c';
+    ctx.fillRect(cx - straightHalf - 112, cy - 22, 34, 34);
+    ctx.strokeStyle = '#eef2f5';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(cx - straightHalf - 112, cy - 22, 34, 34);
+
+    // East & West Long-Jump / Triple-Jump runways & golden sand landing pits along infield edges
+    for (const sideY of [cy - rInner + 20, cy + rInner - 20]) {
+      ctx.fillStyle = '#96372b';
+      ctx.fillRect(cx - 170, sideY - 8, 340, 16);
+      ctx.fillStyle = '#d8be8f';
+      ctx.fillRect(cx + 80, sideY - 9, 68, 18);
+      ctx.strokeStyle = '#f2f3ef';
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(cx + 80, sideY - 9, 68, 18);
+    }
+
+    // Discus / Hammer concrete throwing circle & crisp white 34.92-deg throwing sector lines
+    const throwX = cx - 175, throwY = cy;
+    ctx.strokeStyle = 'rgba(245, 246, 242, 0.72)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(throwX, throwY);
+    ctx.lineTo(throwX + 310, throwY - 102);
+    ctx.moveTo(throwX, throwY);
+    ctx.lineTo(throwX + 310, throwY + 102);
+    ctx.stroke();
+    ctx.fillStyle = '#c4bfb5';
+    ctx.beginPath();
+    ctx.arc(throwX, throwY, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+
+    // Center Infield Iconic Purdue Old Gold Motion "P" + "PURDUE TRACK & FIELD"
+    ctx.save();
+    ctx.translate(cx + 10, cy);
+    ctx.rotate(-Math.PI * 0.5); // reads right-side-up from West Grandstand!
+    ctx.transform(1, 0, -0.22, 1, 0, 0);
+    ctx.font = '900 120px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 11;
+    ctx.strokeStyle = '#181a1f';
+    ctx.strokeText('P', 0, 0);
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#f6f3ec';
+    ctx.strokeText('P', 0, 0);
+    ctx.fillStyle = '#cfb991';
+    ctx.fillText('P', 0, 0);
+    ctx.restore();
+
+    ctx.restore();
+
+    // Crisp white inner aluminum track curb
+    ctx.strokeStyle = '#f2f4f0';
+    ctx.lineWidth = 3.5;
+    traceOval(rInner - 1.5);
+    ctx.stroke();
+  });
+}
+
 function createSoftballDiamondTexture() {
   return makeCanvasTexture(512, 512, (ctx, w, h) => {
     ctx.clearRect(0, 0, w, h);
@@ -838,6 +1005,7 @@ export function buildSportsFields(scene, world) {
   const purdueFootballTex = createPurdueFootballTexture(false);
   const bandFieldTex = createPurdueFootballTexture(true);
   const trackTex = createTrackAndFieldTexture();
+  const rankinTex = createRankinTrackTexture();
   const softballTex = createSoftballDiamondTexture();
   const tennisTex = createTennisCourtTexture();
   const sandTex = createVolleyballSandTexture();
@@ -846,31 +1014,205 @@ export function buildSportsFields(scene, world) {
   const footballMat = purdueFootballTex ? makeSurfaceMaterial(purdueFootballTex, { roughness: 0.92 }) : null;
   const bandMat = bandFieldTex ? makeSurfaceMaterial(bandFieldTex, { roughness: 0.92 }) : null;
   const trackMat = trackTex ? makeSurfaceMaterial(trackTex, { roughness: 0.85, transparent: true, alphaTest: 0.15 }) : null;
+  const rankinMat = rankinTex ? makeSurfaceMaterial(rankinTex, { roughness: 0.84, transparent: true, alphaTest: 0.15 }) : null;
   const softballMat = softballTex ? makeSurfaceMaterial(softballTex, { roughness: 0.92, transparent: true, alphaTest: 0.15 }) : null;
   const tennisMat = tennisTex ? makeSurfaceMaterial(tennisTex, { roughness: 0.78 }) : null;
   const sandMat = sandTex ? makeSurfaceMaterial(sandTex, { roughness: 0.96 }) : null;
   const bballMat = bballTex ? makeSurfaceMaterial(bballTex, { roughness: 0.82 }) : null;
 
-  // Organize into 4 spatially-culled clusters so Engineering Fountain / State St pay ZERO cost!
+  // Organize into 5 spatially-culled clusters so Engineering Fountain / State St pay ZERO cost!
   const clusters = {
     rossAde: { group: new T.Group(), props: makePropBatch(), nets: [], x: -345, z: -760, radius: 740 },
     wlhsTrack: { group: new T.Group(), props: makePropBatch(), nets: [], x: 172, z: -668, radius: 540 },
+    rankinTrack: { group: new T.Group(), props: makePropBatch(), nets: [], x: -752, z: -202, radius: 500 },
     corecWest: { group: new T.Group(), props: makePropBatch(), nets: [], x: -960, z: -20, radius: 600 },
     campusMisc: { group: new T.Group(), props: makePropBatch(), nets: [], x: 750, z: -250, radius: 980 },
   };
   clusters.rossAde.group.name = 'Athletics Fields (Ross-Ade & Bimel)';
   clusters.wlhsTrack.group.name = 'West Lafayette Track & Field';
+  clusters.rankinTrack.group.name = 'Dave Rankin Track & Field Complex';
   clusters.corecWest.group.name = 'CoRec & Hull Outdoor Courts';
   clusters.campusMisc.group.name = 'Campus Neighborhood Courts';
 
   const glowParts = [];
-  function addGlow(w, h, d, x, y, z, yaw = 0) {
+  const rankinGlowParts = [];
+  const rankinGlowMats = [];
+  function addGlow(w, h, d, x, y, z, yaw = 0, target = glowParts) {
     const g = new T.BoxGeometry(w, h, d);
     if (yaw) g.rotateY(yaw);
     g.translate(x, y, z);
     const ni = g.toNonIndexed();
     g.dispose();
-    glowParts.push(ni);
+    target.push(ni);
+  }
+
+  // ---- DAVE RANKIN TRACK & FIELD COMPLEX (1205 W. Stadium Ave., directly behind CoRec) ----
+  // Exact 400m 9-lane NCAA oval centered at (-752.0, -202.5), aligned N-S (86m E-W x 183m N-S),
+  // framing the real OSM steeplechase water pit (#755 at -751, -278.3) and west grandstand steps.
+  {
+    const rCx = -752.0, rCz = -202.5;
+    const rY = world.ground(rCx, rCz) + 0.22;
+    const rp = clusters.rankinTrack.props;
+
+    if (rankinMat) {
+      // U runs North -> South (0, +1), V runs East -> West (-1, 0) so bottom of UV maps to West homestretch
+      const rankinMesh = new T.Mesh(
+        drapedQuad(world, rCx, rCz, 184.0, 88.0, 0, 1, -1, 0, 8, 4, 0.27),
+        rankinMat
+      );
+      rankinMesh.name = 'Dave Rankin 400m Track Surface';
+      rankinMesh.receiveShadow = true;
+      rankinMesh.matrixAutoUpdate = false;
+      rankinMesh.updateMatrix();
+      clusters.rankinTrack.group.add(rankinMesh);
+    }
+
+    // West Main Grandstand (66m N-S along x=-799..-807 facing East +X over homestretch & finish line)
+    const gsX = -798.2, gsZ = -194.0, gsLen = 66.0, gsTiers = 8;
+    const gsDepth = gsTiers * 0.88;
+    const gsMaxH = gsTiers * 0.6 + 0.65;
+    for (let t = 0; t < gsTiers; t++) {
+      const ty = rY + 0.58 + t * 0.6;
+      const tx = gsX - t * 0.88;
+      rp.box(0.46, 0.12, gsLen, tx, ty, gsZ, t % 2 === 0 ? '#d2d7dc' : '#cfb991');
+      rp.box(0.42, 0.1, gsLen, tx + 0.34, ty - 0.32, gsZ, '#8a9198');
+    }
+    // Purdue Black & Old Gold front wall skirt along homestretch
+    rp.box(0.35, 1.05, gsLen + 0.4, gsX + 0.65, rY + 0.52, gsZ, '#23262b');
+    rp.box(0.4, 0.18, gsLen + 0.6, gsX + 0.65, rY + 1.12, gsZ, '#cfb991');
+    // Slim open steel bents & rear guardrails
+    for (let dz = -gsLen * 0.46; dz <= gsLen * 0.46 + 0.1; dz += gsLen / 8) {
+      rp.cyl(0.09, 0.09, gsMaxH * 0.84, gsX - gsDepth + 0.3, rY + gsMaxH * 0.42, gsZ + dz, '#495058', 5);
+      rp.cyl(0.08, 0.08, gsMaxH * 0.46, gsX - gsDepth * 0.48, rY + gsMaxH * 0.23, gsZ + dz, '#495058', 5);
+    }
+    rp.box(0.08, 0.09, gsLen + 0.2, gsX - gsDepth, rY + gsMaxH + 0.85, gsZ, '#586068');
+    rp.box(0.06, 0.07, gsLen + 0.2, gsX - gsDepth, rY + gsMaxH + 0.38, gsZ, '#586068');
+
+    // Elevated Boilermaker Press Box & Rooftop Viewing Deck centered atop West Grandstand
+    const pbX = gsX - gsDepth - 1.5, pbY = rY + gsMaxH + 1.85;
+    rp.box(4.2, 3.5, 19.5, pbX, pbY, gsZ, '#7e473b'); // Purdue brick press-box shell
+    rp.box(4.8, 0.42, 20.4, pbX, pbY + 1.9, gsZ, '#252930'); // dark roof slab
+    rp.box(4.9, 0.22, 20.6, pbX, pbY + 2.22, gsZ, '#cfb991'); // Old Gold fascia
+    rp.box(0.2, 1.65, 16.5, pbX + 2.12, pbY + 0.25, gsZ, '#5a788c'); // panoramic timing windows
+    // Rooftop camera/officials viewing deck railing
+    rp.box(0.08, 0.95, 18.0, pbX + 2.1, pbY + 2.75, gsZ, '#586068');
+    for (const dz of [-8.2, 0, 8.2]) {
+      rp.box(0.6, gsMaxH + 0.6, 0.6, pbX, rY + (gsMaxH + 0.6) * 0.5, gsZ + dz, '#454c54');
+    }
+
+    // North-End Electronic Purdue Track & Field Scoreboard (-752, -298, facing South into stadium)
+    const sbX = rCx, sbZ = -298.5;
+    const sbY = world.ground(sbX, sbZ) + 0.22;
+    rp.cyl(0.22, 0.28, 8.2, sbX - 5.2, sbY + 4.1, sbZ, '#2c323a', 6);
+    rp.cyl(0.22, 0.28, 8.2, sbX + 5.2, sbY + 4.1, sbZ, '#2c323a', 6);
+    rp.box(15.6, 5.4, 0.9, sbX, sbY + 7.2, sbZ, '#1d2026');
+    rp.box(16.2, 0.5, 1.0, sbX, sbY + 10.1, sbZ, '#cfb991');
+    const rankinBoardTex = makeCanvasTexture(512, 192, (ctx, w, h) => {
+      ctx.fillStyle = '#14171d';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#cfb991';
+      ctx.fillRect(0, 0, w, 34);
+      ctx.fillStyle = '#181a1f';
+      ctx.font = '900 20px "Helvetica Neue", Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('DAVE RANKIN TRACK & FIELD', w / 2, 17);
+      ctx.fillStyle = '#cfb991';
+      ctx.font = '800 22px "Helvetica Neue", Arial, sans-serif';
+      ctx.fillText('PURDUE BOILERMAKERS', w / 2, 62);
+      ctx.fillStyle = '#f2c96d';
+      ctx.font = '900 46px monospace';
+      ctx.fillText('400M  ·  45.12', w / 2, 122);
+      ctx.fillStyle = '#c8d0d8';
+      ctx.font = '700 18px monospace';
+      ctx.fillText('LANE 4  PURDUE   ·   WIND +0.4', w / 2, 168);
+    });
+    if (rankinBoardTex) {
+      const sbMat = new T.MeshStandardMaterial({
+        map: rankinBoardTex,
+        emissiveMap: rankinBoardTex,
+        emissive: new T.Color('#ffffff'),
+        emissiveIntensity: 0.35,
+        roughness: 0.45,
+      });
+      const sbFace = new T.Mesh(new T.PlaneGeometry(14.6, 4.7), sbMat);
+      sbFace.position.set(sbX, sbY + 7.2, sbZ + 0.52);
+      sbFace.name = 'Rankin Track Scoreboard Face';
+      clusters.rankinTrack.group.add(sbFace);
+      rankinGlowMats.push({ mat: sbMat, day: 0.32, night: 1.05 });
+    }
+
+    // 4 Towering Stadium Floodlight Masts around Rankin Track corners
+    for (const [lx, lz, yaw] of [
+      [rCx - 48, rCz - 64, 0.72],
+      [rCx + 48, rCz - 64, -0.72],
+      [rCx - 48, rCz + 64, Math.PI - 0.72],
+      [rCx + 48, rCz + 64, Math.PI + 0.72],
+    ]) {
+      const ly = world.ground(lx, lz) + 0.22;
+      rp.cyl(0.24, 0.42, 24.5, lx, ly + 12.25, lz, '#666e76', 6);
+      rp.box(6.4, 2.2, 0.55, lx, ly + 24.5, lz, '#292f36', yaw);
+      addGlow(5.8, 1.65, 0.28, lx + Math.sin(yaw) * 0.35, ly + 24.5, lz + Math.cos(yaw) * 0.35, yaw, rankinGlowParts);
+    }
+
+    // Steeplechase Barrier Timber Hurdle right at the south rim of the real OSM water pit (#755)
+    const stY = world.ground(-751.0, -276.0) + 0.26;
+    rp.box(3.8, 0.18, 0.16, -751.0, stY + 0.88, -276.0, '#f4f6f4');
+    rp.box(3.8, 0.08, 0.18, -751.0, stY + 0.88, -276.0, '#1e2228');
+    for (const sx of [-1.6, 1.6]) {
+      rp.box(0.12, 0.92, 0.72, -751.0 + sx, stY + 0.46, -276.0, '#d8dde2');
+    }
+
+    // South D-Zone High-Jump Pit (Purdue Black & Old Gold landing mat + uprights + crossbar)
+    const hjX = rCx, hjZ = -132.0;
+    rp.box(6.2, 0.75, 4.2, hjX, rY + 0.38, hjZ, '#24272d');
+    rp.box(6.3, 0.14, 4.3, hjX, rY + 0.80, hjZ, '#cfb991');
+    for (const sx of [-2.4, 2.4]) {
+      rp.cyl(0.04, 0.05, 2.5, hjX + sx, rY + 1.25, hjZ - 2.35, '#dce2e8', 5);
+    }
+    rp.box(4.9, 0.05, 0.05, hjX, rY + 2.05, hjZ - 2.35, '#e84133');
+
+    // Pole-Vault Landing Pit & Standards beside High Jump
+    const pvX = rCx + 15.0, pvZ = -136.0;
+    rp.box(6.5, 0.9, 5.2, pvX, rY + 0.45, pvZ, '#24272d');
+    rp.box(6.6, 0.16, 5.3, pvX, rY + 0.96, pvZ, '#cfb991');
+    for (const sx of [-2.5, 2.5]) {
+      rp.cyl(0.045, 0.06, 5.4, pvX + sx, rY + 2.7, pvZ - 2.8, '#dce2e8', 5);
+    }
+    rp.box(5.1, 0.05, 0.05, pvX, rY + 4.9, pvZ - 2.8, '#f0c82e');
+
+    // North-Central Infield Hammer / Discus Throwing Cage (curved dark-steel stanchions)
+    const cgX = rCx, cgZ = -236.0;
+    for (let i = 0; i < 7; i++) {
+      const ang = Math.PI * 0.78 + (i / 6) * Math.PI * 1.44;
+      const px = cgX + Math.sin(ang) * 4.4;
+      const pz = cgZ + Math.cos(ang) * 4.4;
+      rp.cyl(0.07, 0.08, 6.8, px, rY + 3.4, pz, '#343b42', 5);
+    }
+
+    // 7 Competition Track Hurdles lined along West homestretch lanes (x = -792..-784)
+    for (let h = 0; h < 7; h++) {
+      const hz = -168.0 - h * 9.5;
+      for (const hx of [-790.2, -787.4, -784.6]) {
+        rp.box(1.18, 0.14, 0.08, hx, rY + 0.96, hz, '#f4f6f4');
+        rp.box(0.56, 0.14, 0.09, hx, rY + 0.96, hz, '#22262c');
+        rp.box(0.06, 0.92, 0.5, hx - 0.56, rY + 0.46, hz, '#cfd5da');
+        rp.box(0.06, 0.92, 0.5, hx + 0.56, rY + 0.46, hz, '#cfd5da');
+      }
+    }
+
+    // South CoRec-Facing Entrance Archway ("RANKIN TRACK & FIELD") & perimeter dark fence posts
+    const gateZ = -107.0;
+    rp.box(1.1, 4.4, 1.1, rCx - 5.2, rY + 2.2, gateZ, '#82473a');
+    rp.box(1.1, 4.4, 1.1, rCx + 5.2, rY + 2.2, gateZ, '#82473a');
+    rp.box(11.8, 0.85, 0.8, rCx, rY + 4.35, gateZ, '#23262b');
+    rp.box(12.0, 0.22, 0.9, rCx, rY + 4.86, gateZ, '#cfb991');
+    for (let fx = -792; fx <= -712; fx += 8) {
+      if (Math.abs(fx - rCx) < 6) continue;
+      rp.cyl(0.045, 0.05, 1.85, fx, rY + 0.92, gateZ, '#2a3036', 5);
+    }
+    rp.box(34.0, 0.06, 0.06, rCx - 23.0, rY + 1.75, gateZ, '#2a3036');
+    rp.box(34.0, 0.06, 0.06, rCx + 23.0, rY + 1.75, gateZ, '#2a3036');
   }
 
   for (const { idx, ring } of pitches) {
@@ -1196,7 +1538,7 @@ export function buildSportsFields(scene, world) {
     scene.add(c.group);
   }
 
-  // Emissive stadium floodlight heads for West Lafayette Track
+  // Emissive stadium floodlight heads for West Lafayette Track & Dave Rankin Track
   let trackGlowMat = null;
   if (glowParts.length) {
     const glowGeo = mergeGeometries(glowParts);
@@ -1212,16 +1554,35 @@ export function buildSportsFields(scene, world) {
     lamps.matrixAutoUpdate = false;
     lamps.updateMatrix();
     clusters.wlhsTrack.group.add(lamps);
+    rankinGlowMats.push({ mat: trackGlowMat, day: 0.1, night: 2.05 });
+  }
+  if (rankinGlowParts.length) {
+    const rGlowGeo = mergeGeometries(rankinGlowParts);
+    for (const g of rankinGlowParts) g.dispose();
+    const rLampMat = new T.MeshStandardMaterial({
+      color: '#dce4ee',
+      emissive: new T.Color('#fff6e4'),
+      emissiveIntensity: 0.12,
+      roughness: 0.3,
+    });
+    const rLamps = new T.Mesh(rGlowGeo, rLampMat);
+    rLamps.name = 'Rankin Track Floodlights';
+    rLamps.matrixAutoUpdate = false;
+    rLamps.updateMatrix();
+    clusters.rankinTrack.group.add(rLamps);
+    rankinGlowMats.push({ mat: rLampMat, day: 0.12, night: 2.2 });
   }
 
   let lastX = Infinity, lastZ = Infinity, lastTier = -1, lastEvening = -1;
 
   return function updateSportsFields(camera, tier = 1) {
     const evening = world.evening?.value ?? 0;
-    if (trackGlowMat && Math.abs(evening - lastEvening) > 0.02) {
+    if (rankinGlowMats.length && Math.abs(evening - lastEvening) > 0.02) {
       lastEvening = evening;
       const dusk = T.MathUtils.smoothstep(evening, 0.2, 0.72);
-      trackGlowMat.emissiveIntensity = 0.1 + 1.95 * dusk;
+      for (const item of rankinGlowMats) {
+        item.mat.emissiveIntensity = item.day + (item.night - item.day) * dusk;
+      }
     }
     if (!camera) return;
     const { x, z } = camera.position;
