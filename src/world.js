@@ -36,6 +36,7 @@ import { athleticsIds, athleticsHeights } from './landmarks/athletics.js';
 import { riverfrontIds, riverfrontHeights } from './landmarks/riverfront.js';
 import { diningCourtIds, diningCourtHeights } from './landmarks/dining-courts.js';
 import { residenceHallIds, residenceHallHeights, belowFriedaParkerBridge, belowHawkinsCanopy } from './landmarks/residence-halls.js';
+import { WINIFRED_PARKER_ID, WINIFRED_PARKER_HEIGHT, isWinifredParkerPrunedTree, isWinifredParkerPlazaExclusion } from './landmarks/winifred-parker.js';
 import { discoveryParkIds, discoveryParkHeights } from './landmarks/discovery-park.js';
 import { EVER_ID, EVER_HEIGHT, isDemolishedEverWay } from './landmarks/ever.js';
 import { isChaunceyPodiumZone } from './landmarks/chauncey-podiums.js';
@@ -393,7 +394,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
   const chunks=new Map(), collision=new Map();
   const buildings=[];
   const residenceStyle=residentialDesign(roads,data.places);
-  const laboratoryHeights={...chemistryHeights,...chaneyHaleHeights,...woodStreetHeights,...skybridgeHeights,...centralCoreHeights,...engineeringIconHeights,...northwesternStadiumHeights,...campusLifeHeights,...standaloneRestaurantHeights,...athleticsHeights,...riverfrontHeights,...diningCourtHeights,...discoveryParkHeights,...golfCourseHeights,...NW_CHAPTER_HEIGHTS,[MATH_ID]:MATH_HEIGHT,[HAAS_ID]:HAAS_HEIGHT,[EVER_ID]:EVER_HEIGHT,[UNIVERSITY_CHURCH_ID]:UNIVERSITY_CHURCH_HEIGHT};
+  const laboratoryHeights={...chemistryHeights,...chaneyHaleHeights,...woodStreetHeights,...skybridgeHeights,...centralCoreHeights,...engineeringIconHeights,...northwesternStadiumHeights,...campusLifeHeights,...standaloneRestaurantHeights,...athleticsHeights,...riverfrontHeights,...diningCourtHeights,...discoveryParkHeights,...golfCourseHeights,...NW_CHAPTER_HEIGHTS,[MATH_ID]:MATH_HEIGHT,[HAAS_ID]:HAAS_HEIGHT,[EVER_ID]:EVER_HEIGHT,[UNIVERSITY_CHURCH_ID]:UNIVERSITY_CHURCH_HEIGHT,[WINIFRED_PARKER_ID]:WINIFRED_PARKER_HEIGHT};
   const campusCalibratedHeights={
     [parkShelterId]:parkShelterHeight,[saintTomsId]:saintTomsHeight,[COREC_ID]:COREC_HEIGHT,[HICKS_ID]:HICKS_HEIGHT,[STEWART_ID]:STEWART_HEIGHT,[WALC_ID]:WALC_HEIGHT,[EDGE_ID]:EDGE_HEIGHT,[VERVE_ID]:VERVE_HEIGHT,
     128488704:22.8,74144839:19.2,195521218:6,117396592:13.65,1558636642:27,
@@ -751,7 +752,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     return false;
   }
   const treePoints=data.trees.map(meters)
-    .filter(([x,z])=>Math.hypot(x+10,z-22)>7&&Math.hypot(x-585.9,z-779.8)>1.5&&Math.hypot(x-519.9,z-503.1)>2.0&&Math.hypot(x+155.1,z+195.1)>2&&Math.hypot(x+190.4,z+276.8)>2.5&&Math.hypot(x+195.9,z+268.3)>2.5&&Math.hypot(x+764,z-761.5)>18&&!isStewartPmuHardscape(x,z)&&!buildingAt(x,z)&&!nearPath(streetSegments,x,z,0)&&!nearPath(cycleSegments,x,z,0))
+    .filter(([x,z])=>Math.hypot(x+10,z-22)>7&&Math.hypot(x-585.9,z-779.8)>1.5&&Math.hypot(x-519.9,z-503.1)>2.0&&Math.hypot(x+155.1,z+195.1)>2&&Math.hypot(x+190.4,z+276.8)>2.5&&Math.hypot(x+195.9,z+268.3)>2.5&&Math.hypot(x+764,z-761.5)>18&&Math.hypot(x-67.8,z-717.6)>2.5&&!isWinifredParkerPrunedTree(x,z)&&!isStewartPmuHardscape(x,z)&&!buildingAt(x,z)&&!nearPath(streetSegments,x,z,0)&&!nearPath(cycleSegments,x,z,0))
     .map(([x,z])=>{
       if(Math.hypot(x-401.9,z-505.4)<1.5)return [399.8,505.9];
       if(Math.hypot(x+20.9,z-159.3)<1.2)return [-30.2,155.8];
@@ -834,6 +835,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     if(isNwChapterTreeExclusion(x,z))return true; // Kappa Delta (358 NW Ave) & Delta Sigma Phi (341 NW Ave) grounds & sunken patio
     if((x>517&&x<535&&z>497.5&&z<510.8)||(x>595.2&&x<607&&z>507.5&&z<512.2))return true; // Vienna courtyard + front & Noodles outdoor patios
     if(isChaunceyPodiumZone(x,z))return true; // Rise on Chauncey & Hub on Campus retail terraces/colonnade
+    if(isWinifredParkerPlazaExclusion(x,z))return true; // Winifred Parker Hall Starbucks & 3rd St Market outdoor seating plaza
     if(x>-355&&x<-312&&z>-375&&z<-320)return true; // Phi Delta Theta grounds
     if(Math.hypot(x-1255.2,z-883.5)<23||Math.hypot(x-1220,z-932.2)<13.5)return true; // Riverside Skating Oval & Tapawingo Fountain Plaza
     {
@@ -847,6 +849,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     if(Math.hypot(x+764,z-761.5)<18.5||Math.hypot(x+760,z-785.8)<4.5||Math.hypot(x+728.5,z-784.6)<4.5||Math.hypot(x+693.3,z-763.8)<6.5||(x>-798&&x<-777&&z>555&&z<588))return true; // Discovery Park VOSS Sun, planet pads & McGinley plaza
     if(x>303&&x<319.4&&z>31.8&&z<46.2)return true; // Delta Tau Delta purple/gold basketball court
     if(Math.hypot(x-WATER_TOWER_POS.x,z-WATER_TOWER_POS.z)<22)return true; // Purdue Water Tower
+    if(Math.hypot(x+11.8,z-706.8)<10.5||Math.hypot(x-67.2,z-714.5)<8.5)return true; // Pao Hall Sylvan medallion & Transformation monolith clearing
     if(x<-1000&&z>1050)return true; // Purdue Airport open approach
     return false;
   }

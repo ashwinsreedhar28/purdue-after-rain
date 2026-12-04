@@ -6,6 +6,8 @@ import { person } from './people.js';
 import { policeCarModel } from './street-life.js';
 import { buildJohnstonPark } from './landmarks/johnston-park.js';
 import { buildThirdStreetPlaza } from './landmarks/third-street-plaza.js';
+import { buildApartmentGarages } from './landmarks/apartment-garages.js';
+import { buildPaoSculptures } from './landmarks/pao-sculptures.js';
 import { createBarNightlife } from './bar-crowds.js';
 import { createBarLighting } from './bar-lighting.js';
 import { createBarLines } from './bar-lines.js';
@@ -684,10 +686,12 @@ export function neighborhoodScenes(scene,world,material){
   const barLights=createBarLighting(scene,world);
   const barLines=createBarLines(scene,world);
   const thirdStPlaza=buildThirdStreetPlaza(scene,world,material);
+  const paoSculptures=buildPaoSculptures(scene,world,material);
   const sports=createSportsActivities(scene,world);
+  const apartmentGarages=buildApartmentGarages(scene,world,material);
   const nearbySources=[danceNearby,rawls.nearby,chiller.nearby,bars.nearby,barLines.nearby,thirdStPlaza.nearby,sports.nearby];
   let start=-1,lastHour=-1;
-  const state={dancers:0,arrest:false,elapsed:0,rawlsSmokers:0,chillerSmoker:false,barCrowds:0,barLines:0,sportsPlayers:0};
+  const state={dancers:0,arrest:false,elapsed:0,rawlsSmokers:0,chillerSmoker:false,barCrowds:0,barLines:0,sportsPlayers:0,garageCars:0};
   function update(hour,t,camera,player,ampmArrestElapsed){
     const nearPark=Math.hypot(camera.x-parkCenter.x,camera.z-parkCenter.z)<100;
     const cookout=nearPark&&isCookoutHour(hour);
@@ -712,7 +716,9 @@ export function neighborhoodScenes(scene,world,material){
     const lineCount=barLines.update(hour,t,camera);
     barLights.update(hour,t,camera);
     thirdStPlaza.update(t,camera);
+    paoSculptures.update(camera);
     const sportsCount=sports.update(hour,t,camera);
+    const garageCarCount=apartmentGarages.update(t,camera);
     state.dancers=cookout?dancers:0;
     state.arrest=arrest;
     state.elapsed=elapsed;
@@ -721,6 +727,7 @@ export function neighborhoodScenes(scene,world,material){
     state.barCrowds=barCount+lineCount;
     state.barLines=lineCount;
     state.sportsPlayers=sportsCount;
+    state.garageCars=garageCarCount;
   }
   function nearby(player,range){
     let closest=null,best=range;

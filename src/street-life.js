@@ -250,7 +250,6 @@ function getInstancedCarGeos() {
   const passenger = [0, 1, 2].map(style => {
     const paintParts = [];
     const trimParts = [];
-    const glassParts = [];
 
     const length = 4.18 + style * .24;
     const half = length / 2;
@@ -274,7 +273,7 @@ function getInstancedCarGeos() {
       box(paintParts, .16, .09, .10, x * 1.24, .91, frontGlassZ - .14, '#e5e5e5');
     }
 
-    // Dark bumpers, grille, license plates, pillars, wheels & stylized driver
+    // Dark bumpers, grille, license plates, pillars, tinted automotive glass & wheels
     box(trimParts, 1.78, .22, length * .98, 0, .35, 0, '#242b30');
     box(trimParts, 1.74, .17, .12, 0, .43, half - .01, '#20262b');
     box(trimParts, 1.74, .17, .12, 0, .43, -half + .01, '#20262b');
@@ -287,9 +286,10 @@ function getInstancedCarGeos() {
     for (const x of [-.73, .73]) {
       box(trimParts, .085, .50, .10, x, 1.11, cabinZ + .02, '#22282d');
     }
-    addPart(trimParts, new T.IcosahedronGeometry(.115, 0).translate(-.39, 1.17, cabinZ + .34), '#ae8871');
-    box(trimParts, .28, .22, .18, -.39, .98, cabinZ + .34, '#323c44');
-    box(trimParts, 1.46, .34, .16, 0, .99, cabinZ - .18, '#394246');
+    // Sleek dark tinted windows baked cleanly into trimGeo (saves 3 alpha-blended draw calls)
+    box(trimParts, 1.50, .44, cabinLen * .88, 0, 1.11, cabinZ, '#314957');
+    box(trimParts, 1.44, .47, .07, 0, 1.11, frontGlassZ - .03, '#415f70', -.36);
+    box(trimParts, 1.42, .45, .07, 0, 1.11, backGlassZ + .05, '#385261', style === 1 ? .22 : .32);
     for (const x of [-.86, .86]) {
       for (const z of [-length * .31, length * .31]) {
         box(trimParts, .12, .16, .74, x * .98, .58, z, '#22282d');
@@ -297,17 +297,10 @@ function getInstancedCarGeos() {
       }
     }
 
-    // Windows
-    glassParts.push(
-      prep(new T.BoxGeometry(1.50, .44, cabinLen * .88).translate(0, 1.11, cabinZ)),
-      prep(new T.BoxGeometry(1.44, .47, .06).rotateX(-.36).translate(0, 1.11, frontGlassZ - .03)),
-      prep(new T.BoxGeometry(1.42, .45, .06).rotateX(style === 1 ? .22 : .32).translate(0, 1.11, backGlassZ + .05)),
-    );
-
     return {
       paintGeo: mergeAndDispose(paintParts),
       trimGeo: mergeAndDispose(trimParts),
-      glassGeo: mergeAndDispose(glassParts),
+      glassGeo: null,
       lamp: { sx: 1.0, y: .67, sz: half + .01 },
     };
   });

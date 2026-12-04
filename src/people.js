@@ -301,10 +301,10 @@ export function person(jacket, skin = '#ac765b', styleSeed) {
   return { model, coat, pose, ride, gesture, relaxed, dispose };
 }
 
-// --- GPU-Instanced 1,360-Student Dynamic Campus & Chauncey Crowd System ---
+// --- GPU-Instanced 1,760-Person Dynamic Campus, Dorm/CoRec & Chauncey Crowd System ---
 
-const TOTAL_STUDENTS = 1360;
-const HANGOUT_TARGET = 340;
+const TOTAL_STUDENTS = 1760;
+const HANGOUT_TARGET = 520;
 const MAX_VISIBLE = 240;
 
 const TIER_LOW = { radiusSq: 95 * 95, maxVisible: 68 };
@@ -593,21 +593,24 @@ function zoneTimeBias(zone, hour) {
     if (h >= 7 && h < 10) return 1.18;
     return 1.65;
   }
+  // West Campus residence halls, dining courts, Third St spine & CoRec stay dense all day
+  if (zone === 'residential') {
+    if (h >= 6 && h < 10) return 1.28;   // morning class exodus + breakfast + early CoRec
+    if (h >= 10 && h < 17) return 1.20;  // lunch dining rush + CoRec + class-change waves
+    if (h >= 17 && h < 21.5) return 1.36;// peak CoRec gym crowd + dinner at dining courts
+    if (h >= 21.5) return 1.12;          // evening dorm foot traffic
+    return .92;
+  }
   if (h >= 8 && h < 17) {
-    return zone === 'academic' || zone === 'core' ? 1.08 : .96;
+    return zone === 'academic' || zone === 'core' ? 1.08 : 1.0;
   }
   if (h >= 19.5) {
-    if (zone === 'core') return 1.15;
-    if (zone === 'residential') return .98;
-    return .56;
+    return zone === 'core' ? 1.15 : .56;
   }
   if (h < 6) {
-    if (zone === 'core') return 1.15;
-    if (zone === 'residential') return .88;
-    return .38;
+    return zone === 'core' ? 1.15 : .38;
   }
-  // Early morning (6..8) and late afternoon (17..19.5): dorm/CoRec/dining waves
-  return zone === 'residential' || zone === 'core' ? 1.10 : .96;
+  return zone === 'core' ? 1.10 : .96;
 }
 
 // Campus routing hubs: [landmarkNameOrLabel, zone] or [label, zone, explicitX, explicitZ]
@@ -655,21 +658,31 @@ const HUB_SPECS = [
   ['Neon Cactus', 'chauncey'],
   ['Hawkins Hall', 'chauncey'],
   ['Wabash Landing / Tapawingo', 'chauncey', 865, 745],
-  // Residence halls, Dining Courts, Greek Rows, CoRec & Athletics
+  // Residence halls, Dining Courts, Third Street Spine, CoRec, Greek Rows & Athletics
+  ['CoRec', 'residential'],
+  ['CoRec North / Outdoor Courts', 'residential', -785, -18],
+  ['CoRec / Jischke & Third St', 'residential', -650, 128],
+  ['Third St & Russell St', 'residential', -465, 132],
+  ['Wiley Dining Court', 'residential'],
+  ['Wiley Hall', 'residential'],
+  ['Tarkington Hall', 'residential'],
+  ['Owen Hall', 'residential'],
+  ['Ford Dining Court', 'residential'],
+  ['Cary Quadrangle', 'residential'],
+  ['Windsor Dining Court', 'residential'],
+  ['Windsor Halls', 'residential'],
+  ['Honors College & Residences', 'residential'],
+  ['Meredith Hall', 'residential'],
   ['Shreve Hall', 'residential'],
   ['Earhart Hall', 'residential'],
-  ['Windsor Halls', 'residential'],
-  ['Cary Quadrangle', 'residential'],
-  ['CoRec', 'residential'],
-  ['Wiley Dining Court', 'residential'],
-  ['Ford Dining Court', 'residential'],
-  ['Honors College & Residences', 'residential'],
-  ['Hillenbrand Hall', 'residential'],
+  ['Earhart Dining Court', 'residential'],
   ['First Street Towers', 'residential'],
+  ['Hillenbrand Hall', 'residential'],
+  ['Hillenbrand Dining Court', 'residential'],
+  ['Harrison Hall', 'residential'],
+  ['McCutcheon Hall', 'residential'],
   ['Mackey Arena', 'residential'],
   ['Ross-Ade / John Purdue Plaza', 'residential', -235, -720],
-  ['Tarkington / Owen / Third St', 'residential', -535, -165],
-  ['McCutcheon / Hilltop West', 'residential', -1060, 320],
   ['Tower Acres / Greek Row', 'residential', -540, -520],
 ];
 
@@ -738,23 +751,44 @@ const HANGOUT_SPECS = [
   [null, -725, 615, 'academic', 5],   // Discovery Park / Convergence plaza
   ['VOSS Model (Solar System)', 10, 6, 'academic', 4],
 
-  // --- RESIDENCE HALLS, DINING COURTS, COREC, ATHLETICS & GREEK ROWS ---
+  // --- RESIDENCE HALLS, DINING COURTS, THIRD ST CORRIDOR, COREC, ATHLETICS & GREEK ROWS ---
+  // CoRec front plaza, bike racks, Martin Jischke crossing & outdoor courts
+  ['CoRec', 84, -12, 'residential', 6],
+  ['CoRec', 88, 16, 'residential', 6],
+  [null, -650, 42, 'residential', 6],    // Martin Jischke Dr between CoRec & Wiley Dining Court
+  [null, -652, -32, 'residential', 5],   // North CoRec sidewalk along Jischke Dr
+  [null, -830, -10, 'residential', 5],   // CoRec west side / outdoor basketball, sand volleyball & tennis
+  // Wiley, Tarkington, Owen, Ford & Cary Quad (North dorm cluster)
+  ['Wiley Dining Court', -46, -6, 'residential', 6],
+  ['Wiley Dining Court', -40, 20, 'residential', 6],
+  ['Wiley Hall', -48, 4, 'residential', 6],
+  ['Tarkington Hall', -48, 4, 'residential', 6],
+  ['Owen Hall', -48, 4, 'residential', 5],
+  ['Ford Dining Court', -24, 24, 'residential', 6],
+  ['Ford Dining Court', 16, -24, 'residential', 5],
   ['Cary Quadrangle', -6, 44, 'residential', 6],
-  ['Gateway to the Future Arch', -8, -8, 'residential', 5],
+  ['Cary Quadrangle', 24, 34, 'residential', 5],
+  // Third Street Mall, Windsor, Honors/Parker, Meredith, Shreve, Earhart, First St, Hillenbrand, Harrison & McCutcheon
+  [null, -654, 134, 'residential', 6],   // Third St & Martin Jischke major dorm-to-class junction
+  [null, -482, 132, 'residential', 6],   // Third St & Russell / Honors & Parker promenade
+  ['Windsor Dining Court', -12, -16, 'residential', 6],
   ['Windsor Halls', 22, -16, 'residential', 6],
   ['Honors College & Residences', 46, 2, 'residential', 6],
-  ['CoRec', 88, 2, 'residential', 6],
-  ['Wiley Dining Court', -46, 2, 'residential', 6],
-  ['Ford Dining Court', 16, -24, 'residential', 6],
-  ['Shreve Hall', 44, 6, 'residential', 5],
+  ['Meredith Hall', -36, 2, 'residential', 6],
+  ['Shreve Hall', 44, 6, 'residential', 6],
+  [null, -900, 188, 'residential', 6],   // Shreve / Meredith Third St crosswalk plaza
+  ['Earhart Dining Court', 0, 22, 'residential', 6],
   ['Amelia Earhart Statue', 4, 6, 'residential', 5],
-  ['Hillenbrand Hall', 44, -30, 'residential', 5],
-  ['First Street Towers', 2, -40, 'residential', 5],
-  [null, -530, -160, 'residential', 5], // Tarkington / Owen Third St plaza
-  [null, -1025, 325, 'residential', 5], // McCutcheon / Harrison lawn
+  ['First Street Towers', 2, -40, 'residential', 6],
+  ['Hillenbrand Dining Court', -24, 12, 'residential', 6],
+  ['Hillenbrand Hall', 40, -26, 'residential', 5],
+  ['Harrison Hall', -44, 4, 'residential', 5],
+  ['McCutcheon Hall', 42, 4, 'residential', 5],
+  // Athletics & Gateway Arch
+  ['Gateway to the Future Arch', -8, -8, 'residential', 5],
   ['John Wooden Statue', -6, -4, 'residential', 5],
   ['The Boilermaker Statue', -8, 6, 'residential', 5],
-  [null, -230, -690, 'residential', 5], // Ross-Ade South Plaza
+  [null, -230, -690, 'residential', 5],  // Ross-Ade South Plaza
 ];
 
 const CAR_ROAD_TYPES = new Set([
@@ -1091,26 +1125,31 @@ export function students(scene, world, landmarks) {
     const roll = (idx * 7 + currentHub * 13 + Math.floor(h * 3)) % 20;
     let pool;
     if (h < 6) {
-      pool = roll < 10 ? hubsByZone.chauncey : roll < 16 ? hubsByZone.residential : hubsByZone.core;
-    } else if (h < 9) {
-      pool = roll < 10 ? hubsByZone.academic : roll < 16 ? hubsByZone.core : hubsByZone.residential;
+      pool = roll < 8 ? hubsByZone.chauncey : roll < 16 ? hubsByZone.residential : hubsByZone.core;
+    } else if (h < 9.5) {
+      // Morning rush: dorms -> class/core + breakfast/early CoRec
+      pool = roll < 7 ? hubsByZone.academic : roll < 13 ? hubsByZone.core : roll < 18 ? hubsByZone.residential : hubsByZone.chauncey;
     } else if (h < 12) {
-      pool = roll < 7 ? hubsByZone.core : roll < 13 ? hubsByZone.academic : hubsByZone.chauncey;
-    } else if (h < 14) {
-      pool = roll < 6 ? hubsByZone.core : roll < 14 ? hubsByZone.chauncey : hubsByZone.residential;
+      // Mid-morning: steady two-way flow between dorms/CoRec, academic, core & Chauncey
+      pool = roll < 5 ? hubsByZone.core : roll < 10 ? hubsByZone.academic : roll < 15 ? hubsByZone.residential : hubsByZone.chauncey;
+    } else if (h < 14.5) {
+      // Lunch wave: dining courts (residential) + Chauncey + central campus
+      pool = roll < 5 ? hubsByZone.core : roll < 12 ? hubsByZone.residential : hubsByZone.chauncey;
     } else if (h < 17) {
-      pool = roll < 6 ? hubsByZone.academic : roll < 12 ? hubsByZone.core : roll < 17 ? hubsByZone.chauncey : hubsByZone.residential;
-    } else if (h < 20) {
-      pool = roll < 8 ? hubsByZone.residential : roll < 14 ? hubsByZone.chauncey : hubsByZone.core;
+      // Afternoon classes + CoRec surge
+      pool = roll < 5 ? hubsByZone.academic : roll < 10 ? hubsByZone.core : roll < 16 ? hubsByZone.residential : hubsByZone.chauncey;
+    } else if (h < 21) {
+      // Peak CoRec + dinner at dining courts + Chauncey evening
+      pool = roll < 10 ? hubsByZone.residential : roll < 16 ? hubsByZone.chauncey : hubsByZone.core;
     } else {
-      pool = roll < 11 ? hubsByZone.chauncey : roll < 16 ? hubsByZone.core : hubsByZone.residential;
+      pool = roll < 9 ? hubsByZone.chauncey : roll < 16 ? hubsByZone.residential : hubsByZone.core;
     }
     let b = pickHub(pool, idx * 5 + currentHub * 3 + roll);
     if (b === currentHub) b = (currentHub + 1 + (idx % Math.max(1, hubs.length - 1))) % hubs.length;
     return b;
   }
 
-  // Pre-select ~76 high-traffic Purdue corridors so boot runs fewer A* routes than legacy 96-student code
+  // Pre-select high-traffic Purdue corridors (including dense Dorm <-> CoRec <-> Dining <-> Campus flows)
   const corridorPairs = [];
   if (hubs.length >= 2) {
     const corePool = hubsByZone.core.length ? hubsByZone.core : allHubIdx;
@@ -1118,16 +1157,16 @@ export function students(scene, world, landmarks) {
     const resPool = hubsByZone.residential.length ? hubsByZone.residential : allHubIdx;
     const chaPool = hubsByZone.chauncey.length ? hubsByZone.chauncey : allHubIdx;
     const templates = [
-      [chaPool, chaPool, 36],   // Super busy Harry's <-> Target <-> Vienna <-> Noodles <-> Tap <-> Cane's spine
-      [corePool, chaPool, 24],  // PMU / Stewart / WALC <-> Chauncey Village
-      [corePool, corePool, 24],
-      [corePool, acadPool, 22],
-      [resPool, corePool, 22],
-      [resPool, acadPool, 14],
-      [chaPool, resPool, 14],
-      [acadPool, chaPool, 12],
-      [resPool, resPool, 12],   // Expanded outer dorm / CoRec / Greek / Athletics foot traffic
-      [acadPool, acadPool, 10], // Expanded Engineering / South Ag / Discovery Park foot traffic
+      [resPool, resPool, 44],   // Dense West Campus dorm <-> CoRec <-> 5 dining courts <-> Third St foot traffic
+      [resPool, corePool, 36],  // Major commuter river: dorms & CoRec <-> WALC / Bell Tower / Fountain / PMU
+      [resPool, acadPool, 24],  // Dorms & CoRec <-> Engineering / Lawson / Beering / Armstrong / Ag
+      [chaPool, chaPool, 34],   // Busy Harry's <-> Target <-> Vienna <-> Noodles <-> Tap <-> Cane's spine
+      [corePool, chaPool, 22],  // PMU / Stewart / WALC <-> Chauncey Village
+      [corePool, corePool, 22],
+      [corePool, acadPool, 20],
+      [chaPool, resPool, 18],   // Dorms <-> Chauncey Village
+      [acadPool, chaPool, 10],
+      [acadPool, acadPool, 10], // Engineering / South Ag / Discovery Park foot traffic
     ];
     for (let t = 0; t < templates.length; t++) {
       const [fromPool, toPool, count] = templates[t];
@@ -1181,9 +1220,11 @@ export function students(scene, world, landmarks) {
     const speed = 1.16 + rng() * .44;
     const zone = hubs[a].zone === 'chauncey' || hubs[b].zone === 'chauncey'
       ? 'chauncey'
-      : hubs[a].zone === 'core' || hubs[b].zone === 'core'
-        ? 'core'
-        : hubs[a].zone;
+      : hubs[a].zone === 'residential' || hubs[b].zone === 'residential'
+        ? 'residential'
+        : hubs[a].zone === 'core' || hubs[b].zone === 'core'
+          ? 'core'
+          : hubs[a].zone;
 
     const groupRole = pickRole(zone, 'walker');
     const countInGroup = (makeFriendPair && groupRole === 'student') ? 2 : 1;
@@ -1330,10 +1371,18 @@ export function students(scene, world, landmarks) {
       if (isTalking) {
         active = true;
       } else if (p.kind === 'hangout') {
-        const floor = p.zone === 'chauncey' ? .62 * hangoutWeather : 0;
+        const floor = p.zone === 'chauncey'
+          ? .62 * hangoutWeather
+          : p.zone === 'residential'
+            ? .54 * hangoutWeather
+            : 0;
         active = hangoutWeather > .001 && p.priority < T.MathUtils.clamp(Math.max(floor, hangoutTimeFactor * hangoutWeather * zBias), 0, 1);
       } else {
-        const floor = p.zone === 'chauncey' ? .76 * Math.max(weatherFactor, .52) : .08;
+        const floor = p.zone === 'chauncey'
+          ? .76 * Math.max(weatherFactor, .52)
+          : p.zone === 'residential'
+            ? .64 * Math.max(weatherFactor, .48)
+            : .08;
         active = p.priority < T.MathUtils.clamp(Math.max(floor, timeFactor * weatherFactor * zBias), .08, 1);
       }
       p.active = active;
