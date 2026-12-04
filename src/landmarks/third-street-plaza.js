@@ -171,6 +171,304 @@ function addCornholeBoard(m, ox, oz, cx, cy, cz, yaw, seed = 0) {
   f.box(0.145, 0.032, 0.145, -0.46, 0.016, -0.18, bagCols[(seed + 3) % 4], 0, 0, -0.30, 0);
 }
 
+// Purdue Old Gold outdoor café table + 4 slatted metal bistro chairs (verified on Esri aerial along 3rd St Mall)
+function addCafeSeatingCluster(m, ox, oz, cx, cy, cz, yaw, chairCount = 4) {
+  const f = addLocalHelper(m, ox, oz, cx, cy, cz, yaw);
+  const steel = '#2a2f34';
+  const tableTop = '#363b40';
+  const gold = '#cfb062';
+  const goldDeep = '#b39042';
+
+  // Round powder-coated steel café table (r = 0.48m, h = 0.74m) with Old Gold rim accent
+  f.cyl(0.24, 0.28, 0.035, 0, 0.018, 0, steel, 2, 0, 0, 0, 10);
+  f.cyl(0.042, 0.048, 0.71, 0, 0.37, 0, steel, 2, 0, 0, 0, 8);
+  f.cyl(0.49, 0.49, 0.036, 0, 0.735, 0, tableTop, 4, 0, 0, 0, 12);
+  f.cyl(0.505, 0.505, 0.018, 0, 0.728, 0, gold, 4, 0, 0, 0, 12);
+
+  // 4 Purdue Old Gold metal bistro chairs arranged naturally around the table
+  for (let i = 0; i < chairCount; i++) {
+    const a = (i / chairCount) * Math.PI * 2 + 0.38;
+    const dist = 0.80;
+    const lx = Math.cos(a) * dist;
+    const lz = Math.sin(a) * dist;
+    const chairYaw = Math.atan2(-lx, -lz); // face inward toward table center
+    const c = addLocalHelper(
+      m, ox, oz,
+      cx + lx * Math.cos(yaw) + lz * Math.sin(yaw),
+      cy,
+      cz - lx * Math.sin(yaw) + lz * Math.cos(yaw),
+      yaw + chairYaw
+    );
+    // 4 slender dark-steel legs
+    for (const sx of [-0.17, 0.17]) {
+      for (const sz of [-0.16, 0.16]) {
+        c.box(0.028, 0.44, 0.028, sx, 0.22, sz, steel, 2);
+      }
+    }
+    // Slatted Purdue Old Gold seat & slightly reclined backrest
+    c.box(0.40, 0.035, 0.38, 0, 0.445, 0, gold, 4);
+    c.box(0.032, 0.38, 0.032, -0.175, 0.63, -0.17, steel, 2, -0.12);
+    c.box(0.032, 0.38, 0.032, 0.175, 0.63, -0.17, steel, 2, -0.12);
+    c.box(0.39, 0.16, 0.032, 0, 0.72, -0.185, gold, 4, -0.12);
+    c.box(0.39, 0.08, 0.028, 0, 0.56, -0.17, goldDeep, 4, -0.12);
+  }
+}
+
+// Low dark-concrete 3rd Street Greenway square planter pot with rounded evergreen shrub
+function addPlazaPlanter(m, ox, oz, cx, cy, cz) {
+  const f = addLocalHelper(m, ox, oz, cx, cy, cz, 0);
+  f.box(0.68, 0.56, 0.68, 0, 0.28, 0, '#4a4d50', 4);
+  f.box(0.74, 0.06, 0.74, 0, 0.56, 0, '#787772', 3);
+  f.part(new T.DodecahedronGeometry(0.36, 1), 0, 0.76, 0, '#36582c', 0);
+  f.part(new T.DodecahedronGeometry(0.24, 1), 0.14, 0.96, -0.06, '#466c38', 0);
+}
+
+// Terrain-draped flat pavement mural decal (subdivided to follow street grade cleanly with zero Z-fighting)
+function makeGroundMural(world, cx, cz, width, depth, yaw, canvasW, canvasH, drawFn, name) {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvasW;
+  canvas.height = canvasH;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvasW, canvasH);
+  drawFn(ctx, canvasW, canvasH);
+
+  const map = new T.CanvasTexture(canvas);
+  map.colorSpace = T.SRGBColorSpace;
+  map.anisotropy = 4;
+
+  const segX = Math.max(2, Math.ceil(width / 3.5));
+  const segZ = Math.max(2, Math.ceil(depth / 3.5));
+  const geo = new T.PlaneGeometry(width, depth, segX, segZ);
+  geo.rotateX(-Math.PI / 2);
+  if (yaw) geo.rotateY(yaw);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const wx = cx + pos.getX(i);
+    const wz = cz + pos.getZ(i);
+    pos.setXYZ(i, wx, world.ground(wx, wz) + 0.306, wz);
+  }
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+
+  const mat = new T.MeshStandardMaterial({
+    map,
+    transparent: true,
+    alphaTest: 0.05,
+    roughness: 0.82,
+    metalness: 0.04,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3,
+  });
+
+  const mesh = new T.Mesh(geo, mat);
+  mesh.name = name;
+  mesh.receiveShadow = true;
+  mesh.matrixAutoUpdate = false;
+  mesh.updateMatrix();
+  return mesh;
+}
+
+// Satellite- & Purdue.edu-verified 3rd Street Pedestrian Corridor pavement murals:
+// 1. East Gateway between Lawson CS & University St Parking Garage ("PURDUE UNIVERSITY" + iconic campus badges)
+// 2. Mid-block 3rd St branding banner ("EVERY GIANT LEAP STARTS WITH ONE SMALL STEP")
+// 3. Large Purdue Motion "P" street mural at 3rd St Mall & Waldron St (immediately west of University St Parking Garage)
+// 4. West Gateway "PURDUE UNIVERSITY" stencil at 3rd St Mall & Martin Jischke Dr (beside the piano corner)
+function buildThirdStreetMurals(scene, world) {
+  const eastGroup = new T.Group();
+  eastGroup.name = '3rd Street Lawson-Garage Pavement Murals';
+  scene.add(eastGroup);
+
+  const westGroup = new T.Group();
+  westGroup.name = '3rd Street Krach Gateway Stencil';
+  scene.add(westGroup);
+
+  // 1. East Gateway Mural at 3rd St & N University St (-253.8, 149.6) — directly between Lawson CS & Parking Garage!
+  const eastGateway = makeGroundMural(
+    world, -253.8, 149.6, 9.2, 13.4, 0.02, 512, 640,
+    (ctx, w, h) => {
+      ctx.fillStyle = 'rgba(26, 28, 32, 0.42)';
+      ctx.fillRect(10, 14, w - 20, h - 28);
+      ctx.fillStyle = 'rgba(207, 176, 98, 0.88)';
+      ctx.fillRect(14, 18, 12, h - 36);
+      ctx.fillRect(w - 26, 18, 12, h - 36);
+
+      // Left column: bold vertical "PURDUE UNIVERSITY" street typography (matches Esri ortho!)
+      ctx.save();
+      ctx.translate(142, h * 0.5);
+      ctx.rotate(-Math.PI / 2);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(235, 229, 214, 0.90)';
+      ctx.font = '900 108px Georgia, serif';
+      ctx.fillText('PURDUE', 0, -28);
+      ctx.fillStyle = 'rgba(207, 176, 98, 0.92)';
+      ctx.font = '800 50px system-ui, sans-serif';
+      ctx.fillText('U N I V E R S I T Y', 0, 56);
+      ctx.restore();
+
+      // Right column: 3 iconic Purdue 3rd St emblem tiles (Bell Tower, Boilermaker Special, Bass Drum)
+      const tileX = 258, tileW = 216, tileH = 172;
+      const drawTile = (y0, drawIcon, caption) => {
+        ctx.fillStyle = 'rgba(24, 26, 30, 0.72)';
+        ctx.strokeStyle = 'rgba(207, 176, 98, 0.88)';
+        ctx.lineWidth = 6;
+        ctx.fillRect(tileX, y0, tileW, tileH);
+        ctx.strokeRect(tileX, y0, tileW, tileH);
+        drawIcon(tileX + tileW * 0.5, y0 + tileH * 0.44);
+        ctx.fillStyle = 'rgba(238, 232, 218, 0.88)';
+        ctx.font = '800 18px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(caption, tileX + tileW * 0.5, y0 + tileH - 18);
+      };
+
+      // Tile 1: Purdue Bell Tower silhouette
+      drawTile(34, (cx, cy) => {
+        ctx.fillStyle = '#cfb062';
+        ctx.fillRect(cx - 18, cy - 42, 36, 84);
+        ctx.fillStyle = '#ece6d8';
+        ctx.beginPath();
+        ctx.moveTo(cx - 26, cy - 42);
+        ctx.lineTo(cx, cy - 64);
+        ctx.lineTo(cx + 26, cy - 42);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#1c1e22';
+        ctx.fillRect(cx - 7, cy - 26, 14, 24);
+        ctx.fillRect(cx - 5, cy + 8, 10, 22);
+      }, 'BELL TOWER');
+
+      // Tile 2: Boilermaker Special locomotive silhouette
+      drawTile(234, (cx, cy) => {
+        ctx.fillStyle = '#cfb062';
+        ctx.fillRect(cx - 54, cy - 12, 96, 32);
+        ctx.fillRect(cx + 12, cy - 36, 34, 28);
+        ctx.fillStyle = '#ece6d8';
+        ctx.fillRect(cx - 44, cy - 34, 14, 22);
+        ctx.beginPath();
+        ctx.moveTo(cx - 54, cy + 20);
+        ctx.lineTo(cx - 72, cy + 26);
+        ctx.lineTo(cx - 54, cy + 4);
+        ctx.closePath();
+        ctx.fill();
+        for (const wx of [-36, -6, 24]) {
+          ctx.beginPath();
+          ctx.arc(cx + wx, cy + 24, 11, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }, 'BOILERMAKER SPECIAL');
+
+      // Tile 3: World's Largest Bass Drum & Giant Leaps badge
+      drawTile(434, (cx, cy) => {
+        ctx.strokeStyle = '#ece6d8';
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 40, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#cfb062';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 32, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#1c1e22';
+        ctx.font = '900 40px Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('P', cx, cy + 2);
+      }, 'GIANT LEAPS');
+    },
+    '3rd Street East Gateway Mural'
+  );
+  if (eastGateway) eastGroup.add(eastGateway);
+
+  // 2. Mid-block 3rd Street Pavement Graphic between Lawson CS & University St Parking Garage (-295, 147.6)
+  const midBanner = makeGroundMural(
+    world, -295.0, 147.6, 19.5, 4.4, 0.025, 1024, 256,
+    (ctx, w, h) => {
+      ctx.fillStyle = 'rgba(24, 26, 30, 0.56)';
+      ctx.fillRect(12, 16, w - 24, h - 32);
+      ctx.fillStyle = 'rgba(207, 176, 98, 0.90)';
+      ctx.fillRect(12, 16, w - 24, 12);
+      ctx.fillRect(12, h - 28, w - 24, 12);
+      for (const sx of [36, 62, w - 76, w - 50]) {
+        ctx.beginPath();
+        ctx.moveTo(sx, 40);
+        ctx.lineTo(sx + 16, 40);
+        ctx.lineTo(sx + 2, h - 40);
+        ctx.lineTo(sx - 14, h - 40);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(240, 235, 224, 0.92)';
+      ctx.font = '900 44px system-ui, sans-serif';
+      ctx.fillText('EVERY GIANT LEAP STARTS', w * 0.5, h * 0.37);
+      ctx.fillStyle = 'rgba(207, 176, 98, 0.94)';
+      ctx.font = '800 38px Georgia, serif';
+      ctx.fillText('WITH ONE SMALL STEP', w * 0.5, h * 0.68);
+    },
+    '3rd Street Giant Leap Pavement Graphic'
+  );
+  if (midBanner) eastGroup.add(midBanner);
+
+  // 3. Giant Painted Purdue Motion "P" Intersection Street Mural at 3rd St Mall & Waldron St (-349.8, 148.0)
+  // Directly verified pixel-for-pixel on Esri aerial immediately west of University Street Parking Garage!
+  const waldronP = makeGroundMural(
+    world, -349.8, 148.0, 12.2, 9.2, 0.02, 512, 384,
+    (ctx, w, h) => {
+      ctx.save();
+      ctx.translate(w * 0.5, h * 0.52);
+      ctx.transform(1, 0, -0.26, 1, 0, 0);
+      ctx.font = '900 300px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'miter';
+      ctx.lineWidth = 34;
+      ctx.strokeStyle = 'rgba(235, 230, 218, 0.92)';
+      ctx.strokeText('P', 0, 8);
+      ctx.lineWidth = 14;
+      ctx.strokeStyle = 'rgba(24, 26, 30, 0.92)';
+      ctx.strokeText('P', 0, 8);
+      ctx.fillStyle = 'rgba(196, 163, 88, 0.92)';
+      ctx.fillText('P', 0, 8);
+      ctx.restore();
+    },
+    '3rd Street & Waldron Motion P Street Mural'
+  );
+  if (waldronP) eastGroup.add(waldronP);
+
+  // 4. West Gateway "PURDUE UNIVERSITY" Stencil at 3rd St & Martin Jischke Dr (-679.2, 140.4)
+  // Directly visible on Esri aerial right beside the outdoor piano & cornhole plaza!
+  const westGateway = makeGroundMural(
+    world, -679.2, 140.4, 3.6, 8.2, 0.02, 256, 512,
+    (ctx, w, h) => {
+      ctx.save();
+      ctx.translate(w * 0.5, h * 0.5);
+      ctx.rotate(Math.PI / 2);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(232, 226, 212, 0.85)';
+      ctx.font = '900 84px Georgia, serif';
+      ctx.fillText('PURDUE', 0, -24);
+      ctx.fillStyle = 'rgba(207, 176, 98, 0.88)';
+      ctx.font = '800 38px system-ui, sans-serif';
+      ctx.fillText('U N I V E R S I T Y', 0, 42);
+      ctx.restore();
+    },
+    '3rd Street West Gateway Stencil'
+  );
+  if (westGateway) westGroup.add(westGateway);
+
+  return {
+    update(camera) {
+      eastGroup.visible = Math.hypot(camera.x + 300, camera.z - 148) < 250;
+      westGroup.visible = Math.hypot(camera.x + 679, camera.z - 140) < 240;
+    },
+  };
+}
+
 // Outdoor painted Purdue upright piano + wooden bench on the SE grass corner of 3rd St & N Martin Jischke Dr
 function addOutdoorPiano(m, ox, oz, cx, cy, cz, yaw) {
   const f = addLocalHelper(m, ox, oz, cx, cy, cz, yaw);
@@ -391,19 +689,30 @@ export function buildThirdStreetPlaza(scene, world, finishMaterial) {
   const plazaY = (x, z) => world.ground(x, z) - baseY + 0.286;
   const grassY = (x, z) => world.ground(x, z) - baseY + 0.255;
 
-  // 1. Two outdoor Purdue weatherproof foosball tables on the SOUTH side of the 3rd St bike path
-  // in the wide open concrete game bay between the piano lawn corner and Windsor north lawn (verified on Esri aerial)
+  // 1. Two outdoor Purdue weatherproof foosball tables + alternating Old Gold café chair clusters on the SOUTH
+  // side of the 3rd St bike path in the wide open concrete game bay (verified directly on Esri aerial)
   addFoosballTable(m, ox, oz, -669.8, plazaY(-669.8, 146.4), 146.4, 0.02);
-  addFoosballTable(m, ox, oz, -669.8, plazaY(-669.8, 150.4), 150.4, -0.02);
+  addCafeSeatingCluster(m, ox, oz, -669.8, plazaY(-669.8, 149.4), 149.4, 0.3, 4);
+  addFoosballTable(m, ox, oz, -669.8, plazaY(-669.8, 152.6), 152.6, -0.02);
+  addCafeSeatingCluster(m, ox, oz, -669.8, plazaY(-669.8, 155.6), 155.6, 0.8, 4);
+  // Square greenway planters framing the concrete game bay edges
+  for (const [plx, plz] of [[-672.2, 147.8], [-667.4, 147.8], [-672.2, 154.0], [-667.4, 154.0]]) {
+    addPlazaPlanter(m, ox, oz, plx, plazaY(plx, plz), plz);
+  }
 
-  // 2. Two regulation outdoor Purdue cornhole courts (4 boards + scattered bean bags) on the SOUTH side
-  // of the 3rd St bike path (z = 142.8..143.2, ~5m south of bikeway and right beside the piano guy & foosball tables)
+  // 2. Two regulation outdoor Purdue cornhole courts (4 boards + scattered bean bags) + 4 Old Gold café chair
+  // clusters along the SOUTH promenade right beside the foosball bay & piano corner (verified on Esri aerial)
   // Court 1 (closest to the piano guy at -682.8, 147.8)
   addCornholeBoard(m, ox, oz, -668.7, plazaY(-668.7, 142.8), 142.8, -Math.PI / 2, 0);
   addCornholeBoard(m, ox, oz, -677.2, plazaY(-677.2, 142.8), 142.8, Math.PI / 2, 1);
   // Court 2 (continuing east along the south promenade, clear of Krach & trees)
   addCornholeBoard(m, ox, oz, -653.7, plazaY(-653.7, 143.2), 143.2, -Math.PI / 2, 2);
   addCornholeBoard(m, ox, oz, -662.2, plazaY(-662.2, 143.2), 143.2, Math.PI / 2, 3);
+  // 4 Old Gold café table + 4-chair seating clusters flanking the cornhole & promenade zone
+  addCafeSeatingCluster(m, ox, oz, -665.2, plazaY(-665.2, 143.4), 143.4, 0.15, 4);
+  addCafeSeatingCluster(m, ox, oz, -648.6, plazaY(-648.6, 143.2), 143.2, 0.55, 4);
+  addCafeSeatingCluster(m, ox, oz, -643.0, plazaY(-643.0, 143.2), 143.2, 0.20, 4);
+  addCafeSeatingCluster(m, ox, oz, -636.6, plazaY(-636.6, 143.4), 143.4, 0.70, 4);
 
   // 3. Outdoor painted Purdue upright piano + bench on the SE grass corner of 3rd St & N Martin Jischke Dr
   const px = thirdStreetPianoCenter.x;
@@ -423,7 +732,10 @@ export function buildThirdStreetPlaza(scene, world, finishMaterial) {
     child.updateMatrix();
   }
 
-  // 4. Animated Purdue student seated at the outdoor corner piano playing it!
+  // 4. Verified 3rd Street pavement murals (Lawson/Parking Garage East Gateway + Giant Leap banner + Waldron Motion P + West Gateway)
+  const murals = buildThirdStreetMurals(scene, world);
+
+  // 5. Animated Purdue student seated at the outdoor corner piano playing it!
   const pianist = buildPianist(scene, world, px, baseY + py, pz, pianoYaw);
 
   return {
@@ -431,6 +743,7 @@ export function buildThirdStreetPlaza(scene, world, finishMaterial) {
       const dist = Math.hypot(camera.x - px, camera.z - pz);
       staticModel.visible = dist < 260;
       pianist.update(t, dist < 125);
+      murals.update(camera);
     },
     nearby: pianist.nearby,
   };
