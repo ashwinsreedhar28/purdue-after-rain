@@ -798,6 +798,48 @@ function buildAmeliaEarhartStatue(scene, world, material) {
   freezeStatic(model);
 }
 
+function drawFivePointStar(ctx, cx, cy, outerR, innerR) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? outerR : innerR;
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const px = cx + Math.cos(a) * r;
+    const py = cy + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawFlagHoistAndWeave(ctx, W, H, hoistW) {
+  const fieldW = W - hoistW;
+  // White canvas hoist heading, stitch line, and top/bottom brass grommets
+  ctx.fillStyle = '#e0dac8';
+  ctx.fillRect(0, 0, hoistW, H);
+  ctx.fillStyle = '#bfb7a4';
+  ctx.fillRect(0, 0, 2, H);
+  ctx.fillRect(hoistW - 1.5, 0, 1.5, H);
+  for (const gy of [16, H - 16]) {
+    ctx.fillStyle = '#9e8247';
+    ctx.beginPath();
+    ctx.arc(hoistW * .5, gy, 3.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#4e483d';
+    ctx.beginPath();
+    ctx.arc(hoistW * .5, gy, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Subtle woven fabric grain & stitched fly hem
+  ctx.fillStyle = 'rgba(0,0,0,0.035)';
+  for (let x = hoistW; x < W; x += 6) ctx.fillRect(x, 0, 1, H);
+  ctx.fillStyle = 'rgba(255,255,255,0.03)';
+  for (let y = 0; y < H; y += 6) ctx.fillRect(hoistW, y, fieldW, 1);
+  ctx.fillStyle = 'rgba(0,0,0,0.10)';
+  ctx.fillRect(W - 4, 0, 1, H);
+}
+
 let cachedAmericanFlagTexture = null;
 function americanFlagTexture() {
   if (cachedAmericanFlagTexture || typeof document === 'undefined') return cachedAmericanFlagTexture;
@@ -828,20 +870,6 @@ function americanFlagTexture() {
   ctx.fillRect(hoistW, 0, cantonW, cantonH);
 
   // Official 50 five-pointed stars in 9 staggered rows (5x6 + 4x5)
-  const drawStar = (cx, cy, outerR, innerR) => {
-    ctx.beginPath();
-    for (let i = 0; i < 10; i++) {
-      const r = i % 2 === 0 ? outerR : innerR;
-      const a = -Math.PI / 2 + (i * Math.PI) / 5;
-      const px = cx + Math.cos(a) * r;
-      const py = cy + Math.sin(a) * r;
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.closePath();
-    ctx.fill();
-  };
-
   ctx.fillStyle = '#f6f4ee';
   const outerR = stripeH * .36;
   const innerR = outerR * .39;
@@ -852,34 +880,11 @@ function americanFlagTexture() {
     const cy = ((row + 1) / 10) * cantonH;
     for (let c = 0; c < cols; c++) {
       const cx = hoistW + ((startCol + c * 2) / 12) * cantonW;
-      drawStar(cx, cy, outerR, innerR);
+      drawFivePointStar(ctx, cx, cy, outerR, innerR);
     }
   }
 
-  // White canvas hoist heading, stitch line, and top/bottom brass grommets
-  ctx.fillStyle = '#e0dac8';
-  ctx.fillRect(0, 0, hoistW, H);
-  ctx.fillStyle = '#bfb7a4';
-  ctx.fillRect(0, 0, 2, H);
-  ctx.fillRect(hoistW - 1.5, 0, 1.5, H);
-  for (const gy of [14, H - 14]) {
-    ctx.fillStyle = '#9e8247';
-    ctx.beginPath();
-    ctx.arc(hoistW * .5, gy, 3.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#4e483d';
-    ctx.beginPath();
-    ctx.arc(hoistW * .5, gy, 1.4, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Subtle woven fabric grain & stitched fly hem
-  ctx.fillStyle = 'rgba(0,0,0,0.035)';
-  for (let x = hoistW; x < W; x += 6) ctx.fillRect(x, 0, 1, H);
-  ctx.fillStyle = 'rgba(255,255,255,0.03)';
-  for (let y = 0; y < H; y += 6) ctx.fillRect(hoistW, y, fieldW, 1);
-  ctx.fillStyle = 'rgba(0,0,0,0.10)';
-  ctx.fillRect(W - 4, 0, 1, H);
+  drawFlagHoistAndWeave(ctx, W, H, hoistW);
 
   cachedAmericanFlagTexture = new T.CanvasTexture(canvas);
   cachedAmericanFlagTexture.colorSpace = T.SRGBColorSpace;
@@ -887,10 +892,156 @@ function americanFlagTexture() {
   return cachedAmericanFlagTexture;
 }
 
-// Animated 50-star U.S. Flag flying from the John Purdue Gravesite flagpole (96 tris, 1 draw call, zero per-frame allocs)
-function createAmericanFlag(parent, world) {
-  const flagH = 1.42;
-  const flagW = 2.70;
+let cachedIndianaFlagTexture = null;
+function indianaFlagTexture() {
+  if (cachedIndianaFlagTexture || typeof document === 'undefined') return cachedIndianaFlagTexture;
+  const W = 512, H = 307; // Official 5:3 statutory proportion (Indiana Code IC 1-2-2-1)
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+
+  const hoistW = 11;
+  const fieldW = W - hoistW;
+  const cx = hoistW + fieldW * .5;
+  const cy = H * .50;
+
+  // Deep official Indiana navy blue field
+  ctx.fillStyle = '#0d225c';
+  ctx.fillRect(hoistW, 0, fieldW, H);
+
+  const gold = '#f5c736';
+  const goldShade = '#d9a422';
+  const outerRingR = H * .415;
+  const starR = H * .032;
+
+  // Golden radiating rays fanning outward from the torch flame toward the upper stars (3 each side of top-center)
+  const flameBaseY = cy - H * .032;
+  const rayTargets = [-3, -2, -1, 1, 2, 3];
+  ctx.fillStyle = gold;
+  for (const idx of rayTargets) {
+    const a = -Math.PI / 2 + (idx * Math.PI * 2) / 13;
+    const tx = cx + Math.cos(a) * (outerRingR - starR * 1.65);
+    const ty = cy + Math.sin(a) * (outerRingR - starR * 1.65);
+    const dx = tx - cx, dy = ty - flameBaseY;
+    const len = Math.hypot(dx, dy);
+    const ux = dx / len, uy = dy / len;
+    const px = -uy, py = ux;
+    const sx = cx + ux * (H * .07);
+    const sy = flameBaseY + uy * (H * .07);
+    ctx.beginPath();
+    ctx.moveTo(sx + px * 1.3, sy + py * 1.3);
+    ctx.lineTo(tx + px * 3.6, ty + py * 3.6);
+    ctx.lineTo(tx - px * 3.6, ty - py * 3.6);
+    ctx.lineTo(sx - px * 1.3, sy - py * 1.3);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // Shorter intermediate golden burst rays between the primary rays
+  for (const halfIdx of [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5]) {
+    const a = -Math.PI / 2 + (halfIdx * Math.PI * 2) / 13;
+    const rayLen = Math.abs(halfIdx) < 1 ? H * .13 : H * .25;
+    const tx = cx + Math.cos(a) * rayLen;
+    const ty = flameBaseY + Math.sin(a) * rayLen;
+    const dx = tx - cx, dy = ty - flameBaseY;
+    const len = Math.hypot(dx, dy);
+    const ux = dx / len, uy = dy / len;
+    const px = -uy, py = ux;
+    const sx = cx + ux * (H * .06);
+    const sy = flameBaseY + uy * (H * .06);
+    ctx.beginPath();
+    ctx.moveTo(sx + px * 1.0, sy + py * 1.0);
+    ctx.lineTo(tx + px * 2.1, ty + py * 2.1);
+    ctx.lineTo(tx - px * 2.1, ty - py * 2.1);
+    ctx.lineTo(sx - px * 1.0, sy - py * 1.0);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Central Torch of Liberty & Enlightenment (tapered handle, molded collar/cup, flickering gold flame)
+  ctx.fillStyle = gold;
+  ctx.beginPath();
+  ctx.moveTo(cx - 8.2, cy + H * .005);
+  ctx.lineTo(cx + 8.2, cy + H * .005);
+  ctx.lineTo(cx + 4.0, cy + H * .170);
+  ctx.lineTo(cx - 4.0, cy + H * .170);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(cx, cy + H * .176, 4.8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(cx - 16.5, cy - H * .028);
+  ctx.lineTo(cx + 16.5, cy - H * .028);
+  ctx.lineTo(cx + 10.5, cy + H * .018);
+  ctx.lineTo(cx - 10.5, cy + H * .018);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = goldShade;
+  ctx.fillRect(cx - 13.5, cy - H * .010, 27, 3.0);
+  ctx.fillRect(cx - 6.2, cy + H * .042, 12.4, 2.4);
+  ctx.fillStyle = gold;
+  ctx.beginPath();
+  ctx.moveTo(cx - 11.5, cy - H * .030);
+  ctx.quadraticCurveTo(cx - 17, cy - H * .082, cx - 6.8, cy - H * .112);
+  ctx.quadraticCurveTo(cx - 10.5, cy - H * .142, cx, cy - H * .172);
+  ctx.quadraticCurveTo(cx + 10.5, cy - H * .140, cx + 6.8, cy - H * .108);
+  ctx.quadraticCurveTo(cx + 17, cy - H * .080, cx + 11.5, cy - H * .030);
+  ctx.closePath();
+  ctx.fill();
+
+  // Outer circle of 13 gold stars (original 13 colonies, star 0 at exact 12 o'clock)
+  ctx.fillStyle = gold;
+  for (let k = 0; k < 13; k++) {
+    const a = -Math.PI / 2 + (k * Math.PI * 2) / 13;
+    drawFivePointStar(ctx, cx + Math.cos(a) * outerRingR, cy + Math.sin(a) * outerRingR, starR, starR * .39);
+  }
+
+  // Inner lower semicircle of 5 gold stars (5 states admitted prior to Indiana)
+  const innerRingR = H * .268;
+  const innerAngles = [
+    Math.PI * .13,
+    Math.PI * .315,
+    Math.PI * .50,
+    Math.PI * .685,
+    Math.PI * .87,
+  ];
+  for (const a of innerAngles) {
+    drawFivePointStar(ctx, cx + Math.cos(a) * innerRingR, cy + Math.sin(a) * innerRingR, starR * .94, starR * .37);
+  }
+
+  // Large 19th star (Indiana) directly above the torch flame
+  const bigStarR = H * .050;
+  drawFivePointStar(ctx, cx, cy - H * .236, bigStarR, bigStarR * .39);
+
+  // Curved bold gold "INDIANA" lettering arched cleanly above the 19th star, below top-center outer star
+  const word = 'INDIANA';
+  const arcR = H * .335;
+  const arcSpan = .48;
+  ctx.font = '700 15px Georgia, "Times New Roman", serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = gold;
+  for (let i = 0; i < word.length; i++) {
+    const t = word.length > 1 ? i / (word.length - 1) - .5 : 0;
+    const a = -Math.PI / 2 + t * arcSpan;
+    ctx.save();
+    ctx.translate(cx + Math.cos(a) * arcR, cy + Math.sin(a) * arcR);
+    ctx.rotate(a + Math.PI / 2);
+    ctx.fillText(word[i], 0, 0);
+    ctx.restore();
+  }
+
+  drawFlagHoistAndWeave(ctx, W, H, hoistW);
+
+  cachedIndianaFlagTexture = new T.CanvasTexture(canvas);
+  cachedIndianaFlagTexture.colorSpace = T.SRGBColorSpace;
+  cachedIndianaFlagTexture.anisotropy = 4;
+  return cachedIndianaFlagTexture;
+}
+
+// Reusable animated billowing flag mesh (96 tris, 1 draw call, zero per-frame allocs)
+function createAnimatedFlag(parent, world, { name, tex, flagW, flagH, hoistX, topY, phaseOffset = 0 }) {
   const geo = new T.PlaneGeometry(flagW, flagH, 12, 4);
   geo.translate(flagW * .5, 0, 0);
 
@@ -910,7 +1061,6 @@ function createAmericanFlag(parent, world) {
     vNorm[i] = by / (flagH * .5);
   }
 
-  const tex = americanFlagTexture();
   const mat = new T.MeshStandardMaterial({
     map: tex,
     emissiveMap: tex,
@@ -922,19 +1072,26 @@ function createAmericanFlag(parent, world) {
   });
 
   const mesh = new T.Mesh(geo, mat);
-  mesh.name = 'American Flag';
-  mesh.position.set(.042, 9.15 - flagH * .5, 0);
+  mesh.name = name;
+  mesh.position.set(hoistX, topY - flagH * .5, 0);
   mesh.updateMatrix();
   mesh.matrixAutoUpdate = false;
-  geo.boundingSphere = new T.Sphere(new T.Vector3(flagW * .5, 0, 0), flagW * .85);
+  geo.boundingSphere = new T.Sphere(new T.Vector3(flagW * .5, 0, 0), flagW * .88);
   parent.add(mesh);
+
+  const scale = flagW / 2.70;
+  const amp1 = .165 * scale;
+  const amp2 = .052 * scale;
+  const droopScale = .115 * scale;
+  const rippleY = .020 * scale;
+  const pullX = .048 * scale;
+  const invW = 1 / flagW;
+  const invHalfH = 2 / flagH;
 
   const applyWave = t => {
     const pos = posAttr.array;
     const norm = normAttr.array;
-    const gust = .84 + .20 * Math.sin(t * .58) + .09 * Math.sin(t * 1.37);
-    const invW = 1 / flagW;
-    const invHalfH = 2 / flagH;
+    const gust = .86 + .18 * Math.sin(t * .58) + .08 * Math.sin(t * 1.37 + phaseOffset * .4);
     for (let i = 0; i < count; i++) {
       const u = uNorm[i];
       const v = vNorm[i];
@@ -942,22 +1099,22 @@ function createAmericanFlag(parent, world) {
       const pin = u * sqrtU;
       const dPinDu = 1.5 * sqrtU;
 
-      const p1 = u * 5.4 - t * 3.9;
-      const p2 = u * 10.2 + v * 1.85 - t * 6.1;
+      const p1 = u * 5.2 - t * 3.4 + phaseOffset;
+      const p2 = u * 9.8 + v * 1.85 - t * 5.4 + phaseOffset * 1.3;
       const s1 = Math.sin(p1), c1 = Math.cos(p1);
       const s2 = Math.sin(p2), c2 = Math.cos(p2);
 
-      const wave = .165 * s1 + .052 * s2;
+      const wave = amp1 * s1 + amp2 * s2;
       const z = pin * gust * wave;
-      const droop = -.13 * pin * (1.14 - .24 * gust) + .022 * pin * Math.sin(u * 4.2 - t * 3.1 + v);
-      const dx = -.052 * pin * (.55 + .45 * s1 * s1);
+      const droop = -droopScale * pin * (1.12 - .24 * gust) + rippleY * pin * Math.sin(u * 4.0 - t * 2.8 + v + phaseOffset);
+      const dx = -pullX * pin * (.55 + .45 * s1 * s1);
 
       pos[i * 3] = baseX[i] + dx;
       pos[i * 3 + 1] = baseY[i] + droop;
       pos[i * 3 + 2] = z;
 
-      const dzdu = gust * (dPinDu * wave + pin * (.165 * 5.4 * c1 + .052 * 10.2 * c2));
-      const dzdv = gust * pin * (.052 * 1.85 * c2);
+      const dzdu = gust * (dPinDu * wave + pin * (amp1 * 5.2 * c1 + amp2 * 9.8 * c2));
+      const dzdv = gust * pin * (amp2 * 1.85 * c2);
       const nx = -dzdu * invW;
       const ny = -dzdv * invHalfH;
       const invLen = 1 / Math.hypot(nx, ny, 1);
@@ -970,14 +1127,39 @@ function createAmericanFlag(parent, world) {
 
     const ev = world.evening ? world.evening.value : 0;
     const dusk = Math.max(0, Math.min(1, (ev - .22) / .50));
-    mat.emissiveIntensity = dusk * .42;
+    mat.emissiveIntensity = dusk * .45;
   };
 
   applyWave(0);
+  return applyWave;
+}
+
+// Ceremonial U.S. Flag (top) + official Indiana State Flag (directly below) on the Memorial Mall flagpole
+function createMemorialMallFlags(parent, world) {
+  const updateUS = createAnimatedFlag(parent, world, {
+    name: 'American Flag',
+    tex: americanFlagTexture(),
+    flagW: 5.13,
+    flagH: 2.70,
+    hoistX: .162,
+    topY: 23.84,
+    phaseOffset: 0,
+  });
+  const updateIN = createAnimatedFlag(parent, world, {
+    name: 'Indiana State Flag',
+    tex: indianaFlagTexture(),
+    flagW: 3.67,
+    flagH: 2.20,
+    hoistX: .174,
+    topY: 20.66,
+    phaseOffset: .58,
+  });
+
   let clock = 0;
   return dt => {
     clock += dt;
-    applyWave(clock);
+    updateUS(clock);
+    updateIN(clock);
   };
 }
 
@@ -1205,27 +1387,39 @@ export function buildMonuments(scene, world, material) {
   body(scene, world, monuments.john, material, 'John Purdue Statue', true);
   footprints(scene, world, material);
 
-  // John Purdue Gravesite & Historic Memorial Mall Flagpole
+  // John Purdue Gravesite & Monumental Memorial Mall Flagpole
   const { x, z, yaw } = monuments.grave;
   const b = landmarkBuilder(scene, { x, y: world.ground(x, z) + .30, z }, material);
   b.model.rotation.y = yaw;
   b.add(new T.CylinderGeometry(2.36, 2.36, .10, 32).translate(0, .095, 0), '#464941');
   b.add(new T.RingGeometry(2.12, 2.40, 32).rotateX(-Math.PI / 2).translate(0, .149, 0), stone, 3);
-  b.add(new T.CylinderGeometry(.11, .16, .16, 10).translate(0, .22, 0), '#9ca09c');
-  b.add(new T.CylinderGeometry(.036, .064, 9.2, 10).translate(0, 4.71, 0), '#a3a6a3');
-  b.add(new T.CylinderGeometry(.068, .056, .11, 8).translate(0, 9.22, 0), '#9a9e9a');
-  b.add(new T.SphereGeometry(.10, 10, 8).translate(0, 9.35, 0), '#a48757');
-  b.add(new T.CylinderGeometry(.008, .008, 7.55, 5).translate(.044, 5.425, 0), '#dcd8ce');
-  b.box(.045, .14, .035, .068, 1.65, 0, '#7d807d');
-  b.box(.035, .035, .035, .042, 9.08, 0, goldBronze);
-  b.box(.035, .035, .035, .042, 7.80, 0, goldBronze);
-  b.add(new T.CylinderGeometry(.08, .095, .14, 8).rotateZ(-.32).translate(-.42, .20, .38), bronzeDark);
-  b.add(new T.CylinderGeometry(.06, .06, .02, 8).rotateZ(-.32).translate(-.39, .265, .38), '#f5d28c', 5);
+  // Stepped octagonal Indiana limestone pedestal & flared flash collar
+  b.add(new T.CylinderGeometry(.62, .68, .22, 8).translate(0, .25, 0), stoneDark, 3);
+  b.add(new T.CylinderGeometry(.46, .54, .20, 8).translate(0, .46, 0), stoneLight, 3);
+  b.add(new T.CylinderGeometry(.24, .36, .24, 12).translate(0, .68, 0), '#8e928f');
+  // Towering ~24m (~78 ft) tapered satin-aluminum Memorial Mall flagpole shaft
+  b.add(new T.CylinderGeometry(.095, .22, 23.5, 12).translate(0, 12.43, 0), '#c6cac7');
+  // Revolving top truck collar, pulley housing, brass spindle & gilded gold ball finial
+  b.add(new T.CylinderGeometry(.155, .125, .22, 10).translate(0, 24.22, 0), '#b2b6b3');
+  b.box(.16, .14, .08, .14, 24.18, 0, '#9ba09d');
+  b.add(new T.CylinderGeometry(.032, .042, .22, 8).translate(0, 24.42, 0), goldBronze);
+  b.add(new T.SphereGeometry(.26, 12, 10).translate(0, 24.72, 0), '#caa04e');
+  // Taper-aligned braided halyard rope, lockable cleat box & 4 brass snap-hook clips
+  b.add(new T.CylinderGeometry(.014, .014, 22.31, 6).rotateZ(Math.atan2(.245 - .155, 22.31)).translate(.200, 13.005, 0), '#e2dfd6');
+  b.box(.09, .34, .08, .245, 1.85, 0, '#858986');
+  for (const [hx, hy] of [[.156, 23.82], [.167, 21.16], [.169, 20.64], [.178, 18.48]]) {
+    b.box(.045, .045, .045, hx, hy, 0, goldBronze);
+  }
+  // Twin memorial ground uplight fixtures aimed up at the towering flags
+  b.add(new T.CylinderGeometry(.095, .115, .18, 8).rotateZ(-.28).translate(-.88, .22, .68), bronzeDark);
+  b.add(new T.CylinderGeometry(.075, .075, .022, 8).rotateZ(-.28).translate(-.85, .30, .68), '#f5d28c', 5);
+  b.add(new T.CylinderGeometry(.095, .115, .18, 8).rotateZ(.28).translate(.88, .22, -.68), bronzeDark);
+  b.add(new T.CylinderGeometry(.075, .075, .022, 8).rotateZ(.28).translate(.85, .30, -.68), '#f5d28c', 5);
   b.box(.91, .21, .50, .63, .21, 1.26, '#898980', 3);
   b.add(new T.BoxGeometry(.84, .09, .49).rotateX(.28).translate(.63, .343, 1.26), '#969488', 3);
   const monument = b.finish('John Purdue Gravesite');
   plaque(monument, ['CLASS OF 1946', 'MEMORIAL GIFTS'], .64, .26, .63, .392, 1.26, -1.28);
-  const updateFlag = createAmericanFlag(monument, world);
+  const updateFlag = createMemorialMallFlags(monument, world);
   freezeStatic(monument);
 
   // New Purdue campus monuments & memorial fountains
