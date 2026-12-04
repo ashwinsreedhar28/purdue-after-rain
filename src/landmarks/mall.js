@@ -11,6 +11,33 @@ const windowLight = '#d89f52';
 const clockFace = '#f3e5be';
 const belfryWarm = '#e6a64d';
 
+export const BELL_TOWER_ID = 301837711;
+const BELL_TOWER_YAW = .72;
+const BELL_TOWER_COS = Math.cos(BELL_TOWER_YAW);
+const BELL_TOWER_SIN = Math.sin(BELL_TOWER_YAW);
+
+function bellTowerLocal(b, x, z) {
+  const dx = x - b.x, dz = z - b.z;
+  return [
+    dx * BELL_TOWER_COS - dz * BELL_TOWER_SIN,
+    dx * BELL_TOWER_SIN + dz * BELL_TOWER_COS,
+  ];
+}
+
+// Open ground-level cruciform archway between the 4 limestone corner piers (keeps upper shaft & piers solid)
+export function belowBellTowerArch(b, x, y, z) {
+  if (!b || b.id !== BELL_TOWER_ID || y >= b.y + 7.4) return false;
+  const [lx, lz] = bellTowerLocal(b, x, z);
+  return !(Math.abs(lx) > 1.23 && Math.abs(lz) > 1.23);
+}
+
+// Central under-arch trigger zone directly beneath the Bell Tower soffit
+export function isUnderBellTower(b, x, y, z) {
+  if (!b || b.id !== BELL_TOWER_ID || y < b.y - .5 || y >= b.y + 5.5) return false;
+  const [lx, lz] = bellTowerLocal(b, x, z);
+  return Math.abs(lx) < 1.35 && Math.abs(lz) < 1.35;
+}
+
 // Each model is assembled in local coordinates, then batched into one opaque mesh.
 function masonry(scene, material, name, x, y, z, yaw = 0) {
   const builder=landmarkBuilder(scene,{x,y,z},material);

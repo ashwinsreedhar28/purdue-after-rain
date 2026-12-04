@@ -28,6 +28,7 @@ import { isPmuEntranceSurface, pmuEntranceLift } from './landmarks/pmu-entrance.
 import { UNIVERSITY_CHURCH_ID, UNIVERSITY_CHURCH_HEIGHT } from './landmarks/university-church.js';
 import { NW_CHAPTER_IDS, NW_CHAPTER_HEIGHTS, DEMOLISHED_NW_IDS, dsigPatioOffset, isInDsigPatio, isNwChapterTreeExclusion } from './landmarks/nw-chapters.js';
 import { isSinningerPondRing } from './landmarks/sinninger-pond.js';
+import { BELL_TOWER_ID, belowBellTowerArch } from './landmarks/mall.js';
 import { centralCoreIds, centralCoreHeights } from './landmarks/central-core.js';
 import { engineeringIconIds, engineeringIconHeights, belowArmstrongAwning } from './landmarks/engineering-icons.js';
 import { northwesternStadiumIds, northwesternStadiumHeights, isCircleKForecourt } from './landmarks/northwestern-stadium.js';
@@ -469,7 +470,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
   });
   batches(scene,chunks,buildingMaterial,true,buildingChunks,250);
   function buildingAt(x,z,y){
-    return collision.get(cell(x,z,24))?.find(b=>x>=b.box[0]&&x<=b.box[2]&&z>=b.box[1]&&z<=b.box[3]&&(y===undefined||(!belowChemistryBridge(b,x,y,z)&&!belowSkybridge(b,x,y,z)&&!belowMathColonnade(b,x,y,z)&&!belowFriedaParkerBridge(b,x,y,z)&&!belowPmuPorteCochere(b,x,y,z)&&!belowArmstrongAwning(b,x,y,z)&&!belowHawkinsCanopy(b,x,y,z)))&&inRing(x,z,b.ring)&&!b.holes.some(h=>inRing(x,z,h)));
+    return collision.get(cell(x,z,24))?.find(b=>x>=b.box[0]&&x<=b.box[2]&&z>=b.box[1]&&z<=b.box[3]&&(y===undefined||(!belowChemistryBridge(b,x,y,z)&&!belowSkybridge(b,x,y,z)&&!belowMathColonnade(b,x,y,z)&&!belowFriedaParkerBridge(b,x,y,z)&&!belowPmuPorteCochere(b,x,y,z)&&!belowArmstrongAwning(b,x,y,z)&&!belowHawkinsCanopy(b,x,y,z)&&!belowBellTowerArch(b,x,y,z)))&&inRing(x,z,b.ring)&&!b.holes.some(h=>inRing(x,z,h)));
   }
 
   function classifySegment(type,name,mx,mz){
@@ -1085,7 +1086,8 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     buildingMaterial.dispose();
     groundFX.dispose?.();
   }
-  const worldApi={bounds,ground,roads,areas,buildings,buildingAt,evening,snowCover,groundFX,trees:treePoints,lamps,lampLights:[],extraLights:engMallBuilt.pierLights||[],isPavedLandcover,
+  const bellTower=buildings.find(b=>b.id===BELL_TOWER_ID)||null;
+  const worldApi={bounds,ground,roads,areas,buildings,bellTower,buildingAt,evening,snowCover,groundFX,trees:treePoints,lamps,lampLights:[],extraLights:engMallBuilt.pierLights||[],isPavedLandcover,
     updateCulling,dispose,
     prepareGround:maxSize=>groundFX.bake(bounds,roads,areas,buildings,treePoints,ground,maxSize,worldApi.lampLights?.length?worldApi.lampLights:lamps,landcover),
     traffic:(data.traffic||[]).map(([kind,x,z,direction,all])=>({kind,x:x/10,z:z/10,direction,all})),

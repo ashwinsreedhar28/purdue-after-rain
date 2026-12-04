@@ -138,6 +138,19 @@ export function peteEncounter(scene, world, plan, events, random = Math.random) 
     aimStrike(strikeTarget);
     strike(0);
   }
+  function ambushChase(player, x, z) {
+    point.set(x, world.ground(x, z) + .31, z);
+    face(player.x, player.z);
+    travelled = elapsed = replan = hitCount = snowHits = stunLeft = 0;
+    hornWait = 3.2;
+    clearLeap(true);
+    leapCooldown = difficulty === 'hard' ? .65 : 0;
+    route = [];
+    phase = 'chase';
+    model.visible = true;
+    run(0, difficulty === 'hard');
+    return true;
+  }
 
   function update(dt, player, yaw, sheltered) {
     const hard = difficulty === 'hard';
@@ -317,7 +330,7 @@ export function peteEncounter(scene, world, plan, events, random = Math.random) 
     return model.visible?point:null;
   }
   return {
-    begin,update,reset,marker,snowHit,setDifficulty,
+    begin,ambushChase,update,reset,marker,snowHit,setDifficulty,
     get difficulty(){return difficulty;},
     get phase(){return phase;},
     get stunned(){return stunLeft>0;},
@@ -374,6 +387,11 @@ export function peteSound() {
   function impact() {
     play([53,89],.14,0,0,.22,158,'triangle');
   }
+  function bellToll() {
+    // Deep bronze Purdue Carillon toll when cursed under the Bell Tower
+    play([98,196,293.7,392],.11,0,0,1.9,920,'sine');
+    play([196,587.3],.06,0,.04,1.3,1450,'triangle');
+  }
   function yell(distance = 12) {
     try {
       const synth = typeof window !== 'undefined' && window.speechSynthesis;
@@ -401,5 +419,5 @@ export function peteSound() {
       voices.forEach(voice=>voice.stop(audio.currentTime));
     }
   }
-  return {unlock,horn,impact,yell,silence};
+  return {unlock,horn,impact,bellToll,yell,silence};
 }

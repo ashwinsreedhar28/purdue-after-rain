@@ -31,7 +31,7 @@ import { createCharacterCustomizer, customPerson, legacyCoatIndex, loadProfile, 
 import { campusMap, corridorShops } from './map.js';
 import { distanceLabel, navigation } from './navigation.js';
 import { buildStorefronts, storefrontIdentity } from './storefronts.js';
-import { buildMall } from './landmarks/mall.js';
+import { buildMall, isUnderBellTower } from './landmarks/mall.js';
 import { buildUnionTerraces } from './landmarks/union-terraces.js';
 import { buildUnionGateway, unionGatewayLandmarks } from './landmarks/union-gateway.js';
 import { buildPmuEastPorteCochere } from './landmarks/pmu-east-portecochere.js';
@@ -375,6 +375,8 @@ async function boot(){
     $('#paint-clear'),$('#paint-save'),savePaint);
 
   const peteAlert=$('#pete-alert'), peteYell=$('#pete-yell'), peteImpact=$('#pete-impact'), caught=$('#pete-caught');
+  const caughtTitle=$('#pete-caught-title'), caughtReason=$('#pete-caught-reason');
+  let bellTowerCurse=false;
   const ampmPrompt=$('#ampm-offer'), ampmResult=$('#ampm-arrest');
   let ampmArrest=null, declinedAmpmOffer=false, policeChase=false, pendingPurchase=null;
   const shoppingBag={snack:0,beer:0,vape:0};
@@ -466,11 +468,23 @@ async function boot(){
       if(online.enabled){
         queuedCleanup=true;sendPaintCleanup();
       }velocity.set(0,0,0);guide.clear();
-      yellUntil=0;leapRumble=0;peteYell.textContent='';
+      leapRumble=0;
+      if(bellTowerCurse){
+        yellUntil=runtime+2.4;
+        peteYell.textContent='“YOU WALKED UNDER THE BELL TOWER!”';
+        worldNotice('Bell Tower curse! You won’t graduate in 4 years — Pete caught you at Elliott.');
+      }else{
+        yellUntil=0;peteYell.textContent='';
+      }
       document.exitPointerLock?.();nextHud=0;
     },
-    down(){caught.showModal();},
-    escape(){escapeUntil=runtime+3;nextHud=0;},
+    down(){
+      caughtTitle.textContent=bellTowerCurse?'Bell Tower Curse':'Pete caught you';
+      caughtReason.hidden=!bellTowerCurse;
+      caughtReason.textContent=bellTowerCurse?'You walked under the Bell Tower — Purdue Pete intercepted you outside Elliott Hall of Music. No graduating in 4 years!':'';
+      caught.showModal();
+    },
+    escape(){bellTowerCurse=false;escapeUntil=runtime+3;nextHud=0;},
   });
   pete.setDifficulty?.(difficultySetting.value);
   const look=new T.Vector3(), aim=new T.Vector3(), camOffset=new T.Vector3(), temp=new T.Vector3(), webVector=new T.Vector3();
@@ -647,6 +661,7 @@ async function boot(){
     if(dialogMap.open)dialogMap.close();
     if(settings.open)settings.close();
     if(caught.open)caught.close();
+    bellTowerCurse=false;caughtTitle.textContent='Pete caught you';caughtReason.hidden=true;caughtReason.textContent='';
     if(ampmResult.open)ampmResult.close();
     ampmArrest=null;declinedAmpmOffer=false;ampmPrompt.hidden=true;
     pete.reset(true);sound.silence();impact=escapeUntil=yellUntil=leapRumble=0;peteYell.textContent='';
@@ -1510,6 +1525,29 @@ async function boot(){
     resize();avatar.model.visible=false;
     position.set(spawn.x,world.ground(spawn.x,spawn.z)+.3,spawn.z);
   }
+  function triggerBellTowerCurse(){
+    bellTowerCurse=true;
+    setIndoors(null);
+    neighborhood.ampm.resetChase();policeChase=false;
+    closeConversations();resetEmotes();emoteMenu.open=false;
+    dismount();bus=null;anchor=null;face=null;
+    fountainRun.onFastTravel(worldNotice,guide);guide.clear();
+    velocity.set(0,0,0);
+    // Warp straight outside Elliott Hall of Music (commencement!) with Pete charging out at you
+    const px=-65.0, pz=101.0, peteX=-75.5, peteZ=109.0;
+    lazy.updateProximity(px,pz,{maxBuilds:12});
+    lastCullX=Infinity;
+    position.set(px,world.ground(px,pz)+.30,pz);
+    yaw=Math.atan2(peteX-px,pz-peteZ);pitch=.03;
+    avatar.model.rotation.y=Math.PI-yaw;
+    grounded=true;focus='Elliott Hall of Music';snapCamera=true;
+    yellUntil=runtime+2.8;
+    peteYell.textContent='“YOU WALKED UNDER THE BELL TOWER!”';
+    worldNotice('Bell Tower curse! You won’t graduate in 4 years — run from Purdue Pete!');
+    if(soundSetting.checked){sound.unlock();sound.bellToll();sound.horn(8,0);}
+    pete.ambushChase(position,peteX,peteZ);
+    nextHud=0;
+  }
   function updatePlayer(dt){
     if(!playing||story?.modal||caught.open||ampmResult.open||paintDialog.open||phiEntry.open||shopDialog.open)return;
     if(ampmArrest!==null){
@@ -1520,7 +1558,13 @@ async function boot(){
       if(elapsed>=4.5)showAmpmArrest('street');
       return;
     }
-    if(!isCaught())physics(dt);
+    if(!isCaught()){
+      physics(dt);
+      if(!indoors&&!bus&&!story?.active&&!policeChase&&ampmArrest===null&&pete.phase==='quiet'&&isUnderBellTower(world.bellTower,position.x,position.y,position.z)){
+        triggerBellTowerCurse();
+        return;
+      }
+    }
     if(policeChase){
       projectiles.update(dt);
       const result=neighborhood.ampm.pursue(dt,position,guide.plan);
@@ -1535,7 +1579,10 @@ async function boot(){
     snowHit=Math.max(0,snowHit-dt);
     avatar.model.rotation.z=(reducedMotion?0:Math.sin(snowHit*14)*snowHit*.19)+(riding?scooterLean*.75:0);
     projectiles.update(dt);
-    if(chaseSetting.checked&&!indoors)pete.update(dt,position,yaw,!!bus);
+    if((chaseSetting.checked||bellTowerCurse)&&!indoors){
+      pete.update(dt,position,yaw,!!bus);
+      if(bellTowerCurse&&pete.phase==='quiet')bellTowerCurse=false;
+    }
   }
   let drawLecture,makeLectureRoom;
   function render(dt){
