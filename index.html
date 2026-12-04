@@ -90,10 +90,11 @@
 </dialog>
 <dialog id="story-setup" aria-labelledby="story-setup-heading">
   <div class="dialog-head"><h2 id="story-setup-heading">Story Mode</h2><button data-close>Close</button></div>
-  <section id="story-resume" hidden>
+  <form id="story-resume" hidden>
     <p id="story-resume-summary"></p>
-    <div class="story-actions"><button id="story-continue" class="primary">Continue story</button><button id="story-new">Start a new story</button></div>
-  </section>
+    <label id="story-resume-gender" hidden>Choose a gender to continue <select name="gender" disabled required></select></label>
+    <div class="story-actions"><button class="primary" type="submit">Continue story</button><button id="story-new" type="button">Start a new story</button></div>
+  </form>
   <form id="story-profile">
     <p>Pick your major and residence hall, then work toward graduation on campus.</p>
     <div class="story-fields">

@@ -44,7 +44,7 @@ for(const major of majors){
     assert.equal(lesson.exam.length,4);
   }
 }
-const character=newStory({name:'  Test Sawyer  ',major:'cm',gender:genders[2],dorm:dorms[0]});
+const character=newStory({name:'  Test Sawyer  ',major:'cm',gender:genders[0],dorm:dorms[0]});
 const plan=curriculum(character.major);
 assert.equal(character.name,'Test Sawyer');
 assert.equal(offerRush(character,'Riley',()=>.9),false);
@@ -559,7 +559,9 @@ try{
   await storyPage.locator('#story-start:not(:disabled)').click({timeout:45000});
   const setup=storyPage.locator('#story-setup'),journal=storyPage.locator('#story-journal');
   await setup.getByLabel('Name').fill('Harper');
-  await setup.getByLabel('Gender').selectOption('Nonbinary');
+  const choices=setup.getByLabel('Gender',{exact:true});
+  assert.deepEqual(await choices.locator('option:enabled').allTextContents(),['Man','Woman']);
+  await choices.selectOption('Man');
   await setup.getByLabel('Major').selectOption('cm');
   await setup.getByLabel('Residence hall').selectOption('Shreve Hall');
   await storyPage.screenshot({path:`labs/story-${storyView}-setup.png`});
@@ -607,10 +609,19 @@ try{
     await journal.getByRole('button',{name:'Accept bid'}).click();
     await journal.getByText('You joined Chi Omega.',{exact:true}).waitFor();
   }
+  await storyPage.evaluate(key=>{
+    const saved=JSON.parse(localStorage.getItem(key));
+    saved.gender='Nonbinary';
+    localStorage.setItem(key,JSON.stringify(saved));
+  },storyKey);
   await storyPage.reload();
   await storyPage.getByRole('button',{name:'Continue Story',exact:true}).click({timeout:45000});
+  const resumeGender=setup.getByLabel('Choose a gender to continue');
+  assert.deepEqual(await resumeGender.locator('option:enabled').allTextContents(),['Man','Woman']);
+  await resumeGender.selectOption('Woman');
   await setup.getByRole('button',{name:'Continue story',exact:true}).click();
   await storyPage.locator('#story-button').click();
+  assert.match(await journal.locator('#story-identity').textContent(),/Harper · Woman/);
   assert.equal(await journal.locator('#story-gpa').textContent(),'4.00');
   if(!process.env.CHECK_DIST){
     await journal.getByText('Greek life',{exact:true}).click();

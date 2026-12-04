@@ -5,6 +5,7 @@ import { completeObjective, creditsToGraduate, curriculum, dorms, genders, house
 export function campusStory({open,start,near,route,travel,clearRoute,notice}){
   const get=id=>document.getElementById('story-'+id);
   const setup=get('setup'),journal=get('journal'),profile=get('profile'),quiz=get('quiz'),greek=get('greek');
+  const resume=get('resume'), resumeGender=resume.elements.gender;
   const fields=profile.elements, launch=get('start'), hint=get('hint');
   let save=readStory(localStorage), story=null, schedule=null, next=null, feedback='', saved=true;
 
@@ -18,7 +19,9 @@ export function campusStory({open,start,near,route,travel,clearRoute,notice}){
     launch.textContent=save?'Continue Story':'Story Mode';
   }
   function showSetup(){
-    get('resume').hidden=!save;
+    resume.hidden=!save;
+    const needsGender=!!save&&!genders.includes(save.gender);
+    get('resume-gender').hidden=resumeGender.disabled=!needsGender;
     profile.hidden=!!save;
     get('back').hidden=!save;
     get('replace').hidden=!save;
@@ -33,8 +36,13 @@ export function campusStory({open,start,near,route,travel,clearRoute,notice}){
     start(story.dorm,story.major);
     syncHint();
   }
-  fields.gender.add(new Option('Select gender',''));
-  for(const gender of genders)fields.gender.add(new Option(gender,gender));
+  for(const select of [fields.gender,resumeGender]){
+    const prompt=new Option('Select gender','');
+    prompt.disabled=prompt.hidden=true;
+    select.add(prompt);
+    select.value='';
+    for(const gender of genders)select.add(new Option(gender,gender));
+  }
   for(const major of majors)fields.major.add(new Option(major.name,major.id));
   for(const dorm of dorms)fields.dorm.add(new Option(dorm,dorm));
   updateTitle();
@@ -44,9 +52,12 @@ export function campusStory({open,start,near,route,travel,clearRoute,notice}){
     if(majorById(previous)&&previous!=='undecided')fields.major.value=previous;
     open(setup);
   };
-  get('continue').onclick=()=>begin(save);
+  resume.onsubmit=event=>{
+    event.preventDefault();
+    if(save)begin({...save,gender:resumeGender.disabled?save.gender:resumeGender.value});
+  };
   get('new').onclick=()=>{
-    get('resume').hidden=true;
+    resume.hidden=true;
     profile.hidden=false;
     fields.name.focus();
   };
@@ -131,7 +142,7 @@ export function campusStory({open,start,near,route,travel,clearRoute,notice}){
   function render(){
     const {semester,credits,gpa}=report(story);
     next=objective(story,schedule);
-    get('identity').textContent=[story.name,story.gender==='Prefer not to say'?'':story.gender,majorById(story.major).name,story.dorm].filter(Boolean).join(' · ');
+    get('identity').textContent=[story.name,story.gender,majorById(story.major).name,story.dorm].join(' · ');
     get('term').textContent=semester+' / '+semesters;
     get('credits').textContent=credits+' / '+creditsToGraduate;
     get('progress').max=creditsToGraduate;get('progress').value=credits;

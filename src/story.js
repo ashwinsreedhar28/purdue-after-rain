@@ -2,7 +2,8 @@ import { majors } from './majors.js';
 
 export const storyKey='purdue-story-v1';
 export const dorms=['Shreve Hall','Earhart Hall','Windsor Halls','Cary Quadrangle'];
-export const genders=['Woman','Man','Nonbinary','Another identity','Prefer not to say'];
+export const genders=['Man','Woman'];
+const legacyGenders=['Nonbinary','Another identity','Prefer not to say'];
 export const houses=[
   {name:'Phi Delta Theta',group:'Fraternities'},
   {name:'Delta Tau Delta',group:'Fraternities'},
@@ -117,7 +118,7 @@ export function readStory(storage){
   try{
     const save=JSON.parse(storage.getItem(storyKey));
     if(!save||typeof save.name!=='string'||!save.name.trim()||save.name.length>32||
-        !genders.includes(save.gender)||!majors.some(major=>major.id===save.major)||!dorms.includes(save.dorm)||
+        !(genders.includes(save.gender)||legacyGenders.includes(save.gender))||!majors.some(major=>major.id===save.major)||!dorms.includes(save.dorm)||
         !Array.isArray(save.grades)||save.grades.length>semesters*2||!save.grades.every(grade=>Object.hasOwn(grades,grade))||
         ![0,1,2].includes(save.step)||typeof save.assignmentPassed!=='boolean'||typeof save.graduated!=='boolean'||
         (save.graduated&&save.grades.length!==semesters*2))return null;
