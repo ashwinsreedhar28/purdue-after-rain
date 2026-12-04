@@ -368,6 +368,17 @@ export function groundDetail(materials,side,snow,features,evening){
           float wetPoolBounce=poolGlow*(coat*(.24+.32*fresnel)+puddle*(.48+.52*puddleFresnel));
           totalEmissiveRadiance+=groundWash+lampTint*wetPoolBounce*.46;
         }
+        // Ross-Ade Stadium inner field apron 5700K LED floodlight wash (seamless between Rohrman Field & inner brick wall)
+        if(lightFade>.005&&floorPosition.x>-445.&&floorPosition.x<-338.&&floorPosition.z>-736.&&floorPosition.z<-574.){
+          vec2 rd=floorPosition.xz-vec2(-391.05,-643.52);
+          float re=rd.x*.9655-rd.y*.2603, rs=rd.x*.2603+rd.y*.9655;
+          float edgeM=rs<-48.5?length(vec2(re+.7,rs+48.5)):abs(re+.7);
+          float inField=smoothstep(35.0,29.5,edgeM)*smoothstep(63.0,56.5,rs);
+          if(inField>.005){
+            vec3 stadWhite=vec3(.93,.97,1.0);
+            totalEmissiveRadiance+=(diffuseColor.rgb*.78+vec3(.018,.026,.018))*stadWhite*inField*lightFade*.84;
+          }
+        }
         if(isWaterE>.5){
           // Animated Wabash River flowing Fresnel sky reflection, sun glitter & evening bridge/city shimmer
           vec2 wf=floorPosition.xz+vec2(.10,-.82)*groundTime;

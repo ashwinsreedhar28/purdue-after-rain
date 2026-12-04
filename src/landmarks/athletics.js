@@ -221,6 +221,119 @@ function drawMotionP(ctx, cx, cy, size, fill = '#cfb991', stroke = '#181a1e') {
 // ============================================================================
 // 1. ROSS-ADE STADIUM COMPLEX (8706157 + 1193765873 + 1122575972)
 // ============================================================================
+function rossAdeFxTexture() {
+  if (typeof document === 'undefined') return null;
+  // Single shared 128x128 atlas:
+  // - Top half (v: 0.5..1.0): crisp radial LED starburst flare
+  // - Bottom half (v: 0.0..0.5): seamless tapered volumetric downward beam (bright at fixture top, fading smoothly to 0 at bottom)
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 128, 128);
+
+  // Top half (y = 0..64 -> UV v = 0.5..1.0): radial LED optical flare
+  const g = ctx.createRadialGradient(64, 32, 0, 64, 32, 31);
+  g.addColorStop(0.0, 'rgba(255,255,255,1.0)');
+  g.addColorStop(0.18, 'rgba(244,249,255,0.88)');
+  g.addColorStop(0.45, 'rgba(218,234,255,0.28)');
+  g.addColorStop(0.76, 'rgba(195,220,255,0.06)');
+  g.addColorStop(1.0, 'rgba(180,210,255,0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 64);
+
+  // Bottom half (y = 64..128 -> UV v = 0.0..0.5): tapered volumetric cone originating cleanly at y=66
+  const img = ctx.getImageData(0, 64, 128, 64);
+  const d = img.data;
+  for (let row = 0; row < 64; row++) {
+    const t = row / 63; // 0 = top at lamp head, 1 = bottom fading out
+    const halfW = 0.14 + t * 0.36; // fans outward smoothly from fixture width
+    const lenFade = Math.sin(Math.min(1, t * 7.5) * Math.PI * 0.5) * Math.pow(1 - t, 1.85);
+    for (let col = 0; col < 128; col++) {
+      const u = Math.abs(col / 127 - 0.5);
+      const edge = u < halfW ? Math.pow(Math.cos((u / halfW) * Math.PI * 0.5), 1.6) : 0;
+      const a = Math.max(0, Math.min(1, lenFade * edge));
+      const idx = (row * 128 + col) * 4;
+      d[idx] = 236;
+      d[idx + 1] = 244;
+      d[idx + 2] = 255;
+      d[idx + 3] = Math.round(a * 255);
+    }
+  }
+  ctx.putImageData(img, 0, 64);
+
+  const tex = new T.CanvasTexture(c);
+  tex.colorSpace = T.SRGBColorSpace;
+  return tex;
+}
+
+function rossAdeStadiumMaterial(material) {
+  const stadMat = material.clone();
+  const baseCompile = material.onBeforeCompile;
+  stadMat.userData.evening = material.userData.evening;
+  stadMat.customProgramCacheKey = () => 'ross-ade-stadium-lights-v1';
+  stadMat.onBeforeCompile = (shader, renderer) => {
+    baseCompile(shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+        float raNight = smoothstep(.18, .72, landmarkEvening);
+        if (raNight > .005 && isFixtureGlow < .5) {
+          vec2 rd = landmarkPosition.xz - vec2(-391.05, -643.52);
+          float re = rd.x * .9655 - rd.y * .2603;
+          float rs = rd.x * .2603 + rd.y * .9655;
+          float rh = landmarkPosition.y - 5.0;
+          vec3 lNorm = normalize(landmarkNormal);
+          vec2 localNxz = vec2(lNorm.x * .9655 - lNorm.z * .2603, lNorm.x * .2603 + lNorm.z * .9655);
+
+          // Interior bowl mask (strictly inside outer exterior street walls so street facades stay authentic campus brick)
+          float rNorth = length(vec2(re + .7, rs + 48.5));
+          float inStraight = step(-48.5, rs) * step(rs, 57.5) * smoothstep(74.8, 72.2, abs(re + .7));
+          float inNorth = (1. - step(-48.5, rs)) * smoothstep(74.8, 72.2, rNorth);
+          float inSouth = step(55.5, rs) * smoothstep(76.2, 73.5, rs) * smoothstep(36.0, 32.5, abs(re + 1.5));
+          float inPavFace = smoothstep(-76.8, -73.0, re) * smoothstep(-69.5, -72.8, re) * step(-56.0, rs) * step(rs, 51.0) * smoothstep(20.5, 22.8, rh);
+          float inBowl = clamp(max(max(inStraight, inNorth), max(inSouth, inPavFace)), 0., 1.);
+
+          if (inBowl > .005) {
+            // Inward direction toward field center (e ~ -0.7, s clamped along field spine -46..+46)
+            vec2 fieldRef = vec2(-.7, clamp(rs, -46.0, 46.0));
+            vec2 toField = fieldRef - vec2(re, rs);
+            float distField = length(toField);
+            vec2 dirField = distField > .5 ? toField / distField : vec2(0., 0.);
+            float faceInward = smoothstep(-.28, .42, dot(localNxz, dirField));
+            float faceUp = smoothstep(-.08, .55, lNorm.y);
+            float interiorCatch = clamp(max(faceUp * .95, faceInward * .88), 0., 1.);
+
+            // Dual-sideline 5700K LED floodlight vectors from West Pavilion catwalk & East ribbon catwalk
+            vec3 toWestCat = normalize(vec3(-73.0 - re, max(2.0, 35.6 - rh), 0.));
+            vec3 toEastCat = normalize(vec3( 74.6 - re, max(2.0, 34.0 - rh), 0.));
+            vec3 lN3 = vec3(localNxz.x, lNorm.y, localNxz.y);
+            float ndlW = clamp(dot(lN3, toWestCat) * .58 + .42, 0., 1.);
+            float ndlE = clamp(dot(lN3, toEastCat) * .58 + .42, 0., 1.);
+            float floodDirect = max(ndlW, ndlE) * .72 + min(ndlW, ndlE) * .28;
+
+            // Stronger crisp illumination near the lower field bowl, smoothly tapering up into the night sky
+            float radialBright = mix(.92, .38, smoothstep(30.0, 72.0, distField));
+            float heightGrad = mix(.92, .44, smoothstep(1.5, 23.5, rh));
+            vec3 stadWhite = vec3(.93, .97, 1.00);
+            float wash = inBowl * interiorCatch * floodDirect * radialBright * heightGrad * raNight;
+            totalEmissiveRadiance += (diffuseColor.rgb * .74 + vec3(.014, .016, .020)) * stadWhite * wash * .56;
+
+            // Subtle warm concourse vomitory light spill at mid-bowl portals (rh ~ 10..13m)
+            float vomBand = exp(-pow((rh - 11.6) / 2.2, 2.)) * smoothstep(42.0, 52.0, distField) * (1. - smoothstep(55.0, 62.0, distField));
+            totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, .78, .44) * vomBand * inBowl * raNight * .22;
+
+            // Subtle warm golden jumbotron screen bounce on the South Rail Yard standing decks
+            float railBounce = smoothstep(55.0, 61.0, rs) * (1. - smoothstep(73.0, 77.0, rs)) * smoothstep(34.0, 22.0, abs(re + 1.5)) * (1. - smoothstep(11.0, 16.0, rh));
+            totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, .86, .62) * railBounce * faceUp * raNight * .32;
+          }
+        }
+      `
+    );
+  };
+  return stadMat;
+}
+
 function buildRossAde(scene, world, material, glowMaterials) {
   const bowl = world.buildings.find((b) => b.id === ROSS_ADE_BOWL_ID);
   if (!bowl) return null;
@@ -626,43 +739,209 @@ function buildRossAde(scene, world, material, glowMaterials) {
     group.add(trentSign.mesh);
   }
 
-  // --- D. FOUR TOWERING BIG TEN STADIUM FLOODLIGHT MASTS ---
-  const lightTowers = [
-    [-77.0, 44.0, Math.PI * 0.35],
-    [75.5, 44.0, -Math.PI * 0.35],
-    [-68.0, -76.0, Math.PI * 0.68],
-    [66.5, -76.0, -Math.PI * 0.68],
-  ];
-  for (const [le, ls, aimOffset] of lightTowers) {
-    // Tapered twin-leg steel tower rising from upper rim (y=22) to y=41.5m
-    const [wx, wy, wz] = pt(le, ls, 31.8);
-    m.cyl(0.45, 0.88, 19.5, wx, wy, wz, P.steelLight, 0, 6);
-    // Horizontal steel luminaire cross-arm rack angled toward the 50-yard line
-    const rackYaw = fieldYaw + aimOffset;
-    const [rx, ry, rz] = pt(le, ls, 41.2);
-    m.box(10.5, 3.8, 0.9, rx, ry, rz, P.steel, 0, rackYaw);
-    // Glowing white stadium LED floodlight face
-    addGlowBox(9.8, 3.1, 0.35, le + Math.sin(aimOffset) * 0.55, ls + Math.cos(aimOffset) * 0.55, 41.2, rackYaw);
+  // --- D. AUTHENTIC ROSS-ADE STADIUM LED SPORTS LIGHTING SYSTEM ---
+  // Calibrated to Purdue's $5.6M Huston Electric LED upgrade + Spring 2025 aerial:
+  // 1) East Sideline: 11 slender galvanized-steel poles + continuous 360-ft ribbon catwalk truss (22 LED banks)
+  // 2) West Pavilion: 360-ft rooftop LED lighting catwalk along field-facing Pavilion roof edge (22 LED banks)
+  // 3) 4 Tall Corner Stadium LED Towers (NW, NE, SW, SE) flanking the north horseshoe & south end zone
+  // 4) Sleek Purdue Old Gold mid-bowl & Rail Yard LED ribbon fascia trim
+  const flarePositions = [];
+  const beamSpecs = [];
+
+  function addAngledLedBank(e, s, y, w, h, d, yawOffset, pitchRad) {
+    const g = new T.BoxGeometry(w, h, d);
+    g.rotateX(pitchRad);
+    g.rotateY(fieldYaw + yawOffset);
+    const [wx, wy, wz] = pt(e, s, y);
+    g.translate(wx, wy, wz);
+    const nonIdx = g.toNonIndexed();
+    g.dispose();
+    glowParts.push(nonIdx);
   }
 
-  group.add(m.build(material, 'Ross-Ade Stadium Structure', true));
+  // 1. East Sideline 11-Pole Continuous Ribbon Light Catwalk (E = 74.6, S = -44..+52)
+  const eastPoleCount = 11;
+  const eastS0 = -44.0, eastS1 = 52.0;
+  for (let i = 0; i < eastPoleCount; i++) {
+    const ls = eastS0 + (i / (eastPoleCount - 1)) * (eastS1 - eastS0);
+    const [px, py, pz] = pt(74.8, ls, 28.6);
+    m.cyl(0.24, 0.38, 12.2, px, py, pz, P.steelLight, 0, 6);
+    // Horizontal cross-strut brace to upper rim
+    lbox(1.8, 0.24, 0.24, 75.5, ls, 26.8, P.steel, 0);
+  }
+  // Continuous 98m galvanized steel ribbon catwalk truss & handrail atop the 11 East poles
+  lbox(1.55, 0.36, 98.5, 74.4, 4.0, 33.8, P.steelLight, 0);
+  lbox(0.22, 1.05, 98.5, 75.2, 4.0, 34.45, P.steel, 0);
+  lbox(0.32, 0.32, 98.5, 73.7, 4.0, 34.85, P.steel, 0);
+  // 22 crisp LED luminaire banks along the East ribbon catwalk pitched down toward the 50-yard line
+  for (let i = 0; i < 22; i++) {
+    const ls = eastS0 + 1.5 + (i / 21) * (eastS1 - eastS0 - 3.0);
+    lbox(0.45, 0.95, 2.35, 73.85, ls, 34.55, P.steel, 0);
+    addAngledLedBank(73.45, ls, 34.50, 2.15, 0.72, 0.22, -Math.PI * 0.5, 0.42);
+    if (i % 2 === 0) flarePositions.push({ pos: pt(73.1, ls, 34.45), size: 3.8, strength: 0.75 });
+  }
+  for (const bs of [-30, 4, 38]) {
+    beamSpecs.push({ from: pt(73.1, bs, 34.4), to: pt(8.0, bs, 3.0), width: 15.0, alpha: 0.14 });
+  }
 
-  // Emissive stadium floodlight banks
+  // 2. West Pavilion 360-ft Rooftop LED Lighting Catwalk (E = -72.8, S = -50..+46, y = 35.8m)
+  const westS0 = -50.0, westS1 = 46.0;
+  for (let i = 0; i < 11; i++) {
+    const ls = westS0 + (i / 10) * (westS1 - westS0);
+    const [px, py, pz] = pt(-72.8, ls, 35.1);
+    m.cyl(0.18, 0.22, 2.6, px, py, pz, P.steelLight, 0, 5);
+  }
+  lbox(1.55, 0.34, 98.0, -72.6, -2.0, 35.8, P.steelLight, 0);
+  lbox(0.22, 0.95, 98.0, -73.4, -2.0, 36.35, P.steel, 0);
+  lbox(0.32, 0.32, 98.0, -71.9, -2.0, 36.65, P.steel, 0);
+  for (let i = 0; i < 22; i++) {
+    const ls = westS0 + 1.5 + (i / 21) * (westS1 - westS0 - 3.0);
+    lbox(0.45, 0.95, 2.35, -72.05, ls, 36.35, P.steel, 0);
+    addAngledLedBank(-71.65, ls, 36.30, 2.15, 0.72, 0.22, Math.PI * 0.5, 0.44);
+    if (i % 2 === 0) flarePositions.push({ pos: pt(-71.3, ls, 36.25), size: 3.8, strength: 0.75 });
+  }
+  for (const bs of [-34, -2, 32]) {
+    beamSpecs.push({ from: pt(-71.3, bs, 36.2), to: pt(-8.0, bs, 3.0), width: 15.0, alpha: 0.14 });
+  }
+
+  // 3. Four Tall Corner Stadium LED Towers (NW, NE, SW, SE — verified from 2025 aerial shadows)
+  const cornerTowers = [
+    [-72.0, -56.5, 43.2, -10.0, -28.0],
+    [ 70.5, -56.5, 43.2,  10.0, -28.0],
+    [-73.0,  56.5, 43.2, -10.0,  28.0],
+    [ 71.5,  56.5, 43.2,  10.0,  28.0],
+  ];
+  for (const [le, ls, topY, aimE, aimS] of cornerTowers) {
+    const mastH = topY - 22.0;
+    const [wx, wy, wz] = pt(le, ls, 22.0 + mastH * 0.5);
+    m.cyl(0.38, 0.78, mastH, wx, wy, wz, P.steelLight, 0, 6);
+    const aimOffset = Math.atan2(aimE - le, aimS - ls);
+    const rackYaw = fieldYaw + aimOffset;
+    const [rx, ry, rz] = pt(le, ls, topY);
+    // Stepped 2-tier galvanized steel luminaire cross-arm rack
+    m.box(8.8, 3.4, 0.72, rx, ry, rz, P.steel, 0, rackYaw);
+    m.box(9.2, 0.28, 0.95, rx, ry + 1.75, rz, P.steelLight, 0, rackYaw);
+    m.box(9.2, 0.28, 0.95, rx, ry - 1.75, rz, P.steelLight, 0, rackYaw);
+    // Bright crisp multi-bank LED diode face pitched cleanly toward the playing field
+    addAngledLedBank(
+      le + Math.sin(aimOffset) * 0.48,
+      ls + Math.cos(aimOffset) * 0.48,
+      topY,
+      8.1,
+      2.85,
+      0.28,
+      aimOffset,
+      0.34
+    );
+    flarePositions.push({ pos: pt(le + Math.sin(aimOffset) * 0.85, ls + Math.cos(aimOffset) * 0.85, topY), size: 8.6, strength: 1.0 });
+    beamSpecs.push({
+      from: pt(le + Math.sin(aimOffset) * 0.65, ls + Math.cos(aimOffset) * 0.65, topY),
+      to: pt(aimE, aimS, 3.0),
+      width: 18.0,
+      alpha: 0.22,
+    });
+  }
+
+  // 4. Inner Bowl Purdue Old Gold LED Ribbon Fascia Trim (mid-bowl concourse lip & South Rail Yard)
+  lbox(0.24, 0.58, sideLen - 2.0, -49.85, sideMid, 11.45, '#f0c46c', 5);
+  lbox(0.24, 0.58, sideLen - 2.0,  48.25, sideMid, 11.45, '#f0c46c', 5);
+  lbox(63.2, 0.42, 0.22, seE, 60.72, 2.55, '#f0c46c', 5);
+
+  const stadiumMat = rossAdeStadiumMaterial(material);
+  group.add(m.build(stadiumMat, 'Ross-Ade Stadium Structure', true));
+
+  // Emissive 5700K stadium LED diode banks
   if (glowParts.length) {
     const glowGeo = mergeGeometries(glowParts);
     for (const g of glowParts) g.dispose();
     const lampMat = new T.MeshStandardMaterial({
-      color: '#dce4ee',
-      emissive: new T.Color('#fff6e4'),
-      emissiveIntensity: 0.12,
-      roughness: 0.3,
+      color: '#e8f0f8',
+      emissive: new T.Color('#f4f9ff'),
+      emissiveIntensity: 0.10,
+      roughness: 0.25,
     });
     const lamps = new T.Mesh(glowGeo, lampMat);
     lamps.name = 'Ross-Ade Floodlights';
     lamps.matrixAutoUpdate = false;
     lamps.updateMatrix();
     group.add(lamps);
-    glowMaterials.push({ mat: lampMat, day: 0.12, night: 2.2 });
+    glowMaterials.push({ mat: lampMat, day: 0.10, night: 2.8 });
+  }
+
+  // Merged optical LED starburst flares + seamless tapered downward light cones (1 draw call, hidden in daytime!)
+  const flareTex = rossAdeFxTexture();
+  if (flareTex && flarePositions.length) {
+    const fxParts = [];
+    const pushFx = (geo, r, g, b, vMin, vMax) => {
+      const ni = geo.index ? geo.toNonIndexed() : geo;
+      if (ni !== geo) geo.dispose();
+      const uv = ni.attributes.uv;
+      for (let i = 0; i < uv.count; i++) {
+        uv.setY(i, vMin + uv.getY(i) * (vMax - vMin));
+      }
+      const count = ni.attributes.position.count;
+      const arr = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        arr[i * 3] = r;
+        arr[i * 3 + 1] = g;
+        arr[i * 3 + 2] = b;
+      }
+      ni.setAttribute('color', new T.BufferAttribute(arr, 3));
+      fxParts.push(ni);
+    };
+    // Crossed radial LED flares locked strictly onto the luminaire fixture heads (atlas top half v: 0.52..0.98)
+    for (const f of flarePositions) {
+      const [fx, fy, fz] = f.pos;
+      const c = f.strength;
+      for (const rotY of [fieldYaw, fieldYaw + Math.PI * 0.5]) {
+        const p = new T.PlaneGeometry(f.size, f.size);
+        p.rotateY(rotY);
+        p.translate(fx, fy, fz);
+        pushFx(p, 0.92 * c, 0.96 * c, 1.0 * c, 0.52, 0.98);
+      }
+    }
+    // Seamless tapered downward volumetric cones originating flush at the LED heads (atlas bottom half v: 0.02..0.48)
+    // Note: PlaneGeometry top has uv.y=1 -> mapped to vMax=0.48 (bright cone apex at fixture); bottom uv.y=0 -> vMin=0.02 (soft fade-out)
+    const downVec = new T.Vector3(0, -1, 0);
+    const vFrom = new T.Vector3();
+    const vTo = new T.Vector3();
+    const vDir = new T.Vector3();
+    const vMid = new T.Vector3();
+    const qAlign = new T.Quaternion();
+    for (const b of beamSpecs) {
+      vFrom.set(...b.from);
+      vTo.set(...b.to);
+      vDir.subVectors(vTo, vFrom);
+      const beamLen = vDir.length() * 0.44;
+      vDir.normalize();
+      vMid.copy(vFrom).addScaledVector(vDir, beamLen * 0.5);
+      qAlign.setFromUnitVectors(downVec, vDir);
+      for (const twist of [0, Math.PI * 0.5]) {
+        const plane = new T.PlaneGeometry(b.width, beamLen);
+        plane.rotateY(twist);
+        plane.applyQuaternion(qAlign);
+        plane.translate(vMid.x, vMid.y, vMid.z);
+        pushFx(plane, 0.90 * b.alpha, 0.95 * b.alpha, 1.0 * b.alpha, 0.02, 0.48);
+      }
+    }
+    const fxGeo = mergeGeometries(fxParts);
+    for (const p of fxParts) p.dispose();
+    const fxMat = new T.MeshBasicMaterial({
+      map: flareTex,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+      side: T.DoubleSide,
+    });
+    const fxMesh = new T.Mesh(fxGeo, fxMat);
+    fxMesh.name = 'Ross-Ade LED Flares & Cones';
+    fxMesh.visible = false;
+    fxMesh.matrixAutoUpdate = false;
+    fxMesh.updateMatrix();
+    group.add(fxMesh);
+    glowMaterials.push({ mat: fxMat, mesh: fxMesh, day: 0, night: 0.44, isOpacity: true });
   }
 
   scene.add(group);
@@ -940,7 +1219,13 @@ export function buildAthletics(scene, world, material) {
       lastEvening = evening;
       const dusk = T.MathUtils.smoothstep(evening, 0.2, 0.72);
       for (const item of glowMaterials) {
-        item.mat.emissiveIntensity = item.day + (item.night - item.day) * dusk;
+        const v = item.day + (item.night - item.day) * dusk;
+        if (item.isOpacity) {
+          item.mat.opacity = v;
+          if (item.mesh) item.mesh.visible = v > 0.01;
+        } else {
+          item.mat.emissiveIntensity = v;
+        }
       }
     }
     if (!camera) return;

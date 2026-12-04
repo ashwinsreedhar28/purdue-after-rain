@@ -271,6 +271,28 @@ if ( vCharWorldPos.y > -20.0 ) {
       }
     }
 
+    // 6. Ross-Ade Stadium (Rohrman Field & Seating Bowl — 5700K dual-sideline LED floodlights)
+    if ( cLightFade > 0.05 && cP.x > -478.0 && cP.x < -304.0 && cP.z > -764.0 && cP.z < -550.0 ) {
+      vec2 rd = cP.xz - vec2( -391.05, -643.52 );
+      float re = rd.x * 0.9655 - rd.y * 0.2603;
+      float rs = rd.x * 0.2603 + rd.y * 0.9655;
+      float bowlDist = rs < -48.5 ? length( vec2( re + 0.7, rs + 48.5 ) ) : abs( re + 0.7 );
+      float inStadium = smoothstep( 76.0, 62.0, bowlDist ) * smoothstep( 82.0, 62.0, rs );
+      if ( inStadium > 0.005 ) {
+        float onTurf = smoothstep( 44.0, 26.0, bowlDist ) * smoothstep( 64.0, 52.0, rs );
+        vec3 stadCol = vec3( 0.94, 0.97, 1.00 );
+        vec3 dirW = normalize( vec3( -0.62 * 0.9655, 0.78, -0.62 * -0.2603 ) );
+        vec3 dirE = normalize( vec3(  0.62 * 0.9655, 0.78,  0.62 * -0.2603 ) );
+        float ndl = max( dot( cN, dirW ) * 0.55 + 0.45, dot( cN, dirE ) * 0.55 + 0.45 );
+        float crown = smoothstep( -0.15, 0.85, cN.y ) * 0.52;
+        float turfBounce = ( 0.16 + 0.14 * clamp( -cN.y, 0.0, 1.0 ) ) * onTurf;
+        float rim = pow( clamp( 1.0 - max( dot( cN, cV ), 0.0 ), 0.0, 1.0 ), 2.2 );
+        float str = inStadium * cLightFade * mix( 0.55, 1.15, onTurf );
+        cDiffAcc += stadCol * str * ( ndl * 0.85 + crown * 0.55 ) + vec3( 0.42, 0.72, 0.40 ) * turfBounce * cLightFade;
+        cRimAcc += stadCol * str * rim * 0.48;
+      }
+    }
+
     vec3 litDiffuse = ( diffuseColor.rgb * 0.92 + vec3( 0.032 ) ) * cDiffAcc;
     vec3 litRim = mix( vec3( 0.18 ), diffuseColor.rgb + vec3( 0.22 ), 0.5 ) * cRimAcc;
     totalEmissiveRadiance += litDiffuse + litRim;

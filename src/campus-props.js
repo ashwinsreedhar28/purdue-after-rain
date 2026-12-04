@@ -581,7 +581,11 @@ export function buildProps(scene,world){
     if(Math.hypot(x+10,z-20)<9.5)return true;      // Spawn Plaza
     if(Math.hypot(x-51.0,z-350.0)<10.5)return true;// Clapping Circle
     if(x>-810&&x<-695&&z>-305&&z<-100)return true; // Dave Rankin Track
-    if(x>-245&&x<-145&&z>-735&&z<-615)return true; // Ross-Ade Rohrman Field
+    {
+      const rdx=x+391.05, rdz=z+643.52;
+      const re=rdx*.9655-rdz*.2603, rs=rdx*.2603+rdz*.9655;
+      if(re>-106&&re<86&&rs>-128&&rs<98)return true; // Ross-Ade Stadium bowl, field, Pavilion & South End Zone
+    }
     if(x>170&&x<260&&z>440&&z<462)return true;     // PMU sunken terraces
     if(x>22&&x<120&&z>467&&z<490)return true;      // Hicks sunken pit
     return false;
@@ -801,7 +805,8 @@ export function buildProps(scene,world){
   lampHalos.visible=false;
 
   // 4. 3D Outward Volumetric Building Window Glow & Downward Spill Shafts (0 midday draw calls, 1 dusk/night draw call!)
-  const skipGlowIds=new Set([1033674918,1033674919,1033674920,942369305,941664819]);
+  // Exclude Ross-Ade Stadium complex (8706157, 1193765873, 1122575972) so outdoor bowl & Pavilion use dedicated stadium lighting
+  const skipGlowIds=new Set([1033674918,1033674919,1033674920,942369305,941664819,8706157,1193765873,1122575972]);
   const glowList=[];
   for(const b of (world.buildings||[])){
     if(!b.ring||b.ring.length<3||skipGlowIds.has(b.id))continue;

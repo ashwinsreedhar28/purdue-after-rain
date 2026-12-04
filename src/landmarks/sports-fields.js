@@ -1132,6 +1132,20 @@ export function buildSportsFields(scene, world) {
   const bballTex = createBasketballCourtTexture();
 
   const footballMat = purdueFootballTex ? makeSurfaceMaterial(purdueFootballTex, { roughness: 0.92 }) : null;
+  const rohrmanFieldMat = purdueFootballTex
+    ? new T.MeshStandardMaterial({
+        map: purdueFootballTex,
+        emissiveMap: purdueFootballTex,
+        emissive: new T.Color('#eef5ff'),
+        emissiveIntensity: 0,
+        roughness: 0.90,
+        metalness: 0,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -2,
+        side: T.DoubleSide,
+      })
+    : null;
   const bandMat = bandFieldTex ? makeSurfaceMaterial(bandFieldTex, { roughness: 0.88 }) : null;
   const trackMat = trackTex ? makeSurfaceMaterial(trackTex, { roughness: 0.85, transparent: true, alphaTest: 0.15 }) : null;
   const rankinMat = rankinTex ? makeSurfaceMaterial(rankinTex, { roughness: 0.84, transparent: true, alphaTest: 0.15 }) : null;
@@ -1342,13 +1356,14 @@ export function buildSportsFields(scene, world) {
 
     // 1. ROSS-ADE ROHRMAN FIELD (#713)
     if (idx === 713) {
-      if (footballMat) {
-        const mesh = new T.Mesh(drapedQuad(world, cx, cz, lenU + 4, lenV + 4, ux, uz, vx, vz, 12, 6, 0.28), footballMat);
+      if (rohrmanFieldMat) {
+        const mesh = new T.Mesh(drapedQuad(world, cx, cz, lenU + 4, lenV + 4, ux, uz, vx, vz, 12, 6, 0.28), rohrmanFieldMat);
         mesh.name = 'Rohrman Field Turf';
         mesh.receiveShadow = true;
         mesh.matrixAutoUpdate = false;
         mesh.updateMatrix();
         clusters.rossAde.group.add(mesh);
+        rankinGlowMats.push({ mat: rohrmanFieldMat, day: 0.0, night: 0.68 });
       }
       // Regulation NCAA yellow goalposts at North & South end lines
       for (const dir of [-1, 1]) {
@@ -1658,7 +1673,30 @@ export function buildSportsFields(scene, world) {
   const clusterList = Object.values(clusters);
   for (const c of clusterList) {
     const propMesh = c.props.build(c.group.name + ' Props', true);
-    if (propMesh) c.group.add(propMesh);
+    if (propMesh) {
+      // Illuminate Ross-Ade field goalposts, pylons & team benches under the 5700K stadium LED floodlights at night
+      if (c === clusters.rossAde && world.evening) {
+        const pMat = propMesh.material;
+        pMat.customProgramCacheKey = () => 'ross-ade-field-props-lit-v1';
+        pMat.onBeforeCompile = (shader) => {
+          shader.uniforms.uStadEvening = world.evening;
+          shader.vertexShader = shader.vertexShader
+            .replace('#include <common>', '#include <common>\nvarying vec3 vStadPropPos, vStadPropNorm;')
+            .replace('#include <begin_vertex>', '#include <begin_vertex>\nvStadPropPos = (modelMatrix * vec4(position, 1.0)).xyz;\nvStadPropNorm = normalize(mat3(modelMatrix) * normal);');
+          shader.fragmentShader = shader.fragmentShader
+            .replace('#include <common>', '#include <common>\nuniform float uStadEvening;\nvarying vec3 vStadPropPos, vStadPropNorm;')
+            .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+              float sNight = smoothstep(0.18, 0.72, uStadEvening);
+              if (sNight > 0.005 && vStadPropPos.z > -755.0 && vStadPropPos.x < -310.0) {
+                vec3 sn = normalize(vStadPropNorm);
+                float topCatch = 0.45 + 0.55 * clamp(sn.y * 0.55 + 0.45, 0.0, 1.0);
+                totalEmissiveRadiance += (diffuseColor.rgb * 0.88 + vec3(0.025)) * vec3(0.94, 0.97, 1.00) * topCatch * sNight * 0.78;
+              }
+            `);
+        };
+      }
+      c.group.add(propMesh);
+    }
     if (c.nets.length) {
       const ng = mergeGeometries(c.nets);
       for (const p of c.nets) p.dispose();
