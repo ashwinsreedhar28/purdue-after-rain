@@ -615,6 +615,7 @@ export function buildWorld(scene, data, rawHeight, materials) {
     if(x<bounds[0]+8||x>bounds[2]-8||z<bounds[1]+8||z>bounds[3]-8)return true;
     if(x>-9&&x<24&&z>105&&z<160)return true; // WALC plaza
     if(Math.hypot(x+22.7,z-146)<10.5||Math.hypot(x-3,z-174)<7.5)return true; // Bell Tower & camera
+    if(Math.hypot(x+64.6,z-117.8)<7.5)return true; // Hail Purdue Wall plaza & sightline
     if(Math.hypot(x+31.15,z-168.85)<10.5)return true; // Sinninger Pond
     if(Math.hypot(x-.8,z+4.7)<18.5||Math.hypot(x+10,z-22)<9)return true; // Engineering Fountain
     if(Math.hypot(x+173,z-397.1)<13||Math.hypot(x+76.3,z-367.5)<8||Math.hypot(x+65.3,z-367.5)<7)return true; // Loeb & John Purdue fountains

@@ -24,6 +24,7 @@ export const monuments = {
   boilermaker: { x: -274.0, z: -660.0, yaw: -.95 },
   wooden: { x: -268.0, z: -562.0, yaw: -1.15 },
   earhart: { x: -933.5, z: 351.5, yaw: 0 },
+  hailPurdueWall: { x: -64.58, z: 117.83, yaw: -2.464 },
 };
 
 // Map/search destinations for newly added campus monuments (existing armstrong/john/grave stay in main.js)
@@ -34,6 +35,7 @@ export const monumentLandmarks = [
   ['The Boilermaker Statue', 'The Boilermaker Statue', monuments.boilermaker.x, monuments.boilermaker.z, [-283.5, -654.0, .10], 'John R. Wooden Dr. (near Ross-Ade Stadium)', [-281.5, -655.5], [-274.0, -660.0]],
   ['John Wooden Statue', 'John Wooden Statue', monuments.wooden.x, monuments.wooden.z, [-276.5, -558.5, .04], 'Weist Plaza (NW Mackey Arena)', [-274.5, -559.5], [-268.0, -562.0]],
   ['Amelia Earhart Statue', 'Amelia Earhart Statue', monuments.earhart.x, monuments.earhart.z, [-933.5, 359.5, -.04], 'Earhart Hall South Plaza', [-933.5, 357.5], [-933.5, 351.5]],
+  ['Hail Purdue Wall', 'Hail Purdue Wall', monuments.hailPurdueWall.x, monuments.hailPurdueWall.z, [-67.4, 114.4, .05], 'South of Elliott Hall of Music', [-66.8, 115.1], [-64.58, 117.83]],
 ];
 
 function freezeStatic(root) {
@@ -979,6 +981,225 @@ function createAmericanFlag(parent, world) {
   };
 }
 
+// 8. Hail Purdue Wall — South of Elliott Hall of Music (dedicated Nov 8, 2014)
+// Three clear etched glass panels carrying the full "Hail Purdue" fight song lyrics,
+// framed in brushed stainless steel between red-brick & fluted Art-Deco limestone piers.
+function makeHailPurdueGlassTexture() {
+  if (typeof document === 'undefined') return null;
+  const W = 1536, H = 768, panelW = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  const drawEtchedLine = (text, cx, y, font, alpha = .98) => {
+    ctx.font = font;
+    ctx.lineWidth = 3.8;
+    ctx.strokeStyle = 'rgba(18, 28, 36, 0.30)';
+    ctx.strokeText(text, cx, y, panelW - 38);
+    ctx.fillStyle = `rgba(252, 253, 255, ${alpha})`;
+    ctx.fillText(text, cx, y, panelW - 38);
+  };
+
+  const verse1 = [
+    'To your call once more we rally,',
+    'Alma Mater, hear our praise;',
+    'Where the Wabash spreads its valley,',
+    'Filled with joy our voices raise.',
+    'From the skies in swelling echoes',
+    'Come the cheers that tell the tale,',
+    "Of your vict'ries and your heroes,",
+    'Hail Purdue! We sing all hail!',
+  ];
+  verse1.forEach((line, i) => {
+    drawEtchedLine(line, panelW * .5, 112 + i * 62, '600 27px Georgia, "Times New Roman", serif');
+  });
+  drawEtchedLine('Words by James Morrison', panelW * .5, 658, 'italic 18px Georgia, serif', .92);
+  drawEtchedLine('Class of 1915', panelW * .5, 684, 'italic 17px Georgia, serif', .88);
+
+  drawEtchedLine('Hail Purdue', panelW * 1.5, 134, '700 68px Georgia, "Times New Roman", serif', 1.0);
+  const chorus = [
+    'Hail, Hail to Old Purdue!',
+    'All hail to our old gold and black!',
+    'Hail, Hail to Old Purdue!',
+    'Our friendship may she never lack,',
+    'Ever grateful, ever true,',
+    'Thus we raise our song anew,',
+    "Of the days we've spent with you",
+    'All hail our own Purdue.',
+  ];
+  chorus.forEach((line, i) => {
+    drawEtchedLine(line, panelW * 1.5, 254 + i * 56, '600 28px Georgia, "Times New Roman", serif');
+  });
+
+  const verse2 = [
+    "When in after years we're turning,",
+    'Alma Mater, back to you,',
+    'May our hearts with love be yearning,',
+    'For the scenes of old Purdue.',
+    'Back among your pathways winding,',
+    'Let us seek what lies before,',
+    "Fondest hopes and aims e'er finding,",
+    'While we sing of days of yore.',
+  ];
+  verse2.forEach((line, i) => {
+    drawEtchedLine(line, panelW * 2.5, 112 + i * 62, '600 27px Georgia, "Times New Roman", serif');
+  });
+  drawEtchedLine('Music by Edward J. Wotawa', panelW * 2.5, 658, 'italic 18px Georgia, serif', .92);
+  drawEtchedLine('Class of 1912', panelW * 2.5, 684, 'italic 17px Georgia, serif', .88);
+
+  const map = new T.CanvasTexture(canvas);
+  map.colorSpace = T.SRGBColorSpace;
+  map.anisotropy = 4;
+  return map;
+}
+
+function buildHailPurdueWall(scene, world, material) {
+  const { x, z, yaw } = monuments.hailPurdueWall;
+  const b = landmarkBuilder(scene, { x, y: world.ground(x, z) + .30, z }, material);
+  b.model.rotation.y = yaw;
+
+  // Concrete plaza pad flush with the Elliott Hall south diagonal walkway
+  b.box(6.40, .06, 2.80, 0, .025, .68, '#b7b3a8', 4);
+
+  // Tiered Indiana limestone base wall & overhanging bullnose cap
+  b.box(5.68, .08, .96, 0, .09, 0, stoneDark, 3);
+  b.box(5.52, .46, .86, 0, .36, 0, '#b6ac98', 3);
+  b.box(5.56, .14, .89, 0, .66, 0, '#ada38f', 3);
+  b.box(5.72, .10, 1.00, 0, .78, 0, stoneLight, 3);
+  b.box(4.24, .06, .38, 0, .86, 0, stone, 3);
+
+  // Flanking red-brick piers with Art-Deco fluted limestone capitals matching Elliott Hall
+  const pierBrick = '#763c30';
+  const pewter = '#6e6d69';
+  const pewterLight = '#878681';
+  const pewterDark = '#4a4a47';
+  for (const side of [-1, 1]) {
+    const px = side * 2.38;
+    b.box(.86, .10, .72, px, .88, 0, stoneLight, 3);
+    b.box(.76, 1.72, .62, px, 1.79, 0, pierBrick, 1);
+    b.box(.80, .08, .66, px, 2.69, 0, stoneLight, 3);
+    b.box(.74, .52, .60, px, 2.99, 0, '#a59b88', 3);
+    for (let i = -2; i <= 2; i++) {
+      const rx = px + i * .142;
+      b.box(.088, .50, .028, rx, 2.99, .308, stoneLight, 3);
+      b.box(.088, .50, .028, rx, 2.99, -.308, stoneLight, 3);
+    }
+    for (let i = -1.5; i <= 1.5; i += 1) {
+      b.box(.028, .50, .095, px + side * .378, 2.99, i * .148, stoneLight, 3);
+    }
+    b.box(.78, .05, .64, px, 3.275, 0, '#cbc1ae', 3);
+  }
+
+  // Brushed satin-stainless architectural mullions & rails framing the 3 tall glass bays
+  for (const mx of [-1.96, -0.655, 0.655, 1.96]) {
+    b.box(.086, 2.58, .21, mx, 2.15, 0, pewter);
+    b.box(.082, .042, .18, mx, 3.46, 0, pewterLight);
+  }
+  b.box(3.92, .12, .14, 0, 3.32, 0, pewter);
+  b.box(3.92, .12, .15, 0, .94, 0, pewterDark);
+  // Warm recessed LED edge-light strips tucked along sill & header (glow warmly at dusk)
+  b.box(3.80, .024, .06, 0, 1.005, 0, '#f4dfb0', 5);
+  b.box(3.80, .020, .05, 0, 3.255, 0, '#f4dfb0', 5);
+  for (const bx of [-1.3075, 0, 1.3075]) {
+    b.box(1.225, .028, .09, bx, 3.245, 0, pewterDark);
+    b.box(1.225, .028, .09, bx, 1.015, 0, pewterDark);
+  }
+
+  const model = b.finish('Hail Purdue Wall');
+
+  // Merged 3-panel transparent etched glass (6 triangles, 1 draw call)
+  const glassMap = makeHailPurdueGlassTexture();
+  if (glassMap) {
+    const pos = [];
+    const nrm = [];
+    const uvs = [];
+    const idx = [];
+    const paneW = 1.22, paneH = 2.21, cy = 2.13;
+    const centers = [-1.3075, 0, 1.3075];
+    for (let i = 0; i < 3; i++) {
+      const cx = centers[i];
+      const x0 = cx - paneW * .5, x1 = cx + paneW * .5;
+      const y0 = cy - paneH * .5, y1 = cy + paneH * .5;
+      const u0 = i / 3, u1 = (i + 1) / 3;
+      const base = i * 4;
+      pos.push(x0, y0, 0, x1, y0, 0, x1, y1, 0, x0, y1, 0);
+      nrm.push(0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1);
+      uvs.push(u0, 0, u1, 0, u1, 1, u0, 1);
+      idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+    const glassGeo = new T.BufferGeometry();
+    glassGeo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+    glassGeo.setAttribute('normal', new T.Float32BufferAttribute(nrm, 3));
+    glassGeo.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2));
+    glassGeo.setIndex(idx);
+
+    const glassMat = new T.ShaderMaterial({
+      uniforms: {
+        uMap: { value: glassMap },
+        uEvening: world.evening,
+        uSky: world.groundFX?.wetHorizon || { value: new T.Color('#869cac') },
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vWorldPos;
+        varying vec3 vWorldNormal;
+        void main() {
+          vUv = uv;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          vWorldNormal = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D uMap;
+        uniform float uEvening;
+        uniform vec3 uSky;
+        varying vec2 vUv;
+        varying vec3 vWorldPos;
+        varying vec3 vWorldNormal;
+        void main() {
+          vec4 tex = texture2D(uMap, vUv);
+          float dusk = smoothstep(.18, .72, uEvening);
+          vec3 V = normalize(cameraPosition - vWorldPos);
+          vec3 N = gl_FrontFacing ? normalize(vWorldNormal) : -normalize(vWorldNormal);
+          float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
+          float fresnel = pow(1.0 - ndv, 3.0);
+
+          float localU = fract(vUv.x * 3.0);
+          float edgeDist = min(min(localU, 1.0 - localU), min(vUv.y, 1.0 - vUv.y));
+          float edgeRim = smoothstep(.035, 0.0, edgeDist);
+          float uplight = (pow(clamp(1.0 - vUv.y, 0.0, 1.0), 2.4) * .85 + pow(clamp(vUv.y, 0.0, 1.0), 3.6) * .45) * dusk;
+
+          float glint = smoothstep(.55, .96, sin((localU * 1.4 + vUv.y * .9) * 3.14159)) * .12 * (1.0 - dusk * .65);
+          vec3 dayGlass = mix(vec3(.78, .87, .92), uSky * 1.15, .45);
+          vec3 glassTint = mix(dayGlass, vec3(.86, .76, .60), dusk * .60);
+          glassTint += vec3(.95, .98, 1.0) * (fresnel * .34 + glint) + vec3(1.0, .86, .58) * (uplight * .55 + edgeRim * .28 * dusk);
+          float glassAlpha = clamp(.09 + fresnel * .22 + edgeRim * .14 + glint * .30 + uplight * .16, .08, .42);
+
+          float etch = tex.a;
+          vec3 etchCol = mix(tex.rgb * vec3(.98, .99, 1.0), vec3(1.0, .95, .84) * 1.14, dusk);
+          vec3 col = mix(glassTint, etchCol, clamp(etch * 1.25, 0.0, 1.0));
+          float alpha = clamp(max(glassAlpha, etch * mix(.95, .99, dusk)), 0.0, .99);
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      side: T.DoubleSide,
+    });
+    const glassMesh = new T.Mesh(glassGeo, glassMat);
+    glassMesh.renderOrder = 4;
+    model.add(glassMesh);
+  }
+
+  freezeStatic(model);
+}
+
 export function buildMonuments(scene, world, material) {
   body(scene, world, monuments.armstrong, material, 'Neil Armstrong Statue', false);
   body(scene, world, monuments.john, material, 'John Purdue Statue', true);
@@ -1015,6 +1236,7 @@ export function buildMonuments(scene, world, material) {
   buildBoilermakerStatue(scene, world, material);
   buildJohnWoodenStatue(scene, world, material);
   buildAmeliaEarhartStatue(scene, world, material);
+  buildHailPurdueWall(scene, world, material);
 
   return dt => {
     updateFlag(dt);
