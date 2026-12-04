@@ -216,7 +216,14 @@ async function boot(){
   const guide=navigation(world);
   const shops=corridorShops(world,poi);
   shops.push({name:'Red Wok',x:399.4,z:603.8,type:'restaurant',shop:true,buildingId:1040689750,address:'128 Pierce St.'});
-  shops.push({name:'Where Else',x:457.4,z:501.2,type:'bar',shop:true,buildingId:116427249,address:'308 W. State St.'});
+  shops.push({name:'Where Else',x:448.3,z:501.2,type:'bar',shop:true,buildingId:116427249,address:'308 W. State St.',arrival:[448.3,505.8,0.02],lookAt:[448.3,502.0]});
+  shops.push({name:'Poke Hibachi',x:403.0,z:464.3,type:'restaurant',shop:true,buildingId:116427224,address:'112 Andrew Pl.'});
+  shops.push({name:'Amused Clothing',x:424.1,z:500.8,type:'clothes',shop:true,buildingId:116427226,address:'316½ W. State St.'});
+  shops.push({name:'Garbanzo Mediterranean Fresh',x:430.5,z:501.0,type:'restaurant',shop:true,buildingId:116427226,address:'316 W. State St.'});
+  shops.push({name:'Underground Printing',x:436.9,z:501.2,type:'clothes',shop:true,buildingId:116427226,address:'314 W. State St.'});
+  shops.push({name:'Boiler Up Bar',x:268.0,z:410.0,type:'bar',shop:true,address:'201 N. Grant St.'});
+  const brothers=shops.find(shop=>shop.name==="Brother's");
+  if(brothers)Object.assign(brothers,{x:457.2,z:501.4,buildingId:116427249,address:'306 W. State St.',arrival:[457.2,506.0,0.02],lookAt:[457.2,502.2]});
   for(const shop of shops){
     const customArrival=chaunceyPodiumArrivals[shop.name];
     if(customArrival)Object.assign(shop,customArrival);

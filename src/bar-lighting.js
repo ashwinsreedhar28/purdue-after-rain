@@ -343,11 +343,9 @@ function createDiveBarMaterial(uTime, uIntensity) {
 
 export function createBarLighting(scene, world) {
   const harrys = world.buildings.find(b => b.id === 116427236);
-  const target = world.buildings.find(b => b.id === -3001);
   const whereB = world.buildings.find(b => b.id === 116427249);
   const hy = harrys ? harrys.y : world.ground(401, 520);
-  const by = target ? target.y : world.ground(466, 504);
-  const wy = whereB ? whereB.y : world.ground(457.4, 502.2);
+  const wy = whereB ? whereB.y : world.ground(452.75, 502.1);
 
   const reduced = typeof matchMedia === 'function'
     && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -365,58 +363,61 @@ export function createBarLighting(scene, world) {
   // =========================================================================
   const club = makeLightBuffer();
 
-  // --- Brothers Bar & Grill (Target west State St bay, aligned to state.js front wall) ---
-  const brothersOrigin = [469.85, by, 503.2];
-  const brothersYaw = -0.0575;
-  const bU = -3.45;
+  // --- Shared 116427249 wall frame (306–308 W State St): West half = Where Else?, East half = Brothers ---
+  const barOrigin = [452.75, wy, 502.10];
+  const barYaw = -0.0221;
+  const bU = 4.48;
+  const wU = -4.48;
 
-  // 1st-floor club glass door & 3-pane bar window color washes + strobes
-  club.wallQuad(brothersOrigin, brothersYaw, bU - 1.85, 1.44, 0.26, 1.94, 2.18, 0, 0, 0.12);
-  club.wallQuad(brothersOrigin, brothersYaw, bU - 1.85, 2.66, 0.26, 1.94, 0.36, 0, 0, 0.37);
-  club.wallQuad(brothersOrigin, brothersYaw, bU + 1.35, 1.92, 0.26, 3.42, 1.94, 0, 0, 0.61);
-  // 2nd-floor Brothers club windows (u = -5.4, -1.6 at v = 5.30)
-  club.wallQuad(brothersOrigin, brothersYaw, -5.4, 5.30, 0.30, 1.86, 1.86, 0, 0, 0.84);
-  club.wallQuad(brothersOrigin, brothersYaw, -1.6, 5.30, 0.30, 1.86, 1.86, 0, 0, 0.29);
+  // --- Brothers Bar & Grill (306 W State St, 116427249 east half u = +0.24..+8.72, 2 stories) ---
+  // 1st-floor club glass doors & 4-pane bar window color washes + strobes
+  club.wallQuad(barOrigin, barYaw, bU - 2.30, 1.44, 0.27, 1.98, 2.18, 0, 0, 0.12);
+  club.wallQuad(barOrigin, barYaw, bU - 2.30, 2.66, 0.27, 1.98, 0.36, 0, 0, 0.37);
+  club.wallQuad(barOrigin, barYaw, bU + 1.48, 1.92, 0.27, 4.30, 1.94, 0, 0, 0.61);
+  // 2nd-floor Brothers 3 tall tavern windows (u = bU - 2.58, bU, bU + 2.58 at v = 5.52)
+  club.wallQuad(barOrigin, barYaw, bU - 2.58, 5.52, 0.27, 1.58, 1.66, 0, 0, 0.84);
+  club.wallQuad(barOrigin, barYaw, bU,        5.52, 0.27, 1.58, 1.66, 0, 0, 0.29);
+  club.wallQuad(barOrigin, barYaw, bU + 2.58, 5.52, 0.27, 1.58, 1.66, 0, 0, 0.63);
 
   // Sweeping volumetric DJ spotlight/laser beams firing out of Brothers doors & bar window onto W State St
-  club.beamCone(brothersOrigin, brothersYaw, bU - 1.85, 2.62, 0.34, 0.55, 2.45, 2.55, 4.10, 1, 0, 0.08, 0.46);
-  club.beamCone(brothersOrigin, brothersYaw, bU + 0.65, 2.68, 0.34, 0.50, 2.35, 2.60, 4.45, 1, 0, 0.44, 0.52);
-  club.beamCone(brothersOrigin, brothersYaw, bU + 2.05, 2.68, 0.34, 0.48, 2.25, 2.60, 4.20, 1, 0, 0.77, 0.48);
+  club.beamCone(barOrigin, barYaw, bU - 2.30, 2.62, 0.35, 0.54, 2.45, 2.55, 4.10, 1, 0, 0.08, 0.46);
+  club.beamCone(barOrigin, barYaw, bU + 0.55, 2.68, 0.35, 0.50, 2.35, 2.60, 4.45, 1, 0, 0.44, 0.52);
+  club.beamCone(barOrigin, barYaw, bU + 2.45, 2.68, 0.35, 0.48, 2.25, 2.60, 4.20, 1, 0, 0.77, 0.48);
   // High sweeping club beams from Brothers' 2nd-floor windows across State St
-  club.beamCone(brothersOrigin, brothersYaw, -5.4, 5.75, 0.36, 0.42, 2.65, 5.35, 5.60, 1, 0, 0.23, 0.56);
-  club.beamCone(brothersOrigin, brothersYaw, -1.6, 5.75, 0.36, 0.42, 2.65, 5.35, 5.40, 1, 0, 0.68, 0.54);
+  club.beamCone(barOrigin, barYaw, bU - 2.58, 6.05, 0.34, 0.42, 2.65, 5.55, 5.60, 1, 0, 0.23, 0.56);
+  club.beamCone(barOrigin, barYaw, bU + 2.58, 6.05, 0.34, 0.42, 2.65, 5.55, 5.40, 1, 0, 0.68, 0.54);
 
-  // Pulsing neon club aura around Brothers' 2nd-floor projecting blade sign
-  club.wallQuad(brothersOrigin, brothersYaw, bU, 6.75, 0.94, 2.10, 3.60, 3, 0, 0.52);
+  // Pulsing neon club aura around Brothers' east 2nd-floor projecting blade sign
+  club.wallQuad(barOrigin, barYaw, 8.15, 5.45, 1.18, 2.10, 3.30, 3, 0, 0.52);
 
-  // Dancing multi-color club sidewalk light pools outside Brothers (x: 463..470.5, z: 504.5..509.2)
-  club.groundPool(world, 464.7, 506.4, brothersYaw, 3.2, 2.5, 2, 0, 0.15);
-  club.groundPool(world, 468.2, 506.7, brothersYaw, 3.4, 2.6, 2, 0, 0.64);
+  // Dancing multi-color club sidewalk light pools outside Brothers (x: 453.5..461.2, z: 503.8..507.8)
+  club.groundPool(world, 455.3, 505.2, barYaw, 3.2, 2.4, 2, 0, 0.15);
+  club.groundPool(world, 459.2, 505.3, barYaw, 3.4, 2.5, 2, 0, 0.64);
 
-  // --- Where Else? Bar (308 W State St, building 116427249 east bay x = 454.55..460.25) ---
-  const whereOrigin = [457.4, wy, 502.2];
-  const whereYaw = -0.0221;
+  // --- Where Else? Bar (308 W State St, 116427249 west half u = -8.72..-0.24, 2 stories) ---
+  // 1st-floor Where Else club double doors & flanking bar windows
+  club.wallQuad(barOrigin, barYaw, wU - 2.70, 1.84, 0.27, 2.30, 1.86, 0, 1, 0.19);
+  club.wallQuad(barOrigin, barYaw, wU,        1.48, 0.27, 2.00, 2.24, 0, 1, 0.43);
+  club.wallQuad(barOrigin, barYaw, wU + 2.70, 1.84, 0.27, 2.30, 1.86, 0, 1, 0.72);
+  // 2nd-floor Where Else 3 tall upstairs club lounge windows (u = wU - 2.72, wU, wU + 2.72 at v = 5.42)
+  club.wallQuad(barOrigin, barYaw, wU - 2.72, 5.42, 0.27, 1.74, 1.76, 0, 1, 0.55);
+  club.wallQuad(barOrigin, barYaw, wU,        5.42, 0.27, 1.74, 1.76, 0, 1, 0.91);
+  club.wallQuad(barOrigin, barYaw, wU + 2.72, 5.42, 0.27, 1.74, 1.76, 0, 1, 0.27);
 
-  // 1st-floor Where Else club glass storefront & doorway wash (clear of storefronts.js mullions)
-  club.wallQuad(whereOrigin, whereYaw, 0.0, 1.66, 0.36, 5.35, 2.34, 0, 1, 0.19);
-  // 2nd-floor club windows directly above Where Else
-  club.wallQuad(whereOrigin, whereYaw, -1.55, 5.30, 0.24, 1.72, 1.84, 0, 1, 0.55);
-  club.wallQuad(whereOrigin, whereYaw, 1.55, 5.30, 0.24, 1.72, 1.84, 0, 1, 0.91);
+  // Sweeping volumetric DJ beams firing out of Where Else 1st-floor doorway & windows
+  club.beamCone(barOrigin, barYaw, wU - 2.70, 2.62, 0.35, 0.48, 2.30, 2.55, 4.25, 1, 1, 0.16, 0.50);
+  club.beamCone(barOrigin, barYaw, wU,        2.62, 0.35, 0.52, 2.45, 2.55, 4.65, 1, 1, 0.53, 0.54);
+  club.beamCone(barOrigin, barYaw, wU + 2.70, 2.62, 0.35, 0.48, 2.25, 2.55, 4.10, 1, 1, 0.86, 0.48);
+  // 2nd-floor sweeping laser cones from Where Else upstairs club
+  club.beamCone(barOrigin, barYaw, wU - 2.72, 5.92, 0.34, 0.40, 2.55, 5.45, 5.45, 1, 1, 0.34, 0.58);
+  club.beamCone(barOrigin, barYaw, wU + 2.72, 5.92, 0.34, 0.40, 2.55, 5.45, 5.35, 1, 1, 0.72, 0.55);
 
-  // Sweeping volumetric DJ beams firing out of Where Else doorway & storefront
-  club.beamCone(whereOrigin, whereYaw, -1.45, 2.66, 0.40, 0.48, 2.30, 2.58, 4.25, 1, 1, 0.16, 0.50);
-  club.beamCone(whereOrigin, whereYaw, 0.15, 2.66, 0.40, 0.52, 2.45, 2.58, 4.65, 1, 1, 0.53, 0.54);
-  club.beamCone(whereOrigin, whereYaw, 1.65, 2.66, 0.40, 0.48, 2.25, 2.58, 4.10, 1, 1, 0.86, 0.48);
-  // 2nd-floor sweeping laser cones above Where Else
-  club.beamCone(whereOrigin, whereYaw, -1.55, 5.75, 0.30, 0.40, 2.55, 5.35, 5.45, 1, 1, 0.34, 0.58);
-  club.beamCone(whereOrigin, whereYaw, 1.55, 5.75, 0.30, 0.40, 2.55, 5.35, 5.35, 1, 1, 0.72, 0.55);
+  // Pulsing neon club aura around Where Else's west/alleyway 2nd-floor projecting blade sign
+  club.wallQuad(barOrigin, barYaw, -8.25, 5.20, 1.18, 2.10, 3.25, 3, 1, 0.41);
 
-  // Pulsing neon club aura around Where Else's projecting "WHERE / ELSE?" blade sign
-  club.wallQuad(whereOrigin, whereYaw, 2.48, 3.15, 0.72, 1.95, 2.15, 3, 1, 0.41);
-
-  // Dancing neon sidewalk pools outside Where Else (x: 454..461, z: 503.6..508.5)
-  club.groundPool(world, 456.0, 505.4, whereYaw, 3.0, 2.4, 2, 1, 0.28);
-  club.groundPool(world, 459.1, 505.5, whereYaw, 3.0, 2.4, 2, 1, 0.76);
+  // Dancing neon sidewalk pools outside Where Else (x: 444.5..451.0, z: 503.6..507.5)
+  club.groundPool(world, 446.2, 505.0, barYaw, 3.1, 2.4, 2, 1, 0.28);
+  club.groundPool(world, 449.6, 505.0, barYaw, 3.1, 2.4, 2, 1, 0.76);
 
   const clubGeo = club.finish();
   const clubMat = createClubMaterial(uTime, uIntensity, uReduced);

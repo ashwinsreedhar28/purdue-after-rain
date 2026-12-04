@@ -86,8 +86,10 @@ export function addBuildingTrim(ring,holes,style,id,base,wallTop,roof,inside,app
       const spacing=parking?12.8:13.2;
       const count=Math.min(5,Math.max(1,Math.floor(length/spacing)-1));
       const pw=parking?.54:.42, pd=parking?.30:.24;
-      const ph=Math.max(1,height-(brick?.75:.45));
-      const py=base+.42+ph*.5;
+      // On 314-316 W State St retail block (116427226), start upper pilasters above the 1st-floor storefront bays
+      const baseLift=id===116427226?3.72:.42;
+      const ph=Math.max(1,height-(brick?.75:.45)-(baseLift-.42));
+      const py=base+baseLift+ph*.5;
       const out=pd*.44;
       for(let k=1;k<=count;k++){
         const t=k/(count+1);

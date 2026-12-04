@@ -24,9 +24,9 @@ const drinkColors = ['#c9352b', '#e2b24b', '#d9d4c7', '#4a7a42', '#d6782a'];
 function buildSpecs(world) {
   const people = [];
   const harrys = world.buildings.find(b => b.id === 116427236);
-  const target = world.buildings.find(b => b.id === -3001);
+  const barsBlock = world.buildings.find(b => b.id === 116427249);
   const hy = harrys ? harrys.y : world.ground(401, 520);
-  const by = target ? target.y : world.ground(466, 504);
+  const by = barsBlock ? barsBlock.y : world.ground(452.75, 502.1);
 
   const addOut = (x, z, yaw, role, hasCup, idx) => {
     const gy = world.ground(x, z) + 0.30;
@@ -122,45 +122,68 @@ function buildSpecs(world) {
   }
 
   // =========================================================================
-  // 2. BROTHERS BAR & GRILL (306 W State St, x ≈ 463.2..470.5, z ≈ 503.5)
-  //    Strictly east of Where Else Bar (x = 454.55..460.25) and north of
-  //    State St brick cycle track (z = 508.7) & decorative curb railing!
+  // 2. BROTHERS BAR & GRILL (306 W State St, 116427249 east half x ≈ 453.0..461.5)
+  //    & WHERE ELSE? BAR (308 W State St, 116427249 west half x ≈ 444.0..452.5)
+  //    Clear of the alleyway (x < 443.7), sidewalk tree (451.6, 506.0), and curb railing (z ≈ 506.8)!
   // =========================================================================
-  // Bouncer stationed right outside Brothers' double glass entrance doors (left bay)
-  addOut(464.55, 504.75, 0.18, 'bouncer', false, id++);
+  const barPt = (u, v, d) => {
+    const c = Math.cos(-0.0221), s = Math.sin(-0.0221);
+    return [452.75 + c * u + s * d, by + v, 502.10 - s * u + c * d];
+  };
 
-  // Packed nighttime sidewalk line & hanging-out crowd under Brothers' burgundy awning
+  // --- Brothers Bar & Grill (east half of 116427249, double doors at u = +2.18 -> x ≈ 454.9) ---
+  addOut(454.95, 503.65, 0.14, 'bouncer', false, id++);
   const brothersCrowd = [
-    // Entry queue directly outside double doors
-    [463.55, 505.25, 0.42], [464.25, 505.75, 0.12],
-    [463.35, 506.20, 0.55], [464.90, 506.15, -0.38],
-    [462.65, 505.60, 0.85], [462.45, 506.35, 0.72],
-    // Bustling sidewalk groups right in front of Brothers' glowing 3-pane front window
-    [465.85, 505.35, 1.35], [466.55, 505.20, -1.65],
-    [466.20, 506.05, 0.15], [467.25, 505.85, -0.95],
-    [467.85, 505.30, 1.85], [468.55, 505.65, -1.25],
-    [467.95, 506.45, 0.25], [469.15, 505.45, -2.10],
-    [469.75, 506.15, -0.65], [470.45, 505.75, -1.45],
-    [465.25, 506.75, 0.48], [466.90, 506.75, -0.45],
-    [468.65, 506.65, 0.90], [470.10, 506.75, -0.95],
+    // Entry queue directly outside Brothers' double glass doors
+    [454.15, 504.35, 0.42], [454.95, 504.75, 0.12],
+    [453.85, 505.20, 0.52], [455.55, 505.05, -0.35],
+    [454.55, 505.65, 0.28],
+    // Bustling sidewalk groups outside Brothers' glowing 4-pane tavern window
+    [456.45, 504.45, 1.35], [457.20, 504.30, -1.65],
+    [456.85, 505.25, 0.15], [458.15, 504.95, -0.95],
+    [458.85, 504.40, 1.85], [459.55, 504.85, -1.25],
+    [458.95, 505.65, 0.25], [460.35, 504.55, -2.05],
+    [460.95, 505.35, -0.65], [457.65, 505.75, -0.45],
   ];
   for (const [x, z, yaw] of brothersCrowd) {
     addOut(x, z, yaw, id % 3 === 0 ? 'queue' : 'chat', id % 2 === 1, id++);
   }
-
-  // Packed interior patrons visible through Brothers' glowing 3-pane bar window, double doors & 2nd floor!
-  // Target/Brothers south wall sits along z ≈ 503.4..503.8 (angled -.098 rad)
-  const brothersFrontZ = x => 503.65 + (x - 468.0) * 0.098;
-  // 1st-floor 3-pane window & double glass doors
-  for (const [x, yawOff] of [
-    [464.3, 0.25], [465.1, -0.35],
-    [466.3, 0.40], [467.1, -0.30], [467.9, 0.20], [468.7, -0.45], [469.4, 0.35],
+  // Brothers 1st-floor & 2nd-floor glowing window silhouettes (116427249 east half)
+  for (const [u, yawOff] of [
+    [1.80, 0.25], [2.55, -0.35],
+    [4.45, 0.40], [5.35, -0.30], [6.25, 0.22], [7.15, -0.42],
   ]) {
-    addIn(x, by + 0.62, brothersFrontZ(x) + 0.16, yawOff, true, id++);
+    const [ix, iy, iz] = barPt(u, 0.62, 0.16);
+    addIn(ix, iy, iz, yawOff, true, id++);
   }
-  // 2nd-floor Brothers tall windows (x ≈ 464.0..469.2)
-  for (const [x, yawOff] of [[464.2, 0.30], [465.3, -0.35], [467.6, 0.28], [468.7, -0.32]]) {
-    addIn(x, by + 4.10, brothersFrontZ(x) + 0.16, yawOff, id % 2 === 0, id++);
+  for (const [u, yawOff] of [[1.90, 0.28], [4.48, -0.32], [7.05, 0.26]]) {
+    const [ix, iy, iz] = barPt(u, 4.45, 0.16);
+    addIn(ix, iy, iz, yawOff, id % 2 === 0, id++);
+  }
+
+  // --- Where Else? Bar (west half of 116427249, central double doors at u = -4.48 -> x ≈ 448.3) ---
+  addOut(448.30, 503.55, 0.08, 'bouncer', false, id++);
+  const whereCrowd = [
+    // Club queue & lively sidewalk groups clear of alleyway (x > 444.2) and tree (451.6, 506.0)
+    [447.35, 504.25, 0.45], [448.20, 504.65, 0.08],
+    [449.10, 504.35, -0.42], [447.70, 505.25, 0.35],
+    [448.85, 505.35, -0.30], [446.25, 504.55, 0.95],
+    [445.45, 504.95, 1.30], [446.55, 505.55, -0.65],
+    [449.95, 504.45, -1.15],
+  ];
+  for (const [x, z, yaw] of whereCrowd) {
+    addOut(x, z, yaw, id % 3 === 0 ? 'queue' : 'chat', id % 2 === 0, id++);
+  }
+  // Where Else 1st-floor & 2nd-floor club window silhouettes (116427249 west half)
+  for (const [u, yawOff] of [
+    [-7.35, 0.32], [-6.45, -0.35], [-4.85, 0.24], [-4.10, -0.28], [-2.15, 0.38],
+  ]) {
+    const [ix, iy, iz] = barPt(u, 0.62, 0.16);
+    addIn(ix, iy, iz, yawOff, true, id++);
+  }
+  for (const [u, yawOff] of [[-7.20, 0.25], [-4.48, -0.30], [-1.76, 0.28]]) {
+    const [ix, iy, iz] = barPt(u, 4.35, 0.16);
+    addIn(ix, iy, iz, yawOff, id % 2 === 0, id++);
   }
 
   return people;

@@ -67,7 +67,12 @@ const brands={
   'Shen Ye @ Harrison Grill':['#7c342d','#fff0d4','SHENYE','HARRISON GRILL'],
   'University Book Store':['#18191b','#e3c48d','UNIVERSITY BOOK STORE','PURDUE BOOKS & GEAR','serif'],
   "Mad Mushroom Pizza":['#642d55','#ffee95','MAD MUSHROOM','PIZZA'],
-  'Tsaocaa':['#e9d0a2','#442c2a','TSAOCAA','TEA'],
+  'Tsaocaa':['#2a1d19','#f6d899','TSAOCAA','BUBBLE TEA · DESSERTS',null,'TC'],
+  'Poke Hibachi':['#1e2e36','#f6d483','POKE HIBACHI','POKE BOWLS · HIBACHI',null,'PH'],
+  'Amused Clothing':['#5a2758','#ffe17a','AMUSED CLOTHING','VINTAGE · THRIFT · RECORDS','serif','AC'],
+  'Garbanzo Mediterranean Fresh':['#2c6138','#fff3cf','GARBANZO','MEDITERRANEAN FRESH',null,'G'],
+  'Underground Printing':['#191b1f','#f4f1ea','UNDERGROUND PRINTING','CUSTOM APPAREL'],
+  'Boiler Up Bar':['#2b2420','#e5c27a','BOILER UP BAR','UNION CLUB HOTEL','serif'],
   "Von's Comics":['#8e382f','#ffe5a0','VON’S','COMICS','serif'],
   "Von's Gifts":['#8e382f','#ffe5a0','VON’S','GIFTS & CARDS','serif'],
   "Von's Beads":['#8e382f','#ffe5a0','VON’S','BEADS & JEWELRY','serif'],
@@ -121,7 +126,7 @@ const interiorGroups=[
     'Chef Bill Kim','Sushi Boss','Aatish',"Walk On's Sports Bistreaux",'Boilermaker Market',
     'Pizza and Parm','BBQ District','Latin Inspired','Sol Torro','Main Street Poke','Fresh Fare',
   ]},
-  {title:'UNION CLUB HOTEL',point:[287.9,368],normal:[1,0],names:['Leaps Coffee Shop','811 Modern Bistro']},
+  {title:'UNION CLUB HOTEL',point:[287.9,368],normal:[1,0],names:['Leaps Coffee Shop','811 Modern Bistro','Boiler Up Bar']},
   {title:'WALC',point:[16.1,144],normal:[-1,0],names:['Au Bon Pain']},
   {title:'CARY QUADRANGLE',point:[-294,-334],normal:[0,1],names:["Famous Frank's @ Cary Knight Spot"]},
   {title:'HARRISON HALL',point:[-1060.4,400],normal:[1,0],names:['Shen Ye @ Harrison Grill']},
@@ -130,7 +135,7 @@ function indoorGroup(shop){
   return shop.name==='Starbucks'&&shop.branch==='Memorial Union'?interiorGroups[0]:
     interiorGroups.find(group=>group.names.includes(shop.name));
 }
-const modeled=new Set(['Harry’s Chocolate Shop','Target','Neon Cactus',"Brother's","McDonald's"]);
+const modeled=new Set(['Harry’s Chocolate Shop','Target','Neon Cactus',"Brother's",'Where Else',"McDonald's"]);
 const modeledBuildingIds=new Set([116427236,230052563,-3001,256640455,116427228]);
 const eateryTypes=new Set(['restaurant','fast_food','cafe','bar','ice_cream','confectionery']);
 
@@ -860,7 +865,7 @@ export function buildStorefronts(scene,world,shops){
       }
       exteriorArrival(world,shop,front.door?.x??x,front.door?.z??z,nx,nz);
       signs.push(face);
-      if(shop.name==='Red Wok'||shop.name==='Where Else')signs.push(...brandedBlade(scene,shop,front));
+      if(shop.name==='Red Wok'||shop.name==='Poke Hibachi')signs.push(...brandedBlade(scene,shop,front));
     }else{
       // A narrow blade remains visible when adjacent tenants share the same building face.
       const wall=findFront(world,shop,segments,[]);

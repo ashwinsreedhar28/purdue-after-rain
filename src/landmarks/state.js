@@ -49,8 +49,8 @@ function kit(scene, name, surfaces) {
   function box(x,y,z,w,h,d,color,yaw=0,tilt=0) {
     add(new T.BoxGeometry(w,h,d).rotateX(tilt).rotateY(yaw).translate(x,y,z),color);
   }
-  function sign(x,y,z,w,h,yaw,painter) {
-    signs.push([x,y,z,w,h,yaw,painter]);
+  function sign(x,y,z,w,h,yaw,painter,roll=0) {
+    signs.push([x,y,z,w,h,yaw,painter,roll]);
   }
   function finish() {
     const body = new T.Mesh(mergeGeometries(parts), surfaces);
@@ -63,12 +63,12 @@ function kit(scene, name, surfaces) {
     canvas.width = 768;
     canvas.height = row * signs.length;
     const ctx = canvas.getContext('2d');
-    const geometry = signs.map(([x,y,z,w,h,yaw,paint],i) => {
+    const geometry = signs.map(([x,y,z,w,h,yaw,paint,roll=0],i) => {
       ctx.save();
       ctx.translate(0, i*row);
       paint(ctx);
       ctx.restore();
-      const plane = new T.PlaneGeometry(w,h).rotateY(yaw).translate(x,y,z);
+      const plane = new T.PlaneGeometry(w,h).rotateZ(roll).rotateY(yaw).translate(x,y,z);
       const uv = plane.attributes.uv;
       for (let v = 0; v < uv.count; v++) uv.setY(v, 1 - (i + (1 - uv.getY(v)))/signs.length);
       return plane;
@@ -91,8 +91,11 @@ function wall(model, x, y, z, yaw) {
     box(u,v,d,w,h,depth,color,tilt=0) {
       model.box(...point(u,v,d),w,h,depth,color,yaw,tilt);
     },
-    sign(u,v,d,w,h,painter) {
-      model.sign(...point(u,v,d),w,h,yaw,painter);
+    sign(u,v,d,w,h,painter,roll=0) {
+      model.sign(...point(u,v,d),w,h,yaw,painter,roll);
+    },
+    sideSign(u,v,d,w,h,side,painter,roll=0) {
+      model.sign(...point(u,v,d),w,h,yaw + side * Math.PI / 2,painter,roll);
     }
   };
 }
@@ -398,45 +401,254 @@ function buildHarrys(scene, b, surfaces, world) {
   m.finish();
 }
 
-// Photo-real Brothers Bar & Grill bay on buildTarget()'s west State St edge
-// (strictly clear of Where Else Bar on 116427249 and harmonized with Target's pulled-back east wall).
-function addBrothersStorefront(front, uCenter) {
+// Recessed / inlaid residential lobby entrance for Muinzer Close to Campus (300 W State St)
+// occupying the west State St ground-floor bay of the Target / Muinzer building (-3001).
+function addMuinzerLobby(front, uCenter) {
+  const darkMetal = '#1d2024';
+  const bronze = '#262321';
+  const brass = '#dfc07b';
+  const stoneLight = '#d8cec0';
+  const slateFloor = '#2a2e34';
+
+  // Flanking projecting limestone-trimmed piers creating a 0.50m-deep inlaid vestibule alcove
+  for (const side of [-1, 1]) {
+    const pu = uCenter + side * 3.06;
+    front.box(pu, 1.74, 0.28, 0.86, 3.48, 0.64, stoneLight);
+    front.box(pu, 0.24, 0.30, 0.90, 0.48, 0.68, darkMetal);
+    // Dark-bronze inner return cheek lining the recessed vestibule
+    front.box(uCenter + side * 2.61, 1.62, 0.28, 0.10, 3.24, 0.56, bronze);
+  }
+  // Deep recessed vestibule ceiling soffit + 3 warm recessed architectural downlights
+  front.box(uCenter, 3.26, 0.30, 5.34, 0.22, 0.62, darkMetal);
+  for (const lu of [-1.75, 0, 1.75]) {
+    front.box(uCenter + lu, 3.14, 0.36, 0.26, 0.04, 0.26, '#ffe4a8');
+  }
+  // Grounded dark-slate inlaid entry threshold & walk-off mat
+  front.box(uCenter, 0.08, 0.32, 5.26, 0.16, 0.72, slateFloor);
+
+  // Warm backlit contemporary apartment lobby interior (wood-slat feature walls + glowing foyer)
+  front.box(uCenter, 1.64, 0.05, 5.22, 3.02, 0.06, '#d9b57e');
+  front.box(uCenter, 1.64, 0.09, 2.08, 2.86, 0.03, '#ebd09a'); // bright elevator/foyer glow behind doors
+  for (const su of [-2.28, -1.96, -1.64, -1.32, 1.32, 1.64, 1.96, 2.28]) {
+    front.box(uCenter + su, 1.68, 0.09, 0.12, 2.74, 0.04, '#5a3f2d'); // vertical walnut lobby slats
+  }
+
+  // Sleek matte-black residential glass curtain wall & center double entry doors inside the recess
+  front.box(uCenter, 2.52, 0.17, 5.20, 0.10, 0.10, darkMetal); // transom bar
+  front.box(uCenter, 3.08, 0.17, 5.20, 0.10, 0.10, darkMetal); // head frame
+  for (const mu of [-2.56, -1.08, 1.08, 2.56]) {
+    front.box(uCenter + mu, 1.64, 0.17, 0.10, 3.04, 0.10, darkMetal);
+  }
+  // Flanking full-height glazed sidelights with subtle dark-stone kickplates
+  for (const side of [-1, 1]) {
+    front.box(uCenter + side * 1.82, 0.26, 0.17, 1.40, 0.36, 0.09, bronze);
+    front.box(uCenter + side * 1.82, 1.48, 0.15, 1.36, 2.02, 0.03, '#6e7e84');
+    front.box(uCenter + side * 1.82, 2.80, 0.15, 1.36, 0.44, 0.03, '#627680');
+  }
+  // Recessed double glass residential entry doors w/ warm lobby glow, brushed-brass pulls & keyfob intercom
+  front.box(uCenter, 1.32, 0.19, 0.07, 2.38, 0.07, darkMetal);
+  for (const side of [-1, 1]) {
+    front.box(uCenter + side * 0.52, 0.22, 0.18, 0.96, 0.28, 0.07, darkMetal);
+    front.box(uCenter + side * 0.52, 1.38, 0.15, 0.92, 1.98, 0.03, '#c89b5a');
+    front.box(uCenter + side * 0.12, 1.18, 0.23, 0.045, 0.62, 0.05, brass);
+  }
+  front.box(uCenter, 2.80, 0.16, 2.06, 0.44, 0.03, warmGlass);
+  // Electronic resident keyfob / callbox panel on right door mullion
+  front.box(uCenter + 1.16, 1.38, 0.23, 0.18, 0.34, 0.06, darkMetal);
+  front.box(uCenter + 1.16, 1.42, 0.27, 0.11, 0.14, 0.02, '#a8e6ff');
+
+  // Cantilevered matte-black steel & brushed-brass lobby canopy projecting over the inlaid portal
+  front.box(uCenter, 3.38, 0.86, 5.96, 0.14, 1.12, darkMetal);
+  front.box(uCenter, 3.38, 1.43, 6.00, 0.16, 0.05, brass);
+  for (const lu of [-1.45, 1.45]) {
+    front.box(uCenter + lu, 3.29, 1.02, 0.24, 0.04, 0.24, '#ffe4a8');
+  }
+
+  // Luxury dark-bronze & brass "MUINZER CLOSE TO CAMPUS" fascia plaque above belt course
+  front.box(uCenter, 4.04, 0.22, 5.52, 0.72, 0.12, bronze);
+  front.sign(uCenter, 4.04, 0.30, 5.40, 0.66, ctx => {
+    ctx.fillStyle = '#201e1c'; ctx.fillRect(0, 0, 768, 160);
+    ctx.strokeStyle = '#dfc07b'; ctx.lineWidth = 4; ctx.strokeRect(12, 10, 744, 140);
+    ctx.strokeStyle = 'rgba(223,192,123,0.45)'; ctx.lineWidth = 1.5; ctx.strokeRect(20, 18, 728, 124);
+    label(ctx, 'MUINZER', 384, 62, 68, '#faf2e1', 'Georgia', 'bold');
+    ctx.fillStyle = '#dfc07b'; ctx.fillRect(216, 98, 336, 3);
+    label(ctx, 'CLOSE TO CAMPUS  ·  300 W STATE', 384, 128, 25, '#e6c884', 'system-ui', '700');
+  });
+
+  // Brushed-brass "300" street number plaque on the east limestone pier
+  front.box(uCenter + 3.06, 1.92, 0.62, 0.56, 0.34, 0.05, bronze);
+  front.sign(uCenter + 3.06, 1.92, 0.66, 0.50, 0.28, ctx => {
+    ctx.fillStyle = '#201e1c'; ctx.fillRect(0, 0, 768, 160);
+    ctx.strokeStyle = '#dfc07b'; ctx.lineWidth = 8; ctx.strokeRect(18, 14, 732, 132);
+    label(ctx, '300', 384, 84, 102, '#f4e3b8', 'Georgia', 'bold');
+  });
+}
+
+// 2-story Chauncey bar facades on building 116427249 (306–308 W State St):
+// - West half (308 W State, u = -8.72..-0.24, floors 1 & 2): WHERE ELSE? BAR
+// - East half (306 W State, u = +0.24..+8.72, floors 1 & 2): BROTHERS BAR & GRILL
+// Strictly framed inside building 116427249's limestone piers, keeping the west alleyway (x = 440.1..443.7) open!
+const barsBlockId = 116427249;
+function buildBrothersWhereElse(scene, b, surfaces) {
+  const m = kit(scene, 'Where Else and Brothers 2-Story Facades', surfaces);
+  const y = b.y;
+  // Exact south wall of 116427249: [443.7, 501.9] -> [461.8, 502.3], mid = (452.75, 502.10), yaw = -0.0221
+  const front = wall(m, 452.75, y, 502.10, -0.0221);
+
+  const darkMetal = '#1d2024';
+  const clubBlack = '#16171e';
+  const clubPilaster = '#252730';
+  const oldGold = '#e5be58';
   const maroon = '#631823';
   const maroonDark = '#421018';
-  const darkMetal = '#1d2024';
-  const brass = '#e4c37a';
-  const brickRed = '#9b4336';
+  const brickRed = '#923d31';
+  const brickDark = '#793127';
+  const limestone = '#ddd5c7';
 
-  // Red-brick ground spandrel & white limestone belt course separating 1st & 2nd floor
-  front.box(uCenter, 2.35, 0.06, 6.9, 4.65, 0.10, brickRed);
-  front.box(uCenter, 4.72, 0.15, 7.0, 0.20, 0.22, '#ddd5c7');
+  // =========================================================================
+  // WEST HALF (u = -8.72..-0.24, center wU = -4.48) — WHERE ELSE? BAR (2 STORIES)
+  // =========================================================================
+  const wU = -4.48;
+  // Full 2-story matte charcoal-black cladding covering floors 1 & 2 (v = 0..7.34m)
+  front.box(wU, 3.67, 0.09, 8.46, 7.34, 0.14, clubBlack);
+  for (const pu of [-4.12, -1.32, 1.32, 4.12]) {
+    front.box(wU + pu, 3.67, 0.16, 0.22, 7.30, 0.12, clubPilaster);
+  }
+  // Horizontal Old Gold belt molding between stories + 2nd-story cornice cap
+  front.box(wU, 4.24, 0.20, 8.48, 0.14, 0.18, oldGold);
+  front.box(wU, 7.34, 0.24, 8.60, 0.26, 0.34, '#1f2128');
+  front.box(wU, 7.18, 0.22, 8.52, 0.08, 0.24, oldGold);
 
-  // Double black-framed full-glass entrance doors (west bay) w/ brass pulls & transom
-  front.box(uCenter - 1.85, 1.48, 0.14, 2.20, 2.86, 0.10, darkMetal);
-  front.box(uCenter - 1.85, 1.44, 0.20, 1.92, 2.16, 0.04, warmGlass);
-  front.box(uCenter - 1.85, 2.66, 0.20, 1.92, 0.34, 0.04, warmGlass);
-  front.box(uCenter - 1.85, 1.44, 0.23, 0.07, 2.22, 0.05, darkMetal);
-  front.box(uCenter - 1.96, 1.20, 0.27, 0.04, 0.56, 0.05, brass);
-  front.box(uCenter - 1.74, 1.20, 0.27, 0.04, 0.56, 0.05, brass);
+  // 1st Story: grounded black kickplate, recessed double club doors, flanking glowing bar windows
+  front.box(wU, 0.42, 0.16, 8.44, 0.84, 0.12, '#111217');
+  // Central double glass club entrance doors
+  front.box(wU, 1.44, 0.15, 2.28, 2.74, 0.10, darkMetal);
+  front.box(wU, 1.38, 0.21, 1.98, 2.12, 0.04, warmGlass);
+  front.box(wU, 2.60, 0.21, 1.98, 0.32, 0.04, warmGlassDeep);
+  front.box(wU, 1.38, 0.24, 0.07, 2.16, 0.05, darkMetal);
+  front.box(wU - 0.12, 1.18, 0.28, 0.045, 0.56, 0.05, oldGold);
+  front.box(wU + 0.12, 1.18, 0.28, 0.045, 0.56, 0.05, oldGold);
+  // Flanking wide glowing 1st-floor club windows
+  for (const su of [-2.70, 2.70]) {
+    front.box(wU + su, 1.84, 0.15, 2.50, 2.08, 0.10, darkMetal);
+    front.box(wU + su, 1.84, 0.21, 2.28, 1.84, 0.04, warmGlass);
+    front.box(wU + su, 1.84, 0.24, 0.07, 1.88, 0.05, darkMetal);
+    front.box(wU + su, 0.78, 0.21, 2.58, 0.11, 0.20, clubPilaster);
+  }
+  // Glowing neon-orange OPEN window box (east 1st-floor window)
+  front.box(wU + 2.68, 2.02, 0.25, 0.78, 0.34, 0.04, '#ff6836');
+  front.box(wU + 2.68, 2.02, 0.27, 0.66, 0.22, 0.03, '#ffd980');
 
-  // Large 3-pane black-framed glowing bar window atop red-brick kneewall (east bay)
-  front.box(uCenter + 1.35, 1.92, 0.14, 3.65, 2.18, 0.10, darkMetal);
-  front.box(uCenter + 1.35, 1.92, 0.20, 3.40, 1.92, 0.04, warmGlass);
-  for (const mu of [-0.56, 0.56]) front.box(uCenter + 1.35 + mu, 1.92, 0.23, 0.07, 1.96, 0.05, darkMetal);
-  front.box(uCenter + 1.35, 0.80, 0.20, 3.74, 0.12, 0.20, darkMetal);
+  // Sloped matte-black fabric club awning + straight valance
+  front.box(wU, 3.04, 0.72, 8.32, 0.13, 1.36, '#1a1c24', 0.42);
+  front.box(wU, 2.68, 1.32, 8.32, 0.30, 0.10, '#121318');
+  front.sign(wU, 2.68, 1.39, 8.12, 0.26, ctx => {
+    ctx.fillStyle = '#121318'; ctx.fillRect(0, 0, 768, 160);
+    ctx.fillStyle = '#e5be58'; ctx.fillRect(14, 76, 95, 6); ctx.fillRect(659, 76, 95, 6);
+    label(ctx, '308 W STATE · LATE NIGHT BAR', 384, 82, 34, '#f6d470', 'system-ui', '800');
+  });
 
-  // Burgundy sloped fabric awning w/ straight vertical valance & "BROTHERS EST. 1967"
-  front.box(uCenter, 3.16, 0.78, 6.85, 0.14, 1.56, maroon, 0.44);
-  front.box(uCenter, 2.74, 1.46, 6.85, 0.34, 0.10, maroonDark);
-  front.sign(uCenter, 2.74, 1.53, 6.70, 0.30, ctx => {
+  // Signature 1st-floor Where Else? fascia signboard
+  front.box(wU, 3.66, 0.24, 8.26, 0.96, 0.12, '#121318');
+  front.sign(wU, 3.66, 0.32, 8.12, 0.88, ctx => {
+    ctx.fillStyle = '#13141a'; ctx.fillRect(0, 0, 768, 160);
+    ctx.strokeStyle = '#e5be58'; ctx.lineWidth = 6; ctx.strokeRect(10, 10, 748, 140);
+    // Gold "?" emblem on left
+    ctx.strokeStyle = '#f2c85b'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(82, 80, 48, 0, Math.PI * 2); ctx.stroke();
+    label(ctx, '?', 82, 84, 74, '#f2c85b', 'Georgia', 'bold');
+    label(ctx, 'WHERE ELSE?', 438, 66, 82, '#f7ce63', 'Georgia', 'bold');
+    label(ctx, 'BAR  ·  308 W STATE', 438, 126, 30, '#e3c068', 'system-ui', '800');
+  });
+
+  // 5 gooseneck sign lamps above Where Else? fascia
+  for (const lu of [-3.2, -1.6, 0, 1.6, 3.2]) {
+    front.box(wU + lu, 4.24, 0.36, 0.06, 0.06, 0.42, darkMetal);
+    front.box(wU + lu, 4.10, 0.55, 0.22, 0.13, 0.22, darkMetal);
+    front.box(wU + lu, 4.02, 0.55, 0.13, 0.05, 0.13, '#ffe08e');
+  }
+
+  // 2nd Story Where Else?: 3 tall industrial club windows + bold upstairs marquee (clear above sidewalk tree!)
+  for (const wu of [-2.72, 0, 2.72]) {
+    front.box(wU + wu, 5.42, 0.15, 1.94, 1.98, 0.10, clubPilaster);
+    front.box(wU + wu, 5.42, 0.21, 1.72, 1.74, 0.04, warmGlassDeep);
+    front.box(wU + wu, 5.46, 0.24, 1.74, 0.065, 0.05, darkMetal);
+    front.box(wU + wu, 5.42, 0.24, 0.065, 1.76, 0.05, darkMetal);
+    front.box(wU + wu, 4.40, 0.22, 2.08, 0.12, 0.22, oldGold);
+  }
+  front.box(wU, 6.84, 0.25, 7.60, 0.54, 0.12, '#121318');
+  front.sign(wU, 6.84, 0.33, 7.46, 0.48, ctx => {
+    ctx.fillStyle = '#13141a'; ctx.fillRect(0, 0, 768, 160);
+    ctx.strokeStyle = '#e5be58'; ctx.lineWidth = 6; ctx.strokeRect(10, 10, 748, 140);
+    ctx.fillStyle = '#f7ce63'; ctx.font = 'bold 34px Georgia'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('WHERE ELSE?  ·  UPSTAIRS CLUB', 384, 84, 708);
+  });
+
+  // Double-sided projecting vertical neon-trimmed "WHERE / ELSE?" blade sign on west/alleyway corner
+  front.box(-8.25, 5.20, 0.68, 0.18, 2.58, 0.84, '#15161c');
+  front.box(-8.25, 5.20, 1.11, 0.22, 2.62, 0.07, '#f2c85b');
+  front.box(-8.25, 6.51, 0.68, 0.22, 0.09, 0.88, '#f2c85b');
+  front.box(-8.25, 3.89, 0.68, 0.22, 0.09, 0.88, '#f2c85b');
+  for (const byOff of [4.15, 6.25]) front.box(-8.25, byOff, 0.24, 0.10, 0.10, 0.42, darkMetal);
+  const paintWhereBlade = ctx => {
+    ctx.fillStyle = '#13141a'; ctx.fillRect(0, 0, 768, 160);
+    ctx.strokeStyle = '#f2c85b'; ctx.lineWidth = 7; ctx.strokeRect(14, 12, 740, 136);
+    const drawUpright = (xPos, text, size, color, font = 'Georgia') => {
+      ctx.save(); ctx.translate(xPos, 80); ctx.rotate(-Math.PI / 2);
+      ctx.fillStyle = color; ctx.font = `bold ${size}px ${font}`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(text, 0, 0, 132);
+      ctx.restore();
+    };
+    drawUpright(118, '?', 76, '#f7ce63');
+    drawUpright(278, 'WHERE', 42, '#f7ce63');
+    drawUpright(418, 'ELSE?', 44, '#f7ce63');
+    drawUpright(552, 'BAR', 32, '#ff9a62', 'system-ui');
+    drawUpright(648, '308', 32, '#e3c068', 'system-ui');
+  };
+  front.sideSign(-8.14, 5.20, 0.68, 2.48, 0.76, 1, paintWhereBlade, -Math.PI / 2);
+  front.sideSign(-8.36, 5.20, 0.68, 2.48, 0.76, -1, paintWhereBlade, -Math.PI / 2);
+
+  // =========================================================================
+  // EAST HALF (u = +0.24..+8.72, center bU = +4.48) — BROTHERS BAR & GRILL (2 STORIES)
+  // =========================================================================
+  const bU = 4.48;
+  // Full 2-story classic heritage red-brick cladding covering floors 1 & 2 (v = 0..7.34m)
+  front.box(bU, 3.67, 0.09, 8.46, 7.34, 0.14, brickRed);
+  for (const pu of [-4.12, 4.12]) {
+    front.box(bU + pu, 3.67, 0.15, 0.24, 7.30, 0.10, brickDark);
+  }
+  // White limestone belt course separating 1st & 2nd floor + 2nd-story limestone cornice cap
+  front.box(bU, 4.34, 0.18, 8.50, 0.22, 0.24, limestone);
+  front.box(bU, 7.34, 0.24, 8.60, 0.28, 0.34, limestone);
+  front.box(bU, 7.16, 0.20, 8.50, 0.10, 0.22, maroon);
+
+  // 1st Story: double black-framed glass pub entrance doors (left/west bay of Brothers)
+  front.box(bU - 2.30, 1.48, 0.15, 2.24, 2.86, 0.10, darkMetal);
+  front.box(bU - 2.30, 1.44, 0.21, 1.96, 2.16, 0.04, warmGlass);
+  front.box(bU - 2.30, 2.66, 0.21, 1.96, 0.34, 0.04, warmGlass);
+  front.box(bU - 2.30, 1.44, 0.24, 0.07, 2.22, 0.05, darkMetal);
+  front.box(bU - 2.41, 1.20, 0.28, 0.04, 0.56, 0.05, '#e4c37a');
+  front.box(bU - 2.19, 1.20, 0.28, 0.04, 0.56, 0.05, '#e4c37a');
+
+  // Wide 4-pane black-framed glowing bar window atop red-brick kneewall (east bay of Brothers)
+  front.box(bU + 1.48, 1.92, 0.15, 4.54, 2.18, 0.10, darkMetal);
+  front.box(bU + 1.48, 1.92, 0.21, 4.28, 1.92, 0.04, warmGlass);
+  for (const mu of [-1.06, 0, 1.06]) front.box(bU + 1.48 + mu, 1.92, 0.24, 0.07, 1.96, 0.05, darkMetal);
+  front.box(bU + 1.48, 0.80, 0.21, 4.62, 0.12, 0.20, darkMetal);
+
+  // Burgundy sloped fabric awning w/ straight valance & "BROTHERS EST. 1967"
+  front.box(bU, 3.12, 0.78, 8.32, 0.14, 1.54, maroon, 0.44);
+  front.box(bU, 2.70, 1.44, 8.32, 0.34, 0.10, maroonDark);
+  front.sign(bU, 2.70, 1.51, 8.12, 0.30, ctx => {
     ctx.fillStyle = maroonDark; ctx.fillRect(0, 0, 768, 160);
-    ctx.fillStyle = '#dfc07c'; ctx.fillRect(16, 76, 200, 6); ctx.fillRect(552, 76, 200, 6);
+    ctx.fillStyle = '#dfc07c'; ctx.fillRect(16, 76, 195, 6); ctx.fillRect(557, 76, 195, 6);
     label(ctx, 'BROTHERS EST. 1967', 384, 82, 56, '#f2d9a0', 'Georgia', 'bold');
   });
 
   // Ornate scalloped maroon & gold crest sign centered above awning
-  front.box(uCenter, 3.98, 0.24, 2.90, 1.24, 0.12, maroonDark);
-  front.sign(uCenter, 3.98, 0.32, 2.82, 1.18, ctx => {
+  front.box(bU, 3.84, 0.24, 3.35, 1.18, 0.12, maroonDark);
+  front.sign(bU, 3.84, 0.32, 3.25, 1.12, ctx => {
     ctx.fillStyle = maroonDark;
     ctx.beginPath(); ctx.roundRect(18, 10, 732, 140, 26); ctx.fill();
     ctx.lineWidth = 7; ctx.strokeStyle = '#e6c57a'; ctx.stroke();
@@ -446,18 +658,56 @@ function addBrothersStorefront(front, uCenter) {
     label(ctx, 'BAR & GRILL', 384, 132, 24, '#3c0f16', 'system-ui', '900');
   });
 
-  // 5 black gooseneck barn lights along top of red-brick spandrel
-  for (const lu of [-2.7, -1.45, 0, 1.45, 2.7]) {
-    front.box(uCenter + lu, 4.52, 0.36, 0.06, 0.06, 0.44, darkMetal);
-    front.box(uCenter + lu, 4.38, 0.56, 0.24, 0.14, 0.24, darkMetal);
-    front.box(uCenter + lu, 4.30, 0.56, 0.14, 0.06, 0.14, '#f8d284');
+  // 5 black gooseneck barn lights along top of 1st-floor spandrel
+  for (const lu of [-3.2, -1.6, 0, 1.6, 3.2]) {
+    front.box(bU + lu, 4.46, 0.36, 0.06, 0.06, 0.44, darkMetal);
+    front.box(bU + lu, 4.32, 0.56, 0.24, 0.14, 0.24, darkMetal);
+    front.box(bU + lu, 4.24, 0.56, 0.14, 0.06, 0.14, '#f8d284');
   }
 
-  // Projecting vertical burgundy/gold bulb blade sign ("BAR & GRILL") on 2nd floor
-  front.box(uCenter, 6.75, 0.48, 0.18, 2.75, 0.72, maroon);
-  front.box(uCenter, 6.75, 0.85, 0.22, 2.78, 0.08, '#f0c96e');
-  front.box(uCenter, 8.15, 0.48, 0.20, 0.10, 0.76, '#f0c96e');
-  front.box(uCenter, 5.35, 0.48, 0.20, 0.10, 0.76, '#f0c96e');
+  // 2nd Story Brothers: 3 tall glowing amber tavern windows w/ limestone sills & lintels + upper frieze sign
+  for (const wu of [-2.58, 0, 2.58]) {
+    front.box(bU + wu, 5.52, 0.15, 1.78, 1.88, 0.10, '#2c1c18');
+    front.box(bU + wu, 5.52, 0.21, 1.56, 1.64, 0.04, warmGlassDeep);
+    front.box(bU + wu, 5.56, 0.24, 1.58, 0.07, 0.05, '#2c1c18');
+    front.box(bU + wu, 5.52, 0.24, 0.06, 1.66, 0.05, '#2c1c18');
+    front.box(bU + wu, 4.54, 0.22, 1.98, 0.14, 0.24, limestone);
+    front.box(bU + wu, 6.50, 0.20, 2.00, 0.16, 0.20, limestone);
+  }
+  front.box(bU, 6.88, 0.25, 6.20, 0.46, 0.12, maroonDark);
+  front.sign(bU, 6.88, 0.33, 6.08, 0.40, ctx => {
+    ctx.fillStyle = maroonDark; ctx.fillRect(0, 0, 768, 160);
+    ctx.strokeStyle = '#e6c57a'; ctx.lineWidth = 6; ctx.strokeRect(10, 10, 748, 140);
+    ctx.fillStyle = '#f8e6bd'; ctx.font = 'bold 34px Georgia'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('BROTHERS BAR & GRILL  ·  306 W STATE', 384, 84, 708);
+  });
+
+  // Double-sided projecting vertical burgundy & gold-bulb "BROTHERS / BAR & GRILL" blade sign (east 2nd-floor pier)
+  front.box(8.15, 5.45, 0.68, 0.18, 2.60, 0.84, maroon);
+  front.box(8.15, 5.45, 1.11, 0.22, 2.64, 0.08, '#f0c96e');
+  front.box(8.15, 6.77, 0.68, 0.22, 0.10, 0.88, '#f0c96e');
+  front.box(8.15, 4.13, 0.68, 0.22, 0.10, 0.88, '#f0c96e');
+  for (const byOff of [4.38, 6.52]) front.box(8.15, byOff, 0.24, 0.10, 0.10, 0.42, darkMetal);
+  const paintBrothersBlade = ctx => {
+    ctx.fillStyle = maroonDark; ctx.fillRect(0, 0, 768, 160);
+    ctx.strokeStyle = '#e6c57a'; ctx.lineWidth = 7; ctx.strokeRect(14, 12, 740, 136);
+    const drawUpright = (xPos, text, size, color, font = 'Georgia') => {
+      ctx.save(); ctx.translate(xPos, 80); ctx.rotate(-Math.PI / 2);
+      ctx.fillStyle = color; ctx.font = `bold ${size}px ${font}`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(text, 0, 0, 132);
+      ctx.restore();
+    };
+    drawUpright(146, 'BROTHERS', 34, '#fbf1dc');
+    drawUpright(278, 'Est. 1967', 26, '#e6c57a');
+    drawUpright(430, 'BAR', 44, '#f8d688', 'system-ui');
+    drawUpright(532, '&', 36, '#e6c57a');
+    drawUpright(636, 'GRILL', 40, '#f8d688', 'system-ui');
+  };
+  front.sideSign(8.26, 5.45, 0.68, 2.50, 0.76, 1, paintBrothersBlade, -Math.PI / 2);
+  front.sideSign(8.04, 5.45, 0.68, 2.50, 0.76, -1, paintBrothersBlade, -Math.PI / 2);
+
+  m.finish();
 }
 
 function buildTarget(scene, b, surfaces, world) {
@@ -474,8 +724,8 @@ function buildTarget(scene, b, surfaces, world) {
   const corner = wall(m, 480.8, y, 501.4, 0.65);
 
   // Ground-floor podium limestone belt course & dark retail kickplate plinth
-  // (front west half u = -6.95..+0.05 is styled by Brothers Bar & Grill; east half u = +0.05..+6.95 is Target)
-  front.box(3.5, 3.58, 0.15, 6.9, 0.28, 0.24, cream);
+  // (front west half u = -6.95..+0.05 is the inlaid Muinzer residential lobby; east half u = +0.05..+6.95 is Target)
+  front.box(0, 3.58, 0.16, 13.9, 0.28, 0.26, cream);
   front.box(3.5, 0.20, 0.14, 6.9, 0.42, 0.20, black);
   avenue.box(0, 3.58, 0.15, 34.0, 0.28, 0.24, cream);
   avenue.box(0, 0.20, 0.14, 34.0, 0.42, 0.20, black);
@@ -490,8 +740,8 @@ function buildTarget(scene, b, surfaces, world) {
     }
   }
 
-  // Brothers Bar & Grill ground-floor storefront on Target's west State St bay (u = -6.95..+0.05)
-  addBrothersStorefront(front, -3.45);
+  // Inlaid Muinzer Close to Campus residential lobby entrance on west State St bay (u = -6.95..+0.05)
+  addMuinzerLobby(front, -3.45);
   // Target ground-floor retail display windows on State St east bay (u = +0.05..+6.95)
   window(front, 2.0, 1.68, 2.52, 2.84, warmGlass);
   window(front, 5.0, 1.68, 2.52, 2.84, '#537374');
@@ -757,7 +1007,7 @@ function buildChaunceyRoofs(scene, world, surfaces) {
 
 export function buildState(scene, world) {
   const surfaces = landmarkMaterial(world.evening);
-  for (const [id, builder] of [[harrysId,buildHarrys],[targetId,buildTarget],[neonId,buildNeon]]) {
+  for (const [id, builder] of [[harrysId,buildHarrys],[targetId,buildTarget],[neonId,buildNeon],[barsBlockId,buildBrothersWhereElse]]) {
     const record=world.buildings.find(b=>b.id===id);
     if (record) builder(scene,record,surfaces,world);
   }
