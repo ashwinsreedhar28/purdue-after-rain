@@ -1,4 +1,5 @@
 import { majors } from './majors.js';
+import { majorLecture, sharedLectures } from './story-lectures.js';
 
 export const storyKey='purdue-story-v1';
 export const dorms=['Shreve Hall','Earhart Hall','Windsor Halls','Cary Quadrangle'];
@@ -91,7 +92,7 @@ function specialization(title,place,topic,exam){
 export function curriculum(major){
   const [intro,advanced,place,start,finish]=tracks[major];
   const note=([,answer])=>answer+'.';
-  return [
+  const schedule=[
     [writing,specialization(intro,place,note(start),start)],
     [stats,science],
     [course('Design and Decision Making','WALC','Compare alternatives against the same measurable constraints.',
@@ -102,6 +103,12 @@ export function curriculum(major){
       ['What belongs in field notes?','Time, place, and what you observe','Only conclusions','The conclusion you expected'],
       ['What helps another group repeat your study?','A written procedure and recording rules','An attractive cover','A list of nicknames'])],
   ];
+  const lectures=[sharedLectures[0],majorLecture(major,0),sharedLectures[1],sharedLectures[2],
+    sharedLectures[3],majorLecture(major,1),sharedLectures[4],sharedLectures[5]];
+  return schedule.map((term,index)=>term.map((lesson,slot)=>{
+    const [[briefing,...question],source]=lectures[index*2+slot];
+    return {...lesson,lecture:{briefing,question,source}};
+  }));
 }
 
 export const creditsToGraduate=24;
@@ -154,8 +161,9 @@ export function completeObjective(story,correct){
     return 'You graduated. The campus is still yours to explore.';
   }
   if(story.step===0){
+    if(!correct)return 'Try again. Read the lecture note and choose another answer.';
     story.step=1;
-    return 'Lecture checked in. Your study notes are in the journal.';
+    return 'Correct. Lecture credit earned. Your assignment is next.';
   }
   if(story.step===1){
     story.assignmentPassed=correct;

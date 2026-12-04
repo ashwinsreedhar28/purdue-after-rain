@@ -42,6 +42,8 @@ for(const major of majors){
     assert.ok(lesson.place&&lesson.topic);
     assert.equal(lesson.assignment.length,4);
     assert.equal(lesson.exam.length,4);
+    assert.equal(lesson.lecture.question.length,4);
+    assert.notEqual(lesson.lecture.question[0],lesson.exam[0]);
   }
 }
 const character=newStory({name:'  Test Sawyer  ',major:'cm',gender:genders[0],dorm:dorms[0]});
@@ -53,12 +55,14 @@ assert.equal(offerRush(character,'Morgan',()=>.9),true);
 assert.equal(offerRush(character,'Jordan',()=>0),false);
 assert.equal(character.rush.inviter,'Morgan');
 assert.equal(objective(character,plan).label,'Attend lecture');
-completeObjective(character);
+assert.match(completeObjective(character,false),/Try again/);
+assert.equal(objective(character,plan).label,'Attend lecture');
+completeObjective(character,true);
 completeObjective(character,true);
 assert.match(completeObjective(character,false),/Retake/);
 assert.equal(objective(character,plan).label,'Attend lecture');
 for(let i=0;i<8;i++){
-  completeObjective(character);
+  completeObjective(character,true);
   completeObjective(character,i%2===0);
   completeObjective(character,true);
 }
@@ -559,7 +563,7 @@ try{
   await storyPage.locator('#story-start:not(:disabled)').click({timeout:45000});
   const setup=storyPage.locator('#story-setup'),journal=storyPage.locator('#story-journal');
   await setup.getByLabel('Name').fill('Harper');
-  const choices=setup.getByLabel('Gender',{exact:true});
+  const choices=setup.locator('#story-profile select[name=gender]');
   assert.deepEqual(await choices.locator('option:enabled').allTextContents(),['Man','Woman']);
   await choices.selectOption('Man');
   await setup.getByLabel('Major').selectOption('cm');
@@ -574,9 +578,17 @@ try{
   await storyPage.locator('#nav-guide').waitFor();
   assert.equal(await storyPage.locator('#nav-place').textContent(),'Stewart Center');
   await storyPage.locator('#story-button').click();
-  await journal.locator('#story-warp').click();
-  await storyPage.locator('#story-button').click();
   await journal.getByRole('button',{name:'Attend lecture'}).click();
+  const lecture=storyPage.locator('#story-lecture');
+  await lecture.getByRole('heading',{name:'Campus Writing'}).waitFor();
+  await lecture.getByText('Everyone knows this café is always crowded.',{exact:true}).click();
+  await lecture.getByRole('button',{name:'Check answer'}).click();
+  await lecture.getByRole('status').getByText(/Try again/).waitFor();
+  assert.equal(await storyPage.evaluate(key=>JSON.parse(localStorage.getItem(key)).step,storyKey),0);
+  await storyPage.screenshot({path:`labs/story-${storyView}-lecture.png`});
+  await lecture.getByText('The counter served 42 customers between noon and 12:30 on Tuesday.',{exact:true}).click();
+  await lecture.getByRole('button',{name:'Check answer'}).click();
+  await journal.getByText(/Correct. Lecture credit earned/).waitFor();
   await journal.locator('#story-warp').click();
   await storyPage.locator('#story-button').click();
   await journal.getByText('Observations and attributable sources',{exact:true}).click();
@@ -616,7 +628,7 @@ try{
   },storyKey);
   await storyPage.reload();
   await storyPage.getByRole('button',{name:'Continue Story',exact:true}).click({timeout:45000});
-  const resumeGender=setup.getByLabel('Choose a gender to continue');
+  const resumeGender=setup.locator('#story-resume select[name=gender]');
   assert.deepEqual(await resumeGender.locator('option:enabled').allTextContents(),['Man','Woman']);
   await resumeGender.selectOption('Woman');
   await setup.getByRole('button',{name:'Continue story',exact:true}).click();

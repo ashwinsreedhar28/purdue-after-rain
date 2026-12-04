@@ -6,6 +6,7 @@ import { buildPhiGrounds } from './landmarks/phi-grounds.js';
 import { crouchFlag, punchFlag, waveFlag, emoteDuration } from './emotes.js';
 import { majors, majorById, undeclared } from './majors.js';
 import { campusStory } from './story-ui.js';
+import { lectureRoom } from './lecture-room.js';
 import { roomChat } from './chat.js';
 import { buildRiseSigns } from './landmarks/rise-sign.js';
 import { buildEdge } from './landmarks/edge.js';
@@ -1051,7 +1052,14 @@ async function boot(){
     projectiles.update(dt);
     if(chaseSetting.checked&&!indoors)pete.update(dt,position,yaw,!!bus);
   }
+  let drawLecture;
   function render(dt){
+    const lesson=story.lesson;
+    if(lesson){
+      drawLecture??=lectureRoom();
+      drawLecture(renderer,lesson);
+      return;
+    }
     runtime+=dt;climate();
     if((import.meta.env?.PROD||!reviewView)&&!dialogMap.open&&!settings.open){
       transit.update(dt);pedestrians.update(dt,clock,position,talking);vehicles.update(dt,runtime,position);

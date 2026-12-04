@@ -6,6 +6,7 @@ export function campusStory({open,start,near,route,travel,clearRoute,notice}){
   const get=id=>document.getElementById('story-'+id);
   const setup=get('setup'),journal=get('journal'),profile=get('profile'),quiz=get('quiz'),greek=get('greek');
   const resume=get('resume'), resumeGender=resume.elements.gender;
+  const lecture=get('lecture'), lectureForm=get('lecture-form');
   const fields=profile.elements, launch=get('start'), hint=get('hint');
   let save=readStory(localStorage), story=null, schedule=null, next=null, feedback='', saved=true;
 
@@ -40,8 +41,8 @@ export function campusStory({open,start,near,route,travel,clearRoute,notice}){
     const prompt=new Option('Select gender','');
     prompt.disabled=prompt.hidden=true;
     select.add(prompt);
-    select.value='';
     for(const gender of genders)select.add(new Option(gender,gender));
+    select.value='';
   }
   for(const major of majors)fields.major.add(new Option(major.name,major.id));
   for(const dorm of dorms)fields.dorm.add(new Option(dorm,dorm));
@@ -93,9 +94,9 @@ export function campusStory({open,start,near,route,travel,clearRoute,notice}){
       }
     }
   }
-  function renderQuiz(question){
-    quiz.reset();
-    get('question').textContent=question[0];
+  function renderQuestion(form,question,heading,answers){
+    form.reset();
+    heading.textContent=question[0];
     const labels=question.slice(1).map((answer,index)=>{
       const radio=document.createElement('input');
       radio.name='answer';radio.type='radio';radio.required=true;
@@ -106,7 +107,7 @@ export function campusStory({open,start,near,route,travel,clearRoute,notice}){
     });
     // Vary where the correct option appears between courses and tasks.
     const shift=(story.grades.length+story.step)%labels.length;
-    get('answers').replaceChildren(...labels.slice(shift),...labels.slice(0,shift));
+    answers.replaceChildren(...labels.slice(shift),...labels.slice(0,shift));
   }
   function renderRush(){
     const {status,inviter,house}=story.rush;
@@ -151,13 +152,15 @@ export function campusStory({open,start,near,route,travel,clearRoute,notice}){
     get('objective').textContent=next?(next.lesson?.title||'Commencement'):'Graduated';
     get('destination').textContent=next?next.label+' · '+next.place:'You earned your degree. Keep exploring campus.';
     const ready=next&&near(next.place);
+    const isLecture=next?.lesson&&story.step===0;
     const notes=next?.lesson&&story.step>0?next.lesson.topic:'';
     get('notes').hidden=!notes;get('notes').textContent=notes;
     get('travel').hidden=!next||!!ready;
+    get('warp').hidden=!!isLecture;
     quiz.hidden=!ready||!next?.question;
-    if(!quiz.hidden)renderQuiz(next.question);
+    if(!quiz.hidden)renderQuestion(quiz,next.question,get('question'),get('answers'));
     const action=get('action');
-    action.hidden=!ready||!!next?.question;
+    action.hidden=!isLecture&&(!ready||!!next?.question);
     action.textContent=next?.label??'';
     renderClasses();renderRush();syncHint();
   }
@@ -181,7 +184,42 @@ export function campusStory({open,start,near,route,travel,clearRoute,notice}){
     const choice=new FormData(quiz).get('answer');
     if(choice!==null)finish(choice==='0');
   };
-  get('action').onclick=()=>finish();
+  function enterLecture(){
+    const lesson=next.lesson;
+    const {briefing,question,source}=lesson.lecture;
+    get('lecture-title').textContent=lesson.title;
+    get('lecture-place').textContent=lesson.place;
+    get('lecture-brief').textContent=briefing;
+    get('lecture-result').textContent='';
+    const link=get('lecture-source');
+    link.hidden=!source;
+    if(source)link.href=source;
+    renderQuestion(lectureForm,question,get('lecture-question'),get('lecture-answers'));
+    journal.close();
+    open(lecture);
+  }
+  lectureForm.onsubmit=event=>{
+    event.preventDefault();
+    if(!lecture.open||story.step!==0)return;
+    const choice=new FormData(lectureForm).get('answer');
+    if(choice===null)return;
+    const correct=choice==='0';
+    feedback=completeObjective(story,correct);
+    if(!correct){
+      get('lecture-result').textContent=feedback;
+      lectureForm.querySelector('input:checked').focus();
+      return;
+    }
+    const place=next.place;
+    persist();
+    lecture.close();
+    travel(place);
+    show();
+  };
+  get('action').onclick=()=>{
+    if(next?.lesson&&story.step===0)enterLecture();
+    else finish();
+  };
   get('button').onclick=hint.onclick=()=>show();
   function startRoute(place){
     if(!place)return;
@@ -214,9 +252,10 @@ export function campusStory({open,start,near,route,travel,clearRoute,notice}){
   };
   return {
     get active(){return !!story;},
-    get modal(){return setup.open||journal.open;},
+    get modal(){return setup.open||journal.open||lecture.open;},
+    get lesson(){return lecture.open?next.lesson:null;},
     get inviting(){return story?.rush.status==='offered';},
-    close(){if(journal.open)journal.close();},
+    close(){if(journal.open)journal.close();if(lecture.open)lecture.close();},
     show,
     meet(student){
       if(!story||story.rush.status!=='none'||story.graduated||!objective(story,schedule)?.lesson)return false;

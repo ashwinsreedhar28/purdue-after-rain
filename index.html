@@ -133,6 +133,16 @@
     <button id="story-rush-decline" hidden>Skip rush</button>
   </details>
 </dialog>
+<dialog id="story-lecture" aria-labelledby="story-lecture-title">
+  <div class="dialog-head"><h2 id="story-lecture-title"></h2><button data-close>Leave</button></div>
+  <div id="story-lecture-place"></div>
+  <p id="story-lecture-brief"></p>
+  <form id="story-lecture-form">
+    <fieldset><legend id="story-lecture-question"></legend><div id="story-lecture-answers"></div></fieldset>
+    <div class="story-actions"><button class="primary" type="submit">Check answer</button><a id="story-lecture-source" target="_blank" rel="noopener noreferrer" hidden>Source material ↗</a></div>
+    <p id="story-lecture-result" role="status"></p>
+  </form>
+</dialog>
 <dialog id="chat" aria-labelledby="chat-heading">
   <div class="dialog-head"><h2 id="chat-heading">Campus chat</h2><button data-close>Close</button></div>
   <ol id="chat-log" aria-label="Room messages" role="log" aria-live="polite"></ol>
