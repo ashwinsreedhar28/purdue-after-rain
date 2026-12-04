@@ -11,15 +11,16 @@ export const standaloneRestaurantSpecs=[
   {id:116427250,name:'Triple XXX Family Restaurant',height:5.3,style:'triplexxx',frontHint:[695.4,648.6]},
   {id:116427243,name:"O'Bryan's Nine Irish Brothers",height:5.6,style:'nineirish',frontHint:[884.1,627.8]},
   {id:116427235,name:"Bruno's Pizza",height:5.4,style:'brunos',frontHint:[905.0,692.0]},
-  {id:71497490,name:'Chipotle',height:5.0,style:'chipotle',frontHint:[565.0,570.0]},
+  {id:71497490,name:'Chipotle',height:5.0,style:'chipotle',frontHint:[565.0,570.0],sideHint:[581.8,547.3]},
   {id:116427259,name:"Wendy's",height:4.7,style:'wendys',frontHint:[991.1,773.0]},
-  {id:71497488,name:'Panda Express',height:5.0,style:'panda',frontHint:[524.6,424.2]},
-  {id:283273595,name:'La Hacienda',height:5.3,style:'lahacienda',frontHint:[971.2,570.2]},
-  {id:116427223,name:"Jimmy John's",height:4.9,style:'jimmyjohns',frontHint:[445.0,541.7]},
+  {id:71497488,name:'Panda Express',height:5.0,style:'panda',frontHint:[493.0,431.7],sideHint:[510.2,413.6]},
+  {id:283273595,name:'La Hacienda',height:5.3,style:'lahacienda',frontHint:[923.2,581.0],sideHint:[948.5,599.0]},
+  {id:116427223,name:"Jimmy John's",height:4.9,style:'jimmyjohns',frontHint:[459.1,513.7],sideHint:[445.0,526.0]},
 ];
 
 export const standaloneRestaurantIds=new Set(standaloneRestaurantSpecs.map(s=>s.id));
 export const standaloneRestaurantHeights=Object.fromEntries(standaloneRestaurantSpecs.map(s=>[s.id,s.height]));
+export const standaloneRestaurantFronts=Object.fromEntries(standaloneRestaurantSpecs.map(s=>[s.id,s.frontHint]));
 
 function drawGoldenArches(ctx,x,y,w,h){
   ctx.save();
@@ -53,8 +54,40 @@ function label(ctx,text,x,y,size,color,family='system-ui, sans-serif',weight='bo
   if(maxW)ctx.fillText(text,x,y,maxW);else ctx.fillText(text,x,y);
 }
 
-// Extract ring edges with outward normals, local tangents, and front-face scoring
-function analyzeRing(building,frontHint){
+function drawPandaEmblem(ctx,cx,cy,r){
+  ctx.save();
+  ctx.translate(cx,cy);
+  ctx.fillStyle='#c41d25';
+  ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#fff6e6';ctx.lineWidth=r*.09;ctx.stroke();
+  // Ears
+  ctx.fillStyle='#191819';
+  for(const s of [-1,1]){
+    ctx.beginPath();ctx.arc(s*r*.46,-r*.42,r*.21,0,Math.PI*2);ctx.fill();
+  }
+  // White panda head
+  ctx.fillStyle='#fffaf2';
+  ctx.beginPath();ctx.ellipse(0,r*.04,r*.58,r*.52,0,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#191819';ctx.lineWidth=r*.06;ctx.stroke();
+  // Tilted black eye patches & bright eyes
+  ctx.fillStyle='#191819';
+  for(const s of [-1,1]){
+    ctx.save();ctx.translate(s*r*.22,-r*.02);ctx.rotate(s*-.32);
+    ctx.beginPath();ctx.ellipse(0,0,r*.14,r*.19,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#fffaf2';ctx.beginPath();ctx.arc(s*-.03*r,-r*.04,r*.045,0,Math.PI*2);ctx.fill();
+    ctx.restore();
+    ctx.fillStyle='#191819';
+  }
+  // Nose & mouth
+  ctx.beginPath();ctx.ellipse(0,r*.18,r*.11,r*.075,0,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#191819';ctx.lineWidth=r*.055;ctx.lineCap='round';
+  ctx.beginPath();ctx.arc(-r*.08,r*.24,r*.09,0.2,Math.PI*.85);ctx.stroke();
+  ctx.beginPath();ctx.arc(r*.08,r*.24,r*.09,Math.PI*.15,Math.PI*.8);ctx.stroke();
+  ctx.restore();
+}
+
+// Extract ring edges with outward normals, local tangents, neighbor-wall clearance, and street-face scoring
+function analyzeRing(building,frontHint,sideHint=null,world=null){
   const {ring,x,z}=building;
   const area=ring.reduce((total,[ax,az],i)=>{
     const [bx,bz]=ring[(i+1)%ring.length];
@@ -62,7 +95,7 @@ function analyzeRing(building,frontHint){
   },0);
   const sign=Math.sign(area)||1;
   const edges=[];
-  let frontEdge=null, backEdge=null;
+  let frontEdge=null, backEdge=null, sideEdge=null;
   for(let i=0;i<ring.length;i++){
     const [a,b]=ring[i],[c,d]=ring[(i+1)%ring.length];
     const length=Math.hypot(c-a,d-b);
@@ -70,18 +103,41 @@ function analyzeRing(building,frontHint){
     const tx=(c-a)/length, tz=(d-b)/length;
     const nx=tz*sign, nz=-tx*sign;
     const px=(a+c)/2-x, pz=(b+d)/2-z;
+    const wx=px+x, wz=pz+z;
     const angle=Math.atan2(-tz,tx);
     const faceYaw=Math.atan2(nx,nz);
-    const toHintX=frontHint[0]-(px+x), toHintZ=frontHint[1]-(pz+z);
+    const toHintX=frontHint[0]-wx, toHintZ=frontHint[1]-wz;
     const hintDist=Math.hypot(toHintX,toHintZ)||1;
     const facing=(toHintX*nx+toHintZ*nz)/hintDist;
     const score=facing*length-hintDist*.22;
-    const edge={px,pz,tx,tz,nx,nz,length,angle,faceYaw,facing,score};
+    let sideFacing=-1, sideScore=-1e6;
+    if(sideHint){
+      const sx=sideHint[0]-wx, sz=sideHint[1]-wz;
+      const sd=Math.hypot(sx,sz)||1;
+      sideFacing=(sx*nx+sz*nz)/sd;
+      sideScore=sideFacing*length-sd*.22;
+    }
+    let blocked=false;
+    if(world){
+      for(const dist of [2.1,3.8]){
+        const hit=world.buildingAt(wx+nx*dist,wz+nz*dist);
+        if(hit&&hit.id!==building.id){blocked=true;break;}
+      }
+    }
+    const edge={px,pz,tx,tz,nx,nz,length,angle,faceYaw,facing,score,sideFacing,sideScore,blocked};
     edges.push(edge);
-    if(length>4.5&&(!frontEdge||score>frontEdge.score))frontEdge=edge;
+    if(length>4.5&&!blocked&&(!frontEdge||score>frontEdge.score))frontEdge=edge;
     if(length>4.5&&(!backEdge||facing<backEdge.facing))backEdge=edge;
   }
-  return {edges,frontEdge,backEdge};
+  if(!frontEdge){
+    for(const e of edges)if(e.length>4.5&&(!frontEdge||e.score>frontEdge.score))frontEdge=e;
+  }
+  if(sideHint){
+    for(const e of edges){
+      if(e!==frontEdge&&e!==backEdge&&e.length>5.5&&!e.blocked&&(!sideEdge||e.sideScore>sideEdge.sideScore))sideEdge=e;
+    }
+  }
+  return {edges,frontEdge,backEdge,sideEdge};
 }
 
 function edgeWall(builder,e){
@@ -504,19 +560,22 @@ function buildFastCasualLandmark(scene,world,building,material,spec){
   builder.footprint(.85,palettes.upper,4,.60+wallH);
   builder.footprint(.14,'#4e5155',2,spec.height);
 
-  const {edges,frontEdge,backEdge}=analyzeRing(building,spec.frontHint);
+  const {edges,frontEdge,backEdge,sideEdge}=analyzeRing(building,spec.frontHint,spec.sideHint,world);
   const signage=[];
   const {x,z}=building;
+  let pandaCorner=null;
 
   for(const e of edges){
     const w=edgeWall(builder,e);
     const isPrimary=e===frontEdge;
-    const isStreetSide=!isPrimary&&e.length>5&&e.facing>.20;
+    const isBevelCorner=s==='panda'&&!isPrimary&&!e.blocked&&e!==sideEdge&&e.length>3.5&&e.length<5.5&&e.facing>.10&&e.sideFacing>.10;
+    if(isBevelCorner)pandaCorner=e;
+    const isStreetSide=!isPrimary&&!e.blocked&&(e===sideEdge||isBevelCorner||(e.length>5&&e.facing>.20));
     // Crisp parapet cornice & architectural brow
     w(e.length+.10,.78,.20,0,spec.height-.42,.09,palettes.upper,4);
     w(e.length+.16,.12,.28,0,spec.height+.04,.11,'#535558',2);
 
-    if(e.length<3.5)continue;
+    if(e.length<3.5||e.blocked)continue;
     if(isPrimary){
       // Signature vertical architectural entrance tower / accent portal (primary street front only)
       const portalW=Math.min(3.8,e.length*.30);
@@ -554,9 +613,9 @@ function buildFastCasualLandmark(scene,world,building,material,spec){
       }
     }else if(isStreetSide){
       // Secondary street elevation: sleek wrap-around glazing & continuous eyebrow canopy (no duplicate portal tower!)
-      w(Math.min(e.length*.84,10.0),.18,.88,0,3.24,.44,palettes.canopy,2);
-      w(Math.min(e.length*.84,10.0)+.04,.07,.92,0,3.15,.46,palettes.accent,0);
-      const bays=Math.max(2,Math.floor(e.length/2.4)), bw=e.length/bays;
+      w(Math.min(e.length*.86,10.0),.18,.88,0,3.24,.44,palettes.canopy,2);
+      w(Math.min(e.length*.86,10.0)+.04,.07,.92,0,3.15,.46,palettes.accent,0);
+      const bays=Math.max(1,Math.floor(e.length/2.4)), bw=e.length/bays;
       for(let j=0;j<bays;j++){
         const pos=(j+.5-bays/2)*bw;
         w(bw-.22,2.34,.09,pos,1.82,.08,'#24272a',0);
@@ -581,21 +640,29 @@ function buildFastCasualLandmark(scene,world,building,material,spec){
     const signTex=makeSignTexture(600,156,c=>{
       c.fillStyle=palettes.signBg;c.fillRect(0,0,600,156);
       c.strokeStyle=palettes.signInk;c.lineWidth=4;c.globalAlpha=.78;c.strokeRect(10,10,580,136);c.globalAlpha=1;
-      // Circular brand medallion on left
-      c.fillStyle=palettes.accent;c.beginPath();c.arc(76,78,44,0,Math.PI*2);c.fill();
-      c.strokeStyle=palettes.signInk;c.lineWidth=3.5;c.stroke();
-      label(c,palettes.badge,76,80,34,palettes.signInk,'Georgia, serif','900');
+      if(s==='panda'){
+        drawPandaEmblem(c,76,78,48);
+      }else{
+        // Circular brand medallion on left
+        c.fillStyle=palettes.accent;c.beginPath();c.arc(76,78,44,0,Math.PI*2);c.fill();
+        c.strokeStyle=palettes.signInk;c.lineWidth=3.5;c.stroke();
+        label(c,palettes.badge,76,80,34,palettes.signInk,'Georgia, serif','900');
+      }
       label(c,palettes.title,352,60,54,palettes.signInk,s==='lahacienda'?'Georgia, serif':'system-ui, sans-serif','900',430);
       label(c,palettes.sub,352,114,20,palettes.signInk,'system-ui, sans-serif','700',430);
     });
-    // Corner eateries (Chipotle, Panda Express, Jimmy John's) carry signage on both primary & longest adjacent street face!
-    const secondary=edges.filter(ed=>ed!==frontEdge&&ed.length>6.5&&ed!==backEdge).sort((a,b)=>b.length-a.length)[0];
-    const signTargets=secondary&&(s==='chipotle'||s==='panda'||s==='jimmyjohns')?[frontEdge,secondary]:[frontEdge];
+    // Corner eateries carry signage on both primary & unblocked street-facing side face!
+    const secondary=sideEdge||edges.filter(ed=>ed!==frontEdge&&ed.length>6.5&&ed!==backEdge&&!ed.blocked).sort((a,b)=>b.length-a.length)[0];
+    const signTargets=secondary&&(s==='chipotle'||s==='panda'||s==='jimmyjohns'||s==='lahacienda')?[frontEdge,secondary]:[frontEdge];
     for(const e of signTargets){
       const isMain=e===frontEdge;
-      const signY=isMain&&(s==='wendys'||s==='panda')?spec.height-.18:spec.height-.42;
-      const out=isMain&&(s==='wendys'||s==='panda')?.42:.25;
+      const signY=isMain&&(s==='wendys'||s==='panda')?spec.height-.14:spec.height-.38;
+      const out=isMain&&(s==='wendys'||s==='panda')?.45:isMain&&s==='jimmyjohns'?.34:.26;
       signage.push({mat:signTex,w:Math.min(5.6,e.length*.72),h:1.40,x:e.px+e.nx*out,y:signY,z:e.pz+e.nz*out,angle:e.faceYaw});
+    }
+    if(pandaCorner){
+      const cornerBadge=makeSignTexture(256,256,c=>drawPandaEmblem(c,128,128,112));
+      signage.push({mat:cornerBadge,w:1.32,h:1.32,x:pandaCorner.px+pandaCorner.nx*.28,y:spec.height-.34,z:pandaCorner.pz+pandaCorner.nz*.28,angle:pandaCorner.faceYaw});
     }
   }
 

@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { standaloneRestaurantIds } from './landmarks/dining.js';
+import { standaloneRestaurantIds, standaloneRestaurantFronts } from './landmarks/dining.js';
 
 // Original sign artwork for the simulator. Colors describe the store identity;
 // a name without a profile uses a storefront appropriate to its business type.
@@ -49,7 +49,7 @@ const brands={
   'Taste':['#702a30','#f7ddab','TASTE'],
   'Peppercorns Kitchen':['#8d3027','#fae0b9','PEPPERCORNS','KITCHEN'],
   'La Hacienda':['#8e4434','#ffe3a4','LA HACIENDA','MEXICAN RESTAURANT','serif'],
-  'Rolling Bowl':['#593b2c','#fbe5bb','ROLLING BOWL'],
+  'Rolling Bowl':['#59241e','#ffd84d','ROLLING BOWL','CHINESE KITCHEN',null,'RB'],
 
   'Red Wok':['#852528','#fff1d5','RED WOK','128 PIERCE STREET',null,'RW'],
   'VERVE West Lafayette':['#292b2b','#f7eee5','verve','WEST LAFAYETTE'],
@@ -166,6 +166,9 @@ function findFront(world,shop,segments,occupied){
     const d=(p.x-shop.x)**2+(p.z-shop.z)**2;
     if(d<streetDistance){street=p;streetDistance=d;}
   }
+  const owner=!shop.buildingId?world.buildingAt(shop.x,shop.z):null;
+  const forcedFront=owner&&standaloneRestaurantFronts[owner.id];
+  if(forcedFront)street={x:forcedFront[0],z:forcedFront[1]};
   let best=null;
   for(const building of world.buildings){
     if(shop.buildingId&&building.id!==shop.buildingId)continue;
@@ -185,11 +188,15 @@ function findFront(world,shop,segments,occupied){
         const along=Math.max(width/2,Math.min(point.length-width/2,point.t*point.length+offset));
         const x=a[0]+tx*along,z=a[1]+tz*along;
         if(world.buildingAt(x+nx*.75,z+nz*.75))continue;
+        const alleyHit=world.buildingAt(x+nx*2.1,z+nz*2.1)||world.buildingAt(x+nx*3.4,z+nz*3.4);
+        const alleyBlk=alleyHit&&alleyHit.id!==building.id;
+        const wrongOwner=owner&&building.id!==owner.id;
         const streetSide=street?(street.x-x)*nx+(street.z-z)*nz:0;
         const shared=occupied.some(([sx,sz,sw])=>Math.hypot(x-sx,z-sz)<(width+sw)*.41);
         if(shared)continue;
         const door=doors.find(p=>Math.hypot(p.x-x,p.z-z)<width*.45);
-        const score=Math.hypot(x-shop.x,z-shop.z)+Math.max(0,-streetSide)*.66+(streetSide<0?5:0)-(door?(door.main?3:1.5):0);
+        const refX=forcedFront?forcedFront[0]:shop.x, refZ=forcedFront?forcedFront[1]:shop.z;
+        const score=Math.hypot(x-refX,z-refZ)+Math.max(0,-streetSide)*.66+(streetSide<0?5:0)+(alleyBlk?18:0)+(wrongOwner?14:0)-(door?(door.main?3:1.5):0);
         if(score>29||best&&score>=best.score)continue;
         best={x,z,nx,nz,width,score,door,building,y:world.ground(x+nx,z+nz)};
       }
