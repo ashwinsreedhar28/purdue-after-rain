@@ -1,4 +1,5 @@
 import { distanceLabel, groundDistance } from './navigation.js';
+import { isTouchDevice } from './mobile-profile.js';
 
 const shopTypes = new Set(['bar', 'pub', 'cafe', 'restaurant', 'fast_food', 'department_store', 'bakery', 'pastry', 'supermarket', 'clothes', 'hairdresser', 'convenience', 'books', 'beauty', 'ice_cream', 'nightclub', 'beverages', 'copyshop', 'gift', 'mobile_phone', 'dentist', 'bank', 'jewelry', 'massage', 'tea', 'deli', 'shoes', 'cinema', 'pharmacy', 'fuel']);
 const diningTypes = new Set(['restaurant', 'fast_food', 'cafe', 'bar', 'pub', 'ice_cream', 'deli', 'biergarten', 'food_court']);
@@ -48,81 +49,88 @@ function roundedRect(context, x, y, w, h, r) {
 
 export function campusMap(world, landmarks, shops, guide, actions) {
   const $ = s => document.querySelector(s);
-  const base = document.createElement('canvas'); base.width = 1560; base.height = 1240;
-  const ctx = base.getContext('2d');
+  const mapScale = isTouchDevice ? 0.5 : 1;
+  const baseW = Math.round(1560 * mapScale), baseH = Math.round(1240 * mapScale);
   const [l, t, r, b] = world.bounds;
-  const sx = base.width / (r - l), sz = base.height / (b - t);
+  const sx = baseW / (r - l), sz = baseH / (b - t);
   const px = x => (x - l) * sx, py = z => (z - t) * sz;
 
-  function trace(points, ox = 0, oy = 0) {
-    ctx.beginPath();
-    for (let i = 0; i < points.length; i++) {
-      const x = px(points[i][0]) + ox, y = py(points[i][1]) + oy;
-      if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+  let base = null;
+  function ensureBase() {
+    if (base) return base;
+    base = document.createElement('canvas'); base.width = baseW; base.height = baseH;
+    const ctx = base.getContext('2d');
+    function trace(points, ox = 0, oy = 0) {
+      ctx.beginPath();
+      for (let i = 0; i < points.length; i++) {
+        const x = px(points[i][0]) + ox, y = py(points[i][1]) + oy;
+        if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+      }
     }
-  }
 
-  // Stylized cartographic base map (pre-rendered once for zero runtime cost)
-  ctx.fillStyle = '#1c2625'; ctx.fillRect(0, 0, base.width, base.height);
-  for (const [type, ring] of world.areas) {
-    trace(ring);
-    if (type === 'water') {
-      ctx.fillStyle = '#274962'; ctx.fill();
-      ctx.strokeStyle = '#3f6e8d'; ctx.lineWidth = 1.4; ctx.stroke();
-    } else if (type === 'parking') {
-      ctx.fillStyle = '#2f373a'; ctx.fill();
-    } else {
-      ctx.fillStyle = '#263a31'; ctx.fill();
+    // Stylized cartographic base map (rendered lazily on first map/minimap use)
+    ctx.fillStyle = '#1c2625'; ctx.fillRect(0, 0, base.width, base.height);
+    for (const [type, ring] of world.areas) {
+      trace(ring);
+      if (type === 'water') {
+        ctx.fillStyle = '#274962'; ctx.fill();
+        ctx.strokeStyle = '#3f6e8d'; ctx.lineWidth = 1.4 * mapScale; ctx.stroke();
+      } else if (type === 'parking') {
+        ctx.fillStyle = '#2f373a'; ctx.fill();
+      } else {
+        ctx.fillStyle = '#263a31'; ctx.fill();
+      }
     }
-  }
 
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
-  // Walkways first, then local streets, then major arterials on top
-  for (const [type, , width, line] of world.roads) {
-    if (!localRoads.has(type)) continue;
-    trace(line);
-    ctx.strokeStyle = '#53645d';
-    ctx.lineWidth = Math.max(.72, width * sx);
-    ctx.stroke();
-  }
-  for (const [type, , width, line] of world.roads) {
-    if (localRoads.has(type) || arterialRoads.has(type)) continue;
-    const w = Math.max(1.3, width * sx);
-    trace(line);
-    ctx.strokeStyle = '#141b1d'; ctx.lineWidth = w + 1.4; ctx.stroke();
-    ctx.strokeStyle = '#6f797a'; ctx.lineWidth = w; ctx.stroke();
-  }
-  for (const [type, , width, line] of world.roads) {
-    if (!arterialRoads.has(type)) continue;
-    const w = Math.max(2.1, width * sx * 1.06);
-    trace(line);
-    ctx.strokeStyle = '#12181a'; ctx.lineWidth = w + 2.0; ctx.stroke();
-    ctx.strokeStyle = '#8f9a9b'; ctx.lineWidth = w; ctx.stroke();
-    if (w >= 3.2) {
-      ctx.save();
-      ctx.setLineDash([5, 6]);
-      ctx.strokeStyle = 'rgba(222, 206, 174, 0.34)';
-      ctx.lineWidth = .75;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    // Walkways first, then local streets, then major arterials on top
+    for (const [type, , width, line] of world.roads) {
+      if (!localRoads.has(type)) continue;
+      trace(line);
+      ctx.strokeStyle = '#53645d';
+      ctx.lineWidth = Math.max(.72 * mapScale, width * sx);
       ctx.stroke();
-      ctx.restore();
     }
-  }
+    for (const [type, , width, line] of world.roads) {
+      if (localRoads.has(type) || arterialRoads.has(type)) continue;
+      const w = Math.max(1.3 * mapScale, width * sx);
+      trace(line);
+      ctx.strokeStyle = '#141b1d'; ctx.lineWidth = w + 1.4 * mapScale; ctx.stroke();
+      ctx.strokeStyle = '#6f797a'; ctx.lineWidth = w; ctx.stroke();
+    }
+    for (const [type, , width, line] of world.roads) {
+      if (!arterialRoads.has(type)) continue;
+      const w = Math.max(2.1 * mapScale, width * sx * 1.06);
+      trace(line);
+      ctx.strokeStyle = '#12181a'; ctx.lineWidth = w + 2.0 * mapScale; ctx.stroke();
+      ctx.strokeStyle = '#8f9a9b'; ctx.lineWidth = w; ctx.stroke();
+      if (w >= 3.2 * mapScale) {
+        ctx.save();
+        ctx.setLineDash([5 * mapScale, 6 * mapScale]);
+        ctx.strokeStyle = 'rgba(222, 206, 174, 0.34)';
+        ctx.lineWidth = .75 * mapScale;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
 
-  // Building drop shadows for crisp stylized depth
-  ctx.fillStyle = 'rgba(9, 14, 15, 0.50)';
-  for (const building of world.buildings) {
-    trace(building.ring, 2.4, 3.0);
-    ctx.fill();
-  }
-  // Warm limestone/brick building footprints with subtle edge highlight
-  ctx.fillStyle = '#a89f91';
-  ctx.strokeStyle = 'rgba(225, 214, 194, 0.35)';
-  ctx.lineWidth = .85;
-  for (const building of world.buildings) {
-    trace(building.ring);
-    ctx.fill();
-    ctx.stroke();
+    // Building drop shadows for crisp stylized depth
+    ctx.fillStyle = 'rgba(9, 14, 15, 0.50)';
+    for (const building of world.buildings) {
+      trace(building.ring, 2.4 * mapScale, 3.0 * mapScale);
+      ctx.fill();
+    }
+    // Warm limestone/brick building footprints with subtle edge highlight
+    ctx.fillStyle = '#a89f91';
+    ctx.strokeStyle = 'rgba(225, 214, 194, 0.35)';
+    ctx.lineWidth = .85 * mapScale;
+    for (const building of world.buildings) {
+      trace(building.ring);
+      ctx.fill();
+      ctx.stroke();
+    }
+    return base;
   }
 
   const full = $('#fullmap'), mini = $('#minimap'), c = full.getContext('2d'), mc = mini.getContext('2d');
@@ -142,7 +150,7 @@ export function campusMap(world, landmarks, shops, guide, actions) {
   let labelBoxes = [];
 
   let threat = null, selected = null, player = { x: 0, z: 0 }, route = [], zoom = 1, panX = 0, panY = 0, drag = null;
-  const fx = full.width / base.width, fy = full.height / base.height;
+  const fx = full.width / baseW, fy = full.height / baseH;
   const X = x => px(x) * fx * zoom + panX, Y = z => py(z) * fy * zoom + panY;
   const destinationPoint = p => route.at(-1) || p.approach || p.arrival || [p.x, p.z];
   const normalize = name => name.toLowerCase().replace(/[:’']/g, '');
@@ -242,8 +250,9 @@ export function campusMap(world, landmarks, shops, guide, actions) {
   }
   function renderFull(position = player) {
     player = position;
+    const baseCanvas = ensureBase();
     c.fillStyle = '#1b2423'; c.fillRect(0, 0, full.width, full.height);
-    c.drawImage(base, panX, panY, full.width * zoom, full.height * zoom);
+    c.drawImage(baseCanvas, panX, panY, full.width * zoom, full.height * zoom);
     c.save();
     c.strokeStyle = 'rgba(223, 185, 120, 0.42)';
     c.lineWidth = 1.6;
@@ -382,9 +391,10 @@ export function campusMap(world, landmarks, shops, guide, actions) {
   // Reusable mini-map projection tuple to avoid per-frame allocations
   const miniPt = [0, 0];
   function renderMini(player, yaw, buses, activeLine = [], hunter = null) {
+    const baseCanvas = ensureBase();
     const s = mini.width, half = s / 2;
     mc.fillStyle = '#182120'; mc.fillRect(0, 0, s, s);
-    const x = px(player.x), z = py(player.z), scale = 1.38;
+    const x = px(player.x), z = py(player.z), scale = 1.38 / mapScale;
     const project = (a, b) => {
       miniPt[0] = (px(a) - x) * scale;
       miniPt[1] = (py(b) - z) * scale;
@@ -394,7 +404,7 @@ export function campusMap(world, landmarks, shops, guide, actions) {
     mc.save();
     mc.translate(half, half);
     mc.rotate(-yaw);
-    mc.drawImage(base, -x * scale, -z * scale, base.width * scale, base.height * scale);
+    mc.drawImage(baseCanvas, -x * scale, -z * scale, baseCanvas.width * scale, baseCanvas.height * scale);
     routeLine(mc, activeLine, project, 3.2);
 
     // Landmark pins

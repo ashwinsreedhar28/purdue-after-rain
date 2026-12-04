@@ -747,6 +747,27 @@ export function createCampusMusic(world) {
     channels.set(key, { src, filter, gain, panner, targetGain: 0 });
   }
 
+  const channelSpecs = {
+    whereElse: { bake: bakeWhereElse, offset: 0.0 },
+    brothers: { bake: bakeBrothers, offset: 1.3 },
+    harrys: { bake: bakeHarrys, offset: 2.7 },
+    cactus: { bake: bakeNeonCactus, offset: 0.8 },
+    greekDay: { bake: bakeGreekDay, offset: 1.9 },
+    greekNight: { bake: bakeGreekNight, offset: 0.4 },
+  };
+  let bakedThisFrame = false;
+
+  function ensureChannel(key) {
+    const existing = channels.get(key);
+    if (existing) return existing;
+    if (!ctx || !masterGain || bakedThisFrame) return null;
+    const spec = channelSpecs[key];
+    if (!spec) return null;
+    bakedThisFrame = true;
+    startChannel(key, spec.bake(ctx), spec.offset);
+    return channels.get(key) || null;
+  }
+
   function unlock() {
     if (typeof window === 'undefined') return;
     const Ctor = window.AudioContext || window.webkitAudioContext;
@@ -757,13 +778,6 @@ export function createCampusMusic(world) {
         masterGain = ctx.createGain();
         masterGain.gain.value = 1;
         masterGain.connect(ctx.destination);
-
-        startChannel('whereElse', bakeWhereElse(ctx), 0.0);
-        startChannel('brothers', bakeBrothers(ctx), 1.3);
-        startChannel('harrys', bakeHarrys(ctx), 2.7);
-        startChannel('cactus', bakeNeonCactus(ctx), 0.8);
-        startChannel('greekDay', bakeGreekDay(ctx), 1.9);
-        startChannel('greekNight', bakeGreekNight(ctx), 0.4);
       }
       if (ctx.state === 'suspended') ctx.resume().catch(() => {});
       unlocked = true;
@@ -790,8 +804,9 @@ export function createCampusMusic(world) {
   }
 
   function applyChannel(key, targetGain, cutoffHz, pan, pitchRate = 1) {
-    const ch = channels.get(key);
-    if (!ch || !ctx) return;
+    if (!ctx) return;
+    const ch = targetGain > 0.001 ? ensureChannel(key) : channels.get(key);
+    if (!ch) return;
     ch.targetGain = targetGain;
     const now = ctx.currentTime;
     ch.gain.gain.setTargetAtTime(targetGain, now, 0.085);
@@ -805,6 +820,7 @@ export function createCampusMusic(world) {
   }
 
   function update(dt, hour, position, yaw, indoors, weather, enabled) {
+    bakedThisFrame = false;
     status.enabled = Boolean(enabled);
     const active = Boolean(enabled && !indoors && position);
     if (!active) {

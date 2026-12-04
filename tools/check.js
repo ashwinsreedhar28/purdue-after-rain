@@ -238,6 +238,12 @@ try{
       await page.screenshot({path:'labs/desktop-bus.png'});
     }
     if(mobile&&!process.env.CHECK_DIST){
+      const mobileMem=await page.evaluate(()=>window.campusDebug.mobileMemory());
+      console.log('Mobile memory profile',{tier:mobileMem.tier,totalTrackedMB:mobileMem.totalTrackedMB,geometryMB:mobileMem.geometryMB,textureGpuMB:mobileMem.textureGpuMB,canvasMB:mobileMem.canvasMB,canvases:mobileMem.canvasCount,lazy:mobileMem.lazy});
+      assert.equal(mobileMem.tier,0,'Phone Auto quality should start in Low tier');
+      assert.ok(mobileMem.canvasMB<=45,'Phone 2D canvas memory exceeded budget: '+mobileMem.canvasMB+' MB');
+      assert.ok(mobileMem.textureGpuMB<=50,'Phone GPU texture memory exceeded budget: '+mobileMem.textureGpuMB+' MB');
+      assert.ok(mobileMem.totalTrackedMB<=340,'Phone total tracked memory exceeded budget: '+mobileMem.totalTrackedMB+' MB');
       const before=await page.evaluate(()=>window.campusDebug.position());
       await page.evaluate(()=>{
         const pad=document.querySelector('#stick'), rect=pad.getBoundingClientRect();

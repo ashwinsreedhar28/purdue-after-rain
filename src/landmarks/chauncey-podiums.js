@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { isTouchDevice } from '../mobile-profile.js';
 
 export const RISE_ID = 604071163;
 export const HUB_ID = 843163261;
@@ -230,26 +231,30 @@ function createPodiumKit() {
 
     let signMat = null;
     if (signs.length && typeof document !== 'undefined') {
-      // 2D shelf-packed high-DPI atlas (single <=4096x4096 texture, 1 draw call, deduplicated painters, gutter-padded UVs)
-      const atlasW = 4096;
-      const pad = 4;
-      const legacyW = 1360;
-      const legacyH = 255; // exact 1024:192 aspect ratio at 1.33x higher linear DPI
+      // 2D shelf-packed high-DPI atlas (single <=4096x4096 texture on desktop, <=1024x1024 on touch/iPhone to protect mobile VRAM/IOSurface quota)
+      const mobile = isTouchDevice;
+      const atlasScale = mobile ? 0.25 : 1;
+      const atlasW = mobile ? 1024 : 4096;
+      const pad = mobile ? 2 : 4;
+      const legacyW = mobile ? 340 : 1360;
+      const legacyH = mobile ? 64 : 255; // exact 1024:192 aspect ratio
       const uniqueEntries = [];
       const entryBySign = new Array(signs.length);
       for (let i = 0; i < signs.length; i++) {
         const [, , , , , , paint, , opts] = signs[i];
         const custom = !!(opts && opts.texW && opts.texH);
-        const texW = custom ? opts.texW : legacyW;
-        const texH = custom ? opts.texH : legacyH;
+        const paintW = custom ? opts.texW : 1024;
+        const paintH = custom ? opts.texH : 192;
+        const texW = custom ? Math.max(64, Math.round(opts.texW * atlasScale)) : legacyW;
+        const texH = custom ? Math.max(32, Math.round(opts.texH * atlasScale)) : legacyH;
         let entry = uniqueEntries.find(e => e.paint === paint && e.texW === texW && e.texH === texH && e.custom === custom);
         if (!entry) {
-          entry = { paint, texW, texH, custom, rx: 0, ry: 0 };
+          entry = { paint, texW, texH, paintW, paintH, custom, rx: 0, ry: 0 };
           uniqueEntries.push(entry);
         }
         entryBySign[i] = entry;
       }
-      // Pack tallest shelves first so high-res window bays and legacy fascias pack tightly under 4096px height
+      // Pack tallest shelves first so high-res window bays and legacy fascias pack tightly under atlasW height
       const sorted = [...uniqueEntries].sort((a, b) => b.texH - a.texH || b.texW - a.texW);
       let curX = pad, curY = pad, shelfH = 0;
       for (const e of sorted) {
@@ -263,7 +268,7 @@ function createPodiumKit() {
         curX += e.texW + pad;
         if (e.texH > shelfH) shelfH = e.texH;
       }
-      const atlasH = Math.min(4096, Math.ceil((curY + shelfH + pad) / 64) * 64);
+      const atlasH = Math.min(atlasW, Math.ceil((curY + shelfH + pad) / 64) * 64);
       const canvas = document.createElement('canvas');
       canvas.width = atlasW;
       canvas.height = atlasH;
@@ -274,11 +279,11 @@ function createPodiumKit() {
         ctx.beginPath();
         ctx.rect(0, 0, e.texW, e.texH);
         ctx.clip();
-        if (e.custom) {
+        if (e.custom && !mobile) {
           e.paint(ctx, e.texW, e.texH);
         } else {
-          ctx.scale(e.texW / 1024, e.texH / 192);
-          e.paint(ctx, 1024, 192);
+          ctx.scale(e.texW / e.paintW, e.texH / e.paintH);
+          e.paint(ctx, e.paintW, e.paintH);
         }
         ctx.restore();
       }
@@ -299,7 +304,14 @@ function createPodiumKit() {
       });
       const tex = new T.CanvasTexture(canvas);
       tex.colorSpace = T.SRGBColorSpace;
-      tex.anisotropy = 8;
+      if (mobile) {
+        tex.generateMipmaps = false;
+        tex.minFilter = T.LinearFilter;
+        tex.anisotropy = 1;
+        tex.userData.noMobileCompact = true;
+      } else {
+        tex.anisotropy = 8;
+      }
       signMat = new T.MeshLambertMaterial({
         map: tex,
         emissiveMap: tex,

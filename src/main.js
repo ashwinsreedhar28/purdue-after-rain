@@ -90,10 +90,11 @@ import { buildAircraft } from './aircraft.js';
 import { buildBoilermakerSpecial } from './boilermaker-special.js';
 import { buildRoadMarkings } from './road-markings.js';
 import { createCampusMusic } from './campus-music.js';
+import { isTouchDevice, yieldFrame, compactMobileScene, createLazyRegistry, measureSceneMemory } from './mobile-profile.js';
 
 const $=selector=>document.querySelector(selector);
 const canvas=$('#scene'), play=$('#play'), playOnline=$('#play-online'), progress=$('progress'), status=$('#loading span');
-const touch=matchMedia('(pointer:coarse)').matches;
+const touch=isTouchDevice;
 const landmarks=[
   ['Purdue Bell Tower','Purdue Bell Tower',-22.7,146],
   ['Phi Delta Theta','Phi Delta Theta',108.8,530,[108.8,502,.12]],
@@ -188,54 +189,103 @@ async function boot(){
   addWoodStreetFootprints(data);
   addEverFootprint(data);
   const materials=materialLibrary(renderer);
+  if(touch)materials.quality('Low');
   const world=buildWorld(scene,data,terrain,materials,landcover);
   bindCharacterLighting(world);
   const updateRoadMarkings=buildRoadMarkings(scene,world);
   const updateVegetation=vegetation(scene,world,materials);
   const updateProps=buildProps(scene,world);
+  if(touch){
+    compactMobileScene(scene);
+    progress.value=78;status.textContent='Building campus landmarks…';
+    await yieldFrame();
+  }
   const poi=landmarks.map(([name,osm,x,z,arrival,address,approach,lookAt])=>({...world.places.find(p=>p.name===osm),name,x,z,arrival,address,approach,lookAt,osmName:osm}));
   const finishMaterial=landmarkMaterialLibrary(materials,world.evening);
-  const updateMall=buildMall(scene,finishMaterial,world);buildCampus(scene,world);buildState(scene,world);buildWalc(scene,world);
-  buildHicks(scene,world,finishMaterial);buildStewart(scene,world,finishMaterial);
+  const lazy=createLazyRegistry(scene);
+  // Core Engineering Mall / Central Campus landmarks build eagerly everywhere
+  const updateMall=buildMall(scene,finishMaterial,world);buildCampus(scene,world);buildWalc(scene,world);
   buildAcademic(scene,world,finishMaterial);buildChemistry(scene,world,finishMaterial);
-  buildChaneyHale(scene,world,finishMaterial);buildCorec(scene,world);
-  const updateMonuments=buildMonuments(scene,world,finishMaterial);const updateChapters=buildChapters(scene,world,finishMaterial);
-  const updateGreekCoop=buildGreekCoop(scene,world,finishMaterial);
-  const updateGolfCourse=buildGolfCourse(scene,world,finishMaterial);
-  buildMcDonalds(scene,world,finishMaterial);buildWoodStreet(scene,world,finishMaterial);
+  buildChaneyHale(scene,world,finishMaterial);
+  const updateMonuments=buildMonuments(scene,world,finishMaterial);
   buildSkybridges(scene,world,finishMaterial);buildMseeEmbankments(scene,world,finishMaterial);buildMath(scene,world,finishMaterial);buildHaas(scene,world,finishMaterial);
-  buildCentralCore(scene,world,finishMaterial);buildEngineeringIcons(scene,world,finishMaterial);const updateNorthwesternStadium=buildNorthwesternStadium(scene,world,finishMaterial);buildCampusLifeIcons(scene,world,finishMaterial);
-  const updateSinningerPond=buildSinningerPond(scene,world,finishMaterial);
-  const updateAthletics=buildAthletics(scene,world,finishMaterial);
-  const updateSportsFields=buildSportsFields(scene,world);
-  const updateRiverfront=buildRiverfront(scene,world,finishMaterial);
-  const updateDiningCourts=buildDiningCourts(scene,world,finishMaterial);
-  const updateResidenceHalls=buildResidenceHalls(scene,world,finishMaterial);
-  const winifredParker=buildWinifredParker(scene,world,finishMaterial);
-  const wangHall=buildWangHall(scene,world,finishMaterial);
-  const updateDiscoveryPark=buildDiscoveryPark(scene,world,finishMaterial);
-  const updateEver=buildEver(scene,world,finishMaterial);
+  buildCentralCore(scene,world,finishMaterial);buildEngineeringIcons(scene,world,finishMaterial);buildCampusLifeIcons(scene,world,finishMaterial);
   const parkingLots=buildParkingLots(scene,world);
-  buildPhiGrounds(scene,world,finishMaterial);
-  const updateUnionTerraces=buildUnionTerraces(scene,world,finishMaterial);
-  const updateUnionGateway=buildUnionGateway(scene,world,finishMaterial);
-  const updatePmuPorteCochere=buildPmuEastPorteCochere(scene,world,finishMaterial);
-  const updateHicksPit=buildHicksPit(scene,world,finishMaterial);
-  const updateStewartPmuHill=buildStewartPmuHill(scene,world,finishMaterial);
-  const updateStewartPmuCourtyard=buildStewartPmuCourtyard(scene,world,finishMaterial);
-  const updatePmuEntrance=buildPmuEntrance(scene,world,finishMaterial);
-  const updateCentennialMall=buildCentennialMall(scene,world,finishMaterial);
   const updateFences=buildFences(scene,world);
-  const updateChaunceyPodiums=buildChaunceyPodiums(scene,world,finishMaterial);
-  const updateHiVine=buildHiVine(scene,world,finishMaterial);
-  const updateChaunceyBalconies=buildChaunceyBalconies(scene,world,finishMaterial);
-  const updateCornerEntrances=buildCornerEntrances(scene,world);
-  const updateChaunceyPatios=buildChaunceyPatios(scene,world);
-  const updateGumballAlley=buildGumballAlley(scene,world);
-  buildSaintToms(scene,world,finishMaterial);
-  const updateUniversityChurch=buildUniversityChurch(scene,world,finishMaterial);
-  const updateNwChapters=buildNwChapters(scene,world,finishMaterial);
-  buildVerve(scene,world);buildEdge(scene,world);buildRiseSigns(scene,world);
+  if(touch){
+    compactMobileScene(scene);
+    progress.value=84;status.textContent='Preparing campus districts…';
+    await yieldFrame();
+  }
+  // Distant landmark packs build eagerly on desktop and lazily by proximity on touch/mobile devices
+  const lazyState=lazy.register({name:'state',x:480,z:520,radius:360,build:s=>buildState(s,world)});
+  const lazyHicks=lazy.register({name:'hicks',x:97,z:450,radius:310,build:s=>buildHicks(s,world,finishMaterial)});
+  const lazyStewart=lazy.register({name:'stewart',x:94,z:389,radius:310,build:s=>buildStewart(s,world,finishMaterial)});
+  const lazyCorec=lazy.register({name:'corec',x:-736,z:15,radius:420,build:s=>buildCorec(s,world)});
+  const lazyChapters=lazy.register({name:'chapters',x:-340,z:-140,radius:320,build:s=>buildChapters(s,world,finishMaterial)});
+  const lazyGreekCoop=lazy.register({name:'greekCoop',x:-750,z:-480,radius:560,build:s=>buildGreekCoop(s,world,finishMaterial)});
+  const lazyGolfCourse=lazy.register({name:'golfCourse',x:-650,z:-1100,radius:640,build:s=>buildGolfCourse(s,world,finishMaterial)});
+  const lazyMcDonalds=lazy.register({name:'mcdonalds',points:[[-40,-280],[500,515]],radius:280,build:s=>buildMcDonalds(s,world,finishMaterial)});
+  const lazyWoodStreet=lazy.register({name:'woodStreet',x:395,z:760,radius:360,build:s=>buildWoodStreet(s,world,finishMaterial)});
+  const lazyNorthwesternStadium=lazy.register({name:'northwesternStadium',x:100,z:-340,radius:310,build:s=>buildNorthwesternStadium(s,world,finishMaterial)});
+  const lazySinningerPond=lazy.register({name:'sinningerPond',x:-740,z:660,radius:440,build:s=>buildSinningerPond(s,world,finishMaterial)});
+  const lazyAthletics=lazy.register({name:'athletics',x:-220,z:-680,radius:460,build:s=>buildAthletics(s,world,finishMaterial)});
+  const lazySportsFields=lazy.register({name:'sportsFields',x:-850,z:-450,radius:520,build:s=>buildSportsFields(s,world)});
+  const lazyRiverfront=lazy.register({name:'riverfront',x:960,z:560,radius:460,build:s=>buildRiverfront(s,world,finishMaterial)});
+  const lazyDiningCourts=lazy.register({name:'diningCourts',x:-760,z:160,radius:460,build:s=>buildDiningCourts(s,world,finishMaterial)});
+  const lazyResidenceHalls=lazy.register({name:'residenceHalls',x:-740,z:180,radius:480,build:s=>buildResidenceHalls(s,world,finishMaterial)});
+  const winifredParker=lazy.register({name:'winifredParker',x:-740,z:130,radius:400,build:s=>buildWinifredParker(s,world,finishMaterial)});
+  const wangHall=lazy.register({name:'wangHall',x:255,z:-240,radius:310,build:s=>buildWangHall(s,world,finishMaterial)});
+  const lazyDiscoveryPark=lazy.register({name:'discoveryPark',x:-520,z:740,radius:440,build:s=>buildDiscoveryPark(s,world,finishMaterial)});
+  const lazyEver=lazy.register({name:'ever',x:920,z:600,radius:440,build:s=>buildEver(s,world,finishMaterial)});
+  const lazyPhiGrounds=lazy.register({name:'phiGrounds',x:109,z:530,radius:310,build:s=>buildPhiGrounds(s,world,finishMaterial)});
+  const lazyUnionTerraces=lazy.register({name:'unionTerraces',x:226,z:452,radius:310,build:s=>buildUnionTerraces(s,world,finishMaterial)});
+  const lazyUnionGateway=lazy.register({name:'unionGateway',x:220,z:412,radius:310,build:s=>buildUnionGateway(s,world,finishMaterial)});
+  const lazyPmuPorteCochere=lazy.register({name:'pmuPorteCochere',x:255,z:412,radius:310,build:s=>buildPmuEastPorteCochere(s,world,finishMaterial)});
+  const lazyHicksPit=lazy.register({name:'hicksPit',x:97,z:450,radius:310,build:s=>buildHicksPit(s,world,finishMaterial)});
+  const lazyStewartPmuHill=lazy.register({name:'stewartPmuHill',x:155,z:415,radius:310,build:s=>buildStewartPmuHill(s,world,finishMaterial)});
+  const lazyStewartPmuCourtyard=lazy.register({name:'stewartPmuCourtyard',x:155,z:405,radius:310,build:s=>buildStewartPmuCourtyard(s,world,finishMaterial)});
+  const lazyPmuEntrance=lazy.register({name:'pmuEntrance',x:220,z:412,radius:310,build:s=>buildPmuEntrance(s,world,finishMaterial)});
+  const lazyCentennialMall=lazy.register({name:'centennialMall',x:140,z:375,radius:310,build:s=>buildCentennialMall(s,world,finishMaterial)});
+  const lazyChaunceyPodiums=lazy.register({name:'chaunceyPodiums',x:590,z:620,radius:360,build:s=>buildChaunceyPodiums(s,world,finishMaterial)});
+  const lazyHiVine=lazy.register({name:'hiVine',x:610,z:480,radius:360,build:s=>buildHiVine(s,world,finishMaterial)});
+  const lazyChaunceyBalconies=lazy.register({name:'chaunceyBalconies',x:520,z:610,radius:360,build:s=>buildChaunceyBalconies(s,world,finishMaterial)});
+  const lazyCornerEntrances=lazy.register({name:'cornerEntrances',x:480,z:560,radius:360,build:s=>buildCornerEntrances(s,world)});
+  const lazyChaunceyPatios=lazy.register({name:'chaunceyPatios',x:480,z:550,radius:360,build:s=>buildChaunceyPatios(s,world)});
+  const lazyGumballAlley=lazy.register({name:'gumballAlley',x:455,z:535,radius:340,build:s=>buildGumballAlley(s,world)});
+  const lazySaintToms=lazy.register({name:'saintToms',x:31,z:534,radius:310,build:s=>buildSaintToms(s,world,finishMaterial)});
+  const lazyUniversityChurch=lazy.register({name:'universityChurch',x:430,z:330,radius:310,build:s=>buildUniversityChurch(s,world,finishMaterial)});
+  const lazyNwChapters=lazy.register({name:'nwChapters',x:360,z:150,radius:280,build:s=>buildNwChapters(s,world,finishMaterial)});
+  const lazyChaunceyTowers=lazy.register({name:'chaunceyTowers',x:510,z:650,radius:360,build:s=>{buildVerve(s,world);buildEdge(s,world);buildRiseSigns(s,world);}});
+  const updateChapters=(...a)=>lazyChapters.update(...a);
+  const updateGreekCoop=(...a)=>lazyGreekCoop.update(...a);
+  const updateGolfCourse=(...a)=>lazyGolfCourse.update(...a);
+  const updateNorthwesternStadium=(...a)=>lazyNorthwesternStadium.update(...a);
+  const updateSinningerPond=(...a)=>lazySinningerPond.update(...a);
+  const updateAthletics=(...a)=>lazyAthletics.update(...a);
+  const updateSportsFields=(...a)=>lazySportsFields.update(...a);
+  const updateRiverfront=(...a)=>lazyRiverfront.update(...a);
+  const updateDiningCourts=(...a)=>lazyDiningCourts.update(...a);
+  const updateResidenceHalls=(...a)=>lazyResidenceHalls.update(...a);
+  const updateDiscoveryPark=(...a)=>lazyDiscoveryPark.update(...a);
+  const updateEver=(...a)=>lazyEver.update(...a);
+  const updateUnionTerraces=(...a)=>lazyUnionTerraces.update(...a);
+  const updateUnionGateway=(...a)=>lazyUnionGateway.update(...a);
+  const updatePmuPorteCochere=(...a)=>lazyPmuPorteCochere.update(...a);
+  const updateHicksPit=(...a)=>lazyHicksPit.update(...a);
+  const updateStewartPmuHill=(...a)=>lazyStewartPmuHill.update(...a);
+  const updateStewartPmuCourtyard=(...a)=>lazyStewartPmuCourtyard.update(...a);
+  const updatePmuEntrance=(...a)=>lazyPmuEntrance.update(...a);
+  const updateCentennialMall=(...a)=>lazyCentennialMall.update(...a);
+  const updateChaunceyPodiums=(...a)=>lazyChaunceyPodiums.update(...a);
+  const updateHiVine=(...a)=>lazyHiVine.update(...a);
+  const updateChaunceyBalconies=(...a)=>lazyChaunceyBalconies.update(...a);
+  const updateCornerEntrances=(...a)=>lazyCornerEntrances.update(...a);
+  const updateChaunceyPatios=(...a)=>lazyChaunceyPatios.update(...a);
+  const updateGumballAlley=(...a)=>lazyGumballAlley.update(...a);
+  const updateUniversityChurch=(...a)=>lazyUniversityChurch.update(...a);
+  const updateNwChapters=(...a)=>lazyNwChapters.update(...a);
+  void lazyState;void lazyHicks;void lazyStewart;void lazyCorec;void lazyMcDonalds;void lazyWoodStreet;void lazyPhiGrounds;void lazySaintToms;void lazyChaunceyTowers;
   const fires=campusFires(scene,world);
   const paintable=scene.children.slice();
   const squirrels=campusSquirrels(scene,world);
@@ -244,7 +294,19 @@ async function boot(){
   const store=buildAmpmInterior(scene,finishMaterial);
   const paint=sprayPaint(scene,paintable,[phi.model,store.model]);
   const neighborhood=neighborhoodScenes(scene,world,finishMaterial);
-  const woodStreetFootball=buildWoodStreetFootball(scene,world);
+  const lazyWoodStreetFootball=lazy.register({name:'woodStreetFootball',x:395,z:760,radius:420,paintableGroup:false,build:s=>buildWoodStreetFootball(s,world)});
+  const woodStreetFootball={
+    update:(...a)=>lazyWoodStreetFootball.update(...a),
+    nearby:(...a)=>lazyWoodStreetFootball.result?.nearby?.(...a)??null,
+    status:(...a)=>lazyWoodStreetFootball.result?.status?.(...a)??{near:false,joined:false,hasBall:false,targetName:null,streak:0},
+    toggleJoin:(...a)=>lazyWoodStreetFootball.result?.toggleJoin?.(...a)??false,
+    throwFromPlayer:(...a)=>lazyWoodStreetFootball.result?.throwFromPlayer?.(...a)??false,
+  };
+  if(touch){
+    compactMobileScene(scene);
+    progress.value=90;status.textContent='Populating streets…';
+    await yieldFrame();
+  }
 
   const sky=atmosphere(scene,renderer,materials.tier), updatePrecipitation=precipitation(scene);
   const aircraft=buildAircraft(scene,world);
@@ -277,6 +339,7 @@ async function boot(){
   shops.sort((a,b)=>a.x-b.x);
   for(const place of poi)if(['Harry’s Chocolate Shop','Target','Neon Cactus','VERVE West Lafayette','Campus Edge on Pierce','RISE on Chauncey'].includes(place.name))place.storefront=storefrontIdentity(place);
   const updateStorefronts=buildStorefronts(scene,world,shops);
+  if(touch)compactMobileScene(scene);
   const ampm=shops.find(shop=>shop.name==='ampm');
   if(ampm)Object.assign(ampm,{name:'AM:PM General Store',address:'208 South St.',arrival:[548.7,514.7,.04],
     approach:[554.6,507.3],lookAt:[554.9,509.0]});
@@ -446,12 +509,13 @@ async function boot(){
   const tierNames=['Low','Medium','High'];
   function resize(){
     const mode=quality.value;
-    const baseIndex=mode==='Auto'?(touch?1:2):Math.max(0,tierNames.indexOf(mode));
+    const baseIndex=mode==='Auto'?(touch?0:2):Math.max(0,tierNames.indexOf(mode));
     const effectiveIndex=mode==='Auto'?Math.max(0,baseIndex-autoTierOffset):baseIndex;
     const selected=tierNames[effectiveIndex];
     materials.quality(selected);
-    const cap={Low:880000,Medium:1650000,High:2850000}[selected];
-    const ratio=Math.min(devicePixelRatio,selected==='Low'?1:2,Math.sqrt(cap/Math.max(1,innerWidth*innerHeight)))*(mode==='Auto'?qualityScale:1);
+    const cap={Low:touch?640000:880000,Medium:touch?1150000:1650000,High:2850000}[selected];
+    const maxDpr=selected==='Low'?(touch?1.25:1):(touch?1.5:2);
+    const ratio=Math.min(devicePixelRatio,maxDpr,Math.sqrt(cap/Math.max(1,innerWidth*innerHeight)))*(mode==='Auto'?qualityScale:1);
     renderer.setPixelRatio(Math.max(.5,ratio));
     renderer.setSize(innerWidth,innerHeight,false);
     camera.aspect=innerWidth/Math.max(1,innerHeight);camera.fov=camera.aspect<.8?71:57;camera.updateProjectionMatrix();
@@ -540,6 +604,7 @@ async function boot(){
     const candidate=exterior(p);
     const [x,z]=candidate||[spawn.x,spawn.z];
     position.set(x,world.ground(x,z)+.3,z);
+    if(touch)lazy.updateProximity(x,z,{maxBuilds:12});
     const [lookX,lookZ]=p.lookAt||[p.x,p.z];
     yaw=direct?.32:Math.atan2(lookX-x,z-lookZ);pitch=candidate&&candidate===p.arrival?p.arrival[2]??-.02:-.02;
     avatar.model.rotation.y=Math.PI-yaw;
@@ -1441,6 +1506,7 @@ async function boot(){
     squirrels.update(runtime,position,playing&&!story?.active&&!indoors,reducedMotion);
     deliveries.update(dt,position,playing&&!indoors);
     traffic.update(runtime,evening);updateMall(dt);updateSinningerPond(dt);updateMonuments(dt);view(dt);neighborhood.update(clock,runtime,camera.position,position,ampmArrest===null?null:runtime-ampmArrest);woodStreetFootball.update(dt,runtime,camera.position,position,yaw,canUseFootball(),worldNotice);
+    if(touch)lazy.updateProximity(camera.position.x,camera.position.z,{maxBuilds:1});
     world.updateCulling(camera,tier);updateRoadMarkings(camera,tier);updateVegetation(camera,runtime);updateAthletics(camera,tier);updateSportsFields(camera,tier);updateGreekCoop(camera,tier);updateGolfCourse(camera,tier);updateRiverfront(camera,tier);updateDiningCourts(camera,tier);updateResidenceHalls(camera,tier);winifredParker.update(camera.position.x,camera.position.z,!indoors,tier);wangHall.update(camera.position.x,camera.position.z,!indoors);updateDiscoveryPark(dt,camera,tier);updateEver(camera,tier);updateChapters(camera,tier);updateUnionTerraces?.(camera.position,tier);updateUnionGateway(camera,tier);updatePmuPorteCochere?.(camera.position,tier);updateHicksPit?.(camera.position,tier);updateStewartPmuHill?.(camera.position,tier);updateStewartPmuCourtyard?.(camera.position,tier);updatePmuEntrance?.(camera.position,tier);updateCentennialMall?.(camera.position,tier);updateFences(camera,tier);updateChaunceyPodiums(camera.position.x,camera.position.z,!indoors,tier);updateHiVine(camera.position.x,camera.position.z,!indoors,tier);updateChaunceyBalconies(camera.position.x,camera.position.z,!indoors,tier);updateCornerEntrances(camera.position.x,camera.position.z,tier,!indoors);updateChaunceyPatios(camera.position.x,camera.position.z,tier,!indoors,clock,weather);updateGumballAlley(camera.position.x,camera.position.z,tier,!indoors,clock);updateUniversityChurch(camera,tier);updateNwChapters(camera,tier,clock);parkingLots.update(camera,tier,evening);sky(clock,camera,world,weather,position,runtime,playing&&!indoors?boundaryProximity(position.x,position.z):0);updateProps(camera,tier);
     world.snowCover.value=weather.kind==='snow'?weather.strength:0;
     updatePrecipitation(indoors?{kind:'clear',strength:0}:weather,camera,runtime,1-world.evening.value,tier);
@@ -1506,9 +1572,20 @@ async function boot(){
       clearRoute(){guide.clear();nextHud=0;},
     });
   }
-  render(0);
-  await new Promise(requestAnimationFrame);
-  world.detailsReady=new Promise(resolve=>requestAnimationFrame(()=>setTimeout(()=>{world.prepareGround(materials.maxTextureSize);resolve(materials.load().then(()=>{world.shadowNeedsRefresh=true;}));},0)));
+  if(touch){
+    compactMobileScene(scene);
+    progress.value=95;status.textContent='Preparing ground & textures…';
+    await yieldFrame();
+    world.prepareGround(materials.maxTextureSize);
+    await yieldFrame();
+    world.detailsReady=materials.load().then(()=>{world.shadowNeedsRefresh=true;});
+    render(0);
+    await yieldFrame();
+  }else{
+    render(0);
+    await new Promise(requestAnimationFrame);
+    world.detailsReady=new Promise(resolve=>requestAnimationFrame(()=>setTimeout(()=>{world.prepareGround(materials.maxTextureSize);resolve(materials.load().then(()=>{world.shadowNeedsRefresh=true;}));},0)));
+  }
   progress.value=100;status.textContent='Campus ready';play.disabled=false;playOnline.disabled=false;clearTimeout(timeout);
   if(import.meta.env?.STORY!==false)$('#story-start').disabled=false;
   canvas.addEventListener('webglcontextlost',event=>{
@@ -1565,6 +1642,14 @@ async function boot(){
         textures:renderer.info.memory.textures,
         calls:renderer.info.render.calls,
         triangles:renderer.info.render.triangles,
+        tier:materials.tier.value,
+      }),
+      mobileMemory:()=>({
+        ...measureSceneMemory(scene,renderer,[
+          world.groundFX?.uniforms?.groundSurface?.value,
+          world.groundFX?.uniforms?.groundShade?.value,
+        ]),
+        lazy:lazy.stats(),
         tier:materials.tier.value,
       }),
       setQuality(mode){quality.value=mode;qualityScale=1;autoTierOffset=0;resize();render(0);},

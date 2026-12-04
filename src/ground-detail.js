@@ -8,7 +8,7 @@ landcoverLut[1]=1;
 landcoverLut[2]=256;
 landcoverLut[3]=65536;
 
-function buildLandcoverTexture(landcover){
+function buildLandcoverTexture(landcover,halfRes=false){
   if(!landcover)return null;
   const bytes=landcover instanceof Uint8Array?landcover
     :ArrayBuffer.isView(landcover)?new Uint8Array(landcover.buffer,landcover.byteOffset,landcover.byteLength)
@@ -21,6 +21,33 @@ function buildLandcoverTexture(landcover){
   if(lw<1||lh<1||bytes.byteLength<4+lw*lh)return null;
 
   const src=bytes.subarray(4,4+lw*lh);
+  if(halfRes&&lw>=4&&lh>=4){
+    const ow=Math.ceil(lw/2), oh=Math.ceil(lh/2);
+    const rgba=new Uint8Array(ow*oh*4);
+    let dst=0;
+    for(let oy=0;oy<oh;oy++){
+      const y0=oy*2, y1=Math.min(lh-1,y0+1);
+      const r0=y0*lw, r1=y1*lw;
+      for(let ox=0;ox<ow;ox++){
+        const x0=ox*2, x1=Math.min(lw-1,x0+1);
+        const sum=landcoverLut[src[r0+x0]]+landcoverLut[src[r0+x1]]+landcoverLut[src[r1+x0]]+landcoverLut[src[r1+x1]];
+        rgba[dst]=Math.round(((sum&255)*255)/4);
+        rgba[dst+1]=Math.round((((sum>>8)&255)*255)/4);
+        rgba[dst+2]=Math.round((((sum>>16)&255)*255)/4);
+        rgba[dst+3]=255;
+        dst+=4;
+      }
+    }
+    const texture=new T.DataTexture(rgba,ow,oh,T.RGBAFormat);
+    texture.flipY=false;
+    texture.generateMipmaps=false;
+    texture.minFilter=T.LinearFilter;
+    texture.magFilter=T.LinearFilter;
+    texture.wrapS=T.ClampToEdgeWrapping;
+    texture.wrapT=T.ClampToEdgeWrapping;
+    texture.needsUpdate=true;
+    return texture;
+  }
   const rgba=new Uint8Array(lw*lh*4);
   // Crisp center-weighted 3x3 smoothing kernel [1,2,1; 2,8,2; 1,2,1]/20 across concrete (R), asphalt (G), campus paver (B).
   for(let y=0;y<lh;y++){
@@ -432,16 +459,17 @@ export function groundFeatures(){
 
   function bake(bounds,roads,areas,buildings,trees,ground,maxSize=4096,lampLights=null,landcover=null){
     disposeBaked();
-    surfaceTex=buildLandcoverTexture(landcover);
-    const [w,n,e,s]=bounds, sx=e-w, sz=s-n;
     const touch=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches;
-    const cap=Math.max(512,Math.min(maxSize||4096,touch?2048:3072));
-    const shadeCap=Math.min(1800,cap);
+    surfaceTex=buildLandcoverTexture(landcover,touch);
+    const [w,n,e,s]=bounds, sx=e-w, sz=s-n;
+    const cap=Math.max(512,Math.min(maxSize||4096,touch?1024:3072));
+    const shadeCap=Math.min(touch?1024:1800,cap);
     const shadeScale=Math.min(1/1.4,shadeCap/Math.max(sx,sz));
     const shadeW=Math.min(shadeCap,Math.max(1,Math.ceil(sx*shadeScale)));
     const shadeH=Math.min(shadeCap,Math.max(1,Math.ceil(sz*shadeScale)));
 
     const {context:shade,texture:relief}=canvasMap(shadeW,shadeH);
+    relief.userData.noMobileCompact=true;
     shadeTex=relief;
 
     const transform=ctx=>ctx.setTransform(ctx.canvas.width/sx,0,0,ctx.canvas.height/sz,
@@ -474,7 +502,8 @@ export function groundFeatures(){
       for(let i=1;i<points.length;i++){
         const [ax,az]=points[i-1],[bx,bz]=points[i], dx=bx-ax,dz=bz-az;
         const d=Math.hypot(dx,dz);
-        for(let step=3.5;step<d;step+=6.8){
+        const puddleStep=touch?12.5:6.8;
+        for(let step=3.5;step<d;step+=puddleStep){
           const x=ax+dx*step/d,z=az+dz*step/d;
           const y=ground(x,z), rim=[ground(x-3,z),ground(x+3,z),ground(x,z-3),ground(x,z+3)];
           if(Math.max(...rim)-Math.min(...rim)>.24||rim.reduce((a,b)=>a+b,0)/4-y<.011||hash(x,z)>.68)continue;
