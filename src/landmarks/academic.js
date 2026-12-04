@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { landmarkBuilder } from '../landmark-builder.js';
 
-export const academicIds=[75498146,74151922,117146481,159752222,117146497,117146493];
+export const academicIds=[117146497,117146493];
 export const academicHeights={117146497:17.25,117146493:12.6};
 const mortar='#a49a88', limestone='#b7ae99', brick='#87574a', glass='#344d59', mullion='#737c7d';
 
@@ -19,6 +19,7 @@ function front(m,x,z,angle){
       .rotateY(angle).translate(x,0,z),color,3);
   }
   function label(text,width,height,px,y,pz,color='#564a3a'){
+    if(typeof document==='undefined')return;
     const canvas=document.createElement('canvas');
     canvas.width=1024;canvas.height=128;
     const ctx=canvas.getContext('2d');
@@ -277,10 +278,34 @@ const entryDetails=[
     stairs(entry,7.2,.43,4);
     entry.label('A. A. POTTER ENGINEERING CENTER',7.14,.60,0,3.34,3.50);
   }],
+  [158307858,[82.1,-71.0],(entry)=>{
+    // MSEE Engineering-Mall two-story glass atrium entrance bay & brick pilasters
+    entry.box(11.6,7.6,.34,0,3.8,.17,'#2d3338');
+    for(const x of [-5.55,-2.85,2.85,5.55])entry.box(.72,7.8,.48,x,3.9,.24,'#875548',1);
+    entry.box(12.2,.48,.58,0,7.88,.29,limestone,3);
+    entry.box(12.0,.28,.46,0,4.05,.24,limestone,3);
+    // Upper two-story reflective & warm-backlit atrium curtain wall
+    for(const x of [-4.2,0,4.2]){
+      const w=x===0?4.8:1.85;
+      entry.box(w,3.15,.08,x,5.88,.36,x===0?'#d9b16e':'#4e6a7a',x===0?5:6);
+      entry.box(w+.14,.09,.12,x,5.88,.42,'#3c3834');
+    }
+    for(const x of [-1.2,0,1.2])entry.box(.08,3.25,.12,x,5.88,.42,'#3c3834');
+    // Ground-level three-bay glazed vestibule doors & cantilevered dark-bronze canopy
+    for(const x of [-2.0,0,2.0]){
+      entry.box(1.82,2.68,.08,x,1.72,.35,'#deb670',5);
+      entry.box(.07,2.74,.12,x,1.72,.40,'#3b3733');
+    }
+    entry.box(7.8,.34,1.65,0,3.42,.92,'#353a3e',2);
+    entry.box(7.4,.04,.22,0,3.24,1.05,'#ecd29a',5);
+    entry.box(7.9,.14,1.72,0,3.62,.92,limestone,3);
+    stairs(entry,7.6,.42,3);
+    entry.label('MATERIALS SCIENCE & ELECTRICAL ENGINEERING',11.2,.46,0,7.89,.59);
+  }],
 ];
 
 export function buildAcademic(scene,world,material){
-  const recipes=[hovde,elliott,armstrong,lawson,forney,grissom];
+  const recipes=[forney,grissom];
   for(let i=0;i<academicIds.length;i++){
     const b=world.buildings.find(item=>item.id===academicIds[i]);
     if(!b)continue;

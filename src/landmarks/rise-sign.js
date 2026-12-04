@@ -17,7 +17,8 @@ export function buildRiseSigns(scene,world){
   };
   const floor=world.ground(x+nx,z+nz)+4.4;
   const bottom=building.top-floor;
-  mesh(new T.BoxGeometry(2.85,bottom,.20),new T.MeshLambertMaterial({color:'#b78b4e'}),floor+bottom/2,.06);
+  const bar=mesh(new T.BoxGeometry(2.85,bottom,.20),new T.MeshStandardMaterial({color:'#c49a58',roughness:.38,metalness:.52}),floor+bottom/2,.06);
+  bar.castShadow=bar.receiveShadow=true;bar.matrixAutoUpdate=false;bar.updateMatrix();
   const canvas=document.createElement('canvas');
   canvas.width=192;canvas.height=768;
   const ctx=canvas.getContext('2d');

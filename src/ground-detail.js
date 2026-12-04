@@ -11,68 +11,233 @@ function canvasMap(w,h){
   texture.flipY=false;
   texture.generateMipmaps=false;
   texture.minFilter=T.LinearFilter;
+  texture.magFilter=T.LinearFilter;
   return {context,texture};
 }
 
 export function groundDetail(materials,side,snow,features){
-  const material=new T.MeshStandardMaterial({vertexColors:true,side,roughness:.98,metalness:0});
+  const material=new T.MeshStandardMaterial({vertexColors:true,side,roughness:.96,metalness:0});
   material.onBeforeCompile=shader=>{
     const detail=materials.bind(shader,['turf','asphalt','concrete','pavers']);
     shader.uniforms.snowCover=snow;
     Object.assign(shader.uniforms,features.uniforms);
     shader.vertexShader=shader.vertexShader
-      .replace('#include <common>','#include <common>\nvarying vec3 floorPosition;')
-      .replace('#include <begin_vertex>','#include <begin_vertex>\nfloorPosition=position;');
+      .replace('#include <common>','#include <common>\nattribute float aSurface;\nattribute vec3 aPathUV;\nvarying vec3 floorPosition;\nvarying float vSurface;\nvarying vec3 vPathUV;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nfloorPosition=position;\nvSurface=aSurface;\nvPathUV=aPathUV;');
     shader.fragmentShader=shader.fragmentShader
       .replace('#include <common>',`#include <common>
         varying vec3 floorPosition;
-        uniform float snowCover, groundReady, groundWetness;
+        varying float vSurface;
+        varying vec3 vPathUV;
+        uniform float snowCover, groundReady, groundWetness, groundTime, rainStrength, warmAmount;
         uniform vec4 groundBounds;
         uniform sampler2D groundSurface, groundShade;
-        uniform vec3 wetHorizon,wetSky;
+        uniform vec3 wetHorizon, wetSky, warmGlow;
         ${detail}
+        float rainRipples(vec2 p,float t){
+          vec2 cA=floor(p*1.12), fA=fract(p*1.12)-.5;
+          float hA=fract(sin(dot(cA,vec2(127.1,311.7)))*43758.5453);
+          vec2 oA=(vec2(fract(hA*17.3),fract(hA*31.7))-.5)*.46;
+          float phA=fract(t*1.28+hA);
+          float dA=length(fA-oA);
+          float rA=exp(-pow((dA-phA*.43)*25.,2.))*(1.-phA)*smoothstep(0.,.08,phA);
+
+          vec2 pB=p*1.58+vec2(3.7,7.1);
+          vec2 cB=floor(pB), fB=fract(pB)-.5;
+          float hB=fract(sin(dot(cB,vec2(269.5,183.3)))*43758.5453);
+          vec2 oB=(vec2(fract(hB*23.1),fract(hB*41.3))-.5)*.46;
+          float phB=fract(t*1.52+hB);
+          float dB=length(fB-oB);
+          float rB=exp(-pow((dB-phB*.41)*27.,2.))*(1.-phB)*smoothstep(0.,.08,phB);
+          return clamp(rA+rB*.85,0.,1.);
+        }
       `)
       .replace('#include <color_fragment>',`#include <color_fragment>
         vec3 floorColor=diffuseColor.rgb;
-        float grass=smoothstep(-.012,.032,floorColor.g-floorColor.b);
-        float coat=0., puddle=0., tone=1., shadow=1.;
+        float sId=floor(vSurface+.5);
+        float grass=sId<.5?smoothstep(-.012,.032,floorColor.g-floorColor.b):0.;
+        float coat=0., puddle=0., tone=1., groundAO=1., asphaltMask=0., concreteMask=0., paverMask=0., curbEdge=0.;
         vec2 xz=floorPosition.xz;
+        float hasPathUV=step(.05,vPathUV.z);
+        float halfW=max(vPathUV.z,.5);
+        float crossNorm=vPathUV.y;
+        float crossM=crossNorm*halfW;
+        float edgeDist=(1.-abs(crossNorm))*halfW;
+        // Path-aligned coordinates (meters along & across path) for crisp perpendicular joints, borders & bike markings.
+        vec2 puv=hasPathUV>.5?vec2(vPathUV.x,crossM):xz;
         if(materialTier>.5&&groundReady>.5){
           vec2 st=(xz-groundBounds.xy)*groundBounds.zw;
+          vec2 relief=vec2(1.,0.);
           if(all(greaterThanEqual(st,vec2(0.)))&&all(lessThanEqual(st,vec2(1.)))){
-            vec3 zone=texture2D(groundSurface,st).rgb;
-            vec2 relief=texture2D(groundShade,st).rg;
-            float paving=max(zone.b,zone.r);
-            float water=step(.5,zone.r*zone.g);
-            grass=(1.-max(paving,zone.g))*grass;
-            tone=surfaceDetail(turfTile,xz/4.);
-            if(zone.r>zone.b&&zone.r>zone.g)tone=surfaceDetail(asphaltTile,xz/3.4);
-            else if(zone.g>zone.b&&zone.g>.30)tone=surfaceDetail(concreteTile,xz/3.1);
-            else if(zone.b>.30){
-              vec2 tile=xz*vec2(2.8,3.2);
-              tile.x+=mod(floor(tile.y),2.)*.50;
-              vec2 edge=abs(fract(tile)-.5);
-              float grout=smoothstep(.45,.49,max(edge.x,edge.y));
-              grout*=1.-smoothstep(.22,.72,length(fwidth(tile)));
-              tone=surfaceDetail(paversTile,xz/4.3)*(1.-.30*grout);
+            relief=texture2D(groundShade,st).rg;
+          }
+          groundAO=mix(.64,1.,relief.r);
+          float turfTone=surfaceDetail(turfTile,xz/4.);
+          tone=turfTone;
+
+          if(sId<.5){
+            // 0: Turf / Campus Lawns (zero canvas-bleed gray halos!)
+            tone=mix(1.,turfTone,.78+.22*grass);
+          }else if(sId<1.5){
+            // 1: Vehicle Asphalt Streets & Parking Lots
+            asphaltMask=1.;
+            float fineAgg=surfaceDetail(asphaltTile,xz/2.6);
+            float macroWear=.94+.12*sin(xz.x*.14+sin(xz.y*.11)*1.7)*cos(xz.y*.13-sin(xz.x*.09)*1.5);
+            float wheelPath=.5+.5*sin(xz.x*.42+sin(xz.y*.19)*1.3)*cos(xz.y*.38-sin(xz.x*.17)*1.2);
+            tone=fineAgg*macroWear;
+            floorColor=floorColor+vec3(.011,.012,.013)*wheelPath*(1.-groundWetness*.65);
+            if(hasPathUV>.5)curbEdge=(1.-smoothstep(.08,.48,edgeDist))*.65;
+          }else if(sId<2.5){
+            // 2: Brushed Light-Gray Concrete Sidewalks & Engineering/3rd St Promenades
+            concreteMask=1.;
+            vec2 slab=hasPathUV>.5?vec2(puv.x/1.55,puv.y/max(1.5,min(halfW*2.,2.2))):xz/1.6;
+            vec2 se=abs(fract(slab)-.5);
+            float joint=smoothstep(.468,.496,max(se.x,se.y));
+            joint*=1.-smoothstep(.15,.52,length(fwidth(slab)));
+            float slabHash=fract(sin(dot(floor(slab),vec2(93.7,219.3)))*43758.5453);
+            vec3 dryConcrete=mix(vec3(.305,.310,.296),vec3(.355,.358,.342),slabHash);
+            // Subtle broom-finish curb border strip along outer 12cm of walkways
+            float borderBand=hasPathUV>.5?(1.-smoothstep(.09,.15,edgeDist)):0.;
+            dryConcrete=mix(dryConcrete,dryConcrete*.93,borderBand*.45);
+            floorColor=mix(floorColor,dryConcrete,.74);
+            tone=surfaceDetail(concreteTile,puv/2.8)*(1.-.22*joint);
+            if(hasPathUV>.5)curbEdge=(1.-smoothstep(.02,.11,edgeDist))*.36;
+          }else if(sId<3.5){
+            // 3: Purdue Heritage Red-Clay Brick Pavers (Memorial Mall, Bell Tower, Loeb, State St Cycle Tracks)
+            paverMask=1.;
+            // Authentic clay brick dimensions (~21cm x 10.5cm running bond) with soldier-course edge border
+            float soldier=hasPathUV>.5?(1.-smoothstep(.16,.21,edgeDist)):0.;
+            vec2 bCoord=soldier>.5?vec2(puv.x*9.5,puv.y*4.6):vec2(puv.x*4.75,puv.y*9.4);
+            if(soldier<.5)bCoord.x+=mod(floor(bCoord.y),2.)*.50;
+            vec2 edge=abs(fract(bCoord)-.5);
+            float grout=smoothstep(.42,.49,max(edge.x,edge.y));
+            grout*=1.-smoothstep(.20,.72,length(fwidth(bCoord)));
+            float bh=fract(sin(dot(floor(bCoord),vec2(127.1,311.7)))*43758.5453);
+            vec3 clayBrick=mix(vec3(.230,.095,.070),vec3(.350,.158,.112),bh);
+            // Slightly warmer soldier-course header bricks at path borders
+            clayBrick=mix(clayBrick,vec3(.275,.122,.088),soldier*.35);
+            clayBrick=mix(clayBrick,vec3(.172,.162,.152),grout*.60);
+            floorColor=mix(floorColor,clayBrick,.84);
+            tone=surfaceDetail(paversTile,puv/3.6)*(1.-.20*grout);
+            if(hasPathUV>.5)curbEdge=(1.-smoothstep(.02,.10,edgeDist))*.34;
+          }else if(sId<4.5){
+            // 4: Dedicated Dark Slate-Asphalt Campus Bike Paths (3rd St, Stadium Mall, Jischke, Trails)
+            asphaltMask=.92;
+            float fineAgg=surfaceDetail(asphaltTile,puv/2.3);
+            vec3 bikeSlate=vec3(.078,.085,.094);
+            floorColor=mix(floorColor,bikeSlate,.78);
+            tone=fineAgg*(.95+.08*sin(puv.x*.18));
+            if(hasPathUV>.5){
+              // Crisp 9cm white edge stripes inset 14cm from both bike-path edges
+              float fwX=max(fwidth(crossM),.015);
+              float edgeStripe=1.-smoothstep(.038,.038+fwX,abs(edgeDist-.14));
+              // Dashed yellow centerline on two-way bike paths (width >= 2.3m -> halfW >= 1.15m)
+              float dashCycle=fract(vPathUV.x/4.2);
+              float dashMask=step(.0,dashCycle)*(1.-smoothstep(.44,.47,dashCycle))*step(1.12,halfW);
+              float centerLine=(1.-smoothstep(.042,.042+fwX,abs(crossM)))*dashMask;
+              vec3 paintW=vec3(.68,.67,.63);
+              vec3 paintY=vec3(.64,.44,.08);
+              floorColor=mix(floorColor,paintW,edgeStripe*.85);
+              floorColor=mix(floorColor,paintY,centerLine*.88);
+              tone=mix(tone,1.0,clamp(edgeStripe+centerLine,0.,1.)*.7);
+              curbEdge=(1.-smoothstep(.02,.12,edgeDist))*.38;
             }
-            coat=(1.-water)*paving*groundWetness*(1.-snowCover);
-            puddle=(1.-water)*relief.g*paving*(1.-snowCover);
-            shadow=mix(.65,1.,relief.r);
-            tone=mix(tone,1.,water);
-          }else tone=mix(1.,surfaceDetail(turfTile,xz/4.),grass*.65);
+          }else if(sId<5.5){
+            // 5: Architectural Concrete Unit Pavers (Centennial Mall / WALC, Engineering Fountain, Plazas)
+            paverMask=.85;
+            concreteMask=.35;
+            vec2 tile=puv*vec2(2.6,3.4);
+            tile.x+=mod(floor(tile.y),2.)*.50;
+            vec2 edge=abs(fract(tile)-.5);
+            float grout=smoothstep(.435,.49,max(edge.x,edge.y));
+            grout*=1.-smoothstep(.18,.68,length(fwidth(tile)));
+            float bh=fract(sin(dot(floor(tile),vec2(127.1,311.7)))*43758.5453);
+            // Warm Indiana architectural unit pavers (warm limestone-gray, soft tan, charcoal accents)
+            vec3 unitPaver=mix(vec3(.245,.236,.220),vec3(.338,.324,.298),bh);
+            // Subtle darker charcoal accent bands every ~4.5m across Centennial/plaza promenades
+            float bandAccent=hasPathUV>.5?(1.-smoothstep(.16,.24,edgeDist)):0.;
+            float crossBand=step(.92,fract(puv.x/4.8));
+            unitPaver=mix(unitPaver,vec3(.185,.176,.168),clamp(bandAccent*.55+crossBand*.22,0.,1.));
+            unitPaver=mix(unitPaver,vec3(.165,.160,.152),grout*.55);
+            floorColor=mix(floorColor,unitPaver,.80);
+            tone=surfaceDetail(paversTile,puv/3.6)*(1.-.18*grout);
+            if(hasPathUV>.5)curbEdge=(1.-smoothstep(.02,.12,edgeDist))*.30;
+          }else if(sId<6.5){
+            // 6: Natural Crushed Limestone / Gravel / Mulch Trails (McCormick Woods, unpaved paths)
+            float grv=surfaceDetail(asphaltTile,xz/1.9);
+            vec3 trailCol=mix(vec3(.210,.185,.148),vec3(.268,.235,.186),fract(sin(dot(floor(xz*1.8),vec2(71.3,193.7)))*43758.5453));
+            floorColor=mix(floorColor,trailCol,.80);
+            tone=grv;
+          }else if(sId<7.5){
+            // 7: Water
+            tone=1.;
+          }else{
+            // 8: Campus Staircase Treads (0.32m limestone/concrete steps with crisp riser shadows & nosing)
+            concreteMask=1.;
+            float stepPhase=fract(puv.x/0.32);
+            float fwS=max(fwidth(puv.x/0.32),.02);
+            float riserShadow=1.-smoothstep(.0,.18+fwS,stepPhase);
+            float nosingHi=smoothstep(.80,.92,stepPhase)*(1.-smoothstep(.94,.99,stepPhase));
+            float cheekWall=hasPathUV>.5?(1.-smoothstep(.09,.15,edgeDist)):0.;
+            vec3 stepCol=mix(vec3(.315,.308,.292),vec3(.375,.368,.350),nosingHi*.65);
+            stepCol=mix(stepCol,vec3(.145,.140,.132),riserShadow*.58);
+            stepCol=mix(stepCol,vec3(.345,.332,.306),cheekWall*.55);
+            floorColor=mix(floorColor,stepCol,.84);
+            tone=surfaceDetail(concreteTile,puv/2.4);
+          }
+
+          float water=step(6.5,sId)*step(sId,7.5);
+          float paving=max(asphaltMask,paverMask);
+          float wetBase=(paving+concreteMask*.58)*groundWetness*(1.-snowCover);
+          coat=(1.-water)*wetBase;
+          puddle=(1.-water)*relief.g*max(paving,concreteMask*.42)*(1.-snowCover);
         }else tone=mix(1.,surfaceDetail(turfTile,xz/4.),grass*.65);
-        floorColor*=mix(1.,tone,.82)*shadow*(1.-coat*.285);
-        diffuseColor.rgb=mix(floorColor,vec3(.61,.68,.74),snowCover*(.05+.28*grass));
+        float wetDarken=coat*(.20+.17*asphaltMask+.12*paverMask)+puddle*.19;
+        float gutterDarken=curbEdge*(.14+.10*asphaltMask);
+        floorColor*=mix(1.,tone,.86)*groundAO*(1.-wetDarken)*(1.-gutterDarken);
+        // Clean snow accumulation: soft snowy blanket on turf, legible dusted paths/roads.
+        float snowMask=snowCover*(.06+.32*grass+.04*concreteMask);
+        vec3 snowTint=mix(vec3(.68,.75,.82),vec3(.78,.84,.90),grass);
+        diffuseColor.rgb=mix(floorColor,snowTint,clamp(snowMask,0.,.52));
       `)
       .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-        roughnessFactor=mix(roughnessFactor,.28,clamp(coat*.64+puddle*.63,0.,1.));
+        float wetSmooth=clamp(coat*(.56+.22*asphaltMask+.16*paverMask),0.,1.);
+        roughnessFactor=mix(roughnessFactor,.22,wetSmooth);
+        roughnessFactor=mix(roughnessFactor,.06,clamp(puddle*1.15,0.,1.));
       `)
       .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
-        float gleam=1.-abs(normalize(cameraPosition-floorPosition).y);
-        float polish=gleam*gleam*gleam;
-        vec3 reflected=mix(wetSky,wetHorizon,gleam);
-        totalEmissiveRadiance+=reflected*polish*(.10*coat+puddle*.52)*shadow;
+        vec3 toCam=cameraPosition-floorPosition;
+        float camDist=length(toCam);
+        vec3 viewDir=toCam/max(camDist,.001);
+        float ndotv=clamp(abs(viewDir.y),0.,1.);
+        float gleam=1.-ndotv;
+        float fresnel=gleam*gleam*gleam;
+        float puddleFresnel=.14+.86*fresnel;
+        float ripple=0.;
+        if(rainStrength>.05&&puddle>.03&&camDist<54.){
+          float distFade=1.-smoothstep(14.,52.,camDist);
+          ripple=rainRipples(floorPosition.xz,groundTime)*rainStrength*puddle*distFade;
+        }
+        vec3 reflected=mix(wetSky,wetHorizon,clamp(gleam*.88+.12+ripple*.22,0.,1.));
+        // Warm amber dusk/streetlamp reflection bounce on wet pavement and puddles.
+        if(warmAmount>.01&&(coat>.02||puddle>.02)){
+          float warmPatch=.55+.45*sin(floorPosition.x*.095+sin(floorPosition.z*.085)*1.8)*cos(floorPosition.z*.095);
+          reflected=mix(reflected,warmGlow,warmAmount*(.26+.34*warmPatch)*(.45+.55*fresnel));
+        }
+        float surfaceSheen=(.09+.06*asphaltMask+.04*paverMask)*coat*fresnel;
+        float puddleSheen=puddle*puddleFresnel*(.64+.24*groundWetness);
+        totalEmissiveRadiance+=reflected*(surfaceSheen+puddleSheen)*groundAO;
+        totalEmissiveRadiance+=mix(wetHorizon,vec3(.88,.93,1.),.45)*ripple*.26*groundAO;
+        if(snowCover>.12&&camDist<34.){
+          vec2 sp=floorPosition.xz*30.;
+          vec2 sc=floor(sp);
+          vec2 sf=fract(sp)-.5;
+          float sh=fract(sin(dot(sc,vec2(127.1,311.7)))*43758.5453);
+          float dotMask=smoothstep(.26,.04,length(sf));
+          float gl=step(.90,sh)*dotMask*pow(max(0.,sin(sh*62.8+viewDir.x*11.+viewDir.z*11.)),4.);
+          float sFade=(1.-smoothstep(6.,32.,camDist))*snowCover*(.20+.80*grass);
+          totalEmissiveRadiance+=vec3(.82,.90,.98)*gl*sFade*.28;
+        }
       `);
   };
   return material;
@@ -82,16 +247,33 @@ export function groundFeatures(){
   const sample=new T.DataTexture(new Uint8Array([255,0,0,255]),1,1);
   sample.needsUpdate=true;
   const wetHorizon={value:new T.Color('#6c7680')},wetSky={value:new T.Color('#363f4d')};
+  const warmGlow={value:new T.Color('#e89c58')};
   const uniforms={
-    wetHorizon,wetSky,groundWetness:{value:.73},groundReady:{value:0},
+    wetHorizon,wetSky,warmGlow,
+    groundWetness:{value:.73},groundReady:{value:0},
+    groundTime:{value:0},rainStrength:{value:0},warmAmount:{value:0},
     groundSurface:{value:sample},groundShade:{value:sample},groundBounds:{value:new T.Vector4()},
   };
-  function bake(bounds,roads,areas,buildings,trees,ground){
+  let surfaceTex=null, shadeTex=null;
+
+  function disposeBaked(){
+    if(surfaceTex){surfaceTex.dispose();surfaceTex=null;}
+    if(shadeTex){shadeTex.dispose();shadeTex=null;}
+  }
+
+  function bake(bounds,roads,areas,buildings,trees,ground,maxSize=4096){
+    disposeBaked();
     const [w,n,e,s]=bounds, sx=e-w, sz=s-n;
-    const limit=matchMedia('(pointer:coarse)').matches?4096:5120;
-    const scale=Math.min(1.85,limit/Math.max(sx,sz));
-    const {context:mask,texture:surface}=canvasMap(Math.ceil(sx*scale),Math.ceil(sz*scale));
-    const {context:shade,texture:relief}=canvasMap(Math.ceil(sx/1.4),Math.ceil(sz/1.4));
+    const touch=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches;
+    const cap=Math.max(512,Math.min(maxSize||4096,touch?2048:3072));
+    const shadeCap=Math.min(1800,cap);
+    const shadeScale=Math.min(1/1.4,shadeCap/Math.max(sx,sz));
+    const shadeW=Math.min(shadeCap,Math.max(1,Math.ceil(sx*shadeScale)));
+    const shadeH=Math.min(shadeCap,Math.max(1,Math.ceil(sz*shadeScale)));
+
+    const {context:shade,texture:relief}=canvasMap(shadeW,shadeH);
+    shadeTex=relief;
+
     const transform=ctx=>ctx.setTransform(ctx.canvas.width/sx,0,0,ctx.canvas.height/sz,
       -w*ctx.canvas.width/sx,-n*ctx.canvas.height/sz);
     const trace=(ctx,points,closed=false)=>{
@@ -99,26 +281,16 @@ export function groundFeatures(){
       for(let i=1;i<points.length;i++)ctx.lineTo(...points[i]);
       if(closed)ctx.closePath();
     };
-    transform(mask);
-    for(const [type,ring] of areas){
-      if(type!=='water'&&type!=='parking')continue;
-      trace(mask,ring,true);mask.fillStyle=type==='water'?'#ffff00':'#ff0000';mask.fill();
-    }
-    const lines=[[],[],[]];
+    const puddleLines=[];
     for(const [type,name,width,points] of roads){
-      const group=pavingTypes.has(type)||/mall|memorial plaza/i.test(name)&&pathTypes.has(type)?2:pathTypes.has(type)?1:0;
-      lines[group].push({width,points});
-    }
-    mask.lineJoin=mask.lineCap='round';
-    for(let i=0;i<lines.length;i++){
-      mask.strokeStyle=['#ff0000','#00ff00','#0000ff'][i];
-      for(const {width,points} of lines[i]){
-        trace(mask,points);mask.lineWidth=width;mask.stroke();
+      if(type==='corridor'||/tunnel/i.test(name))continue;
+      if(!pathTypes.has(type)||type==='cycleway'||pavingTypes.has(type)||/mall|hello walk/i.test(name)){
+        puddleLines.push({width,points});
       }
     }
     transform(shade);
     shade.fillStyle='#ff0000';shade.fillRect(w,n,sx,sz);
-    shade.lineWidth=4.2;shade.lineJoin='round';shade.strokeStyle='rgba(22,0,0,.39)';
+    shade.lineWidth=4.4;shade.lineJoin='round';shade.strokeStyle='rgba(18,0,0,.44)';
     for(const building of buildings){trace(shade,building.ring,true);shade.stroke();}
     for(const [x,z] of trees){
       const radius=3+hash(x,z)*3.6;
@@ -128,23 +300,43 @@ export function groundFeatures(){
       shade.fillRect(x-radius,z-radius,radius*2,radius*2);
     }
     shade.globalCompositeOperation='lighter';
-    for(const {width,points} of [...lines[0],...lines[2]]){
+    for(const {width,points} of puddleLines){
       for(let i=1;i<points.length;i++){
         const [ax,az]=points[i-1],[bx,bz]=points[i], dx=bx-ax,dz=bz-az;
         const d=Math.hypot(dx,dz);
-        for(let step=3.7;step<d;step+=7.3){
+        for(let step=3.5;step<d;step+=6.8){
           const x=ax+dx*step/d,z=az+dz*step/d;
           const y=ground(x,z), rim=[ground(x-3,z),ground(x+3,z),ground(x,z-3),ground(x,z+3)];
-          if(Math.max(...rim)-Math.min(...rim)>.23||rim.reduce((a,b)=>a+b,0)/4-y<.013||hash(x,z)>.65)continue;
-          const radius=Math.min(width*.35,1.2+hash(z,x)*1.3);
-          const pool=shade.createRadialGradient(x,z,radius*.32,x,z,radius);
-          pool.addColorStop(0,'rgba(0,255,0,.78)');pool.addColorStop(1,'rgba(0,255,0,0)');
+          if(Math.max(...rim)-Math.min(...rim)>.24||rim.reduce((a,b)=>a+b,0)/4-y<.011||hash(x,z)>.68)continue;
+          const radius=Math.min(width*.38,1.35+hash(z,x)*1.45);
+          const pool=shade.createRadialGradient(x,z,radius*.26,x,z,radius);
+          pool.addColorStop(0,'rgba(0,255,0,.86)');pool.addColorStop(.68,'rgba(0,255,0,.42)');pool.addColorStop(1,'rgba(0,255,0,0)');
           shade.fillStyle=pool;shade.fillRect(x-radius,z-radius,radius*2,radius*2);
+          // Secondary offset lobe for organic rainwater puddle silhouettes.
+          const ox=(hash(x+11,z)-.5)*radius*.85, oz=(hash(x,z+17)-.5)*radius*.85;
+          const r2=radius*.68;
+          const lobe=shade.createRadialGradient(x+ox,z+oz,r2*.2,x+ox,z+oz,r2);
+          lobe.addColorStop(0,'rgba(0,255,0,.58)');lobe.addColorStop(1,'rgba(0,255,0,0)');
+          shade.fillStyle=lobe;shade.fillRect(x+ox-r2,z+oz-r2,r2*2,r2*2);
         }
       }
     }
     uniforms.groundBounds.value.set(w,n,1/sx,1/sz);
-    uniforms.groundSurface.value=surface;uniforms.groundShade.value=relief;uniforms.groundReady.value=1;
+    uniforms.groundSurface.value=sample;uniforms.groundShade.value=relief;uniforms.groundReady.value=1;
   }
-  return {uniforms,bake,wetHorizon,wetSky};
+
+  function dispose(){
+    disposeBaked();
+    uniforms.groundSurface.value=sample;
+    uniforms.groundShade.value=sample;
+    uniforms.groundReady.value=0;
+    sample.dispose();
+  }
+
+  function onContextRestored(){
+    sample.needsUpdate=true;
+    if(surfaceTex)surfaceTex.needsUpdate=true;
+    if(shadeTex)shadeTex.needsUpdate=true;
+  }
+  return {uniforms,bake,dispose,onContextRestored,wetHorizon,wetSky};
 }

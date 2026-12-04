@@ -2,12 +2,13 @@ import { landmarkMaterial } from '../facades.js';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-const masonry = landmarkMaterial();
 const glass = '#536069';
+const warmGlass = '#d59d52';
+const warmGlassSoft = '#c89249';
 const stone = '#9e9a8d';
 const brick = '#835e53';
 
-function model() {
+function model(masonry) {
   const parts = [];
   function add(geometry, color, colors) {
     const positions = geometry.attributes.position;
@@ -35,6 +36,9 @@ function model() {
   function finish(scene, name) {
     const mesh = new T.Mesh(mergeGeometries(parts), masonry);
     mesh.name = name;
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.matrixAutoUpdate = false;
+    mesh.updateMatrix();
     scene.add(mesh);
     for (const geometry of parts) geometry.dispose();
   }
@@ -76,8 +80,8 @@ function clipX(ring, boundary, keepEast) {
   return clipped;
 }
 
-function buildShreve(scene,world,b) {
-  const m = model();
+function buildShreve(scene,world,b,masonry) {
+  const m = model(masonry);
   const low=-976.7, high=-915.4, y=b.y;
   m.extrusion(b.ring,y-1.1,3.4,'#8c8b82');
   m.extrusion(clipX(b.ring,low,false),y+2.3,20.5,brick);
@@ -93,7 +97,8 @@ function buildShreve(scene,world,b) {
         m.panel(face,y+12.1,z,1.08,19.42,stone,angle);
         for(let level=0;level<7;level++) {
           const yy=y+3.7+level*2.8;
-          m.panel(face+side*.02,yy+.09,z,.79,1.9,(i+level*5)%8===0?'#a29377':glass,angle);
+          const lit = (i + level * 5) % 5 === 0;
+          m.panel(face+side*.02,yy+.09,z,.79,1.9,lit ? ((i+level)%2 ? warmGlass : warmGlassSoft) : glass,angle);
           m.panel(face+side*.04,yy+.12,z,.8,.065,stone,angle);
         }
       }
@@ -103,8 +108,8 @@ function buildShreve(scene,world,b) {
     const x=-975.1+i*4;
     const z=174.2;
     m.box(x,y+4.85,z-.58,.48,6.05,1.25,stone);
-    m.box(x+1.9,y+2.15,z-.4,3.2,2.6,.18,glass);
-    m.box(x+1.9,y+5.11,z-.41,3.2,2.2,.18,i%4===0?'#9b8d72':glass);
+    m.box(x+1.9,y+2.15,z-.4,3.2,2.6,.18,i%3===0?warmGlassSoft:glass);
+    m.box(x+1.9,y+5.11,z-.41,3.2,2.2,.18,i%3===1?warmGlass:glass);
     m.box(x+1.9,y+4.08,z-.49,3.2,.18,.24,stone);
   }
   m.box(-946.3,y+7.98,173.4,61.8,.45,2.8,'#969188');
@@ -112,7 +117,7 @@ function buildShreve(scene,world,b) {
   m.box(entryX,y+2.85,entryZ-1.6,6.8,.34,4.4,stone);
   for (const x of [entryX-3.05,entryX+3.05]) m.box(x,y+1.2,entryZ-3.4,.3,3,.3,stone);
   for (const x of [entryX-1.95,entryX-.65,entryX+.65,entryX+1.95]) {
-    m.box(x,y+1.64,entryZ+.63,1.16,2.3,.13,'#526774');
+    m.box(x,y+1.64,entryZ+.63,1.16,2.3,.13,warmGlass);
     m.box(x+.58,y+1.64,entryZ+.59,.085,2.3,.19,stone);
     m.box(x,y+1.39,entryZ+.549,1.13,.045,.055,stone);
   }
@@ -139,13 +144,13 @@ function pitchedRoof(m,x,y,z,width,depth,rise,roofColor,gableColor,angle=0) {
   m.add(roof,roofColor,colors);
 }
 
-function buildPhi(scene,world,b) {
-  const m=model(), y=b.y, x=108.8, front=523.92;
-  const masonry='#855747', cream='#e4dbcc', trim='#c7baaa', slate='#575350';
+function buildPhi(scene,world,b,masonry) {
+  const m=model(masonry), y=b.y, x=108.8, front=523.92;
+  const wallBrick='#855747', cream='#e4dbcc', trim='#c7baaa', slate='#575350';
   const shutters='#3d4342', sash='#beb8ae', glazing='#55676e', plinth='#78645a';
   const main=clipX(b.ring,98.7,true);
   m.extrusion(b.ring,y-1.05,2.35,plinth);
-  m.extrusion(b.ring,y+1.3,7.95,masonry);
+  m.extrusion(b.ring,y+1.3,7.95,wallBrick);
   m.extrusion(main,y+9.25,2.21,cream);
   m.extrusion(b.ring,y+8.64,.20,trim);
   m.extrusion(b.ring,y+9.25,.28,cream);
@@ -153,25 +158,25 @@ function buildPhi(scene,world,b) {
   // The original house has a slate ridge running parallel to the street.
   // Its shallow north pediment projects in front of it above the portico.
   pitchedRoof(m,108.7,y+11.46,533.97,16.0,20.6,2.2,slate,cream,Math.PI/2);
-  pitchedRoof(m,x,y+11.16,526.81,9.3,6.92,2.45,slate,masonry);
+  pitchedRoof(m,x,y+11.16,526.81,9.3,6.92,2.45,slate,wallBrick);
   m.box(87.1,y+9.54,536.2,23.3,.39,10.6,slate);
-  pitchedRoof(m,87.2,y+9.59,536.25,10.4,23.1,1.67,slate,masonry,Math.PI/2);
+  pitchedRoof(m,87.2,y+9.59,536.25,10.4,23.1,1.67,slate,wallBrick,Math.PI/2);
   for(const dx of [-9.05,9.10]){
-    m.box(x+dx,y+12.19,535.3,.85,2.3,.97,masonry);
+    m.box(x+dx,y+12.19,535.3,.85,2.3,.97,wallBrick);
     m.box(x+dx,y+13.37,535.3,.99,.20,1.11,cream);
   }
   for(const direction of [-1,1]){
     m.add(new T.BoxGeometry(5.29,.18,.21).toNonIndexed().rotateZ(-direction*Math.atan2(2.45,4.65))
       .translate(x+direction*2.33,y+12.4,front-.65),cream);
   }
-  for(const [radius,depth,z,color] of [[.52,.13,front-.65,cream],[.42,.06,front-.74,glazing]]){
-    m.add(new T.CylinderGeometry(radius,radius,depth,20).toNonIndexed().rotateX(Math.PI/2)
+  for(const [radius,depth,z,color] of [[.52,.13,front-.65,cream],[.42,.06,front-.74,warmGlassSoft]]){
+    m.add(new T.CylinderGeometry(radius,radius,depth,18).toNonIndexed().rotateX(Math.PI/2)
       .translate(x,y+12.36,z),color);
   }
   m.box(x,y+12.36,front-.79,.78,.055,.045,sash);
   m.box(x,y+12.36,front-.79,.055,.78,.045,sash);
 
-  function window(px,py,pz,width,height,angle=0,withShutters=false) {
+  function window(px,py,pz,width,height,angle=0,withShutters=false,paneColor=glazing) {
     const shifted=(horizontal,outward)=>[px+Math.cos(angle)*horizontal+Math.sin(angle)*outward,
       pz-Math.sin(angle)*horizontal+Math.cos(angle)*outward];
     function part(offset,dy,outward,w,h,d,color) {
@@ -179,7 +184,7 @@ function buildPhi(scene,world,b) {
       m.box(tx,py+dy,tz,w,h,d,color,angle);
     }
     part(0,0,.015,width+.13,height+.13,.08,sash);
-    part(0,0,.057,width,height,.025,glazing);
+    part(0,0,.057,width,height,.025,paneColor);
     part(0,-height/2-.11,.073,width+.30,.12,.17,cream);
     part(0,.015,.085,width,.065,.025,sash);
     for(const upright of [-1,1])part(upright*width/6,0,.086,.046,height,.026,sash);
@@ -206,15 +211,22 @@ function buildPhi(scene,world,b) {
       const wx=ax+dx*t,wz=az+dz*t;
       if(nz<-.9&&wx>99.1&&wz<527)continue;
       const floors=wx>99.1?[2.88,5.89,10.35]:[2.72,5.35,7.58];
-      for(const height of floors)window(wx+.045*nx,y+height,wz+.045*nz,1.07,1.39,angle,height>9.5);
+      for(let f=0;f<floors.length;f++){
+        const height=floors[f];
+        const lit=((i+j*3+f*5)%5)===0;
+        window(wx+.045*nx,y+height,wz+.045*nz,1.07,1.39,angle,height>9.5,lit?warmGlassSoft:glazing);
+      }
     }
   }
   for(const dx of [-8.13,-5.33,5.33,8.13]){
     const wall=front+(Math.abs(dx)>5.4?2.67:0);
     const width=Math.abs(dx)>5.4?1.64:1.03;
-    for(const height of [2.82,5.93,10.32])window(x+dx,y+height,wall-.014,width,1.65,Math.PI,height>9.5);
+    for(const height of [2.82,5.93,10.32]){
+      const lit=height<4||(height<7&&Math.abs(dx)<6);
+      window(x+dx,y+height,wall-.014,width,1.65,Math.PI,height>9.5,lit?warmGlass:glazing);
+    }
   }
-  window(x,y+5.67,front-.02,1.80,1.58,Math.PI);
+  window(x,y+5.67,front-.02,1.80,1.58,Math.PI,false,warmGlass);
   for(const [mid,width,wall] of [[0,11.2,front],[-7.2,4.5,front+2.67],[7.2,4.5,front+2.67]]){
     m.box(x+mid,y+8.93,wall-.02,width,.34,.21,cream);
     m.box(x+mid,y+11.19,wall-.02,width,.26,.30,cream);
@@ -227,14 +239,14 @@ function buildPhi(scene,world,b) {
 
   const porchZ=front-2.38;
   for(const dx of [-4.82,-2.79,2.79,4.82]){
-    const shaft=new T.CylinderGeometry(.245,.30,5.92,36,1,true).toNonIndexed();
+    const shaft=new T.CylinderGeometry(.245,.30,5.92,24,1,true).toNonIndexed();
     const position=shaft.attributes.position;
     for(let vertex=0;vertex<position.count;vertex++){
       const px=position.getX(vertex), pz=position.getZ(vertex);
-      const channel=Math.round(Math.atan2(px,pz)/Math.PI*18);
-      if(channel%3)continue;
-      position.setX(vertex,px*.927);
-      position.setZ(vertex,pz*.927);
+      const channel=Math.round(Math.atan2(px,pz)/Math.PI*12);
+      if(channel%2)continue;
+      position.setX(vertex,px*.93);
+      position.setZ(vertex,pz*.93);
     }
     shaft.computeVertexNormals();
     m.add(shaft.translate(x+dx,y+4.04,porchZ),cream);
@@ -242,7 +254,7 @@ function buildPhi(scene,world,b) {
     m.box(x+dx,y+1.20,porchZ,.63,.16,.62,cream);
     m.box(x+dx,y+7.02,porchZ,.59,.20,.62,cream);
     for(const side of [-1,1]){
-      m.add(new T.CylinderGeometry(.14,.14,.11,12).toNonIndexed().rotateX(Math.PI/2)
+      m.add(new T.CylinderGeometry(.14,.14,.11,10).toNonIndexed().rotateX(Math.PI/2)
         .translate(x+dx+side*.23,y+6.93,porchZ-.29),cream);
     }
   }
@@ -263,10 +275,10 @@ function buildPhi(scene,world,b) {
   m.box(x,y+4.94,front-.63,3.12,.20,1.28,cream);
   balustrade(x,y+5.04,front-1.27,2.87,8);
 
-  // Fanlight and sidelights frame the raised central entrance.
+  // Fanlight and sidelights frame the raised central entrance with warm hospitality glow.
   m.box(x,y+2.42,front-.08,2.92,2.75,.20,cream);
   m.box(x,y+2.43,front-.19,1.43,2.54,.10,'#5c4438');
-  for(const dx of [-1.04,1.04])m.box(x+dx,y+2.43,front-.21,.43,2.39,.08,glazing);
+  for(const dx of [-1.04,1.04])m.box(x+dx,y+2.43,front-.21,.43,2.39,.08,warmGlass);
   for(const dy of [1.61,2.23,2.92])m.box(x,y+dy,front-.25,1.11,.42,.06,'#765a48');
   const fan=new T.Shape();
   fan.absellipse(0,0,1.44,.61,0,Math.PI);
@@ -275,7 +287,7 @@ function buildPhi(scene,world,b) {
   const inset=new T.Shape();
   inset.absellipse(0,0,1.30,.48,0,Math.PI);
   inset.closePath();
-  m.add(new T.ShapeGeometry(inset).toNonIndexed().rotateY(Math.PI).translate(x,y+3.84,front-.24),glazing);
+  m.add(new T.ShapeGeometry(inset).toNonIndexed().rotateY(Math.PI).translate(x,y+3.84,front-.24),warmGlass);
   for(const dx of [-.76,0,.76]){
     const rise=.47*Math.sqrt(1-(dx/1.3)**2);
     m.add(new T.BoxGeometry(.04,Math.hypot(dx,rise),.035).toNonIndexed()
@@ -290,19 +302,19 @@ function buildPhi(scene,world,b) {
     m.box(x,approach+height/2,front-5.55+i*.46,6.14-i*.08,height,.54,stone);
   }
   for(const dx of [-3.62,3.62]){
-    m.box(x+dx,y+.31,front-3.97,.65,1.55,2.27,masonry);
+    m.box(x+dx,y+.31,front-3.97,.65,1.55,2.27,wallBrick);
     m.box(x+dx,y+1.11,front-3.97,.78,.13,2.42,trim);
   }
   const markerX=x+8.2, markerZ=front-8.4, markerY=world.ground(markerX,markerZ);
-  m.box(markerX,markerY+.34,markerZ,3.24,.68,.68,masonry);
+  m.box(markerX,markerY+.34,markerZ,3.24,.68,.68,wallBrick);
   m.box(markerX,markerY+.98,markerZ,3.0,.66,.22,cream);
   m.finish(scene,'Phi Delta Theta');
   sign(scene,'PHI DELTA THETA',x,y+7.48,front-2.829,11,.92,Math.PI,{foreground:'#272520',font:'bold 106px Georgia',canvasWidth:1360});
   sign(scene,'503  STATE  ·  Φ Δ Θ',markerX,markerY+.98,markerZ-.116,2.8,.48,Math.PI,{foreground:'#382e29'});
 }
 
-function buildMackey(scene,b,annex) {
-  const m=model(), y=b.y, segments=108;
+function buildMackey(scene,b,annex,masonry) {
+  const m=model(masonry), y=b.y, segments=54;
   const x=b.x-0.5,z=b.z;
   m.extrusion(b.ring,y-1,3.2,'#a29886');
   m.extrusion(b.ring,y+2.2,11.8,'#8a6357');
@@ -310,16 +322,26 @@ function buildMackey(scene,b,annex) {
   m.extrusion(annex.ring,annex.y+5.6,.40,stone);
   m.extrusion(annex.ring,annex.y+.09,.23,'#b1a997');
   m.cylinder(48.8,48.7,.48,x,y+6.1,z,stone,segments);
-  m.cylinder(48.85,48.9,.51,x,y+13.8,z,'#b6a18c',segments);
-  const profile=[[0,19.2],[12,19.05],[22,18.6],[32,17.76],[41,16.56],[48.8,14.7],[48.8,13.95]];
-  m.add(new T.LatheGeometry(profile.toReversed().map(([rr,yy])=>new T.Vector2(rr,yy)),segments).toNonIndexed().translate(x,y,z),'#8d7768');
+  m.cylinder(49.05,49.05,.38,x,y+13.42,z,'#cfb991',segments);
+  m.cylinder(48.85,48.9,.51,x,y+13.85,z,'#b6a18c',segments);
+  const profile=[[0,19.35],[12,19.15],[22,18.65],[32,17.8],[41,16.58],[48.8,14.7],[48.8,13.95]];
+  m.add(new T.LatheGeometry(profile.toReversed().map(([rr,yy])=>new T.Vector2(rr,yy)),segments).toNonIndexed().translate(x,y,z),'#948b81');
+  // Iconic Mackey Arena radial aluminum dome ribs & central acoustic crown lantern
+  m.cylinder(9.6,10.2,.55,x,y+19.38,z,'#6d747a',24);
+  m.cylinder(8.2,8.4,.28,x,y+19.72,z,'#cfb991',24);
+  for(let r=0;r<18;r++){
+    const a=r*2*Math.PI/18;
+    const g=new T.BoxGeometry(.36,.34,39.5).toNonIndexed().rotateX(.115).rotateY(a);
+    g.translate(x+Math.sin(a)*28.5,y+17.0,z+Math.cos(a)*28.5);
+    m.add(g,'#c6bfb2');
+  }
   for(let i=0;i<54;i++){
     const a=i*2*Math.PI/54;
     const dx=Math.sin(a),dz=Math.cos(a);
     const xw=x+48.75*dx,zw=z+48.75*dz;
     m.box(xw,y+9.7,zw,.44,6.9,.47,stone,a);
     for (const offset of [.95,1.57,2.19]) {
-      m.box(xw+offset*dz+dx*.06,y+10.27,zw-offset*dx+dz*.06,.24,4.75,.32,i%7===0?'#a7977c':glass,a);
+      m.box(xw+offset*dz+dx*.06,y+10.27,zw-offset*dx+dz*.06,.24,4.75,.32,i%3===0?warmGlass:glass,a);
     }
   }
   for(const side of [{angle:Math.PI*.5,radius:60.5,width:26},{angle:-Math.PI*.27,radius:52,width:19}]){
@@ -328,34 +350,40 @@ function buildMackey(scene,b,annex) {
     const [xx,zz]=across(0,1.7);
     m.box(xx,y+3,zz,side.width,4.5,4.2,'#744e42',a);
     m.box(xx,y+5.58,zz,side.width+.8,.52,4.7,stone,a);
+    // Projecting dark-metal & Purdue Gold game-day entrance canopy over plaza doors
+    const [cxp,czp]=across(0,4.5);
+    m.box(cxp,y+4.68,czp,side.width*.86,.26,2.8,'#31373e',a);
+    m.box(cxp,y+4.86,czp,side.width*.88,.14,2.9,'#cfb991',a);
     for(let i=-4;i<=4;i++){
       const [gx,gz]=across(i*1.62,3.85);
-      m.box(gx,y+2.8,gz,1.42,2.45,.15,'#3f4c54',a);
+      m.box(gx,y+2.8,gz,1.42,2.45,.15,Math.abs(i)<=2?warmGlassSoft:'#3f4c54',a);
       m.box(gx,y+2.81,gz,.11,2.45,.21,stone,a);
-      m.box(gx,y+4.19,gz,1.42,.55,.15,'#718087',a);
+      m.box(gx,y+4.19,gz,1.42,.55,.15,warmGlass,a);
     }
   }
   const eastWall=x+64.75;
   m.box(eastWall-1.5,y+8.34,z,5.8,5.3,31,'#886052',Math.PI);
+  m.box(eastWall-1.4,y+11.15,z,6.2,.42,31.6,'#cfb991',Math.PI);
   for(const side of [-1,1]) {
     const cz=z+side*18.2;
     m.box(eastWall-1.6,y+8,cz,5.7,6.5,5.8,'#8a6357');
-    m.box(eastWall+1.28,y+9,cz,.12,4,4.65,'#566774');
+    m.box(eastWall+1.28,y+9,cz,.12,4,4.65,warmGlassSoft);
     m.box(eastWall+1.45,y+9,cz,.16,4.25,.09,stone);
   }
   for(let i=-5;i<=5;i++){
-    m.box(eastWall+1.4,y+2.7,z+i*1.94,.1,2.3,1.7,glass);
+    m.box(eastWall+1.4,y+2.7,z+i*1.94,.1,2.3,1.7,i%2===0?warmGlass:glass);
     m.box(eastWall+1.46,y+2.72,z+i*1.94,.12,2.3,.09,stone);
   }
   m.finish(scene,'Mackey Arena');
   const signAngle=-Math.PI*.27;
-  sign(scene,'MACKEY ARENA',x+Math.sin(signAngle)*56.08,y+5.52,z+Math.cos(signAngle)*56.08,13,1.1,signAngle,{foreground:'#342f2d'});
-  sign(scene,'MACKEY ARENA',eastWall+1.47,y+8.4,z,24,4.2,Math.PI/2,{background:'#353c42'});
+  sign(scene,'MACKEY ARENA',x+Math.sin(signAngle)*56.08,y+5.52,z+Math.cos(signAngle)*56.08,13,1.1,signAngle,{foreground:'#f0e6d2',background:'#24272c'});
+  sign(scene,'MACKEY ARENA',eastWall+1.47,y+8.4,z,24,4.2,Math.PI/2,{background:'#24272c',foreground:'#cfb991'});
 }
 
 export function buildCampus(scene,world) {
+  const masonry = landmarkMaterial(world.evening);
   const lookup = new Map(world.buildings.map(building=>[building.id,building]));
-  buildShreve(scene,world,lookup.get(128488704));
-  buildPhi(scene,world,lookup.get(117396592));
-  buildMackey(scene,lookup.get(74144839),lookup.get(195521218));
+  buildShreve(scene,world,lookup.get(128488704),masonry);
+  buildPhi(scene,world,lookup.get(117396592),masonry);
+  buildMackey(scene,lookup.get(74144839),lookup.get(195521218),masonry);
 }

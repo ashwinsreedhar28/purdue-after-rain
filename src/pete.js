@@ -5,7 +5,11 @@ import { hammerImpactPhase, makePete } from './pete-model.js';
 const reach = 2.45;
 const alertRange = 26;
 const strikeLength = .74;
-const clearance = [[0,0],[.56,0],[-.56,0],[0,.56],[0,-.56]];
+const clearance = [[0, 0], [.56, 0], [-.56, 0], [0, .56], [0, -.56]];
+const steerTurns = [0, .38, -.38, .82, -.82, 1.42, -1.42];
+const spawnAngles = [0, .42, -.42, .90, -.90, 1.5, -1.5, 2.2, -2.2];
+const nearDistances = [2.1, 4];
+const farDistances = [32, 39, 46, 27];
 
 export function peteEncounter(scene, world, plan, events, random = Math.random) {
   const { model, run, aimStrike, strike, stagger } = makePete(scene);
@@ -15,10 +19,13 @@ export function peteEncounter(scene, world, plan, events, random = Math.random) 
   let snowHits=0, stunLeft=0;
   const point = model.position, strikeTarget = new T.Vector3();
 
-  function walkable(x,z) {
-    if(x<west+2||x>east-2||z<north+2||z>south-2)return false;
+  function walkable(x, z) {
+    if (x < west + 2 || x > east - 2 || z < north + 2 || z > south - 2) return false;
     // Clearance around the shoulders prevents the model from clipping corners.
-    return !clearance.some(([dx,dz])=>world.buildingAt(x+dx,z+dz));
+    for (let i = 0; i < clearance.length; i++) {
+      if (world.buildingAt(x + clearance[i][0], z + clearance[i][1])) return false;
+    }
+    return true;
   }
   function clearLine(x,z,endX,endZ) {
     const pieces = Math.ceil(Math.hypot(endX-x,endZ-z)/1.5);
@@ -37,11 +44,13 @@ export function peteEncounter(scene, world, plan, events, random = Math.random) 
     model.visible=false;
     route=[];
   }
-  function begin(player,yaw,nearest=false) {
-    const side=random()<.5?-1:1;
-    for(const distance of nearest?[2.1,4]:[32,39,46,27]){
-      for(const angle of [0,.42,-.42,.90,-.90,1.5,-1.5,2.2,-2.2]){
-        const heading=yaw+angle*side;
+  function begin(player, yaw, nearest = false) {
+    const side = random() < .5 ? -1 : 1;
+    const distances = nearest ? nearDistances : farDistances;
+    for (let d = 0; d < distances.length; d++) {
+      const distance = distances[d];
+      for (let a = 0; a < spawnAngles.length; a++) {
+        const heading = yaw + spawnAngles[a] * side;
         const x=player.x-Math.sin(heading)*distance,z=player.z+Math.cos(heading)*distance;
         if(!walkable(x,z))continue;
         const direct=clearLine(x,z,player.x,player.z);
@@ -116,35 +125,38 @@ export function peteEncounter(scene, world, plan, events, random = Math.random) 
       events.horn(distance,pan);
     }
 
-    let target=[player.x,player.z];
-    if(!direct){
-      replan-=dt;
-      if(replan<=0){
-        route=plan(point,player).slice(1);
-        replan=1.05;
+    let targetX = player.x, targetZ = player.z;
+    if (!direct) {
+      replan -= dt;
+      if (replan <= 0) {
+        route = plan(point, player).slice(1);
+        replan = 1.05;
       }
-      while(route.length&&Math.hypot(route[0][0]-point.x,route[0][1]-point.z)<1.5)route.shift();
+      while (route.length && Math.hypot(route[0][0] - point.x, route[0][1] - point.z) < 1.5) route.shift();
       // Mapped paths sometimes hug a wall. Skip visible waypoints while keeping local clearance.
-      let next=-1;
-      for(let i=0;i<Math.min(7,route.length);i++){
-        if(clearLine(point.x,point.z,...route[i]))next=i;
+      let next = -1;
+      const limit = Math.min(7, route.length);
+      for (let i = 0; i < limit; i++) {
+        if (clearLine(point.x, point.z, route[i][0], route[i][1])) next = i;
       }
-      if(next>=0){
-        route.splice(0,next);
-        target=route[0];
+      if (next >= 0) {
+        if (next > 0) route.splice(0, next);
+        targetX = route[0][0];
+        targetZ = route[0][1];
       }
     }
-    const aim=Math.atan2(target[0]-point.x,target[1]-point.z);
-    const speed=distance>33?9.0:7.5;
-    const nearAirborne=distance<1.8&&Math.abs(dy)>=1.8;
-    const step=nearAirborne?0:Math.min(speed*dt,Math.hypot(target[0]-point.x,target[1]-point.z));
-    for(const turn of [0,.38,-.38,.82,-.82,1.42,-1.42]){
-      const direction=aim+turn,x=point.x+Math.sin(direction)*step,z=point.z+Math.cos(direction)*step;
-      if(step<=0||!walkable(x,z))continue;
-      point.set(x,world.ground(x,z)+.31,z);
-      const angle=T.MathUtils.euclideanModulo(direction-model.rotation.y+Math.PI,2*Math.PI)-Math.PI;
-      model.rotation.y+=angle*Math.min(1,dt*17);
-      travelled+=step;
+    const aim = Math.atan2(targetX - point.x, targetZ - point.z);
+    const speed = distance > 33 ? 9.0 : 7.5;
+    const nearAirborne = distance < 1.8 && Math.abs(dy) >= 1.8;
+    const step = nearAirborne ? 0 : Math.min(speed * dt, Math.hypot(targetX - point.x, targetZ - point.z));
+    for (let i = 0; i < steerTurns.length; i++) {
+      const direction = aim + steerTurns[i];
+      const x = point.x + Math.sin(direction) * step, z = point.z + Math.cos(direction) * step;
+      if (step <= 0 || !walkable(x, z)) continue;
+      point.set(x, world.ground(x, z) + .31, z);
+      const angle = T.MathUtils.euclideanModulo(direction - model.rotation.y + Math.PI, 2 * Math.PI) - Math.PI;
+      model.rotation.y += angle * Math.min(1, dt * 17);
+      travelled += step;
       break;
     }
     run(travelled);

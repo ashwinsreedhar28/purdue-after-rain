@@ -5,13 +5,7 @@ export const storyKey='purdue-story-v1';
 export const dorms=['Shreve Hall','Earhart Hall','Windsor Halls','Cary Quadrangle'];
 export const genders=['Man','Woman'];
 const legacyGenders=['Nonbinary','Another identity','Prefer not to say'];
-export const houses=[
-  {name:'Phi Delta Theta',group:'Fraternities'},
-  {name:'Delta Tau Delta',group:'Fraternities'},
-  {name:'Pi Kappa Phi',group:'Fraternities'},
-  {name:'Chi Omega',group:'Sororities'},
-  {name:'Zeta Tau Alpha',group:'Sororities'},
-];
+const savedChapters=new Set(['Phi Delta Theta','Delta Tau Delta','Pi Kappa Phi','Chi Omega','Zeta Tau Alpha']);
 export const ceremony='Elliott Hall of Music';
 
 function course(title,place,topic,assignment,exam){
@@ -118,7 +112,7 @@ const grades={A:4,C:2};
 
 export function newStory({name,gender,major,dorm}){
   return {name:name.trim().slice(0,32),gender,major,dorm,grades:[],step:0,assignmentPassed:false,
-    graduated:false,rush:{status:'none',contacts:0}};
+    graduated:false};
 }
 
 export function readStory(storage){
@@ -129,10 +123,10 @@ export function readStory(storage){
         !Array.isArray(save.grades)||save.grades.length>semesters*2||!save.grades.every(grade=>Object.hasOwn(grades,grade))||
         ![0,1,2].includes(save.step)||typeof save.assignmentPassed!=='boolean'||typeof save.graduated!=='boolean'||
         (save.graduated&&save.grades.length!==semesters*2))return null;
-    const rush=save.rush;
-    if(!rush||!['none','offered','visiting','joined','declined'].includes(rush.status)||
-        !Number.isInteger(rush.contacts)||rush.contacts<0||
-        (['visiting','joined'].includes(rush.status)&&!houses.some(house=>house.name===rush.house)))return null;
+    const affiliation=save.affiliation??(save.rush?.status==='joined'?save.rush.house:undefined);
+    delete save.rush;
+    if(savedChapters.has(affiliation))save.affiliation=affiliation;
+    else delete save.affiliation;
     return save;
   }catch{return null;}
 }
@@ -176,12 +170,4 @@ export function completeObjective(story,correct){
   if(!grade)return 'You missed the final. Retake the course to earn credit.';
   story.grades.push(grade);
   return 'Course passed with '+grade+'. You earned three credits.';
-}
-
-export function offerRush(story,inviter,random=Math.random){
-  if(story.graduated||story.grades.length===semesters*2||story.rush.status!=='none')return false;
-  story.rush.contacts++;
-  if(story.rush.contacts<3&&random()>=.35)return false;
-  story.rush={...story.rush,status:'offered',inviter};
-  return true;
 }

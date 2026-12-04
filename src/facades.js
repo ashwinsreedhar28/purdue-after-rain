@@ -4,9 +4,11 @@ const styles={
   brick:{walls:['#94695a','#a67764','#866457'],roof:'#625854',floors:3.55,bay:2.55,type:0},
   limestone:{walls:['#b9ada0','#ad9f8e','#a89a8a'],roof:'#605b54',floors:3.85,bay:2.95,type:1},
   modern:{walls:['#92979b','#9c9691','#a6a8a7'],roof:'#595d60',floors:3.8,bay:2.15,type:2},
-  house:{walls:['#a59d90','#a2a7a4','#a79b91'],roof:'#4d5052',floors:2.85,bay:2.5,type:3},
+  house:{walls:['#aba395','#95a198','#8f9aa3','#a99c8c','#9e9b93','#a79282'],roof:'#4a4d50',floors:2.85,bay:2.5,type:3},
   rise:{walls:['#bbbdbb'],roof:'#53595b',floors:3.68,bay:3.2,type:2},
   service:{walls:['#8d8e89','#96948d','#807f7e'],roof:'#696863',floors:3.45,bay:3.4,type:4},
+  parking:{walls:['#a4a096','#9c9a92','#aba69a'],roof:'#737574',floors:3.15,bay:6.4,type:13},
+  apartment:{walls:['#9c715e','#8e8d88','#a8836c','#7d7f84','#956958'],roof:'#55595d',floors:3.45,bay:3.4,type:14},
 };
 
 // Academic façades use teaching- and lab-sized bays. The mapped building IDs
@@ -28,18 +30,21 @@ const academicStyles={
 };
 
 export function facadeStyle(id,name,type,box){
-  const width=box[2]-box[0],depth=box[3]-box[1];
+  const width=box[2]-box[0],depth=box[3]-box[1],span=Math.max(width,depth);
+  const lower=(name||'').toLowerCase();
   if(id===604071163)return styles.rise;
   if(academicStyles[id])return academicStyles[id];
-  if(/^(house|detached|semidetached_house|bungalow|terrace)$/.test(type)||type==='yes'&&Math.max(width,depth)<16)return styles.house;
-  if(/garage|shed|warehouse|industrial|parking|service/.test(type+' '+name.toLowerCase()))return styles.service;
-  if(/library|memorial|union|ell(i|io)tt|administration/.test(name.toLowerCase()))return styles.limestone;
+  if(type==='parking'||/parking/.test(lower)||(/garage/.test(lower)&&span>=16))return styles.parking;
+  if(/^(house|detached|semidetached_house|bungalow)$/.test(type)||(type==='terrace'&&span<18)||(type==='yes'&&span<16))return styles.house;
+  if(/garage|shed|warehouse|industrial|service/.test(type+' '+lower))return styles.service;
+  if(type==='apartments'||type==='residential'||/hub|fuse|aspire|continuum|river market|terrace|apartment|marq|hi vine|chauncey|arches|riverbend|granite|state street towers/.test(lower))return styles.apartment;
+  if(/library|memorial|union|ell(i|io)tt|administration/.test(lower))return styles.limestone;
   if(type==='university'||type==='college'){
-    if(/laborator|science|research|biolog|chemistr|pharmac|drug discovery/.test(name.toLowerCase()))return campusStyles.research;
-    if(/agricultur|engineering|technology/.test(name.toLowerCase()))return campusStyles.institutional;
+    if(/laborator|science|research|biolog|chemistr|pharmac|drug discovery/.test(lower))return campusStyles.research;
+    if(/agricultur|engineering|technology/.test(lower))return campusStyles.institutional;
     return campusStyles.historic;
   }
-  if(/innovation|research|engineering|laborator|center/.test(name.toLowerCase())||id%11<2)return styles.modern;
+  if(/innovation|research|engineering|laborator|center/.test(lower)||id%11<2)return styles.modern;
   return styles.brick;
 }
 
@@ -101,12 +106,14 @@ export function facadeMaterial(evening,materials,sky){
     shader.uniforms.evening=evening;
     shader.uniforms.facadeSky=sky;
     const detail=materials.bind(shader,['brick','limestone','concrete','slate']);
-    const varyings='varying vec3 fUV, fNormal, fWorld; varying vec4 fStyle;';
+    const varyings='varying vec3 fUV, fNormal, fWorld, fWorldPos, fWorldNormal; varying vec4 fStyle;';
     shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>
       attribute vec3 facadeUV; attribute vec4 facadeStyle;
       ${varyings}`)
       .replace('#include <begin_vertex>',`#include <begin_vertex>
         fUV=facadeUV; fStyle=facadeStyle; fNormal=normal; fWorld=position;
+        fWorldPos=(modelMatrix*vec4(position,1.0)).xyz;
+        fWorldNormal=normalize(mat3(modelMatrix)*normal);
       `);
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
       ${varyings}
@@ -119,122 +126,457 @@ export function facadeMaterial(evening,materials,sky){
       }`)
       .replace('#include <color_fragment>',`#include <color_fragment>
       float glow=0.0;
+      float duskGlow=smoothstep(.18,.72,evening);
+      vec3 roomEmission=vec3(.56,.33,.14);
       if(abs(fNormal.y)<.32&&(fStyle.z<8.5||fStyle.z>9.5)){
         float height=fUV.y;
         float kind=fStyle.z;
-        float modern=step(1.5,kind)*(1.0-step(2.5,kind));
-        float service=step(3.5,kind)*(1.0-step(4.5,kind));
-        float siding=step(2.5,kind)*(1.0-step(3.5,kind));
-        float dorm=step(4.5,kind)*(1.0-step(6.5,kind));
-        float classic=step(4.5,kind)*(1.0-step(5.5,kind));
-        float historic=step(6.5,kind)*(1.-step(8.5,kind));
-        float oldCampus=1.-step(.4,abs(kind-10.));
-        float teaching=1.-step(.4,abs(kind-11.));
-        float lab=1.-step(.4,abs(kind-12.));
-        float newer=dorm-classic;
-        vec2 grid=vec2(fUV.x/fStyle.y, height/fStyle.x);
-        vec2 tile=floor(grid);
-        vec2 local=fract(grid)-vec2(.5,.54);
-        vec2 aa=clamp(fwidth(grid)*.65,vec2(.005),vec2(.105));
-        float lobby=(1.0-step(1.0,grid.y))*modern;
-        vec2 extents=vec2(mix(.25,.40,modern),mix(.31,.40,lobby))*mix(1.0,.65,service);
-        extents=mix(extents,vec2(.22,.33),classic);
-        extents=mix(extents,vec2(.31,.32),newer);
-        extents=mix(extents,vec2(.19,.34),historic);
-        extents=mix(extents,vec2(.28,.36),oldCampus);
-        extents=mix(extents,vec2(.36,.38),teaching);
-        extents=mix(extents,vec2(.44,.32),lab);
-        float facadeHeight=step(.58,height)*step(.48,fUV.z)*step(0.0,fUV.z);
-        float frame=rect(local,extents+vec2(.043,.031),aa)*facadeHeight;
-        float recess=rect(local,extents,aa)*facadeHeight;
-        float sill=rect(local+vec2(0.,extents.y+.036),vec2(extents.x+.059,.025),aa)*facadeHeight*(1.-modern*.8);
-        float panes=(1.0-smoothstep(.008+aa.x,.029+aa.x,abs(local.x)));
-        panes=max(panes,(1.0-smoothstep(.006+aa.y,.022+aa.y,abs(local.y+.10)))*(1.0-modern));
-        float academicPanes=oldCampus+teaching+lab;
-        if(academicPanes>.5){
-          float bars=1.-smoothstep(.007+aa.x,.021+aa.x,abs(abs(local.x)-mix(.104,.146,lab)));
-          float transom=1.-smoothstep(.008+aa.y,.024+aa.y,abs(local.y-.153));
-          panes=max(bars,transom*(1.-lab*.72));
+        float parking=1.-step(.4,abs(kind-13.));
+        if(parking>.5){
+          vec2 pGrid=vec2(fUV.x/fStyle.y,height/fStyle.x);
+          vec2 pTile=floor(pGrid);
+          vec2 pLocal=fract(pGrid);
+          vec2 pAA=clamp(fwidth(pGrid)*.7,vec2(.004),vec2(.09));
+          float finish=1.;
+          float relief=1.;
+          if(materialTier>.5){
+            vec2 tuv=fUV.xy/3.2;
+            finish=surfaceDetail(concreteTile,tuv);
+            float rf=1.-smoothstep(.16,.56,length(fwidth(tuv)));
+            if(rf>.01){
+              float hU=surfaceDetail(concreteTile,tuv+vec2(.012,0.));
+              float hV=surfaceDetail(concreteTile,tuv+vec2(0.,.012));
+              relief=clamp(1.+((finish-hV)*.34+(finish-hU)*.20)*rf,.87,1.13);
+            }
+          }
+          float panelFade=1.-smoothstep(.16,.52,fwidth(pGrid.x*3.));
+          float panelJoint=(1.-smoothstep(.018,.062,min(fract(pLocal.x*3.),1.-fract(pLocal.x*3.))))*panelFade;
+          float ribFade=1.-smoothstep(.18,.52,fwidth(pGrid.y*11.));
+          float spandrelRib=sin(pLocal.y*69.115)*.024*ribFade;
+          float concreteVar=hashTile(pTile+fStyle.w);
+          vec3 concreteCol=diffuseColor.rgb*(.92+concreteVar*.13)*mix(1.,finish,.82)*relief;
+          concreteCol*=(1.-panelJoint*.18+spandrelRib);
+          // Grounded concrete curb/footing & roof coping AO
+          float baseFoot=1.-smoothstep(.35,.52,height);
+          float baseAO=mix(.80,1.0,smoothstep(0.0,1.35,height));
+          float topAO=mix(.86,1.0,smoothstep(0.0,.72,max(0.0,fUV.z)));
+          float rainStreak=(1.-smoothstep(.12,1.15,max(0.0,fUV.z)))*(.5+.5*sin(fUV.x*1.55+fStyle.w*3.7));
+          concreteCol=mix(concreteCol,concreteCol*.74,baseFoot*.58)*baseAO*topAO*(1.-rainStreak*.065);
+          // Occasional solid concrete stair/elevator core bay with narrow vertical slit window
+          float isCoreBay=step(.89,hashTile(vec2(pTile.x,2.7)+fStyle.w));
+          float groundDeck=1.-step(1.0,pGrid.y);
+          float belowRoof=step(.48,fUV.z)*step(0.0,fUV.z);
+          float openBottom=mix(.45,.07,groundDeck);
+          float openTop=mix(.94,.86,groundDeck);
+          float colHalf=mix(.42,.39,groundDeck);
+          float openY=smoothstep(openBottom-pAA.y,openBottom+pAA.y,pLocal.y)*(1.-smoothstep(openTop-pAA.y,openTop+pAA.y,pLocal.y));
+          float openX=1.-smoothstep(colHalf-pAA.x,colHalf+pAA.x,abs(pLocal.x-.5));
+          float openDeck=openY*openX*belowRoof*(1.-isCoreBay);
+          // Spandrel top coping catchlight & underside slab shadow
+          float copingHi=smoothstep(.37,.44,pLocal.y)*(1.-smoothstep(.44,.47,pLocal.y))*(1.-groundDeck)*belowRoof;
+          float slabDrop=(1.-smoothstep(.0,.095,pLocal.y))*(1.-groundDeck);
+          float soffitShadow=(1.-smoothstep(.90,.96,pLocal.y))*belowRoof;
+          concreteCol*=1.+copingHi*.16*(1.-isCoreBay)-slabDrop*.22-soffitShadow*.14;
+          // Beveled shadow beside concrete piers framing each deck opening
+          float pierEdge=(1.-smoothstep(.0,.045,abs(abs(pLocal.x-.5)-colHalf)))*openY*belowRoof*(1.-isCoreBay);
+          concreteCol*=1.-pierEdge*.18;
+          // Deep shadowed open-air garage deck interior
+          float deckGrad=smoothstep(openBottom,openTop,pLocal.y);
+          vec3 interiorVoid=mix(vec3(.036,.042,.050),vec3(.062,.070,.080),deckGrad);
+          // Subtle interior concrete deck ceiling light bounce at dusk
+          float ceilingBounce=smoothstep(.64,.93,pLocal.y)*openDeck;
+          // Cool-warm fluorescent garage ceiling light strips inside upper interior of each open bay
+          float stripX=1.-smoothstep(.20,.25+pAA.x,abs(pLocal.x-.5));
+          float stripY=1.-smoothstep(.018,.040+pAA.y,abs(pLocal.y-(openTop-.065)));
+          float lightStrip=stripX*stripY*openDeck*(1.-step(.84,concreteVar)*.55);
+          // Subtle horizontal tension steel guard cables across upper open bays
+          float railFade=1.-smoothstep(.08,.24,fwidth(pGrid.y));
+          float cable1=1.-smoothstep(.008,.020,abs(pLocal.y-.53));
+          float cable2=1.-smoothstep(.008,.020,abs(pLocal.y-.61));
+          float cables=max(cable1,cable2)*openDeck*(1.-groundDeck)*railFade;
+          vec3 garageLight=vec3(.78,.80,.72);
+          interiorVoid+=garageLight*ceilingBounce*(.055+duskGlow*.14);
+          interiorVoid=mix(interiorVoid,vec3(.24,.25,.27),cables*.55);
+          interiorVoid=mix(interiorVoid,vec3(.92,.93,.86),lightStrip*(.42+duskGlow*.52));
+          // Stairwell core bay vertical glass slit
+          float slit=isCoreBay*(1.-smoothstep(.07,.09+pAA.x,abs(pLocal.x-.5)))*step(.65,height)*belowRoof;
+          vec3 slitGlass=mix(vec3(.06,.08,.10),vec3(.56,.52,.38),duskGlow*.52);
+          vec3 col=mix(concreteCol,interiorVoid,openDeck);
+          col=mix(col,slitGlass,slit);
+          float topCap=1.-smoothstep(.08,.28,abs(fUV.z));
+          col=mix(col,col*.68,topCap);
+          diffuseColor.rgb=col;
+          roomEmission=mix(garageLight,vec3(.74,.62,.38),slit);
+          glow=clamp(lightStrip*.82+slit*.35,0.0,1.0);
+        }else{
+          float modern=step(1.5,kind)*(1.0-step(2.5,kind));
+          float siding=step(2.5,kind)*(1.0-step(3.5,kind));
+          float service=step(3.5,kind)*(1.0-step(4.5,kind));
+          float dorm=step(4.5,kind)*(1.0-step(6.5,kind));
+          float classic=step(4.5,kind)*(1.0-step(5.5,kind));
+          float historic=1.-step(.4,abs(kind-7.));
+          float chapter=1.-step(.4,abs(kind-8.));
+          float oldCampus=1.-step(.4,abs(kind-10.));
+          float teaching=1.-step(.4,abs(kind-11.));
+          float lab=1.-step(.4,abs(kind-12.));
+          float apartment=1.-step(.4,abs(kind-14.));
+          float newer=dorm-classic;
+          float brickHouse=siding*step(.74,fract(fStyle.w*1.37));
+          float clapHouse=siding*(1.-brickHouse);
+          vec2 grid=vec2(fUV.x/fStyle.y,height/fStyle.x);
+          vec2 tile=floor(grid);
+          vec2 local=fract(grid)-vec2(.5,.54);
+          vec2 aa=clamp(fwidth(grid)*.65,vec2(.005),vec2(.105));
+          float groundFloor=1.0-step(1.0,grid.y);
+          float lobby=groundFloor*(1.-siding-service);
+          // Contemporary student apartments: alternating recessed balcony loggias & mixed brick/panel cladding
+          float aptBalconyBay=apartment*(1.-groundFloor)*step(.46,hashTile(vec2(floor(tile.x*.5),1.7)+fStyle.w))*step(.48,fUV.z);
+          float aptPanelBay=apartment*step(.54,hashTile(vec2(floor(tile.x*.5)+3.1,floor(tile.y*.5)*0.25)+fStyle.w));
+          // Ground-floor recessed architectural entrance doors on non-house, non-service facades
+          float isDoorBay=groundFloor*step(.84,hashTile(vec2(tile.x,0.)+fStyle.w))*(1.-siding-service)*step(.5,fUV.z);
+          vec2 extents=vec2(mix(.25,.40,modern),mix(.31,.38,lobby*.55+modern*groundFloor*.45))*mix(1.0,.65,service);
+          extents=mix(extents,vec2(.22,.33),classic);
+          extents=mix(extents,vec2(.31,.32),newer);
+          extents=mix(extents,vec2(.19,.34),historic);
+          extents=mix(extents,vec2(.215,.355),chapter);
+          extents=mix(extents,vec2(.28,.36),oldCampus);
+          extents=mix(extents,vec2(.36,.38),teaching);
+          extents=mix(extents,vec2(.44,.32),lab);
+          extents=mix(extents,vec2(.33,.34),apartment*(1.-aptBalconyBay));
+          extents=mix(extents,vec2(.39,.41),aptBalconyBay);
+          // Taller storefront/lobby window proportion on ground floor
+          vec2 winLocal=local;
+          if(lobby>.5&&isDoorBay<.5){
+            extents.x=min(.44,extents.x+.05*(1.-historic*.5));
+            extents.y=min(.42,extents.y+.05);
+            winLocal.y+=.03;
+          }
+          float facadeHeight=step(mix(.82,.58,siding+service),height)*step(.48,fUV.z)*step(0.0,fUV.z);
+          float windowMask=facadeHeight*(1.-isDoorBay);
+          float frame=rect(winLocal,extents+vec2(.043,.031),aa)*windowMask;
+          float recess=rect(winLocal,extents,aa)*windowMask;
+          float sill=rect(winLocal+vec2(0.,extents.y+.036),vec2(extents.x+.064,.026),aa)*windowMask*(1.-modern*.85)*(1.-aptBalconyBay);
+          float lintel=rect(winLocal-vec2(0.,extents.y+.034),vec2(extents.x+.058,.026),aa)*windowMask*(1.-modern*.85)*(1.-service*.75)*(1.-aptBalconyBay);
+          float masonryArchStyle=clamp(oldCampus+historic+chapter+classic*.75+(1.-modern-service-siding-teaching-lab-apartment-newer)*.7,0.,1.);
+          // Subtle arched/pedimented limestone lintel crown + stepped keystone on historic/academic/brick facades
+          float archCrown=rect(winLocal-vec2(0.,extents.y+.055),vec2(extents.x*.56,.020),aa)*windowMask*masonryArchStyle*(1.-siding);
+          float keystone=rect(winLocal-vec2(0.,extents.y+.044),vec2(.038,.044),aa)*windowMask*masonryArchStyle;
+          // Crisp downward drop-shadows cast onto masonry directly under protruding sills & lintels
+          float sillDropShadow=rect(winLocal+vec2(0.,extents.y+.078),vec2(extents.x+.062,.030),aa+vec2(.012,.014))*windowMask*(1.-recess)*(1.-modern*.7)*(1.-aptBalconyBay);
+          float lintelDropShadow=rect(winLocal-vec2(0.,extents.y+.006),vec2(extents.x+.052,.020),aa+vec2(.008,.010))*windowMask*(1.-recess)*(1.-modern*.75)*(1.-service*.75);
+          // House & Greek/Cooperative chapter white/cream window casings & classic side shutters
+          float hasShutters=clamp(siding*step(.30,fract(fStyle.w*2.91))+chapter*step(.18,fract(fStyle.w*2.17)),0.,1.);
+          float shutterL=rect(winLocal+vec2(extents.x+.092,0.),vec2(.062,extents.y+.012),aa)*windowMask*hasShutters;
+          float shutterR=rect(winLocal-vec2(extents.x+.092,0.),vec2(.062,extents.y+.012),aa)*windowMask*hasShutters;
+          float shutters=clamp(shutterL+shutterR,0.,1.);
+          // Recessed architectural ground-floor entrance door portal
+          vec2 doorLocal=vec2(local.x,height/fStyle.x-.44);
+          float doorMask=isDoorBay*step(.05,height)*step(.48,fUV.z);
+          float doorSurround=rect(doorLocal,vec2(.32,.40),aa)*doorMask;
+          float doorOpening=rect(doorLocal+vec2(0.,.02),vec2(.24,.36),aa)*doorMask;
+          float doorTransom=rect(doorLocal-vec2(0.,.27),vec2(.23,.065),aa)*doorMask;
+          float doorMullion=(1.-smoothstep(.008+aa.x,.022+aa.x,abs(doorLocal.x)))*doorOpening;
+          float doorHandle=rect(vec2(abs(doorLocal.x)-.042,doorLocal.y+.08),vec2(.012,.055),aa)*doorOpening;
+          // Window panes & academic/colonial muntins
+          float panes=(1.0-smoothstep(.008+aa.x,.029+aa.x,abs(winLocal.x)));
+          panes=max(panes,(1.0-smoothstep(.006+aa.y,.022+aa.y,abs(winLocal.y+.10)))*(1.0-modern)*(1.-aptBalconyBay));
+          if(chapter>.5){
+            // Colonial 6-over-6 sash bars on Greek chapter & cooperative houses
+            float cV=1.-smoothstep(.006+aa.x,.019+aa.x,abs(abs(winLocal.x)-.078));
+            float cH=1.-smoothstep(.006+aa.y,.019+aa.y,abs(abs(winLocal.y-.02)-.13));
+            panes=max(panes,max(cV,cH));
+          }
+          float academicPanes=oldCampus+teaching+lab;
+          if(academicPanes>.5){
+            float bars=1.-smoothstep(.007+aa.x,.021+aa.x,abs(abs(winLocal.x)-mix(.104,.146,lab)));
+            float transom=1.-smoothstep(.008+aa.y,.024+aa.y,abs(winLocal.y-.153));
+            panes=max(bars,transom*(1.-lab*.72));
+          }
+          float unit=mix(.086,.34,step(.5,kind)*(1.0-step(2.5,kind)));
+          vec2 masonry=vec2(fUV.x/(unit*2.35),height/unit);
+          masonry.x+=floor(masonry.y)*.5;
+          float mFade=1.0-smoothstep(.23,.6,length(fwidth(masonry)));
+          float mortar=(1.0-smoothstep(.035,.12,min(fract(masonry.y),fract(masonry.x))))*mFade;
+          float courseTop=smoothstep(.84,.96,fract(masonry.y))*(1.-mortar)*mFade;
+          float grain=hashTile(floor(masonry));
+          float kiln=hashTile(floor(masonry)*1.73+9.4);
+          grain=mix(grain,.5,smoothstep(.22,.65,length(fwidth(masonry))));
+          float isBrick=(1.-modern)*(1.-service)*(1.-clapHouse)*(1.-historic)*step(.4,abs(kind-1.))*(1.-aptPanelBay);
+          float finish=1.;
+          float relief=1.;
+          if(materialTier>.5){
+            if(modern>.5||service>.5||aptPanelBay>.5){
+              vec2 tuv=fUV.xy/3.;
+              finish=surfaceDetail(concreteTile,tuv);
+              float rf=1.-smoothstep(.16,.56,length(fwidth(tuv)));
+              if(rf>.01){
+                float hU=surfaceDetail(concreteTile,tuv+vec2(.012,0.));
+                float hV=surfaceDetail(concreteTile,tuv+vec2(0.,.012));
+                relief=clamp(1.+((finish-hV)*.32+(finish-hU)*.18)*rf,.88,1.12);
+              }
+            }else if(abs(kind-1.)<.4||historic>.5){
+              vec2 tuv=fUV.xy/4.;
+              finish=surfaceDetail(limestoneTile,tuv);
+              float rf=1.-smoothstep(.16,.56,length(fwidth(tuv)));
+              if(rf>.01){
+                float hU=surfaceDetail(limestoneTile,tuv+vec2(.011,0.));
+                float hV=surfaceDetail(limestoneTile,tuv+vec2(0.,.011));
+                relief=clamp(1.+((finish-hV)*.36+(finish-hU)*.20)*rf,.86,1.15);
+              }
+            }else if(clapHouse<.5){
+              vec2 tuv=fUV.xy/1.9;
+              finish=surfaceDetail(brickTile,tuv);
+              float rf=1.-smoothstep(.16,.56,length(fwidth(tuv)));
+              if(rf>.01){
+                float hU=surfaceDetail(brickTile,tuv+vec2(.012,0.));
+                float hV=surfaceDetail(brickTile,tuv+vec2(0.,.012));
+                relief=clamp(1.+((finish-hV)*.40+(finish-hU)*.22)*rf,.85,1.16);
+              }
+            }
+          }
+          vec3 baseWall=diffuseColor.rgb;
+          if(brickHouse>.5){
+            baseWall=mix(vec3(.56,.34,.28),vec3(.62,.42,.33),fract(fStyle.w*4.13));
+          }
+          if(aptPanelBay>.5){
+            float panelTone=fract(fStyle.w*2.37);
+            vec3 accentCol=panelTone<.33?vec3(.27,.29,.32):panelTone<.66?vec3(.66,.63,.58):vec3(.52,.41,.33);
+            baseWall=mix(baseWall,accentCol,.84);
+          }
+          vec3 wallColor=baseWall*(.89+grain*.22)*mix(1.,finish,.78)*relief;
+          // Kiln-fired Purdue brick variation (terracotta, toasted umber, rare darker clinker bricks)
+          vec3 brickTone=mix(vec3(.92,.88,.84),vec3(1.07,.97,.92),kiln)*(1.-step(.91,kiln)*.16*mFade);
+          wallColor*=mix(vec3(1.),brickTone,isBrick*mFade*.75);
+          // Recessed pale-tan mortar joints on brick vs shaded stone joints + micro course catchlight
+          vec3 mortarTone=mix(wallColor*.66,mix(wallColor*.74,vec3(.49,.45,.40),.38),isBrick);
+          wallColor=mix(wallColor,mortarTone,mortar*(1.0-modern)*(1.-clapHouse)*(1.-aptPanelBay)*.34);
+          wallColor*=1.+courseTop*(1.-modern)*(1.-clapHouse)*(1.-aptPanelBay)*.045;
+          // Authentic West Lafayette horizontal clapboard wood siding lap shadows
+          if(clapHouse>.5){
+            float lapCoord=height/.165;
+            float lapF=fract(lapCoord);
+            float lapFade=1.-smoothstep(.16,.52,fwidth(lapCoord));
+            float lapShadow=(1.-smoothstep(.0,.22,lapF))*lapFade;
+            float lapHighlight=smoothstep(.76,.96,lapF)*lapFade;
+            wallColor=baseWall*(.95+grain*.06)*(1.-lapShadow*.24+lapHighlight*.08);
+          }
+          // Modern / apartment fiber-cement vertical panel seams + horizontal floor-band trim
+          if(apartment>.5){
+            float bandLine=(1.-smoothstep(.02,.055,abs(fract(grid.y)-.03)))*step(1.0,grid.y);
+            float pJoint=(1.-smoothstep(.012,.038,abs(local.x)))*aptPanelBay*(1.-smoothstep(.12,.36,aa.x));
+            wallColor=mix(wallColor,vec3(.30,.31,.33),bandLine*.62+pJoint*.22);
+          }
+          // Dark recessed aluminum curtain-wall spandrel glass bands between floors on modern / newer / lab
+          float curtainStyle=clamp(modern+newer*.85+lab*.55,0.,1.);
+          if(curtainStyle>.1){
+            float inBay=1.-smoothstep(extents.x,extents.x+aa.x+.015,abs(local.x));
+            float atSlab=1.-smoothstep(.11,.17+aa.y,min(fract(grid.y),1.-fract(grid.y)));
+            float spandrelBand=inBay*atSlab*step(.9,height)*step(.55,fUV.z)*curtainStyle*(1.-recess);
+            vec3 spandrelCol=mix(vec3(.09,.12,.15),facadeSky*.34,.30*mix(1.,.4,duskGlow));
+            wallColor=mix(wallColor,spandrelCol,spandrelBand*.86);
+          }
+          // Rusticated Indiana limestone/granite ashlar foundation plinth (height < 0.85) + dark water-table bevel
+          float plinthZone=(1.0-smoothstep(.78,.86,height))*step(0.,fUV.z)*(1.-isDoorBay);
+          vec2 ashlar=vec2(fUV.x/.92,height/.34);
+          ashlar.x+=floor(ashlar.y)*.5;
+          float ashFade=1.-smoothstep(.18,.55,length(fwidth(ashlar)));
+          float ashJoint=(1.-smoothstep(.025,.09,min(fract(ashlar.y),fract(ashlar.x))))*ashFade;
+          float ashVar=hashTile(floor(ashlar)+2.1);
+          vec3 plinthStone=mix(vec3(.34,.325,.298),vec3(.41,.385,.345),ashVar)*(1.-ashJoint*.32);
+          float waterTableBevel=(1.0-smoothstep(.015,.065,abs(height-.84)))*step(0.,fUV.z)*(1.-isDoorBay);
+          float waterTableShadow=(1.0-smoothstep(.0,.09,abs(height-.77)))*step(0.,fUV.z)*(1.-isDoorBay);
+          wallColor=mix(wallColor,plinthStone,plinthZone*(.72-modern*.24));
+          wallColor*=1.-waterTableShadow*.22*(1.-modern*.5);
+          wallColor=mix(wallColor,vec3(.54,.50,.435),waterTableBevel*.64*(1.-modern*.5));
+          // Architectural AO, rain staining beneath window sills & roof parapets, crisp sill/lintel drop-shadows
+          float sillDrip=rect(winLocal+vec2(0.,extents.y+.13),vec2(extents.x+.02,.08),aa+vec2(.03,.05))*windowMask*(1.-recess);
+          float parapetStain=(1.0-smoothstep(.15,.98,max(0.0,fUV.z)))*(.5+.5*sin(fUV.x*1.85+fStyle.w*4.2));
+          float baseAO=mix(.78,1.0,smoothstep(0.0,1.25,height));
+          float dampBase=1.0-smoothstep(0.0,.90,height);
+          float corniceAO=mix(.84,1.0,smoothstep(0.0,.78,max(0.0,fUV.z)));
+          wallColor*=baseAO*corniceAO*mix(1.0,.87,dampBase*step(0.0,fUV.z))*(1.-sillDrip*.08)*(1.-parapetStain*.065);
+          wallColor*=1.-sillDropShadow*.34-lintelDropShadow*.28;
+          float cap=1.0-smoothstep(.12,.36,abs(fUV.z));
+          wallColor=mix(wallColor,wallColor*.58,cap);
+          vec3 trim=mix(vec3(.38,.34,.28),vec3(.24,.25,.27),clamp(modern+apartment*.75,0.,1.));
+          trim=mix(trim,vec3(.78,.76,.71),siding*.92);
+          vec3 limestoneTrim=vec3(.56,.515,.44);
+          float pier=1.0-smoothstep(.22,.30,abs(local.x));
+          float spandrel=(1.0-recess)*pier*windowMask*classic;
+          wallColor=mix(wallColor,vec3(.34,.325,.30),spandrel*.68);
+          float cornice=1.0-smoothstep(.06,.15,abs(fUV.z-.47));
+          wallColor=mix(wallColor,vec3(.48,.43,.36),cornice*historic*.78);
+          wallColor=mix(wallColor,vec3(.82,.79,.73),cornice*chapter*.84);
+          trim=mix(trim,limestoneTrim,historic*.82);
+          trim=mix(trim,vec3(.84,.81,.75),chapter*.90);
+          if(academicPanes>.5){
+            vec3 stone=vec3(.54,.49,.415);
+            float sillLine=(1.-smoothstep(.035,.065,abs(fract(grid.y)-.17)))*step(1.5,height);
+            float topBand=(1.-smoothstep(.08,.14,abs(fUV.z-.58)))*oldCampus;
+            float stacked=(1.-smoothstep(.38,.47,abs(local.x)))*windowMask;
+            float pilaster=(1.-smoothstep(.022,.052,abs(abs(local.x)-.425)))*windowMask;
+            wallColor=mix(wallColor,stone,clamp(topBand*.86+sillLine*(.52*oldCampus+.22*lab)+stacked*teaching*.82+pilaster*oldCampus*.16,0.,1.));
+            trim=mix(trim,stone,.64*teaching+.28*oldCampus+.18*lab);
+          }
+          float variation=hashTile(tile+fStyle.w);
+          vec3 viewDir=normalize(cameraPosition-fWorldPos);
+          vec3 wn=normalize(fWorldNormal);
+          float fresnel=pow(1.0-max(dot(viewDir,wn),0.0),3.0);
+          vec3 reflDir=reflect(-viewDir,wn);
+          float skyGrad=smoothstep(-.22,.65,reflDir.y);
+          float reflection=smoothstep(-.28,.30,winLocal.y+winLocal.x*.22);
+          float diagGlare=smoothstep(.42,.94,sin(winLocal.x*4.4+winLocal.y*3.8+variation*6.28))*.16;
+          vec3 skySheen=mix(vec3(.18,.25,.32),facadeSky*1.18,clamp(.42+skyGrad*.42,0.,1.))*mix(1.,.42,duskGlow);
+          vec3 glass=mix(vec3(.024,.035,.048),skySheen,clamp(reflection*.54+fresnel*.58+diagGlare,0.0,.88));
+          glass*=mix(.72,1.20,variation);
+          float blindHeight=mix(-.13,.24,hashTile(tile+7.));
+          float blinds=smoothstep(blindHeight,blindHeight+.024,winLocal.y)*step(.66,variation)*(1.-lab*.74-teaching*.45-aptBalconyBay*.8);
+          float slats=.86+.14*smoothstep(.25,.65,fract(winLocal.y*29.));
+          slats=mix(slats,1.,smoothstep(.12,.28,aa.y*29.));
+          glass=mix(glass,vec3(.17,.165,.15)*slats*mix(1.,.55,duskGlow),blinds*.64);
+          vec2 boundary=extents-abs(winLocal);
+          float upper=step(.0,winLocal.y)*(1.-smoothstep(.024,.088,boundary.y));
+          float jamb=step(winLocal.x,.0)*(1.-smoothstep(.014,.072,boundary.x));
+          float rJamb=step(.0,winLocal.x)*(1.-smoothstep(.008,.040,boundary.x));
+          glass*=1.-.66*max(upper,max(jamb,rJamb*.55));
+          // Modern apartment dark recessed balcony niche + patio glass + horizontal metal/glass railing
+          float balconyRail=0.0;
+          if(aptBalconyBay>.5){
+            float loggiaShadow=smoothstep(-extents.y,extents.y,winLocal.y);
+            glass=mix(vec3(.026,.030,.038),glass*.82,step(abs(winLocal.x),.28)*(.65+.35*loggiaShadow));
+            float railZone=1.-smoothstep(-extents.y+.24,-extents.y+.27+aa.y,winLocal.y);
+            float topBar=1.-smoothstep(.008,.022+aa.y,abs(winLocal.y-(-extents.y+.255)));
+            float balusters=(1.-smoothstep(.08,.24,fwidth(winLocal.x*14.)))*(1.-smoothstep(.14,.32,abs(fract(winLocal.x*14.)-.5)))*railZone;
+            balconyRail=clamp(max(topBar,balusters*.75),0.,1.)*recess;
+            glass=mix(glass,mix(vec3(.14,.17,.20),skySheen*.42,.35),railZone*.58);
+            glass=mix(glass,vec3(.34,.36,.39),balconyRail*.88);
+          }
+          float roomSeed=hashTile(tile*1.37+fStyle.w*2.13);
+          float roomBright=mix(.58,1.20,hashTile(tile*.79+fStyle.w+5.1));
+          float occupied=step(.64,variation)*(1.-.44*blinds);
+          float roomGrad=mix(.64,1.18,smoothstep(-extents.y,extents.y,winLocal.y));
+          vec3 warmTone=roomSeed<.36?vec3(.68,.40,.16):roomSeed<.72?vec3(.80,.61,.32):vec3(.64,.34,.14);
+          float allowCool=step(.5,academicPanes+modern+dorm+apartment)*step(.83,roomSeed);
+          roomEmission=mix(warmTone,vec3(.34,.50,.68),allowCool)*roomGrad*roomBright;
+          glow=recess*(1.0-panes)*(1.-balconyRail*.85)*occupied;
+          // Ground-floor entrance door shading + warm lobby transom glow
+          if(isDoorBay>.5){
+            vec3 surroundCol=mix(limestoneTrim,vec3(.24,.22,.20),clamp(modern+apartment*.7,0.,1.));
+            vec3 doorCol=mix(vec3(.07,.065,.065),vec3(.14,.11,.09),step(.5,oldCampus+historic));
+            vec3 transomGlass=mix(vec3(.05,.07,.09),vec3(.82,.60,.30),duskGlow*.78);
+            doorCol=mix(doorCol,vec3(.22,.20,.18),doorMullion*.85);
+            doorCol=mix(doorCol,vec3(.58,.50,.36),doorHandle*.85);
+            doorCol=mix(doorCol,transomGlass,doorTransom);
+            wallColor=mix(wallColor,surroundCol,doorSurround*.90);
+            wallColor=mix(wallColor,doorCol,doorOpening);
+            float doorGlow=max(doorTransom,doorOpening*.28);
+            roomEmission=mix(roomEmission,vec3(.78,.54,.24),step(.05,doorGlow));
+            glow=max(glow,doorGlow*.82);
+          }
+          glass=mix(glass,roomEmission*.52,glow*duskGlow*.58);
+          // House & Greek/Cooperative shutters color (deep forest green, charcoal-black, navy, or colonial burgundy)
+          float shSeed=fract(fStyle.w*3.71);
+          vec3 shutterCol=shSeed<.28?vec3(.13,.22,.16):shSeed<.56?vec3(.15,.17,.19):shSeed<.80?vec3(.13,.18,.26):vec3(.30,.13,.15);
+          wallColor=mix(wallColor,shutterCol,shutters*.92);
+          diffuseColor.rgb=mix(wallColor,trim,frame*.88);
+          vec3 stoneDetail=mix(trim,limestoneTrim,mix(.68,.15,siding));
+          float lintelMask=clamp(max(sill,max(lintel,max(archCrown,keystone))),0.,1.);
+          diffuseColor.rgb=mix(diffuseColor.rgb,stoneDetail,lintelMask*.92);
+          diffuseColor.rgb=mix(diffuseColor.rgb,glass,recess*(1.0-panes*.76));
         }
-        float unit=mix(.086,.34,step(.5,kind)*(1.0-step(2.5,kind)));
-        vec2 masonry=vec2(fUV.x/(unit*2.35),height/unit);
-        masonry.x+=floor(masonry.y)*.5;
-        float mortar=1.0-smoothstep(.035,.12,min(fract(masonry.y),fract(masonry.x)));
-        mortar*=1.0-smoothstep(.23,.6,length(fwidth(masonry)));
-        float grain=hashTile(floor(masonry));
-        grain=mix(grain,.5,smoothstep(.22,.65,length(fwidth(masonry))));
-        float finish=1.;
-        if(materialTier>.5){
-          if(modern>.5||service>.5)finish=surfaceDetail(concreteTile,fUV.xy/3.);
-          else if(abs(kind-1.)<.4||historic>.5)finish=surfaceDetail(limestoneTile,fUV.xy/4.);
-          else finish=surfaceDetail(brickTile,fUV.xy/1.9);
-        }
-        vec3 wallColor=diffuseColor.rgb*(.90+grain*.20)*mix(1.,finish,.78);
-        wallColor=mix(wallColor,wallColor*.67,mortar*(1.0-modern)*(.28+siding*.08));
-        float plinth=(1.0-smoothstep(.48,.66,height))*step(0.,fUV.z);
-        wallColor=mix(wallColor,vec3(.23,.218,.196),plinth*.50);
-        float cap=1.0-smoothstep(.12,.36,abs(fUV.z));
-        wallColor=mix(wallColor,wallColor*.58,cap);
-        vec3 trim=mix(vec3(.34,.30,.25),vec3(.24,.25,.26),modern);
-        float pier=1.0-smoothstep(.22,.30,abs(local.x));
-        float spandrel=(1.0-recess)*pier*facadeHeight*classic;
-        wallColor=mix(wallColor,vec3(.31,.30,.28),spandrel*.72);
-        float cornice=1.0-smoothstep(.06,.15,abs(fUV.z-.47));
-        wallColor=mix(wallColor,vec3(.40,.35,.28),cornice*historic*.76);
-        trim=mix(trim,vec3(.49,.43,.35),historic*.85);
-        if(academicPanes>.5){
-          vec3 stone=vec3(.50,.454,.379);
-          float sillLine=(1.-smoothstep(.035,.065,abs(fract(grid.y)-.17)))*step(1.5,height);
-          float topBand=(1.-smoothstep(.08,.14,abs(fUV.z-.58)))*oldCampus;
-          float stacked=(1.-smoothstep(.38,.47,abs(local.x)))*facadeHeight;
-          float pilaster=(1.-smoothstep(.022,.052,abs(abs(local.x)-.425)))*facadeHeight;
-          wallColor=mix(wallColor,stone,clamp(topBand*.86+sillLine*(.52*oldCampus+.22*lab)+stacked*teaching*.82+pilaster*oldCampus*.16,0.,1.));
-          trim=mix(trim,stone,.64*teaching+.25*oldCampus+.18*lab);
-        }
-        float reflection=smoothstep(-.27,.28,local.y+local.x*.2);
-        float variation=hashTile(tile+fStyle.w);
-        vec3 glass=mix(vec3(.022,.032,.043),mix(vec3(.10,.142,.18),facadeSky,.39),reflection);
-        glass*=mix(.65,1.22,variation);
-        float blindHeight=mix(-.13,.24,hashTile(tile+7.));
-        float blinds=smoothstep(blindHeight,blindHeight+.024,local.y)*step(.70,variation)*(1.-lab*.74-teaching*.47);
-        float slats=.88+.12*smoothstep(.25,.65,fract(local.y*29.));
-        slats=mix(slats,1.,smoothstep(.12,.28,aa.y*29.));
-        glass=mix(glass,vec3(.15,.145,.13)*slats,blinds*.65);
-        vec2 boundary=extents-abs(local);
-        float upper=step(.0,local.y)*(1.-smoothstep(.022,.067,boundary.y));
-        float jamb=step(local.x,.0)*(1.-smoothstep(.013,.059,boundary.x));
-        glass*=1.-.57*max(upper,jamb);
-        diffuseColor.rgb=mix(wallColor,trim,max(frame,sill)*.85);
-        diffuseColor.rgb=mix(diffuseColor.rgb,glass,recess*(1.0-panes*.74));
-        float occupied=step(.76,variation)*(1.-.48*blinds);
-        glow=recess*(1.0-panes)*occupied;
       }else{
-        float seam=1.0-smoothstep(.025,.08,fract(fWorld.x*.56+fWorld.z*.32));
-        float materialDetail=hashTile(floor(fWorld.xz*.65));
-        vec2 roofST=abs(fStyle.z-9.)<.4&&abs(fNormal.y)<.32?vec2(fUV.x,fWorld.y):fWorld.xz;
-        float finish=materialTier>.5?surfaceDetail(slateTile,roofST/5.):1.;
-        diffuseColor.rgb*=(.88+materialDetail*.14-seam*.07)*mix(1.,finish,.56);
+        bool isTrim=abs(fStyle.z-9.)<.4;
+        bool isSloped=!isTrim&&abs(fNormal.y)<.92;
+        if(isTrim){
+          vec2 trimST=abs(fNormal.y)<.32?vec2(fUV.x,fWorld.y):fWorld.xz;
+          float jointFade=1.-smoothstep(.16,.50,fwidth(trimST.x*.65));
+          float blockJoint=(1.-smoothstep(.02,.065,min(fract(trimST.x*.65),1.-fract(trimST.x*.65))))*jointFade;
+          float finish=1.;
+          if(materialTier>.5)finish=surfaceDetail(limestoneTile,trimST/4.2);
+          float trimAO=mix(.88,1.04,fNormal.y*.5+.5);
+          diffuseColor.rgb*=mix(1.,finish,.48)*(1.-blockJoint*.10)*trimAO;
+        }else if(isSloped){
+          // Sloped architectural shingle / slate courses aligned to eave-to-ridge slope
+          vec2 eaveDir=normalize(vec2(fNormal.z,-fNormal.x)+vec2(1e-5,0.));
+          float slopeU=dot(fWorld.xz,eaveDir);
+          float slopeV=fWorld.y/max(.25,sqrt(max(.04,1.-fNormal.y*fNormal.y)));
+          vec2 shingle=vec2(slopeU/.36,slopeV/.25);
+          shingle.x+=floor(shingle.y)*.5;
+          float sFade=1.-smoothstep(.20,.62,length(fwidth(shingle)));
+          float rowShadow=(1.-smoothstep(.0,.22,fract(shingle.y)))*sFade;
+          float tabSeam=(1.-smoothstep(.02,.085,min(fract(shingle.x),1.-fract(shingle.x))))*sFade;
+          float tabVar=hashTile(floor(shingle)+fStyle.w);
+          float finish=1.;
+          float roofRelief=1.;
+          if(materialTier>.5){
+            vec2 ruv=vec2(slopeU,slopeV)/3.8;
+            finish=surfaceDetail(slateTile,ruv);
+            float rf=1.-smoothstep(.16,.56,length(fwidth(ruv)));
+            if(rf>.01){
+              float hU=surfaceDetail(slateTile,ruv+vec2(.012,0.));
+              float hV=surfaceDetail(slateTile,ruv+vec2(0.,.012));
+              roofRelief=clamp(1.+((finish-hV)*.32+(finish-hU)*.18)*rf,.88,1.14);
+            }
+          }
+          // Subtle ridge-to-eave gradient (slightly darker damp eave, brighter sunlit ridge)
+          float ridgeGrad=mix(.87,1.08,smoothstep(0.0,3.2,max(0.0,-fUV.z)));
+          diffuseColor.rgb*=(.90+tabVar*.16-rowShadow*.17-tabSeam*.09)*mix(1.,finish,.56)*roofRelief*ridgeGrad;
+        }else{
+          // Flat gravel / TPO membrane roofs with ballast variation, roll seams & inner parapet perimeter shadow
+          vec2 roofST=fWorld.xz;
+          float membraneRoll=fract(roofST.x*.34+roofST.y*.06);
+          float seamFade=1.-smoothstep(.12,.42,fwidth(roofST.x*.34));
+          float rollSeam=(1.-smoothstep(.012,.045,min(membraneRoll,1.-membraneRoll)))*seamFade;
+          float ballast=hashTile(floor(roofST*1.8));
+          float patchTone=hashTile(floor(roofST*.16)+fStyle.w);
+          float finish=1.;
+          float roofRelief=1.;
+          if(materialTier>.5){
+            vec2 ruv=roofST/5.5;
+            finish=surfaceDetail(concreteTile,ruv);
+            float rf=1.-smoothstep(.16,.56,length(fwidth(ruv)));
+            if(rf>.01){
+              float hU=surfaceDetail(concreteTile,ruv+vec2(.012,0.));
+              float hV=surfaceDetail(concreteTile,ruv+vec2(0.,.012));
+              roofRelief=clamp(1.+((finish-hV)*.26+(finish-hU)*.16)*rf,.90,1.10);
+            }
+          }
+          float perimeterAO=mix(.84,1.,smoothstep(0.,.65,abs(fUV.z)+.12));
+          diffuseColor.rgb*=(.86+patchTone*.10+ballast*.06-rollSeam*.07)*mix(1.,finish,.55)*roofRelief*perimeterAO;
+        }
       }`)
       .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
-        totalEmissiveRadiance+=vec3(.45,.246,.105)*glow*evening;`);
+        totalEmissiveRadiance+=roomEmission*glow*duskGlow*(1.05+evening*.22);`);
   };
   return material;
 }
 
-export function landmarkMaterial(){
+export function landmarkMaterial(evening=null){
+  const eveningUniform=evening||{value:.5};
   const material=new T.MeshLambertMaterial({vertexColors:true});
+  material.userData.evening=eveningUniform;
   material.onBeforeCompile=shader=>{
-    const varyings='varying vec3 masonryPosition, masonryNormal;';
+    shader.uniforms.landmarkEvening=eveningUniform;
+    const varyings='varying vec3 masonryPosition, masonryNormal, masonryWorld, masonryWorldNormal;';
     shader.vertexShader=shader.vertexShader
       .replace('#include <common>','#include <common>\n'+varyings)
       .replace('#include <begin_vertex>',`#include <begin_vertex>
         masonryPosition=position; masonryNormal=normal;
+        masonryWorld=(modelMatrix*vec4(position,1.0)).xyz;
+        masonryWorldNormal=normalize(mat3(modelMatrix)*normal);
       `);
     shader.fragmentShader=shader.fragmentShader
-      .replace('#include <common>','#include <common>\n'+varyings)
+      .replace('#include <common>','#include <common>\nuniform float landmarkEvening;\n'+varyings)
       .replace('#include <color_fragment>',`#include <color_fragment>
-        vec3 color=diffuseColor.rgb;
-        float warm=step(.022,color.r-color.b)*smoothstep(.07,.19,color.r);
+        vec3 baseCol=diffuseColor.rgb;
+        vec3 color=baseCol;
+        vec3 wn=normalize(masonryWorldNormal);
+        float duskGlow=smoothstep(.18,.72,landmarkEvening);
+        float vertical=step(abs(masonryNormal.y),.35);
+        float warmGlass=vertical*step(.22,color.g)*smoothstep(.14,.21,color.g-color.b)*smoothstep(.11,.19,color.r-color.g)*(1.0-smoothstep(2.1,2.5,color.r/max(color.g,.01)));
+        float neonGlow=vertical*(step(.25,color.b)*step(.18,color.r)*step(color.g*1.6,color.b)+step(.42,color.g)*step(color.r*1.45,color.g));
+        float coolGlass=vertical*step(.06,color.b)*step(color.r*1.16,color.b)*step(color.r*1.08,color.g)*(1.0-neonGlow);
+        float warm=step(.022,color.r-color.b)*smoothstep(.07,.19,color.r)*(1.0-warmGlass)*(1.0-neonGlow);
         if(abs(masonryNormal.y)<.32&&warm>0.0){
           float brick=step(.08,color.r-color.b)*(1.0-smoothstep(.43,.58,color.r));
           float along=dot(masonryPosition.xz,vec2(masonryNormal.z,-masonryNormal.x));
@@ -243,7 +585,45 @@ export function landmarkMaterial(){
           float line=1.0-smoothstep(.032,.115,min(fract(tile.y),fract(tile.x)));
           float detail=1.0-smoothstep(.23,.64,length(fwidth(tile)));
           float variation=fract(52.9829189*fract(dot(floor(tile),vec2(.06711056,.00583715))));
-          diffuseColor.rgb*=1.0+warm*detail*((variation-.5)*.12-line*.22);
+          float kiln=fract(52.9829189*fract(dot(floor(tile)*1.67+4.1,vec2(.06711056,.00583715))));
+          float topEdge=smoothstep(.84,.96,fract(tile.y))*(1.-line);
+          float botEdge=1.-smoothstep(.02,.15,fract(tile.y));
+          float relief=1.+warm*detail*((variation-.5)*.16-line*.26+topEdge*.07-botEdge*.065);
+          vec3 kilnTint=mix(vec3(.94,.90,.86),vec3(1.06,.98,.93),kiln)*(1.-step(.92,kiln)*.14);
+          diffuseColor.rgb*=relief*mix(vec3(1.),kilnTint,brick*warm*detail*.68);
+        }
+        if(warmGlass>.01){
+          vec3 vDir=normalize(cameraPosition-masonryWorld);
+          float fr=pow(1.0-max(dot(vDir,wn),0.0),3.0);
+          vec3 reflDir=reflect(-vDir,wn);
+          float skyGrad=smoothstep(-.22,.65,reflDir.y);
+          float diagSheen=smoothstep(.34,.92,sin((masonryWorld.x+masonryWorld.z)*.66+masonryWorld.y*.98)*.5+.5)*.15;
+          float depthBand=.82+.18*sin(masonryWorld.y*3.0+masonryWorld.x*.4);
+          vec3 skyCol=mix(vec3(.24,.31,.38),vec3(.50,.61,.72),skyGrad)*mix(1.0,.38,duskGlow);
+          vec3 dayGlass=mix(vec3(.046,.060,.074)*depthBand,skyCol,clamp(.18+fr*.62+diagSheen,0.0,.86))+baseCol*.05;
+          diffuseColor.rgb=mix(diffuseColor.rgb,mix(dayGlass,baseCol*.90,duskGlow*.84),warmGlass);
+        }else if(coolGlass>.5){
+          vec3 vDir=normalize(cameraPosition-masonryWorld);
+          float fr=pow(1.0-max(dot(vDir,wn),0.0),3.0);
+          vec3 reflDir=reflect(-vDir,wn);
+          float skyGrad=smoothstep(-.22,.68,reflDir.y);
+          float diagSheen=smoothstep(.36,.92,sin((masonryWorld.x-masonryWorld.z)*.58+masonryWorld.y*.92)*.5+.5)*.16;
+          vec3 skyRefl=mix(vec3(.24,.32,.39),vec3(.52,.64,.76),skyGrad)*mix(1.0,.42,duskGlow);
+          vec3 darkGlass=baseCol*.44;
+          diffuseColor.rgb=mix(darkGlass,skyRefl,clamp(.22+fr*.66+diagSheen,0.0,.88));
+        }
+        if(warmGlass<.5&&coolGlass<.5&&neonGlow<.5){
+          float dampBase=step(masonryPosition.y,100.)*(1.-smoothstep(-.15,1.10,masonryPosition.y))*vertical;
+          diffuseColor.rgb*=mix(1.,.88,dampBase)*mix(.91,1.04,wn.y*.5+.5);
+        }
+      `)
+      .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+        if(warmGlass>.01){
+          float paneWave=.84+.16*sin(masonryWorld.x*.9+masonryWorld.z*.7)*cos(masonryWorld.y*1.2);
+          totalEmissiveRadiance+=mix(baseCol,vec3(1.0,.72,.34),.38)*warmGlass*paneWave*duskGlow*(1.02+landmarkEvening*.36);
+        }
+        if(neonGlow>.01){
+          totalEmissiveRadiance+=baseCol*neonGlow*(.32+duskGlow*1.55);
         }
       `);
   };

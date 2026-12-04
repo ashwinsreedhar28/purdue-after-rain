@@ -1,10 +1,10 @@
 import { majors, majorById } from './majors.js';
-import { completeObjective, creditsToGraduate, curriculum, dorms, genders, houses, newStory,
-  objective, offerRush, readStory, report, semesters, storyKey } from './story.js';
+import { completeObjective, creditsToGraduate, curriculum, dorms, genders, newStory,
+  objective, readStory, report, semesters, storyKey } from './story.js';
 
-export function campusStory({open,start,near,route,travel,clearRoute,notice}){
+export function campusStory({open,start,near,route,travel,clearRoute}){
   const get=id=>document.getElementById('story-'+id);
-  const setup=get('setup'),journal=get('journal'),profile=get('profile'),quiz=get('quiz'),greek=get('greek');
+  const setup=get('setup'),journal=get('journal'),profile=get('profile'),quiz=get('quiz');
   const resume=get('resume'), resumeGender=resume.elements.gender;
   const lecture=get('lecture'), lectureForm=get('lecture-form');
   const fields=profile.elements, launch=get('start'), hint=get('hint');
@@ -109,37 +109,6 @@ export function campusStory({open,start,near,route,travel,clearRoute,notice}){
     const shift=(story.grades.length+story.step)%labels.length;
     answers.replaceChildren(...labels.slice(shift),...labels.slice(0,shift));
   }
-  function renderRush(){
-    const {status,inviter,house}=story.rush;
-    const picker=get('house-picker'), actions=get('rush-actions');
-    picker.hidden=status!=='offered';
-    actions.hidden=status!=='visiting';
-    get('rush-decline').hidden=!['offered','visiting'].includes(status);
-    get('rush-status').textContent={
-      none:'Talk to students on campus to get a rush invitation.',
-      offered:(inviter||'A student')+' invited you to rush. Pick a house to visit.',
-      visiting:near(house)?'You’ve arrived at '+house+'. Accept the bid or visit another house.':'Visit '+house+' to meet the chapter.',
-      joined:'You joined '+house+'.',
-      declined:'You decided to skip rush.',
-    }[status];
-    if(status==='visiting')get('rush-join').hidden=!near(house);
-  }
-  for(const group of ['Fraternities','Sororities']){
-    const section=document.createElement('section'),name=document.createElement('h4');
-    name.textContent=group;section.append(name);
-    for(const house of houses.filter(house=>house.group===group)){
-      const button=document.createElement('button');
-      button.textContent=house.name;
-      button.onclick=()=>{
-        story.rush={...story.rush,status:'visiting',house:house.name};
-        persist();
-        render();
-        (near(house.name)?get('rush-join'):get('rush-route')).focus();
-      };
-      section.append(button);
-    }
-    get('house-picker').append(section);
-  }
   function render(){
     const {semester,credits,gpa}=report(story);
     next=objective(story,schedule);
@@ -162,15 +131,16 @@ export function campusStory({open,start,near,route,travel,clearRoute,notice}){
     const action=get('action');
     action.hidden=!isLecture&&(!ready||!!next?.question);
     action.textContent=next?.label??'';
-    renderClasses();renderRush();syncHint();
+    const affiliation=get('affiliation');
+    affiliation.hidden=!story.affiliation;
+    affiliation.textContent=story.affiliation?'Chapter · '+story.affiliation:'';
+    renderClasses();syncHint();
   }
-  function show(rush=false){
+  function show(){
     if(!story)return;
     if(journal.open){journal.close();return;}
-    greek.open=rush;
     render();
     open(journal);
-    if(rush&&journal.open)greek.querySelector('summary').focus();
   }
   function finish(correct){
     if(!next||!near(next.place))return;
@@ -229,39 +199,11 @@ export function campusStory({open,start,near,route,travel,clearRoute,notice}){
   }
   get('route').onclick=()=>startRoute(next?.place);
   get('warp').onclick=()=>{if(next){travel(next.place);journal.close();}};
-  get('rush-route').onclick=()=>startRoute(story.rush.house);
-  get('rush-warp').onclick=()=>{if(story.rush.house){travel(story.rush.house);journal.close();}};
-  get('rush-join').onclick=()=>{
-    const {house}=story.rush;
-    if(story.rush.status!=='visiting'||!near(house))return;
-    story.rush.status='joined';
-    persist();clearRoute();render();notice('You joined '+house+'.');
-    greek.querySelector('summary').focus();
-  };
-  get('rush-change').onclick=()=>{
-    story.rush.status='offered';
-    delete story.rush.house;
-    persist();render();
-    get('house-picker').querySelector('button').focus();
-  };
-  get('rush-decline').onclick=()=>{
-    story.rush.status='declined';
-    delete story.rush.house;
-    persist();render();
-    greek.querySelector('summary').focus();
-  };
   return {
     get active(){return !!story;},
     get modal(){return setup.open||journal.open||lecture.open;},
     get lesson(){return lecture.open?next.lesson:null;},
-    get inviting(){return story?.rush.status==='offered';},
     close(){if(journal.open)journal.close();if(lecture.open)lecture.close();},
     show,
-    meet(student){
-      if(!story||story.rush.status!=='none'||story.graduated||!objective(story,schedule)?.lesson)return false;
-      const invited=offerRush(story,student);
-      persist();
-      return invited;
-    },
   };
 }

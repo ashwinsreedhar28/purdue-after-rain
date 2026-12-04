@@ -4,6 +4,8 @@ An unofficial 3D simulation of Purdue University's West Lafayette campus and the
 
 [Play Purdue After Rain](https://purdue-after-rain.kim3649.workers.dev/)
 
+The expanded campus features Ashwin Sreedhar’s landmark and streetscape updates, including Ross–Ade Stadium, the Dave Rankin Track & Field Complex, Greek and cooperative houses, Sinninger Pond, and redesigned walkways. [Contributor’s fork](https://github.com/ashwinsreedhar28/purdue-after-rain)
+
 ## Run locally
 
 Requires Node.js 22 or newer and a browser with WebGL 2. The browser renders the world on the Mac's integrated GPU. Map and elevation data are included in the repository.
@@ -35,7 +37,7 @@ On touch screens, use the left stick, push it to the edge to sprint, drag the wo
 Purdue Pete can ambush you while you roam. Listen for the locomotive horn and watch for a red diamond on either map. Hold Shift to sprint clear. Encounters and sound effects can be toggled independently in Settings.
 
 
-The campus clock completes a day every 36 real minutes. Rain and snow roll through between dry periods. In snow, aim with the camera and press X or tap **Snowball**. Walkers and online players react when hit. The Settings time slider previews lighting locally and **Resume running clock** restores the shared time.
+The campus clock completes a day every 36 real minutes. Rain and snow roll through between dry periods. In snow, aim with the camera and press X or tap **Snowball**. Walkers and online players react when hit. The toolbar cycles through day, sunset, night, and the running clock. The Settings time slider sets a local preview. **Resume running clock** restores the running clock, which uses shared time in online play.
 
 ## Campus squirrels
 
@@ -44,8 +46,6 @@ In **Explore campus** and **Play online**, find 100 squirrels near trees and pat
 ## Story Mode
 
 Choose **Story Mode** from the title screen, then enter your character’s name and choose a gender, one of 17 majors, and a residence hall. Open the **Journal** with L to see your class schedule, grades, and next stop. Walk there with the campus guide or use fast travel. Choose **Attend lecture** to enter a 3D classroom and answer a question based on the lesson. Get it right to unlock the assignment at WALC and the short final. Pass eight courses over four condensed semesters, earn 24 in-game credits with at least a 2.0 GPA, and attend commencement at Elliott Hall of Music. A failed final lets you retake the course. The schedule combines real course names and fictional classes, with all grades and credit rules simplified for the game. [Purdue First-Year Engineering](https://engineering.purdue.edu/Engr/Academics/Undergraduate/first-year-engineering/First-Year-Engineering-Students/required-course-descriptions) · [Purdue Computer Science](https://cs.purdue.edu/undergraduate/curriculum/bachelor.html) · [Purdue Construction Management](https://polytechnic.purdue.edu/academics/construction-management)
-
-Talk to students with C or the **Talk** button for a chance to get a rush invitation. Visit a fraternity or sorority house exterior and accept an in-game bid, choose another house, or skip rush. Your character’s gender does not restrict the game’s house choices. [Purdue IFC chapters](https://www.purdue.edu/fscl/councils/ifc/chapters.php) · [Purdue Panhellenic chapters](https://www.purdue.edu/fscl/councils/pha/chapters.php)
 
 The story and the character name stay in this browser’s local save. **Continue Story** loads the saved progress and starts you back at your dorm. The mode runs on the existing static assets and uses no multiplayer connection or new cloud storage. [Cloudflare static asset billing](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/)
 

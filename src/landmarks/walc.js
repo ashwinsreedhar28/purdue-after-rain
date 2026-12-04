@@ -5,16 +5,18 @@ import { landmarkMaterial } from '../facades.js';
 export const WALC_ID = 508846031;
 export const WALC_HEIGHT = 19.8;
 
-const brick = '#9c6656';
-const stone = '#c7b8a2';
-const shadowStone = '#a39889';
-const bronze = '#5b5550';
-const blackSteel = '#373638';
+const brick = '#955c4d';
+const stone = '#cfc1ab';
+const shadowStone = '#7f786e';
+const bronze = '#4a4541';
+const blackSteel = '#323235';
 const eaveHeight = 14.1;
-const glazing = ['#68808b', '#536e7c', '#85969b', '#657d8b'];
+const glazing = ['#647d8a', '#4f6b7b', '#7c9099', '#5f7887'];
+const warmGlazing = '#d9a154';
+const warmReading = '#dfa85b';
 const roofTiles = ['#aa563e', '#93523f', '#b45f45', '#9e503d'];
 
-function batch() {
+function batch(evening) {
   const parts = [];
   function add(source, tint) {
     const geo = source.index ? source.toNonIndexed() : source;
@@ -47,7 +49,7 @@ function batch() {
   function finish() {
     const geometry = mergeGeometries(parts);
     parts.forEach(part => part.dispose());
-    const mesh = new T.Mesh(geometry, landmarkMaterial());
+    const mesh = new T.Mesh(geometry, landmarkMaterial(evening));
     mesh.name = 'Wilmeth Active Learning Center';
     return mesh;
   }
@@ -65,6 +67,10 @@ function hip(m, x0, x1, z0, z1, eaves, ridge, hipRun) {
   m.face([nw, sw, west], roofTiles[1]);
   m.face([ne, east, se], roofTiles[3]);
   m.box(x1 - x0, .23, z1 - z0, (x0 + x1) / 2, eaves - .12, middle, blackSteel);
+  // Crisp terracotta ridge cap along hipped roofline
+  if (x1 - x0 - hipRun * 2 > 1) {
+    m.box(x1 - x0 - hipRun * 2 + .2, .22, .34, (x0 + x1) / 2, ridge + .04, middle, '#7f3f30');
+  }
 }
 
 function facade(m, a, b, base, center) {
@@ -110,12 +116,12 @@ function brickWing(edge, readingRoom) {
     const u = spacing * (column + .5);
     const glass = glazing[column % glazing.length];
     const options = { frame: stone, thirds: true, transom: true };
-    windows(panel, u, 2.55, width, 2.71, glass, options);
+    windows(panel, u, 2.55, width, 2.71, column % 3 === 1 ? warmGlazing : glass, options);
     if (readingRoom && column > 2 && column < columns - 3) {
-      windows(panel, u, 9.23, width, 7.14, glass, options);
+      windows(panel, u, 9.23, width, 7.14, warmReading, options);
     } else {
-      windows(panel, u, 7.07, width, 2.08, glass, options);
-      windows(panel, u, 11.13, width, 2.13, glazing[(column + 2) % glazing.length], options);
+      windows(panel, u, 7.07, width, 2.08, (column * 3) % 5 === 0 ? warmGlazing : glass, options);
+      windows(panel, u, 11.13, width, 2.13, (column * 3 + 2) % 5 === 0 ? warmGlazing : glazing[(column + 2) % glazing.length], options);
     }
     panel(u, 13.94, .15, .33, blackSteel, .65, 1.17);
   }
@@ -128,16 +134,19 @@ function entrance(edge, kind) {
   panel(length / 2, 4.89, length, 1.01, stone, .25, .32);
   panel(length / 2, .39, length, .74, shadowStone, .13, .25);
   panel(length / 2, 13.99, length + .18, .38, blackSteel, .43, .75);
+  panel(length / 2, 13.68, length + .08, .22, stone, .26, .34);
   const bays = west ? 7 : 5;
   const step = length / bays;
   for (let i = 0; i < bays; i++) {
     const u = step * (i + .5);
-    const glass = glazing[(i + 1) % glazing.length];
+    const glass = i % 2 === 1 ? warmReading : glazing[(i + 1) % glazing.length];
     const windowWidth = step - 1.10;
     windows(panel, u, 9.47, windowWidth, 7.06, glass, { transom: true, thirds: true, out: .29 });
-    panel(u, 9.49, windowWidth + .25, .16, bronze, .43, .18);
-    panel(u, 3.97, windowWidth + .38, .16, '#406063', .86, 1.27);
-    windows(panel, u, 2.13, windowWidth + .36, 3.52, i % 3 === 1 ? '#8d8270' : '#465b65', { frame: blackSteel, thirds: true, sill: false, out: .16 });
+    panel(u, 9.49, windowWidth + .25, .18, bronze, .43, .19);
+    panel(u, 7.22, windowWidth + .14, .10, bronze, .42, .12);
+    panel(u, 11.72, windowWidth + .14, .10, bronze, .42, .12);
+    panel(u, 3.97, windowWidth + .38, .16, '#395559', .86, 1.27);
+    windows(panel, u, 2.13, windowWidth + .36, 3.52, i % 3 === 1 ? warmReading : warmGlazing, { frame: blackSteel, thirds: true, sill: false, out: .16 });
     if (i % 2 === 0) {
       panel(u, 1.80, .075, 2.90, bronze, .39, .08);
       panel(u, 1.22, .26, .045, stone, .43, .11);
@@ -159,12 +168,15 @@ function inscription(scene, edge, y) {
   canvas.height = 96;
   const ctx = canvas.getContext('2d');
   ctx.font = 'bold 70px sans-serif';
-  ctx.fillStyle = '#342c28';
+  ctx.shadowColor = 'rgba(255,248,236,0.45)';
+  ctx.shadowOffsetY = 2;
+  ctx.fillStyle = '#2d2622';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('THOMAS S. AND HARVEY D. WILMETH ACTIVE LEARNING CENTER', 1024, 52, 2000);
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
+  map.anisotropy = 4;
   const mesh = new T.Mesh(new T.PlaneGeometry(26.8, 1.26),
     new T.MeshBasicMaterial({ map, transparent: true, alphaTest: .20 }));
   mesh.rotation.y = -Math.PI / 2;
@@ -234,7 +246,7 @@ export function buildWalc(scene, world) {
   if (!building) return;
   const { ring, x, y, z } = building;
   const base = Math.min(y, ...ring.map(([x, z]) => world.ground(x, z))) - .45;
-  const model = batch();
+  const model = batch(world.evening);
   model.walls(ring, base, y + eaveHeight - base, brick);
 
   // The two broad, hipped brick wings flank the recessed Bell Tower-facing front.

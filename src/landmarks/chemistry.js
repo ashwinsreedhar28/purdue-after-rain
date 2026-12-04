@@ -35,7 +35,7 @@ function wall(m,b,x,z,angle){
       const at=xyz(u,y,d);
       m.box(w,h,t,at.x,at.y,at.z,color,finish,angle);
     },
-    face(w,h,u,y,d,color){m.add(plane(w,h,u,y,d),color);},
+    face(w,h,u,y,d,color,finish=0){m.add(plane(w,h,u,y,d),color,finish);},
     plane,
     bar(a,c,r,color,segments=6){
       const start=xyz(...a),end=xyz(...c), direction=end.sub(start);
@@ -83,12 +83,13 @@ function inscriptions(m,items){
 }
 
 function pane(on,x,y,w,h,variant,detailed,depth=.16){
-  on.face(w+.15,h+.16,x,y,depth,frame);
-  on.face(w,h,x,y,depth+.017,bluePanes[variant%bluePanes.length]);
-  on.face(w,.29,x,y-h/2+.15,depth+.020,'#52636a');
+  const lit=Math.abs(Math.round(x*3+y*5+variant))%3===0;
+  on.face(w+.15,h+.16,x,y,depth,frame,0);
+  on.face(w,h,x,y,depth+.017,lit?'#d9a45c':bluePanes[variant%bluePanes.length],lit?5:6);
+  on.face(w,.29,x,y-h/2+.15,depth+.020,'#52636a',0);
   const bars=detailed?3:1;
-  for(let i=1;i<=bars;i++)on.face(.037,h,x+w*(i/(bars+1)-.5),y,depth+.026,'#354347');
-  for(const off of detailed?[-.25,0,.25]:[0])on.face(w,.045,x,y+h*off,depth+.026,'#354347');
+  for(let i=1;i<=bars;i++)on.face(.037,h,x+w*(i/(bars+1)-.5),y,depth+.026,'#354347',0);
+  for(const off of detailed?[-.25,0,.25]:[0])on.face(w,.045,x,y+h*off,depth+.026,'#354347',0);
 }
 
 function sill(on,x,y,w,depth){
@@ -124,8 +125,8 @@ function historicEntrance(on,labels){
   labels.push({on,label:'WETHERILL LABORATORY OF CHEMISTRY',w:20.1,h:.72,x:0,y:11.62,d:.397,color:'#756b59'});
   for(const x of [-3.98,0,3.98]){
     on.box(2.52,2.76,.28,x,2.01,.14,stoneLight,3);
-    on.face(2.03,2.42,x,1.88,.286,'#343935');
-    on.face(1.71,1.73,x,1.99,.302,'#4c5553');
+    on.face(2.03,2.42,x,1.88,.286,'#343935',0);
+    on.face(1.71,1.73,x,1.99,.302,'#dfb068',5);
     on.face(.057,2.37,x,1.89,.324,bronze);
     on.face(1.8,.043,x,1.48,.324,bronze);
     on.box(2.67,.16,.44,x,3.31,.24,stoneLight,3);
@@ -240,7 +241,7 @@ function brown(scene,b,material){
     if(mainEntry){
       on.box(span,.45,1.44,0,3.58,.63,concrete,4);
       on.box(span,3.18,.15,0,1.93,.065,concrete,4);
-      on.face(Math.min(span-.18,4.35),2.55,0,1.52,.145,'#454c4c');
+      on.face(Math.min(span-.18,4.35),2.55,0,1.52,.145,'#dfb068',5);
       for(const u of [-1.17,0,1.17])on.face(.072,2.55,u,1.52,.151,'#aaa28d');
       on.face(Math.min(span-.2,4.3),.072,0,1.16,.151,'#8b8574');
       labels.push({on,label:'BROWN LABORATORY OF CHEMISTRY',w:Math.min(span-.23,4.23),h:.40,x:0,y:3.58,d:1.353,color:'#363631'});
@@ -255,9 +256,10 @@ function brown(scene,b,material){
       const frameWidth=span<3.1?.38:broad?.55:.26;
       const bayWidth=Math.min(1.09,bay*.39);
       const glass=bridge?'#46565d':bluePanes[(i+2)%bluePanes.length];
+      const litBay=(i+Math.abs(Math.round(x+z)))%3===0;
       if(span>4.1||mainEntry){
-        on.face(bayWidth+.17,galley-bottom,p,(galley+bottom)/2,.076,inset);
-        on.face(bayWidth,galley-bottom-.13,p,(galley+bottom)/2,.086,glass);
+        on.face(bayWidth+.17,galley-bottom,p,(galley+bottom)/2,.076,inset,0);
+        on.face(bayWidth,galley-bottom-.13,p,(galley+bottom)/2,.086,litBay?'#d9a45c':glass,litBay?5:6);
         for(let y=5.17;y<17.6;y+=3.62){
           if(y>bottom)on.face(bayWidth,.83,p,y,.112,'#504d46');
         }
@@ -276,7 +278,7 @@ function brown(scene,b,material){
   entry.box(4.65,.12,1.55,0,.15,.68,darkConcrete,4);
   const access=wall(m,b,97.88,224.3,Math.PI/2);
   access.box(2.74,3.07,.15,0,1.10,.093,lightConcrete,4);
-  access.face(2.17,2.44,0,1.06,.177,'#404747');
+  access.face(2.17,2.44,0,1.06,.177,'#dfb068',5);
   access.face(.08,2.38,0,1.05,.181,'#7a735f');
   if(labels.length)inscriptions(m,labels);
   m.finish(b.name);

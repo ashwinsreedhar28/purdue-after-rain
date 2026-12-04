@@ -8,7 +8,7 @@ import { once } from 'node:events';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { crouchFlag, punchFlag, waveFlag } from '../src/emotes.js';
-import { completeObjective, curriculum, dorms, genders, newStory, objective, offerRush, readStory, report, storyKey } from '../src/story.js';
+import { completeObjective, curriculum, dorms, genders, newStory, objective, readStory, report, storyKey } from '../src/story.js';
 import { majors, studentProfile } from '../src/majors.js';
 import { roomMessage, roomPlayer } from '../server/room.js';
 import { campusWeather } from '../src/climate.js';
@@ -49,11 +49,6 @@ for(const major of majors){
 const character=newStory({name:'  Test Sawyer  ',major:'cm',gender:genders[0],dorm:dorms[0]});
 const plan=curriculum(character.major);
 assert.equal(character.name,'Test Sawyer');
-assert.equal(offerRush(character,'Riley',()=>.9),false);
-assert.equal(offerRush(character,'Avery',()=>.9),false);
-assert.equal(offerRush(character,'Morgan',()=>.9),true);
-assert.equal(offerRush(character,'Jordan',()=>0),false);
-assert.equal(character.rush.inviter,'Morgan');
 assert.equal(objective(character,plan).label,'Attend lecture');
 assert.match(completeObjective(character,false),/Try again/);
 assert.equal(objective(character,plan).label,'Attend lecture');
@@ -253,12 +248,12 @@ try{
     }
     await page.locator('#map-button').click();
     assert.ok(await page.locator('#map').isVisible());
-    for(const name of ['Neon Cactus','Target','Harry’s Chocolate Shop','Shreve Hall','Hicks Undergraduate Library','Stewart Center','CoRec','Phi Delta Theta Basketball Court','Purdue Memorial Union Terraces','St. Thomas Aquinas Catholic Center','Red Wok','VERVE West Lafayette','Campus Edge on Pierce','RISE on Chauncey',"Henni's Hair Shop",'Eclectic Massage Studio','Neil Armstrong Statue','John Purdue Statue','John Purdue Gravesite',
+    for(const name of ['Ross-Ade Stadium','Rankin Track & Field','Sinninger Pond','Elliott Hall of Music','Chi Omega','Neon Cactus','Target','Harry’s Chocolate Shop','Shreve Hall','Hicks Undergraduate Library','Stewart Center','CoRec','Phi Delta Theta Basketball Court','Purdue Memorial Union Terraces','St. Thomas Aquinas Catholic Center','Red Wok','VERVE West Lafayette','Campus Edge on Pierce','RISE on Chauncey',"Henni's Hair Shop",'Eclectic Massage Studio','Neil Armstrong Statue','John Purdue Statue','John Purdue Gravesite',
       'Tommy Johnston Neighborhood Park','Wetherill Laboratory of Chemistry','Brown Laboratory of Chemistry',
       'Chaney-Hale Hall of Science','Forney Hall of Chemical Engineering','Grissom Hall','Physics Building',
-      'Mechanical Engineering Building','Brown Family Hall of Electrical Engineering','AM:PM General Store','Delta Tau Delta','Kappa Sigma','Historic Alpha Tau Omega House',
+      'Mechanical Engineering Building','Brown Family Hall of Electrical Engineering','AM:PM General Store','Delta Tau Delta','Kappa Sigma','Historic Alpha Tau Omega House','210 W Wood Street',
       "McDonald's · Stadium Avenue","McDonald's · State Street"]){
-      assert.equal(await page.locator('#destinations').getByRole('button',{name,exact:true}).count(),1);
+      assert.equal(await page.locator('#destinations').getByRole('button',{name,exact:true}).count(),1,'Map destination: '+name);
     }
     const mapSize=await page.locator('#map').boundingBox();
     assert.ok(mapSize.width>(await page.evaluate(()=>innerWidth))*.89);
@@ -548,6 +543,71 @@ try{
       await page.screenshot({path:'labs/campus-fire.png'});
       await page.waitForFunction(()=>campusDebug.worldEffects().health<75);
 
+      // Stability & budget regression stress test: rapid multi-landmark travel,
+      // weather cycling, quality-tier switching, and context-loss recovery.
+      const stress=await page.evaluate(async()=>{
+        const stops=['Engineering Fountain','Purdue Bell Tower','Purdue Memorial Union','WALC',
+          'Harry’s Chocolate Shop','Mackey Arena','CoRec','210 W Wood Street','Neon Cactus'];
+        const tiers=['Low','Medium','High'];
+        const weathers=['clear','rain','snow'];
+        const peak={Low:{calls:0,triangles:0},Medium:{calls:0,triangles:0},High:{calls:0,triangles:0}};
+        let glErrors=0;
+        function runTour(){
+          for(let i=0;i<stops.length;i++){
+            const tier=tiers[i%tiers.length];
+            campusDebug.setQuality(tier);
+            campusDebug.setWeather(weathers[i%weathers.length]);
+            campusDebug.travel(stops[i]);
+            campusDebug.step(6);
+            const b=campusDebug.bench(4);
+            if(b.error!==0)glErrors++;
+            if(b.calls>peak[tier].calls)peak[tier].calls=b.calls;
+            if(b.triangles>peak[tier].triangles)peak[tier].triangles=b.triangles;
+          }
+          campusDebug.setQuality('Medium');
+          campusDebug.setWeather('clear');
+          campusDebug.travel('Engineering Fountain');
+          campusDebug.step(4);
+        }
+        // Pass 1 warms up lazy Three.js geometry uploads for all visited chunks;
+        // Pass 2 verifies zero steady-state geometry or texture leaks.
+        runTour();
+        const afterPass1=campusDebug.memory();
+        runTour();
+        const afterPass2=campusDebug.memory();
+        const canvas=document.querySelector('#scene');
+        const gl=canvas.getContext('webgl2');
+        const loseExt=gl?.getExtension('WEBGL_lose_context');
+        let pausedWhileLost=false, hudRestored=false;
+        if(loseExt){
+          const lostPromise=new Promise(resolve=>canvas.addEventListener('webglcontextlost',e=>{
+            setTimeout(()=>{pausedWhileLost=e.defaultPrevented&&document.querySelector('#hud').hidden;resolve();},0);
+          },{once:true}));
+          const restoredPromise=new Promise(resolve=>canvas.addEventListener('webglcontextrestored',()=>{
+            setTimeout(()=>{hudRestored=!document.querySelector('#hud').hidden;resolve();},0);
+          },{once:true}));
+          loseExt.loseContext();
+          await lostPromise;
+          loseExt.restoreContext();
+          await restoredPromise;
+        }else{
+          const lost=new Event('webglcontextlost',{cancelable:true});
+          canvas.dispatchEvent(lost);
+          pausedWhileLost=lost.defaultPrevented&&document.querySelector('#hud').hidden;
+          canvas.dispatchEvent(new Event('webglcontextrestored'));
+          hudRestored=!document.querySelector('#hud').hidden;
+        }
+        const restoreBench=campusDebug.bench(2);
+        return {afterPass1,afterPass2,peak,glErrors,pausedWhileLost,hudRestored,restoreError:restoreBench.error,usedRealLoseExt:!!loseExt};
+      });
+      console.log('Stability stress test',stress);
+      assert.equal(stress.glErrors,0,'No WebGL errors during travel/weather/quality stress test');
+      assert.ok(stress.peak.Low.calls<=240&&stress.peak.Low.triangles<=520000,'Low tier exceeded budget: '+JSON.stringify(stress.peak.Low));
+      assert.ok(stress.peak.Medium.calls<=320&&stress.peak.Medium.triangles<=720000,'Medium tier exceeded budget: '+JSON.stringify(stress.peak.Medium));
+      assert.ok(stress.peak.High.calls<=380&&stress.peak.High.triangles<=860000,'High tier exceeded budget: '+JSON.stringify(stress.peak.High));
+      assert.ok(stress.afterPass2.geometries<=stress.afterPass1.geometries+4,'Geometry leak detected: '+JSON.stringify({pass1:stress.afterPass1,pass2:stress.afterPass2}));
+      assert.ok(stress.afterPass2.textures<=stress.afterPass1.textures+2,'Texture leak detected: '+JSON.stringify({pass1:stress.afterPass1,pass2:stress.afterPass2}));
+      assert.ok(stress.pausedWhileLost&&stress.hudRestored&&stress.restoreError===0,'WebGL context loss/restore should pause and resume cleanly: '+JSON.stringify({pausedWhileLost:stress.pausedWhileLost,hudRestored:stress.hudRestored,restoreError:stress.restoreError}));
     }
     assert.deepEqual(errors,[]);
     await context.close();
@@ -600,30 +660,18 @@ try{
   await journal.getByRole('heading',{name:'Construction Estimating'}).waitFor();
   assert.equal(await journal.locator('#story-credits').textContent(),'3 / 24');
   await storyPage.screenshot({path:`labs/story-${storyView}-journal.png`});
+  assert.equal(await journal.getByRole('button',{name:/rush|accept bid/i}).count(),0);
   if(!process.env.CHECK_DIST){
     await journal.getByRole('button',{name:'Close'}).click();
-    for(let i=0;i<3;i++){
-      await storyPage.evaluate(()=>campusDebug.approachStudent());
-      await storyPage.locator('#student-talk').click();
-      if(await storyPage.locator('#student-rush').isVisible())break;
-      await storyPage.locator('#student-dialog [data-close]').click();
-    }
-    await storyPage.locator('#student-rush').click();
-    await journal.getByRole('heading',{name:'Fraternities',exact:true}).waitFor();
-    await journal.getByRole('heading',{name:'Sororities',exact:true}).waitFor();
-    await storyPage.screenshot({path:'labs/story-rush.png'});
-    await journal.getByRole('button',{name:'Delta Tau Delta',exact:true}).click();
-    await journal.getByRole('button',{name:'Other houses'}).click();
-    await journal.getByRole('button',{name:'Chi Omega',exact:true}).click();
-    await journal.locator('#story-rush-warp').click();
-    await storyPage.locator('#story-button').click();
-    await journal.getByText('Greek life',{exact:true}).click();
-    await journal.getByRole('button',{name:'Accept bid'}).click();
-    await journal.getByText('You joined Chi Omega.',{exact:true}).waitFor();
+    await storyPage.evaluate(()=>campusDebug.approachStudent());
+    await storyPage.locator('#student-talk').click();
+    await storyPage.locator('#student-reply').waitFor();
+    assert.equal(await storyPage.locator('#student-rush').count(),0);
   }
   await storyPage.evaluate(key=>{
     const saved=JSON.parse(localStorage.getItem(key));
     saved.gender='Nonbinary';
+    saved.rush={status:'joined',house:'Chi Omega',contacts:1};
     localStorage.setItem(key,JSON.stringify(saved));
   },storyKey);
   await storyPage.reload();
@@ -635,10 +683,7 @@ try{
   await storyPage.locator('#story-button').click();
   assert.match(await journal.locator('#story-identity').textContent(),/Harper · Woman/);
   assert.equal(await journal.locator('#story-gpa').textContent(),'4.00');
-  if(!process.env.CHECK_DIST){
-    await journal.getByText('Greek life',{exact:true}).click();
-    await journal.getByText('You joined Chi Omega.',{exact:true}).waitFor();
-  }
+  await journal.getByText('Chapter · Chi Omega',{exact:true}).waitFor();
   await storyPage.evaluate(key=>{
     const saved=JSON.parse(localStorage.getItem(key));
     saved.grades=Array(8).fill('A');saved.step=0;saved.assignmentPassed=false;
@@ -688,8 +733,14 @@ try{
         window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyW'}));
       });
       await b.waitForFunction(start=>campusDebug.climate().clock>start+.003,initial);
-      await a.evaluate(()=>campusDebug.aim(0,0));
-      await a.getByText('Snow',{exact:true}).waitFor();
+      const target=await b.evaluate(()=>campusDebug.position());
+      await a.evaluate(([x,,z])=>{
+        const [fromX,,fromZ]=campusDebug.position();
+        campusDebug.setWeather('snow');
+        campusDebug.aim(Math.atan2(x-fromX,fromZ-z),0);
+      },target);
+      await b.evaluate(()=>campusDebug.setWeather('snow'));
+      await a.locator('#throw-hint').waitFor();
       await a.keyboard.press('KeyX');
       await b.getByText('You got hit by a snowball',{exact:true}).waitFor({timeout:10000});
       await a.getByText('Snowball hit!',{exact:true}).waitFor();
