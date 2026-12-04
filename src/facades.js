@@ -156,7 +156,7 @@ export function facadeMaterial(evening,materials,sky){
       float glow=0.0;
       float duskGlow=smoothstep(.18,.72,evening);
       vec3 roomEmission=vec3(.56,.33,.14);
-      if(abs(fNormal.y)<.32&&(fStyle.z<8.5||fStyle.z>9.5)){
+      if(abs(fNormal.y)<.32&&(fStyle.z<8.5||(fStyle.z>9.5&&fStyle.z<14.5))){
         float height=fUV.y;
         float kind=fStyle.z;
         float parking=1.-step(.4,abs(kind-13.));
@@ -320,8 +320,8 @@ export function facadeMaterial(evening,materials,sky){
           // Contemporary student apartments: alternating recessed balcony loggias & mixed brick/panel cladding
           float aptBalconyBay=apartment*(1.-groundFloor)*step(.46,hashTile(vec2(floor(tile.x*.5),1.7)+fStyle.w))*step(.48,fUV.z);
           float aptPanelBay=apartment*step(.54,hashTile(vec2(floor(tile.x*.5)+3.1,floor(tile.y*.5)*0.25)+fStyle.w));
-          // Ground-floor recessed architectural entrance doors on non-house, non-service facades
-          float isDoorBay=groundFloor*step(.84,hashTile(vec2(tile.x,0.)+fStyle.w))*(1.-siding-service)*step(.5,fUV.z);
+          // Real grounded 3D entrances are emitted by building-entrances.js; disable random floating 2D shader doors.
+          float isDoorBay=0.0;
           vec2 extents=vec2(mix(.25,.40,modern),mix(.31,.38,lobby*.55+modern*groundFloor*.45))*mix(1.0,.65,service);
           extents=mix(extents,vec2(.22,.33),classic);
           extents=mix(extents,vec2(.31,.32),newer);
@@ -643,9 +643,31 @@ export function facadeMaterial(evening,materials,sky){
           diffuseColor.rgb=mix(diffuseColor.rgb,glass,recess*(1.0-panes*.76));
         }
       }else{
+        bool isEntryGlass=abs(fStyle.z-15.)<.4;
         bool isTrim=abs(fStyle.z-9.)<.4;
-        bool isSloped=!isTrim&&abs(fNormal.y)<.92;
-        if(isTrim){
+        bool isSloped=!isTrim&&!isEntryGlass&&abs(fNormal.y)<.92;
+        if(isEntryGlass){
+          // 3D architectural entrance glass doors, transoms & canopy soffit downlights
+          bool isSoffit=fNormal.y<-.5;
+          float doorOnStart=.16+fract(fStyle.w*2.31)*.20;
+          float doorOn=smoothstep(doorOnStart,doorOnStart+.05,evening);
+          if(isSoffit){
+            vec3 lampCol=mix(vec3(.76,.73,.66),vec3(1.0,.86,.58),doorOn);
+            diffuseColor.rgb=lampCol;
+            roomEmission=vec3(1.0,.82,.48);
+            glow=doorOn*.92;
+          }else{
+            vec3 viewDir=normalize(cameraPosition-fWorldPos);
+            vec3 wNorm=normalize(fWorldNormal);
+            float fresnel=pow(1.0-clamp(dot(viewDir,wNorm),0.0,1.0),3.2);
+            vec3 dayGlass=mix(vec3(.042,.062,.080),facadeSky*1.12,clamp(.24+fresnel*.56,0.0,.82));
+            float foyerGrad=.62+.38*clamp(fUV.y/3.0,0.0,1.0);
+            vec3 warmLobby=mix(vec3(.88,.58,.26),vec3(.98,.78,.46),fract(fStyle.w*1.73))*foyerGrad;
+            diffuseColor.rgb=mix(dayGlass,warmLobby*.76,doorOn*.85);
+            roomEmission=warmLobby;
+            glow=doorOn*(.62+.24*foyerGrad);
+          }
+        }else if(isTrim){
           vec2 trimST=abs(fNormal.y)<.32?vec2(fUV.x,fWorld.y):fWorld.xz;
           float jointFade=1.-smoothstep(.16,.50,fwidth(trimST.x*.65));
           float blockJoint=(1.-smoothstep(.02,.065,min(fract(trimST.x*.65),1.-fract(trimST.x*.65))))*jointFade;

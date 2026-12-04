@@ -442,21 +442,229 @@ function buildApartment(scene, world, material, spec, index, signs) {
   return mesh;
 }
 
+// Build a sloped, terrain-conformed concrete pad (with edge curb skirts) into landmarkBuilder `b`
+function addSlopedSlab(b, anchor, world, x0, x1, z0, z1, nx, nz, yTopOff, yBotOff, color, finish = 4) {
+  const pos = [];
+  const pushTri = (ax, ay, az, bx, by, bz, cx, cy, cz) => {
+    pos.push(ax, ay, az, bx, by, bz, cx, cy, cz);
+  };
+  const pushQuad = (ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz) => {
+    pushTri(ax, ay, az, bx, by, bz, cx, cy, cz);
+    pushTri(ax, ay, az, cx, cy, cz, dx, dy, dz);
+  };
+  const gx = [], gz = [], gt = [], gb = [];
+  for (let ix = 0; ix <= nx; ix++) gx.push(x0 + (x1 - x0) * (ix / nx));
+  for (let iz = 0; iz <= nz; iz++) gz.push(z0 + (z1 - z0) * (iz / nz));
+  for (let iz = 0; iz <= nz; iz++) {
+    gt[iz] = [];
+    gb[iz] = [];
+    for (let ix = 0; ix <= nx; ix++) {
+      const gy = world.ground(gx[ix], gz[iz]) - anchor.y;
+      gt[iz][ix] = gy + yTopOff;
+      gb[iz][ix] = gy + yBotOff;
+    }
+  }
+  // Top surface (CCW looking from +Y -> normal +Y)
+  for (let iz = 0; iz < nz; iz++) {
+    for (let ix = 0; ix < nx; ix++) {
+      const xa = gx[ix] - anchor.x, xb = gx[ix + 1] - anchor.x;
+      const za = gz[iz] - anchor.z, zb = gz[iz + 1] - anchor.z;
+      pushQuad(
+        xa, gt[iz][ix], za,
+        xa, gt[iz + 1][ix], zb,
+        xb, gt[iz + 1][ix + 1], zb,
+        xb, gt[iz][ix + 1], za,
+      );
+    }
+  }
+  // 4 outer curb skirts so no edge ever floats on sloped terrain
+  for (let ix = 0; ix < nx; ix++) {
+    const xa = gx[ix] - anchor.x, xb = gx[ix + 1] - anchor.x;
+    const zN = gz[0] - anchor.z, zS = gz[nz] - anchor.z;
+    // North skirt (-Z)
+    pushQuad(xa, gt[0][ix], zN, xb, gt[0][ix + 1], zN, xb, gb[0][ix + 1], zN, xa, gb[0][ix], zN);
+    // South skirt (+Z)
+    pushQuad(xb, gt[nz][ix + 1], zS, xa, gt[nz][ix], zS, xa, gb[nz][ix], zS, xb, gb[nz][ix + 1], zS);
+  }
+  for (let iz = 0; iz < nz; iz++) {
+    const za = gz[iz] - anchor.z, zb = gz[iz + 1] - anchor.z;
+    const xW = gx[0] - anchor.x, xE = gx[nx] - anchor.x;
+    // West skirt (-X)
+    pushQuad(xW, gt[iz + 1][0], zb, xW, gt[iz][0], za, xW, gb[iz][0], za, xW, gb[iz + 1][0], zb);
+    // East skirt (+X)
+    pushQuad(xE, gt[iz][nx], za, xE, gt[iz + 1][nx], zb, xE, gb[iz + 1][nx], zb, xE, gb[iz][nx], za);
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+  geo.computeVertexNormals();
+  b.add(geo, color, finish);
+}
+
+// Build a terrain-conformed painted stripe (flush on top of the sloped concrete slab)
+function addSlopedStripe(b, anchor, world, ax, az, bx, bz, halfW, yOff, color) {
+  const dx = bx - ax, dz = bz - az;
+  const len = Math.hypot(dx, dz) || 1;
+  const nx = (-dz / len) * halfW, nz = (dx / len) * halfW;
+  const ya = world.ground(ax, az) - anchor.y + yOff;
+  const yb = world.ground(bx, bz) - anchor.y + yOff;
+  const p0x = ax + nx - anchor.x, p0z = az + nz - anchor.z;
+  const p1x = ax - nx - anchor.x, p1z = az - nz - anchor.z;
+  const p2x = bx - nx - anchor.x, p2z = bz - nz - anchor.z;
+  const p3x = bx + nx - anchor.x, p3z = bz + nz - anchor.z;
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.Float32BufferAttribute([
+    p0x, ya, p0z, p2x, yb, p2z, p1x, ya, p1z,
+    p0x, ya, p0z, p3x, yb, p3z, p2x, yb, p2z,
+  ], 3));
+  geo.computeVertexNormals();
+  b.add(geo, color, 0);
+}
+
+// Build a stylized parked car aligned to the exact local concrete slope (matching src/parking-lots.js profiles)
+function addSlopedParkedCar(b, anchor, world, cx, cz, yaw, style, bodyColor, yOff) {
+  const fx0 = Math.sin(yaw), fz0 = Math.cos(yaw);
+  const rx0 = fz0, rz0 = -fx0;
+  const yc = world.ground(cx, cz) - anchor.y + yOff;
+  const yf = world.ground(cx + fx0 * 1.4, cz + fz0 * 1.4) - anchor.y + yOff;
+  const yb = world.ground(cx - fx0 * 1.4, cz - fz0 * 1.4) - anchor.y + yOff;
+  const yr = world.ground(cx + rx0 * 0.85, cz + rz0 * 0.85) - anchor.y + yOff;
+  const yl = world.ground(cx - rx0 * 0.85, cz - rz0 * 0.85) - anchor.y + yOff;
+
+  const fyRaw = (yf - yb) / 2.8, ryRaw = (yr - yl) / 1.7;
+  const fLen = Math.hypot(fx0, fyRaw, fz0) || 1;
+  const fx = fx0 / fLen, fy = fyRaw / fLen, fz = fz0 / fLen;
+  const rLen = Math.hypot(rx0, ryRaw, rz0) || 1;
+  const rx = rx0 / rLen, ry = ryRaw / rLen, rz = rz0 / rLen;
+  // u = f × r (Wait: verify upward sign: (0,0,1) x (1,0,0) = (0,1,0) -> +Y!)
+  let ux = fy * rz - fz * ry, uy = fz * rx - fx * rz, uz = fx * ry - fy * rx;
+  const uLen = Math.hypot(ux, uy, uz) || 1;
+  ux /= uLen; uy /= uLen; uz /= uLen;
+  const ox = cx - anchor.x, oy = yc, oz = cz - anchor.z;
+
+  const m = new T.Matrix4().makeBasis(
+    new T.Vector3(rx, ry, rz),
+    new T.Vector3(ux, uy, uz),
+    new T.Vector3(fx, fy, fz),
+  );
+  m.setPosition(ox, oy, oz);
+
+  const part = (w, h, d, lx, ly, lz, color) => {
+    const g = new T.BoxGeometry(w, h, d).translate(lx, ly, lz);
+    g.applyMatrix4(m);
+    b.add(g, color, 0);
+  };
+
+  const isSUV = style === 1;
+  const isTruck = style === 2;
+  const isHatch = style === 3;
+  const len = isTruck ? 4.65 : isSUV ? 4.38 : isHatch ? 3.92 : 4.28;
+  const wid = isTruck ? 1.82 : isSUV ? 1.78 : isHatch ? 1.70 : 1.74;
+  const hl = len * 0.5;
+  const wb = len * 0.305;
+  const beltH = isTruck || isSUV ? 0.44 : 0.39;
+  const beltTop = 0.43 + beltH;
+
+  // Lower dark bumper & rocker skirt + main painted beltline body
+  part(wid * 0.98, 0.21, len * 0.99, 0, 0.325, 0, '#2a2e34');
+  part(wid, beltH, len * 0.95, 0, 0.43 + beltH * 0.5, 0, bodyColor);
+
+  // Cabin greenhouse + painted roof cap
+  if (isTruck) {
+    part(wid * 0.84, 0.48, 1.74, 0, beltTop + 0.24, 0.30, '#23303a');
+    part(wid * 0.76, 0.06, 1.44, 0, beltTop + 0.51, 0.26, bodyColor);
+    part(wid * 0.82, 0.06, 1.54, 0, beltTop - 0.02, -1.36, '#1f2328');
+  } else if (isSUV) {
+    part(wid * 0.85, 0.47, len * 0.56, 0, beltTop + 0.235, -0.24, '#23303a');
+    part(wid * 0.76, 0.06, len * 0.46, 0, beltTop + 0.50, -0.30, bodyColor);
+  } else if (isHatch) {
+    part(wid * 0.84, 0.42, len * 0.50, 0, beltTop + 0.21, -0.24, '#1f2932');
+    part(wid * 0.74, 0.055, len * 0.39, 0, beltTop + 0.448, -0.30, bodyColor);
+  } else {
+    part(wid * 0.84, 0.42, len * 0.45, 0, beltTop + 0.21, -0.15, '#23303a');
+    part(wid * 0.74, 0.055, len * 0.33, 0, beltTop + 0.448, -0.18, bodyColor);
+  }
+
+  // 4 tires + alloy wheel hubcaps
+  const tireR = isTruck || isSUV ? 0.31 : 0.28;
+  const wx = wid * 0.47;
+  for (const side of [-1, 1]) {
+    for (const axle of [-1, 1]) {
+      part(0.20, tireR * 1.90, tireR * 1.84, side * wx, tireR * 0.95, axle * wb, '#1d2024');
+      part(0.03, tireR * 0.95, tireR * 0.95, side * (wx + 0.095), tireR * 0.95, axle * wb, '#9ea5ae');
+    }
+  }
+
+  // Front headlights (+Z) & rear taillights (-Z)
+  part(wid * 0.78, 0.12, 0.04, 0, 0.58, hl * 0.97, '#ece6cf');
+  part(wid * 0.78, 0.12, 0.04, 0, 0.58, -hl * 0.97, '#a52a2a');
+}
+
 // Build the light-concrete rear parking lot behind 216 & 210 W Wood St + low front retaining curb
 function buildWoodStreetGrounds(scene, world, material) {
   const anchor = world.buildings.find(entry => entry.id === -3102);
   if (!anchor) return;
   const b = landmarkBuilder(scene, anchor, material);
 
-  // Upper concrete rear parking lot (x = 463.5..498.5, z = 656.0..681.5) visible directly on wood_grid.jpg!
-  const lotCx = 481.0 - anchor.x;
-  const lotCz = 668.5 - anchor.z;
-  const lotY = world.ground(481.0, 668.5) - anchor.y + 0.21;
-  b.box(35.0, 0.14, 25.5, lotCx, lotY, lotCz, concreteRear, 4);
+  // Terrain-conformed concrete rear parking lot (x = 463.5..498.5, z = 656.0..681.5)
+  // sitting directly between 210–222 W Wood St and Chauncey Hill Mall (conforms cleanly to E-W slope!)
+  const slabTop = 0.09;
+  addSlopedSlab(b, anchor, world, 463.5, 498.5, 656.0, 681.5, 10, 8, slabTop, -0.18, concreteRear, 4);
 
-  // Subtle painted parking stall lines along the north & west edges of the rear concrete lot
-  for (let x = 466.5; x <= 495.5; x += 2.75) {
-    b.box(0.10, 0.02, 4.6, x - anchor.x, lotY + 0.08, 660.5 - anchor.z, '#e4e2da', 0);
+  // Painted parking stall lines + precast wheel stops along the north row (z = 658.2..662.8)
+  // and south row behind 216 & 210 W Wood St (z = 674.3..678.9), leaving a wide 11.5m central drive aisle.
+  const stripeY = slabTop + 0.015;
+  const stallW = 2.75;
+  const xStart = 466.5;
+  const northStalls = 10;
+  for (let i = 0; i <= northStalls; i++) {
+    const sx = xStart + i * stallW;
+    addSlopedStripe(b, anchor, world, sx, 658.2, sx, 662.8, 0.055, stripeY, '#e4e2da');
+  }
+  addSlopedStripe(b, anchor, world, xStart, 658.2, xStart + northStalls * stallW, 658.2, 0.06, stripeY, '#e4e2da');
+
+  const southStalls = 9;
+  for (let i = 0; i <= southStalls; i++) {
+    const sx = xStart + i * stallW;
+    addSlopedStripe(b, anchor, world, sx, 674.3, sx, 678.9, 0.055, stripeY, '#e4e2da');
+  }
+  addSlopedStripe(b, anchor, world, xStart, 678.9, xStart + southStalls * stallW, 678.9, 0.06, stripeY, '#e4e2da');
+
+  // Precast concrete wheel stops at the head of each stall
+  for (let i = 0; i < northStalls; i++) {
+    const cx = xStart + (i + 0.5) * stallW;
+    const wy = world.ground(cx, 658.75) - anchor.y + slabTop + 0.065;
+    b.box(1.68, 0.13, 0.16, cx - anchor.x, wy, 658.75 - anchor.z, concrete, 4);
+  }
+  for (let i = 0; i < southStalls; i++) {
+    const cx = xStart + (i + 0.5) * stallW;
+    const wy = world.ground(cx, 678.35) - anchor.y + slabTop + 0.065;
+    b.box(1.68, 0.13, 0.16, cx - anchor.x, wy, 678.35 - anchor.z, concrete, 4);
+  }
+
+  // Resident parked cars across both rows (~68% natural occupancy, mix of sedans/SUVs/trucks/hatchbacks, zero extra draw calls)
+  const parkedCars = [
+    // North row (facing north into Chauncey alley or backed-in facing south into aisle)
+    { row: 'N', slot: 0, style: 1, color: '#3b4a59', backedIn: false, dx:  0.05, dz:  0.10, dyaw:  0.03 }, // steel blue SUV
+    { row: 'N', slot: 1, style: 0, color: '#d8dad6', backedIn: true,  dx: -0.06, dz: -0.08, dyaw: -0.04 }, // pearl white sedan
+    { row: 'N', slot: 3, style: 2, color: '#2b2f35', backedIn: true,  dx:  0.04, dz:  0.06, dyaw:  0.02 }, // charcoal pickup
+    { row: 'N', slot: 4, style: 3, color: '#8d2f34', backedIn: false, dx: -0.05, dz: -0.10, dyaw: -0.03 }, // crimson hatchback
+    { row: 'N', slot: 6, style: 0, color: '#8f969e', backedIn: false, dx:  0.06, dz:  0.08, dyaw:  0.04 }, // silver sedan
+    { row: 'N', slot: 7, style: 1, color: '#334d3f', backedIn: true,  dx: -0.04, dz: -0.06, dyaw: -0.02 }, // forest green SUV
+    { row: 'N', slot: 9, style: 0, color: '#273852', backedIn: false, dx: -0.05, dz:  0.05, dyaw:  0.03 }, // navy sedan
+    // South row (behind 216 & 210 W Wood St, facing south toward apartments or backed-in facing north)
+    { row: 'S', slot: 0, style: 0, color: '#b4aba0', backedIn: false, dx:  0.05, dz: -0.06, dyaw: -0.03 }, // champagne sedan
+    { row: 'S', slot: 2, style: 1, color: '#d2d5d8', backedIn: true,  dx: -0.04, dz:  0.08, dyaw:  0.03 }, // white crossover
+    { row: 'S', slot: 3, style: 3, color: '#46525d', backedIn: false, dx:  0.06, dz: -0.08, dyaw: -0.02 }, // slate hatchback
+    { row: 'S', slot: 5, style: 2, color: '#6b332d', backedIn: true,  dx: -0.05, dz:  0.05, dyaw:  0.04 }, // burgundy truck
+    { row: 'S', slot: 7, style: 0, color: '#292d33', backedIn: false, dx:  0.04, dz: -0.07, dyaw: -0.03 }, // black sedan
+    { row: 'S', slot: 8, style: 1, color: '#5d6b78', backedIn: false, dx: -0.06, dz:  0.06, dyaw:  0.02 }, // cool gray SUV
+  ];
+  for (const car of parkedCars) {
+    const cx = xStart + (car.slot + 0.5) * stallW + car.dx;
+    const cz = (car.row === 'N' ? 660.75 : 676.35) + car.dz;
+    // +Z is south, -Z is north; nose-in on North row faces north (Math.PI), nose-in on South row faces south (0)
+    const baseYaw = car.row === 'N' ? (car.backedIn ? 0 : Math.PI) : (car.backedIn ? Math.PI : 0);
+    addSlopedParkedCar(b, anchor, world, cx, cz, baseYaw + car.dyaw, car.style, car.color, slabTop);
   }
 
   // Narrow west resident driveway strip between Campus Edge (x=439) and 222 W Wood St (x=445)

@@ -12,6 +12,7 @@ import { createBarNightlife } from './bar-crowds.js';
 import { createBarLighting } from './bar-lighting.js';
 import { createBarLines } from './bar-lines.js';
 import { createSportsActivities } from './sports-activities.js';
+import { buildChaunceyCruisers } from './chauncey-cruisers.js';
 import { enhanceCharacterMaterial } from './character-lighting.js';
 
 export const parkCenter={x:491,z:750};
@@ -689,9 +690,13 @@ export function neighborhoodScenes(scene,world,material){
   const paoSculptures=buildPaoSculptures(scene,world,material);
   const sports=createSportsActivities(scene,world);
   const apartmentGarages=buildApartmentGarages(scene,world,material);
-  const nearbySources=[danceNearby,rawls.nearby,chiller.nearby,bars.nearby,barLines.nearby,thirdStPlaza.nearby,sports.nearby];
+  const chaunceyCruisers=buildChaunceyCruisers(scene,world);
+  const nearbySources=[danceNearby,rawls.nearby,chiller.nearby,bars.nearby,barLines.nearby,thirdStPlaza.nearby,sports.nearby,chaunceyCruisers.nearby];
   let start=-1,lastHour=-1;
-  const state={dancers:0,arrest:false,elapsed:0,rawlsSmokers:0,chillerSmoker:false,barCrowds:0,barLines:0,sportsPlayers:0,garageCars:0};
+  const state={dancers:0,arrest:false,elapsed:0,rawlsSmokers:0,chillerSmoker:false,barCrowds:0,barLines:0,sportsPlayers:0,garageCars:0,chaunceyCruisers:false,chaunceyTruck:null,chaunceyCyclists:[]};
+  const truckSnapshot={x:0,y:0,z:0,heading:0};
+  const cyclistSnapshots=chaunceyCruisers.cyclists.map(r=>({name:r.spec.name,x:r.x,y:r.y,z:r.z,heading:r.heading}));
+  state.chaunceyCyclists=cyclistSnapshots;
   function update(hour,t,camera,player,ampmArrestElapsed){
     const nearPark=Math.hypot(camera.x-parkCenter.x,camera.z-parkCenter.z)<100;
     const cookout=nearPark&&isCookoutHour(hour);
@@ -719,6 +724,7 @@ export function neighborhoodScenes(scene,world,material){
     paoSculptures.update(camera);
     const sportsCount=sports.update(hour,t,camera);
     const garageCarCount=apartmentGarages.update(t,camera);
+    const cruisersActive=chaunceyCruisers.update(hour,t,camera,player);
     state.dancers=cookout?dancers:0;
     state.arrest=arrest;
     state.elapsed=elapsed;
@@ -728,6 +734,18 @@ export function neighborhoodScenes(scene,world,material){
     state.barLines=lineCount;
     state.sportsPlayers=sportsCount;
     state.garageCars=garageCarCount;
+    state.chaunceyCruisers=cruisersActive;
+    if(chaunceyCruisers.truck){
+      truckSnapshot.x=chaunceyCruisers.truck.x;
+      truckSnapshot.y=chaunceyCruisers.truck.y;
+      truckSnapshot.z=chaunceyCruisers.truck.z;
+      truckSnapshot.heading=chaunceyCruisers.truck.heading;
+      state.chaunceyTruck=truckSnapshot;
+    }
+    for(let i=0;i<cyclistSnapshots.length;i++){
+      const r=chaunceyCruisers.cyclists[i],s=cyclistSnapshots[i];
+      s.x=r.x;s.y=r.y;s.z=r.z;s.heading=r.heading;
+    }
   }
   function nearby(player,range){
     let closest=null,best=range;

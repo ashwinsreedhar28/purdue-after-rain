@@ -14,7 +14,7 @@ const brick = '#7f5546';
 const iron = '#2c2f34';
 
 export const monuments = {
-  armstrong: { x: -173.2, z: -278.4, yaw: -2.26 },
+  armstrong: { x: -170.8, z: -282.6, yaw: -1.85 },
   john: { x: -72.1, z: 383.8, yaw: 1.54 },
   grave: { x: -81, z: 371.7, yaw: 1.1 },
   johnFountain: { x: -76.3, z: 367.5, yaw: 0 },
@@ -155,6 +155,8 @@ function body(scene, world, point, material, name, isJohn) {
   const model = b.finish(name);
   if (isJohn) plaque(model, ['JOHN PURDUE', 'Education was the flame that lit the world'], .92, .24, .57, .267, .206);
   else plaque(model, ['NEIL ARMSTRONG', 'AERONAUTICAL ENGINEERING · 1955'], 1.04, .31, -.38, .31, .287);
+  // Heroic life-scale monument proportion (~1.42x so seated John Purdue reads prominently beside Memorial Mall)
+  model.scale.setScalar(1.42);
   freezeStatic(model);
 }
 
@@ -625,9 +627,9 @@ function buildBoilermakerStatue(scene, world, material) {
   b.box(2.36, .20, 2.36, 0, 2.12, 0, stoneLight, 3);
   b.box(1.92, .16, 1.92, 0, 2.30, 0, bronzeDark);
 
-  // Heroic 5.0m (16.5-ft) standing bronze Boilermaker (total monument ~7.4m)
+  // Heroic 5.4m (18-ft) standing bronze Boilermaker (total monument ~7.9m)
   const base = 2.38;
-  const s = 2.62; // Heroic scale factor
+  const s = 2.85; // Heroic scale factor
   const pt = (lx, ly, lz) => [lx * s, base + ly * s, lz * s];
 
   // Heavy work boots & striding legs
@@ -714,9 +716,9 @@ function buildJohnWoodenStatue(scene, world, material) {
   b.add(new T.CylinderGeometry(.98, .96, .08, 24).translate(0, .84, .38), stoneLight, 3);
   b.box(1.42, .44, .22, 0, .54, 1.28, stoneDark, 3);
 
-  // 7-foot (2.15m) bronze statue of Purdue All-American John Wooden holding a basketball
+  // Heroic ~9-foot (2.75m) bronze statue of Purdue All-American John Wooden holding a basketball
   const base = .88;
-  const s = 1.18;
+  const s = 1.48;
   const pt = (lx, ly, lz) => [lx * s, base + ly * s, .38 + lz * s];
 
   // Classic 1930s athletic stance
@@ -761,9 +763,9 @@ function buildAmeliaEarhartStatue(scene, world, material) {
   b.box(1.62, .74, 1.24, 0, .64, 0, stone, 3);
   b.box(1.76, .12, 1.38, 0, 1.07, 0, stoneLight, 3);
 
-  // 8-foot (2.4m) bronze Amelia Earhart in belted flight jacket & boots beside a sculpted airplane propeller
+  // Heroic ~9-foot (2.80m) bronze Amelia Earhart in belted flight jacket & boots beside a sculpted airplane propeller
   const base = 1.13;
-  const s = 1.26;
+  const s = 1.52;
   const pt = (lx, ly, lz) => [lx * s, base + ly * s, lz * s];
 
   // Tall aviator boots & confident stance

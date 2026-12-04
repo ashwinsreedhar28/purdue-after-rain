@@ -9,6 +9,174 @@ const lampGlowMaterial = new T.MeshBasicMaterial({ vertexColors: true });
 const policeBeaconMat = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide });
 const constructionBeaconMat = new T.MeshBasicMaterial({ color: '#ffaa18' });
 
+// Shared procedural nighttime headlight beam + lens flare + taillight asphalt spill texture (1 draw call for all cars)
+function createHeadlightBeamTexture() {
+  if (typeof document === 'undefined') return null;
+  const size = 256;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d');
+  if (!ctx) return null;
+  ctx.clearRect(0, 0, size, size);
+
+  // Region A (y: 0..168 -> UV v: 0.344..1.0): Twin soft warm-white low-beam road projection cones
+  // Near bumper is at bottom of this region (y=164, v=0.36); far beam tip fades smoothly toward y=6 (v=0.98)
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, size, 168);
+  ctx.clip();
+  const beamOrigins = [size * 0.37, size * 0.63];
+  for (let i = 0; i < beamOrigins.length; i++) {
+    const ox = beamOrigins[i];
+    const dir = i === 0 ? -1 : 1;
+    // Soft outer flood cone
+    ctx.save();
+    ctx.translate(ox, 164);
+    ctx.rotate(dir * 0.085);
+    ctx.scale(0.56, 1.0);
+    const g1 = ctx.createRadialGradient(0, -14, 4, 0, -64, 152);
+    g1.addColorStop(0.0, 'rgba(255, 248, 224, 0.72)');
+    g1.addColorStop(0.24, 'rgba(255, 242, 206, 0.44)');
+    g1.addColorStop(0.58, 'rgba(255, 232, 184, 0.16)');
+    g1.addColorStop(0.86, 'rgba(255, 224, 166, 0.03)');
+    g1.addColorStop(1.0, 'rgba(255, 220, 155, 0.0)');
+    ctx.fillStyle = g1;
+    ctx.fillRect(-165, -170, 330, 178);
+    ctx.restore();
+
+    // Hot focused low-beam core
+    ctx.save();
+    ctx.translate(ox, 162);
+    ctx.rotate(dir * 0.04);
+    ctx.scale(0.30, 1.0);
+    const g2 = ctx.createRadialGradient(0, -8, 2, 0, -42, 108);
+    g2.addColorStop(0.0, 'rgba(255, 253, 244, 0.85)');
+    g2.addColorStop(0.35, 'rgba(255, 248, 224, 0.42)');
+    g2.addColorStop(0.75, 'rgba(255, 236, 194, 0.08)');
+    g2.addColorStop(1.0, 'rgba(255, 232, 185, 0.0)');
+    ctx.fillStyle = g2;
+    ctx.fillRect(-120, -135, 240, 145);
+    ctx.restore();
+  }
+  // Smooth bottom bumper fade so the near edge never clips harshly
+  const nearMask = ctx.createLinearGradient(0, 156, 0, 168);
+  nearMask.addColorStop(0, 'rgba(0,0,0,0)');
+  nearMask.addColorStop(1, 'rgba(0,0,0,1)');
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.fillStyle = nearMask;
+  ctx.fillRect(0, 156, size, 12);
+  ctx.restore();
+
+  // Region B (x: 0..128, y: 170..256 -> UV u: 0..0.5, v: 0..0.336): Warm-white headlight lens bloom halo
+  const fx = 64, fy = 213;
+  const fg = ctx.createRadialGradient(fx, fy, 1, fx, fy, 40);
+  fg.addColorStop(0.0, 'rgba(255, 255, 250, 1.0)');
+  fg.addColorStop(0.26, 'rgba(255, 248, 224, 0.72)');
+  fg.addColorStop(0.58, 'rgba(255, 234, 185, 0.22)');
+  fg.addColorStop(1.0, 'rgba(255, 224, 165, 0.0)');
+  ctx.fillStyle = fg;
+  ctx.fillRect(16, 170, 96, 86);
+
+  // Region C (x: 128..256, y: 170..256 -> UV u: 0.5..1.0, v: 0..0.336): Soft red taillight road glow
+  const rx = 192, ry = 213;
+  const rg = ctx.createRadialGradient(rx, ry, 2, rx, ry, 42);
+  rg.addColorStop(0.0, 'rgba(255, 62, 46, 0.58)');
+  rg.addColorStop(0.42, 'rgba(235, 36, 28, 0.24)');
+  rg.addColorStop(1.0, 'rgba(200, 20, 18, 0.0)');
+  ctx.fillStyle = rg;
+  ctx.fillRect(140, 170, 108, 86);
+
+  const tex = new T.CanvasTexture(c);
+  tex.colorSpace = T.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+let sharedHeadlightBeamMat = null;
+function getSharedHeadlightBeamMat() {
+  if (sharedHeadlightBeamMat) return sharedHeadlightBeamMat;
+  sharedHeadlightBeamMat = new T.MeshBasicMaterial({
+    map: createHeadlightBeamTexture(),
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0,
+    blending: T.AdditiveBlending,
+    depthWrite: false,
+    side: T.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+  return sharedHeadlightBeamMat;
+}
+
+// Single shared headlight road-beam + lens flare + taillight-spill geometry (relative to front bumper z=0)
+let sharedHeadlightBeamGeo = null;
+function getSharedHeadlightBeamGeo() {
+  if (sharedHeadlightBeamGeo) return sharedHeadlightBeamGeo;
+  const pos = [];
+  const uv = [];
+  const pushQuad = (p0, p1, p2, p3, u0, v0, u1, v1) => {
+    pos.push(
+      p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], p2[0], p2[1], p2[2],
+      p0[0], p0[1], p0[2], p2[0], p2[1], p2[2], p3[0], p3[1], p3[2],
+    );
+    uv.push(
+      u0, v0, u1, v0, u1, v1,
+      u0, v0, u1, v1, u0, v1,
+    );
+  };
+
+  // 1. Primary road-hugging twin low-beam projection (starts cleanly at front bumper z=0.05 -> 12.6m ahead)
+  // Local y=0.07 -> world ground + 0.38 (cleanly above road paint 0.321, zero Z-fighting)
+  pushQuad(
+    [-2.55, 0.07, 0.02], [2.55, 0.07, 0.02], [2.55, 0.08, 12.6], [-2.55, 0.08, 12.6],
+    0.02, 0.355, 0.98, 0.99,
+  );
+
+  // 2. Subtle angled upper beam sheen (catches air/rain haze from headlights down toward the road)
+  pushQuad(
+    [-1.45, 0.66, 0.08], [1.45, 0.66, 0.08], [2.35, 0.14, 7.2], [-2.35, 0.14, 7.2],
+    0.06, 0.36, 0.94, 0.96,
+  );
+
+  // 3. Twin glowing headlight lens bloom halos (visible from oncoming & 3/4 angles)
+  for (const side of [-1, 1]) {
+    const hx = side * 0.59;
+    const hy = 0.72;
+    const hw = 0.44;
+    const hh = 0.34;
+    // Front-facing halo right outside each headlamp lens
+    pushQuad(
+      [hx - hw, hy - hh, 0.09], [hx + hw, hy - hh, 0.09],
+      [hx + hw, hy + hh, 0.09], [hx - hw, hy + hh, 0.09],
+      0.06, 0.02, 0.44, 0.32,
+    );
+    // Outward 40-degree angled cross-halo so halos remain luminous from side/3/4 angles
+    const ax = Math.cos(side * 0.68) * hw * 0.78;
+    const az = Math.sin(side * 0.68) * hw * 0.78;
+    pushQuad(
+      [hx - ax, hy - hh * 0.88, 0.16 - az], [hx + ax, hy - hh * 0.88, 0.16 + az],
+      [hx + ax, hy + hh * 0.88, 0.16 + az], [hx - ax, hy + hh * 0.88, 0.16 - az],
+      0.06, 0.02, 0.44, 0.32,
+    );
+  }
+
+  // 4. Soft red taillight road reflection behind the rear bumper
+  pushQuad(
+    [-1.55, 0.065, -7.2], [1.55, 0.065, -7.2], [1.55, 0.065, -4.45], [-1.55, 0.065, -4.45],
+    0.55, 0.02, 0.95, 0.32,
+  );
+
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+  geo.computeBoundingSphere();
+  sharedHeadlightBeamGeo = geo;
+  return sharedHeadlightBeamGeo;
+}
+
 const colors = [
   '#7e747a', '#a84e3d', '#c5c9be', '#476b7e', '#b6975d', '#344755', '#5e6b5c',
   '#d8d6cf', '#2f343a', '#8c3b36', '#3d5870', '#9a8c76', '#4a554a', '#b86f44',
@@ -213,9 +381,9 @@ function getSharedVehicleLampGeo() {
   const parts = [];
   for (const x of [-.59, .59]) {
     parts.push(
-      paint(new T.BoxGeometry(.34, .14, .035).translate(x, 0, 1.0), '#fff3cf'),
-      paint(new T.BoxGeometry(.11, .12, .035).translate(x * 1.26, -.01, .985), '#ffb648'),
-      paint(new T.BoxGeometry(.36, .13, .035).translate(x, .03, -1.0), '#ff433a'),
+      paint(new T.BoxGeometry(.36, .15, .042).translate(x, 0, 1.0), '#fffdf2'),
+      paint(new T.BoxGeometry(.12, .12, .038).translate(x * 1.26, -.01, .985), '#ffbe55'),
+      paint(new T.BoxGeometry(.38, .135, .04).translate(x, .03, -1.0), '#ff453b'),
     );
   }
   sharedVehicleLampGeo = mergeAndDispose(parts);
@@ -677,7 +845,9 @@ function loopFor(router, points, edgeMeta) {
   const ids = points.map(([x, z]) => router.near(x, z));
   const line = [];
   for (let i = 0; i < ids.length; i++) {
-    const leg = router.route(ids[i], ids[(i + 1) % ids.length]);
+    const aId = ids[i], bId = ids[(i + 1) % ids.length];
+    if (aId === bId) continue;
+    const leg = router.route(aId, bId);
     if (leg.length < 2) return [];
     line.push(...leg.slice(0, -1));
   }
@@ -700,16 +870,20 @@ function loopFor(router, points, edgeMeta) {
   return segs;
 }
 
-// Curated West Lafayette & Purdue traffic corridors (240 active GPU-instanced cars across 12 draw calls):
-// - Heavy continuous multi-stream arterial traffic on South & North River Road (68 cars)
-// - Busy east-west traffic on Mitch Daniels Blvd / W & E State St / Chauncey Village (48 cars)
-// - Northwestern Ave, W Stadium Ave, Grant St, University St & Academic Core (86 cars)
-// - West Campus / McCormick / Discovery Park & Wabash Landing / Levee (38 cars)
+// Curated West Lafayette & Purdue traffic architecture (240 GPU-instanced vehicles + 22 scooters, 0 extra draw calls):
+// - 102 dedicated Big-3 arterial spine vehicles guaranteeing heavy continuous flow on:
+//     * North & South River Road (36 spine cars)
+//     * Mitch Daniels Blvd / W & E State St (36 spine cars)
+//     * Northwestern Ave NB & SB + Wiggins/Fowler couplet (30 spine cars)
+// - 138 dynamic arterial-seeded off-flow vehicles (48 Northwestern, 46 State, 44 River Rd) that navigate
+//   the strongly-connected directed OSM road graph in real time: ~78-82% hold the busy Big-3 corridors
+//   while ~18-22% dynamically turn off at intersections onto Stadium, Grant, University, Chauncey, Wood,
+//   Pierce, Harrison, Russell, Jischke, McCormick, Tapawingo & residential streets before merging back.
 const carRouteSpecs = [
-  // --- RIVER ROAD HEAVY ARTERIAL (68 cars total) ---
+  // --- RIVER ROAD HEAVY ARTERIAL SPINE (36 dedicated cars + 44 dynamic seeded) ---
   {
     name: 'South & North River Rd Express',
-    count: 26,
+    count: 22,
     baseSpeed: 13.6,
     speedSpread: 1.8,
     lane: 1.52,
@@ -720,7 +894,7 @@ const carRouteSpecs = [
   },
   {
     name: 'South River Rd High-Density Core',
-    count: 22,
+    count: 14,
     baseSpeed: 12.8,
     speedSpread: 1.6,
     lane: 1.48,
@@ -729,34 +903,12 @@ const carRouteSpecs = [
       [1048, 158], [978, 322], [910, 480], [806, 691], [792, 722], [648, 1072], [622, 1143], [494, 1321],
     ],
   },
-  {
-    name: 'South River Rd <-> East State St / Wabash Bridge',
-    count: 12,
-    baseSpeed: 11.8,
-    speedSpread: 1.4,
-    lane: 1.48,
-    points: [
-      [485, 1345], [660, 1084], [802, 728], [871, 765], [1096, 934],
-      [991, 823], [792, 722], [648, 1072], [494, 1321],
-    ],
-  },
-  {
-    name: 'River Rd <-> Chauncey / South St Connector',
-    count: 8,
-    baseSpeed: 11.2,
-    speedSpread: 1.2,
-    lane: 1.46,
-    points: [
-      [660, 1084], [802, 728], [846, 640], [988, 326], [910, 480],
-      [792, 722], [677, 650], [582, 585], [582, 518], [638, 519], [762, 703], [792, 722], [648, 1072],
-    ],
-  },
 
-  // --- STATE STREET / MITCH DANIELS BLVD BUSY ARTERIAL (48 cars total) ---
+  // --- STATE STREET / MITCH DANIELS BLVD HEAVY ARTERIAL SPINE (36 dedicated cars + 46 dynamic seeded) ---
   {
     name: 'Mitch Daniels Blvd & State St Full Corridor',
-    count: 26,
-    baseSpeed: 10.6,
+    count: 22,
+    baseSpeed: 10.8,
     speedSpread: 1.5,
     lane: 1.48,
     points: [
@@ -765,89 +917,298 @@ const carRouteSpecs = [
     ],
   },
   {
-    name: 'State St Campus & Chauncey Village Flow',
-    count: 22,
-    baseSpeed: 9.6,
+    name: 'State St Campus & Chauncey Village Express',
+    count: 14,
+    baseSpeed: 10.0,
     speedSpread: 1.3,
     lane: 1.46,
     points: [
       [-720, 481], [-150, 499], [228, 509], [483, 523], [696, 664], [792, 722],
       [846, 640], [800, 520], [690, 519], [582, 518], [582, 585], [483, 523],
-      [292, 511], [-38, 501], [-451, 489], [-720, 710],
+      [292, 511], [-38, 501], [-451, 489],
     ],
   },
 
-  // --- CAMPUS CORE, STADIUM AVE, NORTHWESTERN, GRANT & UNIVERSITY (86 cars total) ---
+  // --- NORTHWESTERN AVE HEAVY ARTERIAL SPINE (30 dedicated cars + 48 dynamic seeded) ---
   {
-    name: 'Stadium Ave / Northwestern / Grant / Mitch Daniels Ring',
-    count: 20,
-    baseSpeed: 9.6,
-    speedSpread: 1.3,
+    name: 'Northwestern Ave NB/SB & Wiggins/Fowler Express',
+    count: 16,
+    baseSpeed: 11.4,
+    speedSpread: 1.5,
     lane: 1.48,
     points: [
-      [-451, -295], [-110, -302], [-27.6, -307.0], [114.8, -129.8], [288.9, 73.6],
-      [298, 515], [-150, 499], [-456, 489],
+      [-117.6, -521.6], [-27.6, -307.0], [114.8, -129.8], [288.9, 73.6], [403.0, 204.7],
+      [483.3, 523.0], [677, 650], [846, 640], [988, 326], [690, 173],
+      [288.5, 61.0], [126.8, -134.1], [-13.9, -306.7],
     ],
   },
   {
-    name: 'Northwestern / Mackey / State Loop',
-    count: 16,
-    baseSpeed: 9.8,
-    speedSpread: 1.4,
-    lane: 1.46,
-    points: [[-200, -520], [295, -260], [490, 246], [435, 529], [-456, 510], [-451, -300]],
-  },
-  {
-    name: 'Chauncey / Wood St / Harrison Loop',
+    name: 'Northwestern Ave / Stadium / Grant Core',
     count: 14,
-    baseSpeed: 9.0,
-    speedSpread: 1.2,
-    lane: 1.46,
-    points: [[390, 512], [762, 664], [1084, 718], [388, 717], [298, 515]],
-  },
-  {
-    name: 'Grant / Northwestern NB / Stadium Loop',
-    count: 14,
-    baseSpeed: 9.6,
-    speedSpread: 1.3,
-    lane: 1.46,
-    points: [[199, 507], [298, 515], [290, 173], [288.5, 61.0], [126.8, -134.1], [-13.9, -306.7], [-451, -295], [-456, 489]],
-  },
-  {
-    name: 'West Campus / Russell / Stadium Loop',
-    count: 14,
-    baseSpeed: 9.4,
-    speedSpread: 1.2,
-    lane: 1.46,
-    points: [[-901, 491], [-456, 489], [-349, -63], [-591, -318], [-1018, -120]],
-  },
-  {
-    name: 'University St / Jischke / State / Stadium Loop',
-    count: 8,
-    baseSpeed: 9.0,
-    speedSpread: 1.2,
-    lane: 1.46,
-    points: [[-456, 489], [-451, -295], [-700, -290], [-720, 481]],
-  },
-
-  // --- WEST CAMPUS / DISCOVERY PARK & WABASH LANDING / LEVEE (38 cars total) ---
-  {
-    name: 'West Campus / McCormick / Discovery Park Loop',
-    count: 18,
     baseSpeed: 10.4,
     speedSpread: 1.4,
     lane: 1.48,
-    points: [[-1280, 481], [-901, 491], [-1018, -120], [-1150, -310]],
-  },
-  {
-    name: 'Wabash Landing / Tapawingo / Levee Loop',
-    count: 20,
-    baseSpeed: 10.0,
-    speedSpread: 1.3,
-    lane: 1.46,
-    points: [[792, 722], [871, 765], [1096, 934], [1084, 718], [846, 640], [762, 664]],
+    points: [
+      [-117.6, -521.6], [-27.6, -307.0], [114.8, -129.8], [288.9, 73.6], [298, 515],
+      [199, 507], [290, 173], [288.5, 61.0], [126.8, -134.1], [-13.9, -306.7],
+    ],
   },
 ];
+
+const DYNAMIC_VEH_TYPES = new Set([
+  'primary', 'secondary', 'tertiary', 'residential', 'unclassified',
+  'living_street', 'trunk', 'primary_link', 'secondary_link', 'tertiary_link', 'trunk_link',
+]);
+const BIG3_ARTERIAL_RE = /northwestern|wiggins|fowler|state street|mitch daniels|river road/i;
+const FEEDER_ROAD_RE = /stadium|grant|university|russell|jischke|salisbury|harrison|williams|mccormick|tapawingo|chauncey|wood street|pierce|columbia|south street|brown street|lindberg|macarthur|airport|nimitz|cherry|us 231/i;
+
+function classifyRoadTier(type, name) {
+  if (BIG3_ARTERIAL_RE.test(name || '')) return 3;
+  if (FEEDER_ROAD_RE.test(name || '') || type === 'primary' || type === 'secondary' || type === 'tertiary' || type === 'trunk' || type === 'primary_link' || type === 'secondary_link' || type === 'trunk_link') {
+    return 2;
+  }
+  return 1;
+}
+
+function cornerSpeedFor(aEdge, bEdge, scooter = false) {
+  const dot = aEdge.dx * bEdge.dx + aEdge.dz * bEdge.dz;
+  if (scooter) return dot > 0.72 ? 5.6 : 3.2;
+  if (dot > 0.96) return 18.0;
+  if (dot > 0.84) return 8.2;
+  if (dot > 0.52) return 5.8;
+  return 4.4;
+}
+
+// Precompute strongly-connected directed road graph for dynamic arterial + off-flow branching (0 per-frame allocs).
+function buildDynamicTrafficGraph(roads, traffic) {
+  const nodes = [];
+  const ids = new Map();
+  const rawEdges = [];
+
+  function nodeId(pt) {
+    const key = pt[0] + ',' + pt[1];
+    let id = ids.get(key);
+    if (id === undefined) {
+      id = nodes.length;
+      ids.set(key, id);
+      nodes.push({ pt, out: [], rev: [] });
+    }
+    return id;
+  }
+
+  for (let r = 0; r < roads.length; r++) {
+    const [type, name, width, pts, , oneway = 0, lanes = 0] = roads[r];
+    if (!DYNAMIC_VEH_TYPES.has(type) || !pts || pts.length < 2) continue;
+    const roadName = name || '';
+    const tier = classifyRoadTier(type, roadName);
+    const w = width || 8;
+    const ow = oneway || 0;
+    const ln = lanes || 0;
+    for (let i = 1; i < pts.length; i++) {
+      const pA = pts[i - 1], pB = pts[i];
+      const a = nodeId(pA), b = nodeId(pB);
+      if (a === b) continue;
+      const mx = pB[0] - pA[0], mz = pB[1] - pA[1];
+      const length = Math.hypot(mx, mz);
+      if (length <= 0.08) continue;
+      const dx = mx / length, dz = mz / length;
+      if (ow >= 0) {
+        const e = {
+          id: rawEdges.length, from: a, to: b, a: pA, b: pB, length, dx, dz,
+          width: w, oneway: ow, lanes: ln, tier, name: roadName,
+          rule: null, outEdges: [],
+        };
+        rawEdges.push(e);
+        nodes[a].out.push(e);
+        nodes[b].rev.push(e);
+      }
+      if (ow <= 0) {
+        const e = {
+          id: rawEdges.length, from: b, to: a, a: pB, b: pA, length, dx: -dx, dz: -dz,
+          width: w, oneway: ow, lanes: ln, tier, name: roadName,
+          rule: null, outEdges: [],
+        };
+        rawEdges.push(e);
+        nodes[b].out.push(e);
+        nodes[a].rev.push(e);
+      }
+    }
+  }
+
+  // Strongly-connected core anchored near State St & Grant St (298, 515) so no car ever enters a dead end
+  let hub = 0, bestD = Infinity;
+  for (let i = 0; i < nodes.length; i++) {
+    const n = nodes[i];
+    if (n.out.length < 2 || n.rev.length < 2) continue;
+    const dd = (n.pt[0] - 298) ** 2 + (n.pt[1] - 515) ** 2;
+    if (dd < bestD) { bestD = dd; hub = i; }
+  }
+  const fwd = new Uint8Array(nodes.length);
+  const bwd = new Uint8Array(nodes.length);
+  const q1 = [hub]; fwd[hub] = 1;
+  for (let i = 0; i < q1.length; i++) {
+    const out = nodes[q1[i]].out;
+    for (let j = 0; j < out.length; j++) {
+      const nx = out[j].to;
+      if (!fwd[nx]) { fwd[nx] = 1; q1.push(nx); }
+    }
+  }
+  const q2 = [hub]; bwd[hub] = 1;
+  for (let i = 0; i < q2.length; i++) {
+    const rev = nodes[q2[i]].rev;
+    for (let j = 0; j < rev.length; j++) {
+      const pv = rev[j].from;
+      if (!bwd[pv]) { bwd[pv] = 1; q2.push(pv); }
+    }
+  }
+
+  const strong = new Uint8Array(nodes.length);
+  for (let i = 0; i < nodes.length; i++) {
+    if (fwd[i] && bwd[i]) strong[i] = 1;
+  }
+
+  // Keep only edges strictly inside the strongly-connected core and precompute traffic rules + legal outgoing choices
+  const edges = [];
+  const nodeOut = Array.from({ length: nodes.length }, () => []);
+  const nodeRevStrong = Array.from({ length: nodes.length }, () => []);
+  const big3Seeds = { nw: [], state: [], river: [] };
+
+  for (let i = 0; i < rawEdges.length; i++) {
+    const e = rawEdges[i];
+    if (!strong[e.from] || !strong[e.to]) continue;
+    e.rule = traffic.ruleFor(e.b[0], e.b[1], e.dx, e.dz);
+    edges.push(e);
+    nodeOut[e.from].push(e);
+    nodeRevStrong[e.to].push(e);
+    if (e.tier === 3 && e.length >= 6.0) {
+      if (/northwestern|wiggins|fowler/i.test(e.name)) big3Seeds.nw.push(e);
+      else if (/state street|mitch daniels/i.test(e.name)) big3Seeds.state.push(e);
+      else if (/river road/i.test(e.name)) big3Seeds.river.push(e);
+    }
+  }
+
+  // BFS backward hop distance from Big-3 arterial nodes so off-flow side-street traffic smoothly rejoins main streets
+  const distToBig3 = new Int16Array(nodes.length).fill(999);
+  const bq = [];
+  for (let i = 0; i < edges.length; i++) {
+    const e = edges[i];
+    if (e.tier === 3) {
+      if (distToBig3[e.from] !== 0) { distToBig3[e.from] = 0; bq.push(e.from); }
+      if (distToBig3[e.to] !== 0) { distToBig3[e.to] = 0; bq.push(e.to); }
+    }
+  }
+  for (let i = 0; i < bq.length; i++) {
+    const cur = bq[i];
+    const nextD = distToBig3[cur] + 1;
+    const rev = nodeRevStrong[cur];
+    for (let j = 0; j < rev.length; j++) {
+      const pv = rev[j].from;
+      if (distToBig3[pv] > nextD) {
+        distToBig3[pv] = nextD;
+        bq.push(pv);
+      }
+    }
+  }
+
+  // Pre-filter outgoing edges per edge (forbid immediate U-turns unless it's the sole legal exit)
+  for (let i = 0; i < edges.length; i++) {
+    const e = edges[i];
+    const cand = nodeOut[e.to];
+    const forward = [];
+    for (let j = 0; j < cand.length; j++) {
+      const nx = cand[j];
+      if (nx.to === e.from) continue; // never immediately reverse back along same segment
+      const dot = e.dx * nx.dx + e.dz * nx.dz;
+      if (dot > -0.55) forward.push(nx);
+    }
+    e.outEdges = forward.length ? forward : cand;
+  }
+
+  return { edges, distToBig3, big3Seeds };
+}
+
+function pickNextDynamicEdge(cur, agent, distToBig3) {
+  const outs = cur.outEdges;
+  if (!outs || !outs.length) return cur;
+  if (outs.length === 1) {
+    if (outs[0].tier === 3) agent.offSteps = 0;
+    else agent.offSteps++;
+    return outs[0];
+  }
+
+  const style = agent.style;
+  const heavyTruck = style === 5 || style === 6;
+  const police = style === 4;
+  const curDist = distToBig3[cur.to];
+  const wantReturn = cur.tier < 3 && agent.offSteps >= (police ? 22 : 12);
+
+  let totalW = 0;
+  for (let i = 0; i < outs.length; i++) {
+    const nx = outs[i];
+    const dot = cur.dx * nx.dx + cur.dz * nx.dz;
+    const straight = dot > 0.72;
+    const gentle = dot > 0.25;
+    let w = 0.25;
+
+    if (cur.tier === 3) {
+      // On Northwestern / State / River Rd: ~78-82% hold the busy arterial, ~18-22% peel off onto side feeders!
+      if (nx.tier === 3) {
+        if (straight) w = heavyTruck ? 18.0 : (police ? 6.0 : 9.8);
+        else if (gentle) w = heavyTruck ? 9.0 : 5.2;
+        else w = 3.8; // arterial-to-arterial turns (e.g. Northwestern <-> Wiggins/Fowler, State <-> River Rd)
+      } else if (nx.tier === 2) {
+        if (heavyTruck) w = nx.width >= 7.0 ? 1.15 : 0.25;
+        else if (police) w = 3.8;
+        else w = 2.35;
+      } else {
+        // Tier 1 local residential side street
+        if (heavyTruck) w = 0.03;
+        else if (police) w = 1.25;
+        else w = 0.42;
+      }
+    } else {
+      // Currently on off-flow feeder or residential road: flow naturally, then smoothly merge back into Big 3
+      if (nx.tier === 3) {
+        w = wantReturn ? 18.0 : (police ? 5.2 : 8.5);
+      } else if (nx.tier === 2) {
+        w = straight ? 4.8 : (gentle ? 2.4 : 1.5);
+        if (heavyTruck && nx.width < 7.0) w *= 0.25;
+      } else {
+        w = heavyTruck ? 0.05 : (straight ? 1.8 : 0.75);
+        if (police) w *= 1.5;
+      }
+      // Homing bias back toward Northwestern / State / River Rd once off-flow excursion matures
+      const nxDist = distToBig3[nx.to];
+      if (wantReturn) {
+        if (nxDist < curDist) w *= 3.4;
+        else if (nxDist > curDist) w *= 0.35;
+      } else if (nxDist < curDist && nx.tier >= cur.tier) {
+        w *= 1.35;
+      }
+    }
+
+    // Keep cars inside the populated campus/city core (discourage straying to distant rural boundary stubs)
+    if (nx.b[0] < -1300 || nx.b[0] > 1420 || nx.b[1] < -920 || nx.b[1] > 1340) {
+      w *= 0.08;
+    }
+
+    totalW += w;
+    _dynWeights[i] = w;
+  }
+
+  // Fast deterministic LCG PRNG (zero Math.random global state / zero allocations)
+  agent.rng = (Math.imul(agent.rng, 1664525) + 1013904223) >>> 0;
+  let pick = (agent.rng / 4294967296) * totalW;
+  let chosen = outs[outs.length - 1];
+  for (let i = 0; i < outs.length; i++) {
+    pick -= _dynWeights[i];
+    if (pick <= 0) { chosen = outs[i]; break; }
+  }
+  if (chosen.tier === 3) agent.offSteps = 0;
+  else agent.offSteps++;
+  return chosen;
+}
+const _dynWeights = new Float32Array(32);
 
 const scooterRouteSpecs = [
   { count: 6, points: [[-5, 13], [6, 150], [201, 428], [402, 529], [258, 407]] },
@@ -864,6 +1225,7 @@ function vehicleBudget(tier) {
 
 export function streetLife(scene, world, traffic) {
   const edgeMeta = buildEdgeMeta(world.roads);
+  const dynamicGraph = buildDynamicTrafficGraph(world.roads, traffic);
   const carRouter = makeRouter(world.roads, true);
   const rideable = world.roads.filter(([type, , , , walk]) => walk !== false && !['trunk', 'primary_link', 'trunk_link', 'motorway', 'steps'].includes(type));
   const scooterRouter = makeRouter(rideable, false, true);
@@ -952,6 +1314,10 @@ export function streetLife(scene, world, traffic) {
           launchArmed: false,
           yieldStall: 0,
           held: -1,
+          heldRule: null,
+          dynamic: false,
+          offSteps: 0,
+          rng: 0,
           scooter,
           halfLen,
           lane,
@@ -981,7 +1347,120 @@ export function streetLife(scene, world, traffic) {
     });
   }
 
+  function spawnDynamicOffFlowCars() {
+    const { edges, distToBig3, big3Seeds } = dynamicGraph;
+    if (!edges.length) return;
+    // Seed 138 dynamic cars directly across the Big 3 arterials (Northwestern 48, State 46, River Rd 44)
+    // and pre-warm each car 0..14 turns so some are already naturally flowing off onto side streets at boot!
+    const seedBatches = [
+      { list: big3Seeds.nw.length ? big3Seeds.nw : edges, count: 48, baseSpeed: 11.4, seedOffset: 101 },
+      { list: big3Seeds.state.length ? big3Seeds.state : edges, count: 46, baseSpeed: 10.6, seedOffset: 211 },
+      { list: big3Seeds.river.length ? big3Seeds.river : edges, count: 44, baseSpeed: 12.6, seedOffset: 307 },
+    ];
+    const RING_LEN = 6;
+    const emptyLoop = [];
+
+    for (let bIdx = 0; bIdx < seedBatches.length; bIdx++) {
+      const batch = seedBatches[bIdx];
+      const list = batch.list;
+      for (let i = 0; i < batch.count; i++) {
+        const style = FLEET_PATTERN[(i + bIdx * 5 + 3) % FLEET_PATTERN.length];
+        const heavyTruck = style === 5 || style === 6;
+        const rawTopSpeed = batch.baseSpeed + (((i * 5 + bIdx * 3) % 5) - 2) * 0.42;
+        const topSpeed = heavyTruck ? rawTopSpeed * 0.86 : (style === 4 ? rawTopSpeed * 1.03 : rawTopSpeed);
+        const paletteLen = style === 3 ? pickupPaintPalette.length : carPaintPalette.length;
+        const colorIdx = (bIdx * 13 + i * 7) % paletteLen;
+        const halfLen = STYLE_HALF_LEN[style];
+        const lane = 1.48;
+        const laneSlot = (i + bIdx * 2) % 6;
+
+        // Start cleanly distributed along the Big-3 seed corridor
+        let cur = list[Math.floor((i / batch.count) * list.length) % list.length];
+        const agent = {
+          id: agents.length,
+          path: new Array(RING_LEN),
+          stops: new Array(RING_LEN),
+          cornerSpeeds: new Array(RING_LEN),
+          total: 0,
+          loopAgents: emptyLoop,
+          loopPos: 0,
+          index: 0,
+          offset: 0,
+          s: 0,
+          topSpeed,
+          maxAccel: heavyTruck ? 1.95 : 2.7 + ((i + bIdx) % 4) * 0.22,
+          speed: topSpeed * 0.82,
+          prevSpeed: topSpeed * 0.82,
+          wait: 0,
+          launchDelay: 0,
+          launchArmed: false,
+          yieldStall: 0,
+          held: -1,
+          heldRule: null,
+          dynamic: true,
+          offSteps: 0,
+          rng: (((i + 1) * 2654435761) ^ ((bIdx + 1) * 1597334677) ^ batch.seedOffset) >>> 0,
+          scooter: false,
+          halfLen,
+          lane,
+          laneSlot,
+          curLane: 0,
+          style,
+          colorIdx,
+          x: 0,
+          y: 0,
+          z: 0,
+          heading: 0,
+          fwdX: 0,
+          fwdZ: 1,
+          pitch: 0,
+          roll: 0,
+          distSq: Infinity,
+        };
+
+        // Pre-warm a staggered mix of 0..41 graph steps so campus starts right at steady-state Big-3 + feeder off-flow!
+        const warmupSteps = (i % 5 === 0) ? 0 : (8 + ((i * 11 + bIdx * 7) % 34));
+        for (let w = 0; w < warmupSteps; w++) {
+          cur = pickNextDynamicEdge(cur, agent, distToBig3);
+        }
+
+        // Fill the 6-slot rolling look-ahead queue (zero future allocations)
+        let e = cur;
+        for (let k = 0; k < RING_LEN; k++) {
+          agent.path[k] = e;
+          agent.stops[k] = e.rule;
+          if (k > 0) {
+            agent.cornerSpeeds[k - 1] = cornerSpeedFor(agent.path[k - 1], e, false);
+          }
+          e = pickNextDynamicEdge(e, agent, distToBig3);
+        }
+        agent.cornerSpeeds[RING_LEN - 1] = cornerSpeedFor(agent.path[RING_LEN - 1], e, false);
+
+        const seg = agent.path[0];
+        const offset = ((i * 19 + bIdx * 11) % 10) * 0.08 * seg.length;
+        const curLane = laneOffsetFor(seg, laneSlot, lane, false);
+        const x = seg.a[0] + seg.dx * offset - seg.dz * curLane;
+        const z = seg.a[1] + seg.dz * offset + seg.dx * curLane;
+        const heading = Math.atan2(seg.dx, seg.dz);
+
+        agent.offset = offset;
+        agent.curLane = curLane;
+        agent.x = x;
+        agent.y = world.ground(x, z) + .31;
+        agent.z = z;
+        agent.heading = heading;
+        agent.fwdX = Math.sin(heading);
+        agent.fwdZ = Math.cos(heading);
+
+        agents.push(agent);
+        carAgents.push(agent);
+        styleCounts[style]++;
+      }
+    }
+  }
+
   spawnGroup(carRouteSpecs, carRouter, false);
+  spawnDynamicOffFlowCars();
   spawnGroup(scooterRouteSpecs, scooterRouter, true);
 
   // Build GPU-instanced meshes across all 7 vehicle profiles + 1 shared headlight/taillight mesh + scooters
@@ -1013,7 +1492,9 @@ export function streetLife(scene, world, traffic) {
     };
   });
   const sharedLampMesh = makeInstancedMesh(getSharedVehicleLampGeo(), lampGlowMaterial, Math.max(1, carAgents.length), false);
-  scene.add(sharedLampMesh);
+  const sharedHeadlightBeamMesh = makeInstancedMesh(getSharedHeadlightBeamGeo(), getSharedHeadlightBeamMat(), Math.max(1, carAgents.length), false);
+  sharedHeadlightBeamMesh.renderOrder = 3;
+  scene.add(sharedLampMesh, sharedHeadlightBeamMesh);
 
   const scooterCap = Math.max(1, scooterAgents.length);
   const scooterBodyMesh = makeInstancedMesh(getInstancedScooterBodyGeo(), instancedPaintMaterial, scooterCap, true);
@@ -1038,7 +1519,11 @@ export function streetLife(scene, world, traffic) {
   function update(dt, seconds, player, evening = .5, tier = 1) {
     const stepDt = Math.min(Math.max(Number.isFinite(dt) ? dt : 0, 0), .1);
     const glow = T.MathUtils.clamp(evening, 0, 1);
-    lampGlowMaterial.color.setScalar(.68 + glow * .42);
+    lampGlowMaterial.color.setScalar(.72 + glow * .85);
+    const beamStrength = T.MathUtils.smoothstep(glow, 0.14, 0.56);
+    const beamMat = getSharedHeadlightBeamMat();
+    beamMat.opacity = beamStrength * 0.86;
+    const beamsOn = beamStrength > 0.01;
     // Live alternating red/blue lightbars on patrolling police cruisers + pulsing amber strobe on dump trucks
     const policePhase = Math.floor(seconds * 5.2) % 2 === 0;
     const beaconBoost = .92 + glow * .26;
@@ -1099,7 +1584,7 @@ export function streetLife(scene, world, traffic) {
         scanDist += a.path[(a.index + step + 1) % a.path.length].length;
       }
 
-      const shouldHold = rule?.kind === 'stop' && a.held !== ruleIdx;
+      const shouldHold = rule?.kind === 'stop' && (a.dynamic ? a.heldRule !== rule : a.held !== ruleIdx);
       const red = rule?.kind === 'traffic_signals' && !traffic.green(rule, seconds);
       // Offset stopLine by each vehicle's real front-bumper half-length so long box & dump trucks stop cleanly behind crosswalks.
       const halfLen = a.halfLen;
@@ -1107,7 +1592,9 @@ export function streetLife(scene, world, traffic) {
         ? (a.scooter ? Math.max(2.0, (rule.stopBack ?? 2.4) - 1.2) : (rule.stopBack ?? 2.4) + halfLen)
         : 1.5;
 
-      let goal = a.topSpeed;
+      // Speed limit adapts smoothly to road tier (fast on Northwestern / State / River Rd, calmer on campus feeders & residential side roads)
+      const segTier = segment.tier || 3;
+      let goal = a.scooter ? a.topSpeed : (segTier === 1 ? Math.min(a.topSpeed, 7.6) : segTier === 2 ? Math.min(a.topSpeed, 9.8) : a.topSpeed);
       let hardBrake = false;
 
       // 1a. Corner speed limiting before upcoming bends/intersections
@@ -1209,6 +1696,7 @@ export function streetLife(scene, world, traffic) {
       if (shouldHold && distToRule < stopLine + 1.2 && distToRule >= stopLine - 1.6 && a.speed < 1.25) {
         a.wait = 1.25;
         a.held = ruleIdx;
+        a.heldRule = rule;
       }
       a.wait = Math.max(0, a.wait - stepDt);
 
@@ -1238,11 +1726,23 @@ export function streetLife(scene, world, traffic) {
       while (a.offset >= segment.length) {
         a.offset -= segment.length;
         const finishedIdx = a.index;
-        a.index = (a.index + 1) % a.path.length;
+        const pathLen = a.path.length;
+        a.index = (a.index + 1) % pathLen;
         if (finishedIdx === a.held) a.held = -1;
+        if (a.dynamic) {
+          if (a.stops[finishedIdx] === a.heldRule) a.heldRule = null;
+          // Refill just-finished ring-buffer slot at the tail with the next dynamic intersection choice (0 allocs)
+          const tailIdx = (finishedIdx + pathLen - 1) % pathLen;
+          const tailEdge = a.path[tailIdx];
+          const nextEdge = pickNextDynamicEdge(tailEdge, a, dynamicGraph.distToBig3);
+          a.path[finishedIdx] = nextEdge;
+          a.stops[finishedIdx] = nextEdge.rule;
+          a.cornerSpeeds[tailIdx] = cornerSpeedFor(tailEdge, nextEdge, false);
+          a.cornerSpeeds[finishedIdx] = 18.0;
+        }
         segment = a.path[a.index];
       }
-      a.s = segment.startS + a.offset;
+      if (!a.dynamic) a.s = segment.startS + a.offset;
 
       const desiredLane = laneOffsetFor(segment, a.laneSlot, a.lane, a.scooter);
       a.curLane += (desiredLane - a.curLane) * (stepDt > 0 ? Math.min(1, stepDt * 3.8) : 1);
@@ -1362,11 +1862,23 @@ export function streetLife(scene, world, traffic) {
       _dummy.scale.set(lm.sx, 1, lm.sz);
       _dummy.updateMatrix();
       sharedLampMesh.setMatrixAt(i, _dummy.matrix);
+      // Nighttime projected headlight beams + lens flares + rear taillight asphalt glow
+      if (beamsOn) {
+        _dummy.position.set(a.x, a.y, a.z);
+        _dummy.rotation.set(a.pitch, a.heading, a.roll, 'YXZ');
+        _dummy.translateZ(lm.sz);
+        _dummy.scale.set(lm.sx, 1, 1);
+        _dummy.updateMatrix();
+        sharedHeadlightBeamMesh.setMatrixAt(i, _dummy.matrix);
+      }
     }
     const hasCars = nearCarCount > 0;
     sharedLampMesh.count = nearCarCount;
     sharedLampMesh.visible = hasCars;
     if (hasCars) sharedLampMesh.instanceMatrix.needsUpdate = true;
+    sharedHeadlightBeamMesh.count = beamsOn ? nearCarCount : 0;
+    sharedHeadlightBeamMesh.visible = hasCars && beamsOn;
+    if (hasCars && beamsOn) sharedHeadlightBeamMesh.instanceMatrix.needsUpdate = true;
 
     for (let b = 0; b < STYLE_COUNT; b++) {
       const batch = carBatches[b];

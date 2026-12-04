@@ -4,6 +4,7 @@ import { standaloneRestaurantIds, standaloneRestaurantFronts } from './landmarks
 import { chaunceyPodiumIds } from './landmarks/chauncey-podiums.js';
 import { cornerModeledShopNames } from './landmarks/corner-entrances.js';
 import { northwesternStadiumIds } from './landmarks/northwestern-stadium.js';
+import { HI_VINE_ID } from './landmarks/hivine.js';
 
 // Original sign artwork for the simulator. Colors describe the store identity;
 // a name without a profile uses a storefront appropriate to its business type.
@@ -143,7 +144,7 @@ function indoorGroup(shop){
     interiorGroups.find(group=>group.names.includes(shop.name));
 }
 const modeled=new Set(['Harry’s Chocolate Shop','Target','Neon Cactus',"Brother's",'Where Else',"McDonald's"]);
-const modeledBuildingIds=new Set([116427236,230052563,-3001,256640455,116427228,...northwesternStadiumIds]);
+const modeledBuildingIds=new Set([116427236,230052563,-3001,256640455,116427228,301932787,HI_VINE_ID,...northwesternStadiumIds]);
 const eateryTypes=new Set(['restaurant','fast_food','cafe','bar','ice_cream','confectionery']);
 
 function archetype(shop){

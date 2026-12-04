@@ -37,9 +37,11 @@ import { riverfrontIds, riverfrontHeights } from './landmarks/riverfront.js';
 import { diningCourtIds, diningCourtHeights } from './landmarks/dining-courts.js';
 import { residenceHallIds, residenceHallHeights, belowFriedaParkerBridge, belowHawkinsCanopy } from './landmarks/residence-halls.js';
 import { WINIFRED_PARKER_ID, WINIFRED_PARKER_HEIGHT, isWinifredParkerPrunedTree, isWinifredParkerPlazaExclusion } from './landmarks/winifred-parker.js';
+import { WANG_ID, WANG_HEIGHT } from './landmarks/wang-hall.js';
 import { discoveryParkIds, discoveryParkHeights } from './landmarks/discovery-park.js';
 import { EVER_ID, EVER_HEIGHT, isDemolishedEverWay } from './landmarks/ever.js';
 import { isChaunceyPodiumZone } from './landmarks/chauncey-podiums.js';
+import { HI_VINE_ID, HI_VINE_HEIGHT } from './landmarks/hivine.js';
 import { golfCourseHeights, golfCourseIds, classifyGolfArea, isGolfCartPath, shadeGolfVertex, WATER_TOWER_POS } from './landmarks/golf-course.js';
 import { towerAcresHeights } from './landmarks/greek-coop.js';
 import { residentialDesign, hippedRoof } from './residences.js';
@@ -47,6 +49,7 @@ import { facadeAttributes, facadeMaterial, facadeStyle, gable } from './facades.
 import * as T from 'three';
 import { groundDetail, groundFeatures } from './ground-detail.js';
 import { addBuildingTrim } from './building-trim.js';
+import { addBuildingEntrances } from './building-entrances.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const meters = p => p.map(n => n / 10);
@@ -394,9 +397,9 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
   const chunks=new Map(), collision=new Map();
   const buildings=[];
   const residenceStyle=residentialDesign(roads,data.places);
-  const laboratoryHeights={...chemistryHeights,...chaneyHaleHeights,...woodStreetHeights,...skybridgeHeights,...centralCoreHeights,...engineeringIconHeights,...northwesternStadiumHeights,...campusLifeHeights,...standaloneRestaurantHeights,...athleticsHeights,...riverfrontHeights,...diningCourtHeights,...discoveryParkHeights,...golfCourseHeights,...NW_CHAPTER_HEIGHTS,[MATH_ID]:MATH_HEIGHT,[HAAS_ID]:HAAS_HEIGHT,[EVER_ID]:EVER_HEIGHT,[UNIVERSITY_CHURCH_ID]:UNIVERSITY_CHURCH_HEIGHT,[WINIFRED_PARKER_ID]:WINIFRED_PARKER_HEIGHT};
+  const laboratoryHeights={...chemistryHeights,...chaneyHaleHeights,...woodStreetHeights,...skybridgeHeights,...centralCoreHeights,...engineeringIconHeights,...northwesternStadiumHeights,...campusLifeHeights,...standaloneRestaurantHeights,...athleticsHeights,...riverfrontHeights,...diningCourtHeights,...discoveryParkHeights,...golfCourseHeights,...NW_CHAPTER_HEIGHTS,[MATH_ID]:MATH_HEIGHT,[HAAS_ID]:HAAS_HEIGHT,[EVER_ID]:EVER_HEIGHT,[UNIVERSITY_CHURCH_ID]:UNIVERSITY_CHURCH_HEIGHT,[WINIFRED_PARKER_ID]:WINIFRED_PARKER_HEIGHT,[WANG_ID]:WANG_HEIGHT};
   const campusCalibratedHeights={
-    [parkShelterId]:parkShelterHeight,[saintTomsId]:saintTomsHeight,[COREC_ID]:COREC_HEIGHT,[HICKS_ID]:HICKS_HEIGHT,[STEWART_ID]:STEWART_HEIGHT,[WALC_ID]:WALC_HEIGHT,[EDGE_ID]:EDGE_HEIGHT,[VERVE_ID]:VERVE_HEIGHT,
+    [parkShelterId]:parkShelterHeight,[saintTomsId]:saintTomsHeight,[COREC_ID]:COREC_HEIGHT,[HICKS_ID]:HICKS_HEIGHT,[STEWART_ID]:STEWART_HEIGHT,[WALC_ID]:WALC_HEIGHT,[EDGE_ID]:EDGE_HEIGHT,[VERVE_ID]:VERVE_HEIGHT,[HI_VINE_ID]:HI_VINE_HEIGHT,
     128488704:22.8,74144839:19.2,195521218:6,117396592:13.65,1558636642:27,
     71497486:5.0,116427250:6.3,107141384:3.85,116427257:9.2,71497496:5.0,71497514:11.8,117396621:6.2,117396625:11.4,
     116427224:13.6,116427226:10.4,116427249:11.0,116427263:5.0,116427239:11.2,71497515:9.8,301838019:17.2,671108497:8.6,
@@ -408,11 +411,12 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     309492283:9.8,117396615:6.2,117396626:10.5,283275001:10.2,117396594:8.5,1106726514:9.5,
     301832273:9.0,301832276:7.5,283274993:8.0,159752235:8.2,117146486:10.8,283275010:10.5,13928949:11.5,
   };
-  const custom=new Set([parkShelterId,saintTomsId,UNIVERSITY_CHURCH_ID,...NW_CHAPTER_IDS,...Object.keys(laboratoryHeights).map(Number),...academicIds,...chapterIds,...woodStreetIds,...skybridgeIds,...centralCoreIds,...engineeringIconIds,...northwesternStadiumIds,...campusLifeIds,...standaloneRestaurantIds,...athleticsIds,...riverfrontIds,...diningCourtIds,...residenceHallIds,...discoveryParkIds,...golfCourseIds,MATH_ID,EVER_ID,...mcdonaldBranches.map(branch=>branch.id),COREC_ID,HICKS_ID,STEWART_ID,WALC_ID,EDGE_ID,VERVE_ID,301837711,128488704,117396592,74144839,195521218,116427236,230052563,-3001]);
+  const custom=new Set([parkShelterId,saintTomsId,UNIVERSITY_CHURCH_ID,...NW_CHAPTER_IDS,...Object.keys(laboratoryHeights).map(Number),...academicIds,...chapterIds,...woodStreetIds,...skybridgeIds,...centralCoreIds,...engineeringIconIds,...northwesternStadiumIds,...campusLifeIds,...standaloneRestaurantIds,...athleticsIds,...riverfrontIds,...diningCourtIds,...residenceHallIds,...discoveryParkIds,...golfCourseIds,MATH_ID,EVER_ID,...mcdonaldBranches.map(branch=>branch.id),COREC_ID,HICKS_ID,STEWART_ID,WALC_ID,EDGE_ID,VERVE_ID,HI_VINE_ID,301837711,128488704,117396592,74144839,195521218,116427236,230052563,-3001]);
   const bespokeCanopySkipIds=new Set([117146490,74340895,158307862,158307860,117147170,158307858,604071163,843163261,116427239,71497514,116427224,116427226,116427249,302408404,301838019,860916350,1040689750]);
   const shopPlacePts=data.places.filter(([, , ,t,shop])=>shop||t==='restaurant'||t==='cafe'||t==='fast_food'||t==='bar'||t==='pub'||t==='convenience'||t==='supermarket').map(([,x,z])=>[x/10,z/10]);
   const demolishedNwSet=new Set(DEMOLISHED_NW_IDS);
   const dinerIds=new Set(mcdonaldBranches.map(branch=>branch.id));
+  const proceduralMeta=[];
   for(const [id,name,type,height,raw,rawHoles,roofShape] of data.buildings){
     if(demolishedNwSet.has(id))continue;
     const ring=raw.map(meters), holes=rawHoles.map(h=>h.map(meters));
@@ -422,6 +426,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     const levels=ring.map(([px,pz])=>ground(px,pz)).sort((a,b)=>a-b);
     const y=levels[Math.floor(levels.length/2)];
     const top=y+(dinerIds.has(id)?4.25:laboratoryHeights[id]??towerAcresHeights[id]??residenceHallHeights[id]??academicHeights[id]??campusCalibratedHeights[id]??height);
+    let procInfo=null;
     if(!custom.has(id)){
       const style=residenceStyle(id,id===1558636642?'South Hall':name,type,box)??facadeStyle(id,name,type,box);
       const explicitlyPitched=roofShape==='gabled';
@@ -439,17 +444,29 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
       addTo(chunks,key,facadeAttributes(geometry,style,id,ring[0],y,wallTop));
       if(roof)addTo(chunks,key,facadeAttributes(roof,style,id,ring[0],y,wallTop));
       if(Math.max(box[2]-box[0],box[3]-box[1])>12&&style.type!==4){
-        const hasShopPoi=shopPlacePts.some(([px,pz])=>px>=box[0]-2.5&&px<=box[2]+2.5&&pz>=box[1]-2.5&&pz<=box[3]+2.5);
-        const skipCanopy=bespokeCanopySkipIds.has(id)||type==='retail'||type==='commercial'||hasShopPoi;
-        addBuildingTrim(ring,holes,style,id,y,wallTop,roof,inRing,part=>addTo(chunks,key,part),skipCanopy);
+        addBuildingTrim(ring,holes,style,id,y,wallTop,roof,inRing,part=>addTo(chunks,key,part),true);
       }
+      procInfo={style,wallTop,chunkKey:key,type};
     }
     const record={id,name,ring,holes,box,x,z,y,top};
+    if(procInfo)proceduralMeta.push({b:record,...procInfo});
     buildings.push(record);
     if(id===parkShelterId)continue;
     for(let i=Math.floor(box[0]/24);i<=Math.floor(box[2]/24);i++)
       for(let j=Math.floor(box[1]/24);j<=Math.floor(box[3]/24);j++)addTo(collision,i+','+j,record);
   }
+  const osmEntrances=(data.entrances||[]).map(([x,z,main])=>({x:x/10,z:z/10,main}));
+  addBuildingEntrances({
+    proceduralMeta,
+    entrances:osmEntrances,
+    roads,
+    ground,
+    inRing,
+    buildingAt,
+    shopPlacePts,
+    bespokeCanopySkipIds,
+    appendChunk:(key,part)=>addTo(chunks,key,part),
+  });
   batches(scene,chunks,buildingMaterial,true,buildingChunks,250);
   function buildingAt(x,z,y){
     return collision.get(cell(x,z,24))?.find(b=>x>=b.box[0]&&x<=b.box[2]&&z>=b.box[1]&&z<=b.box[3]&&(y===undefined||(!belowChemistryBridge(b,x,y,z)&&!belowSkybridge(b,x,y,z)&&!belowMathColonnade(b,x,y,z)&&!belowFriedaParkerBridge(b,x,y,z)&&!belowPmuPorteCochere(b,x,y,z)&&!belowArmstrongAwning(b,x,y,z)&&!belowHawkinsCanopy(b,x,y,z)))&&inRing(x,z,b.ring)&&!b.holes.some(h=>inRing(x,z,h)));
@@ -752,7 +769,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     return false;
   }
   const treePoints=data.trees.map(meters)
-    .filter(([x,z])=>Math.hypot(x+10,z-22)>7&&Math.hypot(x-585.9,z-779.8)>1.5&&Math.hypot(x-519.9,z-503.1)>2.0&&Math.hypot(x+155.1,z+195.1)>2&&Math.hypot(x+190.4,z+276.8)>2.5&&Math.hypot(x+195.9,z+268.3)>2.5&&Math.hypot(x+764,z-761.5)>18&&Math.hypot(x-67.8,z-717.6)>2.5&&!isWinifredParkerPrunedTree(x,z)&&!isStewartPmuHardscape(x,z)&&!buildingAt(x,z)&&!nearPath(streetSegments,x,z,0)&&!nearPath(cycleSegments,x,z,0))
+    .filter(([x,z])=>Math.hypot(x+10,z-22)>7&&Math.hypot(x-585.9,z-779.8)>1.5&&Math.hypot(x-519.9,z-503.1)>2.0&&Math.hypot(x-620.5,z-623.1)>1.5&&Math.hypot(x-610.9,z-616.3)>1.5&&Math.hypot(x+155.1,z+195.1)>2&&Math.hypot(x+190.4,z+276.8)>2.5&&Math.hypot(x+195.9,z+268.3)>2.5&&Math.hypot(x+764,z-761.5)>18&&Math.hypot(x-67.8,z-717.6)>2.5&&!isWinifredParkerPrunedTree(x,z)&&!isStewartPmuHardscape(x,z)&&!buildingAt(x,z)&&!nearPath(streetSegments,x,z,0)&&!nearPath(cycleSegments,x,z,0))
     .map(([x,z])=>{
       if(Math.hypot(x-401.9,z-505.4)<1.5)return [399.8,505.9];
       if(Math.hypot(x+20.9,z-159.3)<1.2)return [-30.2,155.8];

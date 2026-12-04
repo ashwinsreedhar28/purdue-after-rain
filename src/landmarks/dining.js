@@ -1,8 +1,9 @@
 import * as T from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { landmarkBuilder } from '../landmark-builder.js';
 
 export const mcdonaldBranches=[
-  {id:256640455,branch:'Stadium Avenue',address:'605 W Stadium Ave.',arrival:[60,-294,.03],lookAt:[53,-273],sign:[78,-287]},
+  {id:256640455,branch:'Stadium Avenue',address:'605 W Stadium Ave.',arrival:[60,-294,.03],lookAt:[53,-273],sign:[75.5,-291.5],nwSign:[33.2,-258.4]},
   {id:116427228,branch:'State Street',address:'124 E State St.',arrival:[756,642,.03],lookAt:[765,662],sign:[779,644]},
 ];
 
@@ -25,17 +26,21 @@ export const standaloneRestaurantFronts=Object.fromEntries(standaloneRestaurantS
 function drawGoldenArches(ctx,x,y,w,h){
   ctx.save();
   ctx.translate(x,y);ctx.scale(w/100,h/65);
-  ctx.fillStyle='#ffcb26';
+  // Subtle warm drop glow behind the arches so they read cleanly on dark charcoal or brick
+  ctx.shadowColor='rgba(255,199,44,0.42)';
+  ctx.shadowBlur=6;
+  ctx.fillStyle='#ffc72c';
   ctx.beginPath();ctx.moveTo(3,64);
   ctx.bezierCurveTo(3,28,12,0,28,0);
   ctx.bezierCurveTo(40,0,47,15,50,31);
   ctx.bezierCurveTo(53,15,60,0,72,0);
   ctx.bezierCurveTo(88,0,97,28,97,64);
-  ctx.lineTo(86,64);ctx.bezierCurveTo(86,28,79,5,72,5);
-  ctx.bezierCurveTo(64,5,58,24,57,64);ctx.lineTo(43,64);
-  ctx.bezierCurveTo(42,24,36,5,28,5);
-  ctx.bezierCurveTo(21,5,14,28,14,64);
-  ctx.closePath();ctx.fill();ctx.restore();
+  ctx.lineTo(85,64);ctx.bezierCurveTo(85,28,79,6,72,6);
+  ctx.bezierCurveTo(64,6,58,24,57,64);ctx.lineTo(43,64);
+  ctx.bezierCurveTo(42,24,36,6,28,6);
+  ctx.bezierCurveTo(21,6,15,28,15,64);
+  ctx.closePath();ctx.fill();
+  ctx.restore();
 }
 
 function makeSignTexture(w,h,draw){
@@ -157,42 +162,112 @@ function addPatioTable(builder,lx,ly,lz){
 }
 
 function addSignPlanes(model,planes){
-  // Combine planes sharing a material or attach lightweight static meshes
+  // Batch planes sharing the same material into a single draw call per material
+  const byMat=new Map();
   for(const {mat,w,h,x,y,z,angle} of planes){
-    const sign=new T.Mesh(new T.PlaneGeometry(w,h),mat);
-    sign.position.set(x,y,z);sign.rotation.y=angle;
+    const geo=new T.PlaneGeometry(w,h);
+    if(angle)geo.rotateY(angle);
+    geo.translate(x,y,z);
+    let list=byMat.get(mat);
+    if(!list){list=[];byMat.set(mat,list);}
+    list.push(geo);
+  }
+  for(const [mat,geos] of byMat.entries()){
+    const merged=geos.length===1?geos[0]:mergeGeometries(geos,false);
+    if(geos.length>1)for(const g of geos)g.dispose();
+    const sign=new T.Mesh(merged,mat);
     sign.matrixAutoUpdate=false;sign.updateMatrix();
     model.add(sign);
   }
 }
 
 function mcdSigns(){
-  const arches=makeSignTexture(256,170,c=>drawGoldenArches(c,14,10,228,150));
-  const wordmark=makeSignTexture(512,136,c=>{
-    drawGoldenArches(c,14,20,124,96);
-    c.font='bold 63px system-ui, Arial';c.textBaseline='middle';c.fillStyle='#fff4e2';
-    c.fillText('McDonald’s',160,72,338);
+  const arches=makeSignTexture(256,192,c=>{
+    drawGoldenArches(c,18,16,220,160);
   });
-  const direction=makeSignTexture(320,110,c=>{
-    c.fillStyle='#242628';c.fillRect(0,0,320,110);
-    c.strokeStyle='#ffcb26';c.lineWidth=4;c.strokeRect(6,6,308,98);
-    c.fillStyle='#ffce37';c.font='bold 34px system-ui, Arial';c.textBaseline='middle';c.textAlign='center';
-    c.fillText('DRIVE THRU →',160,57);
+  const archesBox=makeSignTexture(256,224,c=>{
+    // Crisp dark architectural sign panel with bright McDonald's Golden Arches & subtle red/gold trim
+    c.fillStyle='#212327';c.fillRect(0,0,256,224);
+    c.fillStyle='#c8102e';c.fillRect(0,0,256,14);
+    c.fillStyle='#ffc72c';c.fillRect(0,210,256,14);
+    drawGoldenArches(c,24,30,208,162);
   });
-  const menuBoard=makeSignTexture(320,192,c=>{
-    c.fillStyle='#1d2023';c.fillRect(0,0,320,192);
-    c.fillStyle='#2b3035';c.fillRect(10,12,144,168);c.fillRect(166,12,144,168);
-    c.fillStyle='#b8212b';c.fillRect(14,16,136,34);
-    c.fillStyle='#ffcb26';c.fillRect(170,16,136,34);
-    label(c,'COMBO MEALS',82,33,14,'#fff5e4');
-    label(c,'McCAFÉ & FRIES',238,33,14,'#221c18');
-    c.fillStyle='#f4ead5';
-    for(let r=0;r<5;r++){
-      c.fillRect(20,62+r*22,88,6);c.fillRect(118,62+r*22,26,6);
-      c.fillRect(176,62+r*22,86,6);c.fillRect(274,62+r*22,26,6);
+  const wordmark=makeSignTexture(560,144,c=>{
+    c.fillStyle='rgba(26,28,32,0.88)';c.fillRect(0,0,560,144);
+    c.fillStyle='#ffc72c';c.fillRect(0,134,560,10);
+    drawGoldenArches(c,18,22,118,94);
+    c.font='800 64px system-ui, Arial, sans-serif';c.textBaseline='middle';c.textAlign='left';c.fillStyle='#fff9ef';
+    c.fillText('McDonald’s',156,72,386);
+  });
+  const direction=makeSignTexture(320,116,c=>{
+    c.fillStyle='#1f2125';c.fillRect(0,0,320,116);
+    c.fillStyle='#c8102e';c.fillRect(0,0,320,10);
+    c.strokeStyle='#ffc72c';c.lineWidth=4;c.strokeRect(6,14,308,96);
+    c.fillStyle='#ffc72c';c.font='800 34px system-ui, Arial, sans-serif';c.textBaseline='middle';c.textAlign='center';
+    c.fillText('DRIVE THRU',160,52);
+    c.fillStyle='#f6efe0';c.font='700 20px system-ui, Arial, sans-serif';
+    c.fillText('OPEN LATE · McCAFÉ',160,88);
+  });
+  const menuBoard=makeSignTexture(384,220,c=>{
+    c.fillStyle='#171a1e';c.fillRect(0,0,384,220);
+    // Triple modern backlit digital drive-thru menu screens
+    for(let s=0;s<3;s++){
+      const sx=10+s*124;
+      c.fillStyle='#24292f';c.fillRect(sx,10,116,200);
+      c.fillStyle=s===0?'#c8102e':s===1?'#ffc72c':'#2e5b3a';
+      c.fillRect(sx+4,14,108,34);
+      label(c,s===0?'COMBOS':s===1?'BURGERS':'McCAFÉ',sx+58,31,14,s===1?'#1e1915':'#fff8eb');
+      // Colorful food photo tiles + menu text lines
+      c.fillStyle=s===0?'#d98732':s===1?'#c95128':'#6e472f';
+      c.fillRect(sx+8,54,44,34);
+      c.fillStyle='#f3c846';
+      c.fillRect(sx+58,54,48,34);
+      c.fillStyle='#f4ead5';
+      for(let r=0;r<5;r++){
+        c.fillRect(sx+8,98+r*20,72,6);
+        c.fillStyle='#ffc72c';c.fillRect(sx+86,98+r*20,22,6);
+        c.fillStyle='#f4ead5';
+      }
     }
   });
-  return {arches,wordmark,direction,menuBoard};
+  return {arches,archesBox,wordmark,direction,menuBoard};
+}
+
+function addMcdPylon(builder,signage,art,sx,sz,bx,bz,by,world,yaw=0){
+  const base=world.ground(sx,sz)-by;
+  const lx=sx-bx, lz=sz-bz;
+  const c=Math.cos(yaw), s=Math.sin(yaw);
+  // Crisp tapered modern McDonald's street monument pylon
+  builder.box(.46,5.8,.36,lx,base+2.9,lz,'#2b2e33',2,yaw);
+  builder.box(.94,.42,.68,lx,base+.21,lz,'#5a5854',1,yaw);
+  builder.box(2.34,1.98,.38,lx,base+5.45,lz,'#222428',2,yaw);
+  builder.box(2.42,.12,.44,lx,base+6.48,lz,'#ffc72c',0,yaw);
+  builder.box(1.88,.72,.28,lx,base+3.92,lz,'#1f2125',2,yaw);
+  // Double-sided Golden Arches cabinet + DRIVE THRU reader board
+  const offA=.21, offB=.16;
+  signage.push({mat:art.archesBox,w:2.22,h:1.86,x:lx+s*offA,y:base+5.45,z:lz+c*offA,angle:yaw});
+  signage.push({mat:art.archesBox,w:2.22,h:1.86,x:lx-s*offA,y:base+5.45,z:lz-c*offA,angle:yaw+Math.PI});
+  signage.push({mat:art.direction,w:1.78,h:.64,x:lx+s*offB,y:base+3.92,z:lz+c*offB,angle:yaw});
+  signage.push({mat:art.direction,w:1.78,h:.64,x:lx-s*offB,y:base+3.92,z:lz-c*offB,angle:yaw+Math.PI});
+}
+
+function addDriveThruCanopy(builder,signage,art,wx,wz,bx,bz,by,world,angle,faceYaw,nx,nz){
+  // Modern McDonald's bright-yellow-roofed drive-thru order canopy + glowing digital menu board
+  const base=world.ground(wx,wz)-by;
+  const lx=wx-bx, lz=wz-bz;
+  // Grounded charcoal planter/curb pad + twin structural steel posts
+  builder.box(3.35,.22,1.15,lx,base+.11,lz,'#4b4e52',1,angle);
+  const tx=Math.cos(angle), tz=-Math.sin(angle);
+  for(const side of [-1.25,1.25]){
+    builder.box(.18,3.05,.18,lx+tx*side,base+1.58,lz+tz*side,'#2c2f34',2,angle);
+  }
+  // Signature McDonald's bright yellow roof fascia & dark-charcoal soffit overhang
+  builder.box(3.95,.28,2.15,lx,base+3.24,lz,'#ffc72c',0,angle);
+  builder.box(3.85,.10,2.05,lx,base+3.06,lz,'#2b2d31',2,angle);
+  // Digital triple-screen menu board cabinet mounted between the canopy posts
+  builder.box(2.38,1.38,.26,lx,base+1.52,lz,'#1b1d21',2,angle);
+  signage.push({mat:art.menuBoard,w:2.26,h:1.26,x:lx+nx*.15,y:base+1.52,z:lz+nz*.15,angle:faceYaw});
+  signage.push({mat:art.menuBoard,w:2.26,h:1.26,x:lx-nx*.15,y:base+1.52,z:lz-nz*.15,angle:faceYaw+Math.PI});
 }
 
 function buildModernMcDonalds(scene,world,material){
@@ -200,95 +275,164 @@ function buildModernMcDonalds(scene,world,material){
   for(const branch of mcdonaldBranches){
     const building=world.buildings.find(item=>item.id===branch.id);
     if(!building)continue;
+    const isStadium=branch.id===256640455;
     const builder=landmarkBuilder(scene,building,material);
-    // Strictly stacked non-overlapping vertical footprint bands (deep plinth seats cleanly into sloped State St hillside!)
-    builder.footprint(1.86,'#5b4e44',1,-1.30);  // charcoal-warm brick lower plinth
-    builder.footprint(2.88,'#9d8c78',3,.56);    // warm limestone/stucco mid walls
-    builder.footprint(.66,'#3a3c3e',4,3.44);    // dark charcoal parapet band
-    builder.footprint(.16,'#4d5052',2,4.10);    // roof coping cap
+    // Modern 2024 McDonald's stacked non-overlapping vertical footprint bands:
+    // warm charcoal brick plinth -> sleek graphite composite body -> crisp matte-black parapet -> metallic coping
+    builder.footprint(1.86,'#524d48',1,-1.30);  // charcoal masonry lower plinth
+    builder.footprint(2.92,'#50545b',4,.56);    // modern architectural slate-graphite mid walls
+    builder.footprint(.72,'#26292e',4,3.48);    // deep matte-black parapet fascia
+    builder.footprint(.16,'#686d74',2,4.20);    // brushed aluminum roof coping
 
     const signage=[];
     const {edges,frontEdge,backEdge}=analyzeRing(building,branch.arrival);
     const {x,z}=building;
 
+    const addDiningBays=(w,startU,endU,yCenter=1.82,bayH=2.36)=>{
+      const span=endU-startU;
+      if(span<1.8)return;
+      const bays=Math.max(1,Math.round(span/2.35)), bw=span/bays;
+      // Warm stone/limestone surround frame + dark bronze mullioned glowing dining glazing
+      w(span+.16,.24,.18,(startU+endU)/2,.52,.09,'#b8b0a4',3);
+      for(let j=0;j<bays;j++){
+        const pos=startU+(j+.5)*bw;
+        w(bw-.16,bayH,.10,pos,yCenter,.08,'#222529',0);
+        w(bw-.30,bayH-.18,.06,pos,yCenter,.13,j%3===2?'#4c626b':'#ebc074',j%3===2?6:5);
+        w(bw-.16,.06,.08,pos,yCenter+.56,.16,'#222529',0);
+        w(.065,bayH,.08,pos,yCenter,.16,'#222529',0);
+      }
+    };
+
+    const addFeatureTower=(e,w,along,towerW=4.4)=>{
+      // Iconic modern McDonald's tall dark-charcoal & warm cedar-slat feature tower crowned by Golden Arches
+      w(towerW,5.15,.46,along,2.58,.23,'#2a2d32',4);
+      // Warm vertical cedar wood-slat accent strips flanking the tower
+      for(const side of [-1,1]){
+        w(.72,4.78,.52,along+side*(towerW*.5-.42),2.42,.26,'#9b6335',0);
+        w(.08,4.68,.56,along+side*(towerW*.5-.42),2.42,.28,'#6d4220',0);
+      }
+      // Crisp Golden Yellow accent cornice bar across top of the feature tower
+      w(towerW+.24,.20,.64,along,5.16,.32,'#ffc72c',0);
+      // Bold illuminated Golden Arches emblem centered on the upper tower face
+      const ax=e.px+along*e.tx+e.nx*.50, az=e.pz+along*e.tz+e.nz*.50;
+      signage.push({mat:art.arches,w:2.45,h:1.82,x:ax,y:3.68,z:az,angle:e.faceYaw});
+    };
+
     for(const e of edges){
       const w=edgeWall(builder,e);
-      const isFront=e===frontEdge||(e.length>7&&e.facing>.35);
-      const isBack=e===backEdge||(e.length>5&&e.facing<-.35);
-      // Dark metallic parapet fascia & crisp coping rail
-      w(e.length+.08,.62,.20,0,3.82,.09,'#3a3d40',4);
-      w(e.length+.12,.11,.26,0,4.19,.10,'#5d6062',2);
+      const isNwFace=isStadium&&e.length>22&&e.nx<-.5&&e.nz>.4; // 26.3m SW face directly on Northwestern Ave!
+      const isNwCorner=isStadium&&e.length>10&&e.nx<-.4&&e.nz<-.6; // 12.4m NW drive-thru entry corner
+      const isSeDining=isStadium&&e.length>4.5&&e.nx>.4&&e.nz>.5; // SE dining bays facing Wang Hall
+      const isFront=e===frontEdge||(!isStadium&&e.length>7&&e.facing>.35);
+      const isBack=!isStadium&&(e===backEdge||(e.length>5&&e.facing<-.35));
+
+      // Matte-black parapet fascia & crisp brushed roof coping rail
+      w(e.length+.08,.68,.20,0,3.84,.09,'#232529',4);
+      w(e.length+.12,.12,.26,0,4.24,.10,'#63676d',2);
       if(e.length<3.2)continue;
-      if(isFront){
-        // Iconic McDonald's sweeping golden-yellow architectural brow / eyebrow overhang
-        w(e.length*.78,.22,.82,0,3.42,.44,'#efb91f',0);
-        // Warm cedar wood-slat entrance portal framing the center vestibule
-        const portalW=Math.min(4.2,e.length*.34);
-        w(portalW,3.48,.34,0,1.74,.17,'#8c5c34',0);
-        w(portalW+.22,.20,.96,0,3.34,.48,'#2c2e30',2); // vestibule overhang canopy
-        // Double glass entry doors with vertical brass/chrome pulls
-        w(2.15,2.42,.10,0,1.22,.36,'#dfb670',5);
-        w(.09,2.42,.12,0,1.22,.39,'#2c3134',0);
-        w(.06,.55,.10,-.14,1.15,.42,'#d4d8dc',0);
-        w(.06,.55,.10,.14,1.15,.42,'#d4d8dc',0);
-        // Expansive dark-bronze floor-to-ceiling dining-room glazing on both sides of the entry
-        const bays=Math.max(3,Math.floor(e.length/2.25)), width=e.length/bays;
-        for(let j=0;j<bays;j++){
-          const pos=(j+.5-bays/2)*width;
-          if(Math.abs(pos)<portalW*.54)continue;
-          w(width-.18,2.38,.09,pos,1.76,.08,'#2c3134',0);
-          w(width-.30,2.18,.06,pos,1.76,.13,j%3===2?'#4f6369':'#e3b46a',j%3===2?6:5);
-          w(width-.18,.06,.08,pos,2.32,.16,'#2b3033',0);
-          w(.065,2.38,.08,pos,1.76,.16,'#2b3033',0);
+
+      if(isNwFace){
+        // === 605 W Stadium Ave: Prominent 26.3m Northwestern Ave Street Elevation ===
+        // Warm limestone/stone architectural contrast band behind the drive-thru wing
+        w(14.5,2.85,.12,-5.4,2.02,.06,'#bfb6a8',3);
+        // Sweeping bright McDonald's Golden Yellow architectural eyebrow wrapping the dining half & corner
+        w(11.6,.24,.92,7.2,3.44,.48,'#ffc72c',0);
+        w(11.4,.08,.86,7.2,3.28,.45,'#25272b',2);
+        // Tall Cedar + Charcoal Golden Arches Feature Tower facing directly onto Northwestern Ave!
+        addFeatureTower(e,w,2.2,4.5);
+        // Expansive glowing floor-to-ceiling dining-room glazing on SE half (along = +4.8..+12.6)
+        addDiningBays(w,4.8,12.5,1.82,2.38);
+        // Dual modern Drive-Thru service windows (Pay at -8.6, Pickup at -2.4) with glowing interiors & canopies
+        for(const wu of [-8.6,-2.4]){
+          w(2.45,1.48,.16,wu,1.76,.11,'#202327',0);
+          w(2.22,1.28,.10,wu,1.76,.16,'#efc372',5);
+          w(2.60,.14,.36,wu,1.02,.18,'#8c9096',2);
+          // Projecting charcoal + Golden-Yellow trimmed weather canopy over each drive-thru window
+          w(3.45,.20,1.28,wu,2.86,.64,'#25272b',2);
+          w(3.52,.10,1.34,wu,2.98,.66,'#ffc72c',0);
         }
-        // Subtle exterior patio tables outside the front dining windows
+        // Warm cedar wood-slat architectural panel between the two drive-thru windows
+        w(2.2,2.90,.24,-5.5,2.00,.12,'#9b6335',0);
+        // Bold illuminated "McDonald's" wordmark along upper Northwestern Ave fascia
+        signage.push({
+          mat:art.wordmark,w:5.8,h:1.38,
+          x:e.px-5.5*e.tx+e.nx*.28,y:3.96,z:e.pz-5.5*e.tz+e.nz*.28,
+          angle:e.faceYaw,
+        });
+      }else if(isNwCorner){
+        // === NW Corner facing Stadium Ave / Drive-Thru Order Bay ===
+        w(e.length*.76,2.82,.14,0,2.00,.07,'#9b6335',0); // warm cedar corner wrap
+        w(e.length*.86,.24,.78,0,3.44,.40,'#ffc72c',0);  // sweeping golden brow wrap
+        addDiningBays(w,-3.2,3.2,1.85,1.85);
+        // Dual bright-yellow-roofed drive-thru order canopies & glowing menu boards matching aerial photo!
+        addDriveThruCanopy(builder,signage,art,38.4,-284.4,x,z,building.y,world,e.angle,e.faceYaw,e.nx,e.nz);
+        addDriveThruCanopy(builder,signage,art,44.2,-288.2,x,z,building.y,world,e.angle,e.faceYaw,e.nx,e.nz);
+      }else if(isFront){
+        // === Main Entrance & Dining Front (NE parking lot at Stadium Ave / Front at State St) ===
+        w(e.length*.88,.24,.90,0,3.44,.46,'#ffc72c',0);
+        w(e.length*.86,.08,.84,0,3.28,.43,'#24262a',2);
+        // Warm cedar wood-slat entrance portal framing the center vestibule
+        const portalW=Math.min(4.4,e.length*.32);
+        w(portalW,3.62,.36,0,1.81,.18,'#9b6335',0);
+        w(portalW+.28,.22,1.08,0,3.38,.54,'#222428',2);
+        // Double glass entry doors with vertical brushed-chrome pulls
+        w(2.20,2.46,.10,0,1.24,.38,'#ebc074',5);
+        w(.09,2.46,.12,0,1.24,.41,'#222529',0);
+        w(.06,.56,.10,-.15,1.16,.44,'#d8dce0',0);
+        w(.06,.56,.10,.15,1.16,.44,'#d8dce0',0);
+        // Expansive floor-to-ceiling glowing dining-room windows flanking the entry portal
+        addDiningBays(w,-e.length*.48,-portalW*.54,1.82,2.38);
+        addDiningBays(w,portalW*.54,e.length*.48,1.82,2.38);
+        // On State Street branch, put the tall Golden Arches feature tower right on its primary front facade!
+        if(!isStadium&&e===frontEdge){
+          addFeatureTower(e,w,e.length*.30,4.1);
+        }
+        // Subtle outdoor patio tables outside the main front dining windows
         if(e===frontEdge){
           for(const side of [-1,1]){
-            const along=side*Math.min(e.length*.32,4.2);
-            const tx=e.px+along*e.tx+e.nx*2.15, tz=e.pz+along*e.tz+e.nz*2.15;
+            const along=side*Math.min(e.length*.32,4.4);
+            const tx=e.px+along*e.tx+e.nx*2.25, tz=e.pz+along*e.tz+e.nz*2.25;
             if(!world.buildingAt(x+tx,z+tz)){
               addPatioTable(builder,tx,world.ground(x+tx,z+tz)-building.y,tz);
             }
           }
         }
+      }else if(isSeDining){
+        // === SE Dining Corner facing Wang Hall & parking ===
+        w(e.length*.86,.22,.72,0,3.44,.38,'#ffc72c',0);
+        addDiningBays(w,-e.length*.44,e.length*.44,1.84,2.24);
       }else if(isBack){
-        // Drive-thru service window + projecting metal weather canopy + dual glowing menu board
-        w(2.35,1.42,.16,0,1.70,.11,'#e2b369',5);
-        w(2.50,.14,.32,0,.96,.15,'#9e9582',3);
-        w(3.55,.22,1.35,0,2.76,.62,'#3c3b38',2);
-        // Freestanding drive-thru menu board housing positioned along the drive-thru lane
-        const mx=e.px+e.tx*3.4+e.nx*2.6, mz=e.pz+e.tz*3.4+e.nz*2.6;
-        const my=world.ground(x+mx,z+mz)-building.y;
-        builder.box(2.15,1.45,.24,mx,my+1.38,mz,'#25272a',2,e.angle);
-        builder.box(.22,.72,.20,mx-.65,my+.36,mz,'#35383c',2,e.angle);
-        builder.box(.22,.72,.20,mx+.65,my+.36,mz,'#35383c',2,e.angle);
-        builder.box(2.45,.16,.95,mx,my+2.26,mz,'#3d3f42',2,e.angle);
-        signage.push({mat:art.menuBoard,w:2.02,h:1.22,x:mx+e.nx*.14,y:my+1.38,z:mz+e.nz*.14,angle:e.faceYaw});
+        // === State Street branch Drive-Thru side ===
+        w(2.35,1.46,.16,0,1.74,.11,'#ebc074',5);
+        w(2.50,.14,.32,0,1.00,.15,'#9e9582',3);
+        w(3.55,.22,1.35,0,2.80,.62,'#25272b',2);
+        w(3.60,.10,1.40,0,2.92,.64,'#ffc72c',0);
+        const mx=x+e.px+e.tx*3.4+e.nx*2.9, mz=z+e.pz+e.tz*3.4+e.nz*2.9;
+        addDriveThruCanopy(builder,signage,art,mx,mz,x,z,building.y,world,e.angle,e.faceYaw,e.nx,e.nz);
       }else if(e.length>5){
-        // Side-wall warm accent windows so side elevations feel realistic too
-        const bays=Math.max(2,Math.floor(e.length/3.2)), width=e.length/bays;
-        for(let j=0;j<bays;j++){
-          const pos=(j+.5-bays/2)*width;
-          w(width-.75,1.88,.08,pos,1.88,.07,'#2c3134',0);
-          w(width-.89,1.72,.05,pos,1.88,.11,j%2?'#4f6369':'#deb068',j%2?6:5);
-        }
+        // Clean architectural side windows + subtle golden accent trim
+        w(e.length*.72,.18,.48,0,3.46,.24,'#ffc72c',0);
+        addDiningBays(w,-e.length*.42,e.length*.42,1.88,1.92);
+      }else if(isStadium&&e.length>=3.2){
+        // North Stadium Ave articulated service/back-of-house bays: warm limestone & cedar cladding + clerestory accent + golden brow!
+        w(e.length-.2,2.78,.14,0,1.98,.07,'#c4bbb0',3);
+        w(e.length-.3,.52,.18,0,2.76,.10,'#9b6335',0);
+        w(e.length*.86,.18,.44,0,3.44,.22,'#ffc72c',0);
+        w(e.length*.62,.88,.10,0,2.02,.13,'#24272c',0);
+        w(e.length*.54,.70,.06,0,2.02,.17,'#ebc074',5);
       }
     }
 
     if(frontEdge){
       const e=frontEdge;
-      signage.push({mat:art.wordmark,w:5.15,h:1.28,x:e.px+e.nx*.28,y:3.84,z:e.pz+e.nz*.28,angle:e.faceYaw});
+      signage.push({mat:art.wordmark,w:5.4,h:1.32,x:e.px+e.nx*.28,y:3.96,z:e.pz+e.nz*.28,angle:e.faceYaw});
     }
-    // Crisp double-sided Golden Arches street pylon sign
-    const [sx,sz]=branch.sign;
-    const base=world.ground(sx,sz)-building.y;
-    builder.box(.24,4.8,.28,sx-x,base+2.4,sz-z,'#3b3d40',2);
-    builder.box(1.92,1.62,.30,sx-x,base+4.65,sz-z,'#2b2a2d',2);
-    builder.box(1.56,.58,.24,sx-x,base+3.48,sz-z,'#242628',2);
-    signage.push({mat:art.arches,w:1.72,h:1.45,x:sx-x,y:base+4.65,z:sz-z+.17,angle:0});
-    signage.push({mat:art.arches,w:1.72,h:1.45,x:sx-x,y:base+4.65,z:sz-z-.17,angle:Math.PI});
-    signage.push({mat:art.direction,w:1.46,h:.50,x:sx-x,y:base+3.48,z:sz-z+.14,angle:0});
-    signage.push({mat:art.direction,w:1.46,h:.50,x:sx-x,y:base+3.48,z:sz-z-.14,angle:Math.PI});
+    // Primary street pylon sign (W Stadium Ave / E State St)
+    addMcdPylon(builder,signage,art,branch.sign[0],branch.sign[1],x,z,building.y,world,0);
+    // Secondary prominent Northwestern Ave pylon sign for 605 W Stadium Ave so Golden Arches shine along NW Ave!
+    if(branch.nwSign){
+      addMcdPylon(builder,signage,art,branch.nwSign[0],branch.nwSign[1],x,z,building.y,world,0.68);
+    }
 
     const model=builder.finish('McDonald’s · '+branch.branch);
     addSignPlanes(model,signage);
@@ -382,6 +526,82 @@ function buildTripleXxx(scene,world,building,material,spec){
     });
     signage.push({mat:roofSign,w:6.45,h:1.62,x:e.px-e.nx*.28,y:roofY+1.45,z:e.pz-e.nz*.28,angle:e.faceYaw});
     signage.push({mat:roofSign,w:6.45,h:1.62,x:e.px-e.nx*.62,y:roofY+1.45,z:e.pz-e.nz*.62,angle:e.faceYaw+Math.PI});
+  }
+
+  // Historic covered Drive-In Canopy extending NNE behind Triple XXX across the parking lot (OSM way 955677964)
+  {
+    const cx=712.2, cz=634.7, yaw=-0.1658;
+    const cosY=Math.cos(yaw), sinY=Math.sin(yaw);
+    const cBox=(w,h,d,lx,ly,lz,color,finish=0)=>{
+      const bx=cx+lx*cosY+lz*sinY-building.x;
+      const bz=cz-lx*sinY+lz*cosY-building.z;
+      builder.box(w,h,d,bx,ly,bz,color,finish,yaw);
+    };
+    const gAt=(lx,lz)=>world.ground(cx+lx*cosY+lz*sinY,cz-lx*sinY+lz*cosY)-building.y;
+
+    const gMax=Math.max(gAt(0,10.5),gAt(0,0),gAt(0,-10.5));
+    // Sit roof eaves right beneath the 1st-floor black-and-orange Art Deco frieze while maintaining >=2.95 m drive-in clearance
+    const eaveBot=Math.max(3.04,gMax+2.95);
+
+    // Corrugated white metal roof deck, low central ridge spine & standing-seam transverse ribs
+    cBox(9.85,.14,22.0,0,eaveBot+.36,0,'#eeede7',4);
+    cBox(1.85,.12,21.8,0,eaveBot+.46,0,'#e4e3dc',4);
+    for(let rz=-10.0;rz<=10.01;rz+=2.0){
+      cBox(9.72,.05,.10,0,eaveBot+.44,rz,'#d3d1c9',4);
+    }
+    // Dark warm timber underside ceiling soffit
+    cBox(9.42,.08,21.5,0,eaveBot+.04,0,'#493222',0);
+    // Wrap-around retro white gutter fascia, Triple XXX orange racing stripe & black drip edge
+    cBox(9.92,.24,22.08,0,eaveBot+.24,0,'#f3f1eb',0);
+    cBox(9.98,.11,22.14,0,eaveBot+.13,0,'#e06222',0);
+    cBox(9.95,.07,22.11,0,eaveBot+.04,0,'#1e1c1b',0);
+
+    // Stepped terrain-conformed central concrete carhop curb island
+    for(const segZ of [-8.4,-4.2,0,4.2,8.4]){
+      const gTop=gAt(0,segZ)+.18;
+      cBox(1.48,.70,4.28,0,gTop-.35,segZ,'#c8c5bb',4);
+    }
+    // Painted yellow/black safety bumper nose at the north curb entrance
+    cBox(1.52,.22,.28,0,gAt(0,-10.52)+.10,-10.54,'#d9a534',0);
+
+    // 5 Triple XXX pumpkin-orange & black centerline columns + cantilevered transverse steel I-beams
+    for(const pz of [-9.2,-4.6,0,4.6,9.2]){
+      const g=gAt(0,pz);
+      const colBot=g+.20, colTop=eaveBot-.06, colH=Math.max(1.8,colTop-colBot);
+      cBox(.54,.55,.54,0,g+.06,pz,'#56544f',4);                  // concrete plinth base
+      cBox(.34,colH,.34,0,colBot+colH*.5,pz,'#e06222',0);        // pumpkin-orange column shaft
+      cBox(.40,.14,.40,0,colBot+.14,pz,'#1e1c1b',2);             // black base collar
+      cBox(.42,.18,.42,0,colTop-.09,pz,'#1e1c1b',2);             // black steel capital collar
+      cBox(9.26,.16,.18,0,eaveBot-.08,pz,'#22201f',2);           // cantilevered roof I-beam
+      cBox(1.90,.12,.14,0,eaveBot-.20,pz,'#1e1c1b',2);           // central haunch bracket
+    }
+
+    // 8 warm under-canopy fluorescent light fixtures (clean white by day, warm glow at dusk/night)
+    for(const lz of [-7.0,-2.3,2.3,7.0]){
+      for(const lx of [-2.45,2.45]){
+        cBox(.34,.06,2.16,lx,eaveBot-.01,lz,'#262423',2);
+        cBox(.26,.06,2.04,lx,eaveBot-.05,lz,'#fff3cf',7);
+      }
+    }
+
+    // 4 vintage drive-in carhop callbox / mini-menu stanchions along the central curb island
+    for(const mz of [-6.9,-2.3,2.3,6.9]){
+      const top=gAt(0,mz)+.18;
+      cBox(.08,1.15,.08,0,top+.57,mz,'#c8ced4',2);
+      cBox(.50,.36,.18,0,top+1.16,mz,'#1e1c1b',2);
+      cBox(.56,.08,.24,0,top+1.36,mz,'#e06222',0);
+      cBox(.42,.24,.20,0,top+1.15,mz,'#f8eac6',7);
+    }
+
+    // North-end fascia sign welcoming cars pulling in under the drive-in canopy (flush within fascia height)
+    const driveInSign=makeSignTexture(512,64,c=>{
+      c.fillStyle='#1c1a19';c.fillRect(0,0,512,64);
+      c.fillStyle='#e06222';c.fillRect(0,0,512,8);c.fillRect(0,56,512,8);
+      label(c,'TRIPLE XXX  ·  DRIVE-IN',256,33,30,'#ffcf6e','Georgia, serif','900',476);
+    });
+    const sx=cx+(-11.09)*sinY-building.x;
+    const sz=cz+(-11.09)*cosY-building.z;
+    signage.push({mat:driveInSign,w:5.6,h:.36,x:sx,y:eaveBot+.19,z:sz,angle:yaw+Math.PI});
   }
 
   const model=builder.finish(spec.name);

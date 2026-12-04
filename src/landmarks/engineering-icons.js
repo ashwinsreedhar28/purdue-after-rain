@@ -585,12 +585,14 @@ function buildArmstrongStatueAndFootprints(m, b, world) {
   }
 
   // 3. Neil Armstrong Bronze Statue (Chas Fagan) on Monolithic Cream Indiana Limestone Plinth Bench
-  // Positioned directly in front of the NW glass atrium corner & underneath the soaring copper-bronze prow
-  const sx = -173.2;
-  const sz = -278.4;
+  // Positioned closer to W Stadium Ave right in line with the Apollo 11 Moon Footprints walk on the
+  // building side (directly in front of the NW glass atrium corner, verified against arms_photo_1/3/5).
+  // Heroic ~1.28x life-scale (total height ~2.68m) facing W-by-WNW toward W Stadium Ave & Gateway Arch!
+  const sx = -170.8;
+  const sz = -282.6;
   const sy = Math.max(groundAt(sx, sz) + 0.292, apronY);
-  // Facing SW straight down Kirk Plaza & the Moon Footprints walk toward Gateway Arch (matching arms_photo_1/3/4/5)
-  const yaw = Math.atan2(-ux, -uz);
+  // Local +Z (front) points W-by-WNW (-0.96, -0.28) toward W Stadium Ave & Gateway Arch
+  const yaw = Math.atan2(-0.96, -0.28);
   const cY = Math.cos(yaw);
   const sY = Math.sin(yaw);
 
@@ -610,53 +612,76 @@ function buildArmstrongStatueAndFootprints(m, b, world) {
   function sCyl(rT, rB, h, lx, ly, lz, color, finish = 4, rx = 0, ry = 0, rz = 0, segs = 10) {
     sPart(new T.CylinderGeometry(rT, rB, h, segs), lx, ly, lz, color, finish, rx, ry, rz);
   }
-
-  // Monolithic curved-front cream Indiana limestone bench plinth (waist-high, ~2.45m wide, open bench space to right)
-  sBox(2.24, 0.16, 0.94, 0, 0.08, 0, P.limestoneShade, 3);
-  sBox(2.44, 0.92, 1.08, 0, 0.62, 0, P.limestoneLight, 3);
-  sBox(2.54, 0.12, 1.16, 0, 1.12, 0.02, P.limestone, 3);
-  // Subtle curved rear chamfer step & front dedication bronze nameplate
-  sBox(2.40, 0.14, 0.24, 0, 1.24, -0.44, P.limestoneLight, 3);
-  sBox(0.92, 0.18, 0.03, 0.36, 0.72, 0.555, P.bronzeMid, 4);
-  // Recessed warm nighttime ground uplight lenses illuminating the statue & limestone plinth
-  for (const uxOff of [-0.88, 0.88]) {
-    sBox(0.24, 0.035, 0.18, uxOff, 0.018, 0.72, P.soffitGlow, 5);
+  function sEgg(rxS, ryS, rzS, lx, ly, lz, color, finish = 4, rx = 0, ry = 0, rz = 0) {
+    sPart(new T.SphereGeometry(1, 12, 9).scale(rxS, ryS, rzS), lx, ly, lz, color, finish, rx, ry, rz);
   }
-  sBox(0.42, 0.03, 0.14, -0.34, 1.19, 0.42, P.soffitGlow, 5);
+  function sLimb(from, to, rA, rB, color, finish = 4) {
+    const p0 = new T.Vector3(...from);
+    const p1 = new T.Vector3(...to);
+    const dir = p1.clone().sub(p0);
+    const len = dir.length();
+    if (len < 1e-4) return;
+    const g = new T.CylinderGeometry(rB, rA, len, 10)
+      .applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), dir.normalize()))
+      .translate((p0.x + p1.x) * 0.5, (p0.y + p1.y) * 0.5, (p0.z + p1.z) * 0.5);
+    g.rotateY(yaw);
+    g.translate(sx - b.x, sy, sz - b.z);
+    m.add(g, color, finish);
+  }
 
-  // Bronze stack of 3 engineering textbooks resting on the limestone bench beside Neil (local +X = SE)
-  sBox(0.32, 0.07, 0.24, 0.38, 1.215, 0.04, P.bronzeDark, 4, 0, 0.12, 0);
-  sBox(0.29, 0.065, 0.22, 0.40, 1.280, 0.02, P.bronzeMid, 4, 0, -0.08, 0);
-  sBox(0.26, 0.055, 0.20, 0.39, 1.338, 0.03, P.bronzeDark, 4, 0, 0.24, 0);
+  // Heroic monolithic cream Indiana limestone bench plinth (~2.82m wide x 1.28m deep x 1.08m seat height)
+  // Recessed toe-kick skirt embeds -0.24m below sy so no slope gap ever appears under the bench.
+  sBox(2.58, 0.40, 1.10, 0, -0.04, 0, P.limestoneShade, 3);
+  sBox(2.78, 0.80, 1.24, 0, 0.56, 0, P.limestoneLight, 3);
+  sBox(2.90, 0.14, 1.32, 0, 1.03, 0.02, P.limestone, 3);
+  // Subtle sculpted rear chamfer backrest curb & front dedication bronze nameplate
+  sBox(2.74, 0.18, 0.28, 0, 1.19, -0.50, P.limestoneLight, 3);
+  sBox(1.12, 0.24, 0.035, 0.44, 0.62, 0.635, P.bronzeMid, 4);
+  // Recessed warm nighttime ground uplight lenses illuminating the statue & limestone plinth
+  for (const uxOff of [-1.02, 1.02]) {
+    sBox(0.28, 0.038, 0.20, uxOff, 0.019, 0.84, P.soffitGlow, 5);
+  }
+  sBox(0.48, 0.03, 0.16, -0.44, 1.11, 0.48, P.soffitGlow, 5);
 
-  // Sculpted Bronze Young Undergraduate Neil Armstrong (seated on left/NW half of plinth, localX = -0.34)
-  const nx = -0.34;
-  // Seated pelvis & hips grounded flush on top of bench (y = 1.18)
-  sBox(0.46, 0.22, 0.40, nx, 1.29, 0.14, P.bronzeDark, 4);
-  // Thighs extending forward over the front lip of the limestone bench
-  sCyl(0.115, 0.105, 0.50, nx - 0.13, 1.26, 0.42, P.bronzeDark, 4, Math.PI * 0.48, -0.08, 0, 10);
-  sCyl(0.115, 0.105, 0.50, nx + 0.13, 1.26, 0.42, P.bronzeDark, 4, Math.PI * 0.48, 0.14, 0, 10);
-  // Relaxed lower legs hanging naturally over the front face of the plinth (slightly crossed ankles)
-  sCyl(0.088, 0.072, 0.56, nx - 0.15, 0.96, 0.64, P.bronzeDark, 4, 0.16, 0, 0.06, 10);
-  sCyl(0.088, 0.072, 0.56, nx + 0.10, 0.94, 0.67, P.bronzeMid, 4, -0.10, 0, -0.10, 10);
+  // Bronze stack of 3 engineering textbooks resting on the limestone bench beside Neil (local +X = SSW, open seat side)
+  sBox(0.40, 0.085, 0.30, 0.52, 1.145, 0.05, P.bronzeDark, 4, 0, 0.12, 0);
+  sBox(0.36, 0.078, 0.28, 0.54, 1.226, 0.03, P.bronzeMid, 4, 0, -0.08, 0);
+  sBox(0.32, 0.068, 0.25, 0.53, 1.298, 0.04, P.bronzeDark, 4, 0, 0.24, 0);
+
+  // Heroic ~1.28x life-scale bronze young undergraduate Neil Armstrong (seated on NW/W Stadium Ave half, nx = -0.44)
+  const nx = -0.44;
+  const seatY = 1.10;
+  // Grounded seated hips & pelvis
+  sEgg(0.28, 0.17, 0.25, nx, seatY + 0.14, 0.16, P.bronzeDark, 4);
+  // Sculpted thighs extending naturally over the front lip of the limestone bench
+  sLimb([nx - 0.16, seatY + 0.13, 0.18], [nx - 0.20, seatY + 0.05, 0.74], 0.135, 0.112, P.bronzeDark, 4);
+  sLimb([nx + 0.16, seatY + 0.13, 0.18], [nx + 0.18, seatY + 0.07, 0.72], 0.135, 0.112, P.bronzeDark, 4);
+  sEgg(0.108, 0.105, 0.108, nx - 0.20, seatY + 0.05, 0.74, P.bronzeMid, 4);
+  sEgg(0.108, 0.105, 0.108, nx + 0.18, seatY + 0.07, 0.72, P.bronzeMid, 4);
+  // Relaxed lower legs hanging downward in front of the limestone plinth (slightly crossed ankles)
+  sLimb([nx - 0.20, seatY + 0.05, 0.74], [nx - 0.16, seatY - 0.66, 0.84], 0.102, 0.078, P.bronzeDark, 4);
+  sLimb([nx + 0.18, seatY + 0.07, 0.72], [nx + 0.06, seatY - 0.68, 0.88], 0.102, 0.078, P.bronzeMid, 4);
   // Sculpted 1950s penny loafers
-  sBox(0.12, 0.09, 0.26, nx - 0.16, 0.66, 0.72, P.bronzeDark, 4, 0.14, -0.12, 0);
-  sBox(0.12, 0.09, 0.26, nx + 0.07, 0.64, 0.75, P.bronzeDark, 4, 0.18, 0.16, 0);
-  // Torso in casual 1950s jacket leaning slightly forward in thoughtful posture
-  sCyl(0.20, 0.19, 0.58, nx, 1.66, 0.14, P.bronzeMid, 4, 0.12, 0, 0, 12);
-  sBox(0.48, 0.20, 0.28, nx, 1.92, 0.18, P.bronzeHi, 4, 0.08, 0, 0);
-  // Jacket collar & neck
-  sCyl(0.085, 0.10, 0.14, nx, 2.04, 0.20, P.bronzeDark, 4, 0.08, 0, 0, 10);
-  // Head & sculpted 1950s hair looking slightly SW/upward across Kirk Plaza toward the sky
-  sPart(new T.SphereGeometry(0.135, 12, 10), nx, 2.19, 0.22, P.bronzeHi, 4, -0.10, 0.18, 0);
-  sPart(new T.SphereGeometry(0.13, 10, 8), nx, 2.23, 0.19, P.bronzeDark, 4);
-  // Upper arms & bent forearms resting toward his lap
-  sCyl(0.078, 0.068, 0.36, nx - 0.26, 1.75, 0.22, P.bronzeMid, 4, 0.38, 0, 0.16, 8);
-  sCyl(0.078, 0.068, 0.36, nx + 0.26, 1.75, 0.22, P.bronzeMid, 4, 0.38, 0, -0.16, 8);
-  sCyl(0.064, 0.056, 0.34, nx - 0.18, 1.54, 0.40, P.bronzeDark, 4, 1.15, 0.38, 0, 8);
-  sCyl(0.064, 0.056, 0.34, nx + 0.18, 1.54, 0.40, P.bronzeDark, 4, 1.15, -0.38, 0, 8);
+  sEgg(0.082, 0.064, 0.175, nx - 0.17, seatY - 0.71, 0.94, P.bronzeDark, 4, 0.14, -0.10, 0);
+  sEgg(0.082, 0.064, 0.175, nx + 0.05, seatY - 0.73, 0.98, P.bronzeDark, 4, 0.18, 0.16, 0);
+  // Sculpted torso in 1950s bomber/letterman jacket leaning gently forward in thoughtful gaze
+  sEgg(0.28, 0.38, 0.20, nx, seatY + 0.56, 0.15, P.bronzeMid, 4, 0.12, 0, 0);
+  sEgg(0.34, 0.15, 0.19, nx, seatY + 0.88, 0.20, P.bronzeHi, 4, 0.08, 0, 0);
+  // Jacket collar, lapels & neck
+  sCyl(0.105, 0.125, 0.18, nx, seatY + 1.03, 0.23, P.bronzeDark, 4, 0.08, 0, 0, 10);
+  // Sculpted head, nose & 1950s parted hair looking WNW/upward toward the sky
+  sEgg(0.152, 0.192, 0.162, nx, seatY + 1.24, 0.26, P.bronzeHi, 4, -0.10, 0.14, 0);
+  sEgg(0.156, 0.108, 0.165, nx, seatY + 1.32, 0.23, P.bronzeDark, 4, -0.08, 0.14, 0);
+  sEgg(0.028, 0.044, 0.048, nx + 0.02, seatY + 1.22, 0.42, P.bronzeHi, 4, 0, 0.14, 0);
+  // Sculpted arms & forearms resting comfortably over his thighs holding his slide rule
+  sLimb([nx - 0.30, seatY + 0.86, 0.18], [nx - 0.38, seatY + 0.46, 0.34], 0.098, 0.080, P.bronzeMid, 4);
+  sLimb([nx + 0.30, seatY + 0.86, 0.18], [nx + 0.38, seatY + 0.46, 0.34], 0.098, 0.080, P.bronzeMid, 4);
+  sLimb([nx - 0.38, seatY + 0.46, 0.34], [nx - 0.18, seatY + 0.30, 0.62], 0.076, 0.062, P.bronzeDark, 4);
+  sLimb([nx + 0.38, seatY + 0.46, 0.34], [nx + 0.18, seatY + 0.30, 0.62], 0.076, 0.062, P.bronzeDark, 4);
+  sEgg(0.064, 0.052, 0.072, nx - 0.16, seatY + 0.29, 0.65, P.bronzeHi, 4);
+  sEgg(0.064, 0.052, 0.072, nx + 0.16, seatY + 0.29, 0.65, P.bronzeHi, 4);
   // Iconic bronze engineering slide rule held across Neil's hands
-  sBox(0.46, 0.025, 0.055, nx, 1.48, 0.52, P.bronzeHi, 4, 0.18, 0.12, -0.06);
+  sBox(0.58, 0.032, 0.068, nx, seatY + 0.30, 0.68, P.bronzeHi, 4, 0.16, 0.12, -0.05);
 }
 
 function buildArmstrong(scene, b, material, world) {

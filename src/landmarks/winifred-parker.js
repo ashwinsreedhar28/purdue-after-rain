@@ -67,12 +67,11 @@ export const winifredParkerLandmarks = [
 ];
 
 // Thin the overgrown OSM double-row of 18 ornamental saplings along z=127.6..131.3
-// down to 5 airy real plaza trees (1 per raised planter bed) so the Starbucks,
-// 3rd Street Market, and outdoor seating terrace aren't buried behind a wall of foliage.
+// down to 4 airy deciduous plaza trees framing the raised planter beds so Starbucks,
+// 3rd Street Market, and the outdoor seating terrace aren't buried behind foliage.
 const KEEP_PLAZA_TREES = [
   [-573.0, 128.0],
   [-562.5, 130.1],
-  [-550.5, 128.2],
   [-541.8, 130.8],
   [-524.5, 128.9],
 ];
@@ -409,6 +408,10 @@ export function buildWinifredParker(scene, world, finishMaterial) {
   // West Starbucks entrance awning canopy (x = -579.3 -> -581.5, z = 117.3)
   m.box(2.2, 0.22, 4.4, -580.4 - b.x, 4.02, 116.6 - b.z, P.metalSilver, 4);
   m.box(0.32, 0.05, 3.8, -580.4 - b.x, 3.89, 116.6 - b.z, P.soffitGlow, 5);
+  // Sleek dark-aluminum fascia sign backing housings mounted atop the projecting canopies
+  m.box(7.56, 1.22, 0.16, -566.6 - b.x, 4.58, southZ + 2.55 - b.z, P.metalDark, 2);
+  m.box(7.76, 1.22, 0.16, -549.0 - b.x, 4.58, southZ + 2.55 - b.z, P.metalDark, 2);
+  m.box(0.16, 0.92, 4.32, -581.46 - b.x, 4.46, 116.6 - b.z, P.metalDark, 2);
 
   // SE ANGLED GLASS COMMONS PROW (pt[8] (-540.9, 120.8) -> pt[9] (-532.6, 123.0) -> pt[10] (-532.6, 118.2))
   // Full-height 6-story glass atrium corner with signature horizontal white sunshade louvers!
@@ -442,6 +445,7 @@ export function buildWinifredParker(scene, world, finishMaterial) {
       // Ground-floor bronze transom & entry canopy over the SE lounge
       wall.box(span + 0.2, 0.24, 1.85, 0, 4.02, 0.92, P.metalSilver, 4);
       wall.box(span - 0.6, 0.05, 0.32, 0, 3.89, 0.95, P.soffitGlow, 5);
+      wall.box(6.36, 0.98, 0.16, 0, 4.52, 1.76, P.metalDark, 2);
       continue;
     }
 
@@ -495,11 +499,15 @@ export function buildWinifredParker(scene, world, finishMaterial) {
   // Partition separating 3rd Street Market from SE Residence Lounge at x = -540.9
   m.box(0.28, gfTop - 0.1, 5.2, -540.9 - b.x, gfTop * 0.5, 118.2 - b.z, P.creamWall, 4);
   // Back interior wall warm paneling (z = 115.72)
-  m.box(20.4, gfTop - 0.2, 0.16, -566.9 - b.x, gfTop * 0.5, 115.72 - b.z, '#473224', 0); // Starbucks warm espresso back wall
-  m.box(15.2, gfTop - 0.2, 0.16, -548.7 - b.x, gfTop * 0.5, 115.72 - b.z, '#e8e4da', 4); // 3rd St Market clean bright wall
-  m.box(7.8, gfTop - 0.2, 0.16, -536.8 - b.x, gfTop * 0.5, 116.2 - b.z, P.cedar, 0);     // SE Commons warm wood accent wall
+  m.box(20.4, gfTop - 0.2, 0.16, -566.9 - b.x, gfTop * 0.5, 115.72 - b.z, '#5c4130', 0); // Starbucks warm espresso back wall
+  m.box(19.6, 1.35, 0.08, -566.9 - b.x, 3.65, 115.84 - b.z, '#f4d69c', 5);              // Starbucks warm backlit upper wall-wash
+  m.box(15.2, gfTop - 0.2, 0.16, -548.7 - b.x, gfTop * 0.5, 115.72 - b.z, '#ece8de', 4); // 3rd St Market clean bright wall
+  m.box(14.4, 1.10, 0.08, -548.7 - b.x, 3.72, 115.84 - b.z, '#fff4dc', 5);              // 3rd St Market bright upper signage cove
+  m.box(7.8, gfTop - 0.2, 0.16, -536.8 - b.x, gfTop * 0.5, 116.2 - b.z, '#d9cfc0', 4);  // SE Commons bright cream study wall
+  m.box(7.2, 1.25, 0.08, -536.8 - b.x, 3.45, 116.32 - b.z, '#f7dca4', 5);               // SE Commons warm backlit wall-wash
 
   // Bright warm glowing interior ceiling fixtures & back-wall cooler glow (finish = 5 so interior glows day & night!)
+  m.box(19.2, 0.08, 2.2, -566.9 - b.x, 4.38, 118.6 - b.z, '#f6d694', 5);
   for (let x = -575.5; x <= -558.5; x += 3.4) {
     // Starbucks pendant globe lamps hanging above counter & window bar
     m.box(0.05, 0.95, 0.05, x - b.x, 4.05, 118.2 - b.z, P.metalDark, 0);
@@ -509,7 +517,7 @@ export function buildWinifredParker(scene, world, finishMaterial) {
   }
   // 3rd Street Market bright recessed LED ceiling light strips + glowing back-wall beverage coolers!
   for (const lz of [117.2, 119.2]) {
-    m.box(13.8, 0.08, 0.32, -548.7 - b.x, 4.38, lz - b.z, '#fff7e4', 5);
+    m.box(13.8, 0.08, 0.52, -548.7 - b.x, 4.38, lz - b.z, '#fff7e4', 5);
   }
   // Illuminated glass-door beverage cooler bank along 3rd Street Market back wall
   m.box(12.2, 2.35, 0.72, -548.8 - b.x, 1.24, 116.18 - b.z, P.metalDark, 2);
@@ -517,7 +525,13 @@ export function buildWinifredParker(scene, world, finishMaterial) {
     const cx = -553.8 + c * 2.0;
     m.box(1.76, 1.96, 0.10, cx - b.x, 1.32, 116.52 - b.z, P.coolerGlow, 5);
   }
-  // SE Commons ceiling glow bars
+  // SE Commons ceiling glow bars + ground-floor storefront mullions
+  m.box(6.8, 0.08, 2.4, -536.8 - b.x, 4.36, 119.2 - b.z, '#f7dca4', 5);
+  for (const frac of [0.22, 0.50, 0.78]) {
+    const mx = -540.9 + 8.3 * frac;
+    const mz = 120.8 + 2.2 * frac;
+    m.box(0.10, gfTop - 0.4, 0.16, mx - b.x, gfTop * 0.5, mz - b.z, P.bronzeMullion, 0);
+  }
   m.box(5.6, 0.08, 0.30, -536.8 - b.x, 4.38, 119.0 - b.z, P.soffitGlow, 5);
 
   const shellModel = m.finish(b.name);
@@ -593,7 +607,8 @@ export function buildWinifredParker(scene, world, finishMaterial) {
     patronCol.box(0.34, 0.45, 0.20, tx, y + lift + 0.76, tz, jCol, 0.08, yaw);
     const [hx, hz] = toW(0, -0.01);
     patronCol.sphere(0.125, 7, 5, hx, y + lift + 1.12, hz, sCol);
-    patronCol.cyl(0.126, 0.132, 0.09, 7, hx, y + lift + 1.18, hz, hCol, -0.08, yaw);
+    const [hhx, hhz] = toW(0, -0.025);
+    patronCol.sphere(0.132, 7, 5, hhx, y + lift + 1.165, hhz, hCol);
     for (const lx of [-0.095, 0.095]) {
       const [ux, uz] = toW(lx, 0.14);
       patronCol.box(0.11, 0.11, 0.34, ux, y + lift + 0.54, uz, pCol, 0, yaw);
@@ -631,7 +646,8 @@ export function buildWinifredParker(scene, world, finishMaterial) {
       patronCol.box(0.32, 0.62, 0.03, ax, y + 0.98, az, apronColor, 0, yaw);
     }
     patronCol.sphere(0.13, 7, 5, x, y + 1.58, z, sCol);
-    patronCol.cyl(0.13, 0.136, 0.09, 7, x, y + 1.64, z, hCol, -0.06, yaw);
+    const [hhx, hhz] = toW(0, -0.025);
+    patronCol.sphere(0.136, 7, 5, hhx, y + 1.625, hhz, hCol);
     for (const lx of [-0.10, 0.10]) {
       const [wx, wz] = toW(lx, 0);
       patronCol.box(0.11, 0.78, 0.11, wx, y + 0.44, wz, pCol, 0, yaw);
@@ -956,8 +972,8 @@ export function buildWinifredParker(scene, world, finishMaterial) {
   const glassParts = [
     new T.PlaneGeometry(36.4, gfTop - 0.56).translate(-559.1, inFloorY + (gfTop + 0.36) * 0.5, southZ + 0.04),
     new T.PlaneGeometry(4.5, gfTop - 0.56).rotateY(-Math.PI / 2).translate(-579.28, inFloorY + (gfTop + 0.36) * 0.5, 116.4),
-    // SE Angled Glass Commons ground-floor pane
-    new T.PlaneGeometry(8.5, gfTop - 0.4).rotateY(Math.atan2(2.2, 8.3)).translate(-536.75, inFloorY + gfTop * 0.5, 121.92),
+    // SE Angled Glass Commons ground-floor pane (edge runs from (-540.9,120.8) to (-532.6,123.0) => yaw = -atan2(2.2, 8.3))
+    new T.PlaneGeometry(8.5, gfTop - 0.4).rotateY(-Math.atan2(2.2, 8.3)).translate(-536.75, inFloorY + gfTop * 0.5, 121.92),
   ];
   const glassGeo = mergeGeometries(glassParts);
   for (const g of glassParts) g.dispose();
@@ -998,8 +1014,9 @@ export function buildWinifredParker(scene, world, finishMaterial) {
         ctx.fillText('COFFEE · ESPRESSO · COLD BREW · BAKERY', 252, h * 0.77);
       },
       placements: [
-        { w: 7.4, h: 1.15, x: -567.0, y: b.y + 4.78, z: southZ + 0.24, yaw: 0 },
-        { w: 4.2, h: 0.85, x: -579.52, y: b.y + 4.65, z: 116.5, yaw: -Math.PI / 2 },
+        // Mounted cleanly atop the projecting south canopy fascia so 100% visible from 3rd Street Mall!
+        { w: 7.4, h: 1.15, x: -566.6, y: b.y + 4.58, z: southZ + 2.66, yaw: 0 },
+        { w: 4.2, h: 0.85, x: -581.56, y: b.y + 4.46, z: 116.6, yaw: -Math.PI / 2 },
       ],
     },
     {
@@ -1021,7 +1038,7 @@ export function buildWinifredParker(scene, world, finishMaterial) {
         ctx.fillText('PURDUE DINING · SNACKS · GROCERIES · GRAB & GO', w * 0.52, h * 0.76);
       },
       placements: [
-        { w: 7.6, h: 1.15, x: -548.8, y: b.y + 4.78, z: southZ + 0.24, yaw: 0 },
+        { w: 7.6, h: 1.15, x: -549.0, y: b.y + 4.58, z: southZ + 2.66, yaw: 0 },
       ],
     },
     {
@@ -1042,7 +1059,8 @@ export function buildWinifredParker(scene, world, finishMaterial) {
         ctx.fillText('THIRD STREET SUITES · 1196 THIRD ST.', w * 0.5, h * 0.76);
       },
       placements: [
-        { w: 6.2, h: 0.92, x: -536.8, y: b.y + 4.66, z: 122.15, yaw: Math.atan2(2.2, 8.3) },
+        // Aligned parallel to angled edge 8 (-atan2(2.2, 8.3)), proud of the SE entry canopy!
+        { w: 6.2, h: 0.92, x: -537.1, y: b.y + 4.52, z: 123.72, yaw: -Math.atan2(2.2, 8.3) },
       ],
     },
     {
@@ -1096,8 +1114,10 @@ export function buildWinifredParker(scene, world, finishMaterial) {
   let lastEvening = -1;
 
   function update(camX, camZ, active = true, tier = 1) {
+    const dist = Math.hypot(camX - cx, camZ - cz);
     const maxDist = tier === 0 ? 155 : tier === 1 ? 215 : 320;
-    const vis = active && Math.hypot(camX - cx, camZ - cz) < maxDist;
+    const vis = active && dist < maxDist;
+    shellModel.visible = active && dist < 680;
     detailGroup.visible = vis;
     if (signAtlas) {
       signAtlas.mesh.visible = vis;

@@ -45,9 +45,8 @@ export function addBuildingTrim(ring,holes,style,id,base,wallTop,roof,inside,app
   const span=Math.max(spanX,spanZ), minSpan=Math.min(spanX,spanZ);
   const hash=Math.abs(id);
 
-  // Track edge metadata for corner quoins and 1–2 longest street-facing entrance canopies.
+  // Track edge metadata for corner quoins (grounded 3D entrances & canopies are emitted by building-entrances.js).
   const edges=[];
-  let bestEdge=null, secondEdge=null;
 
   for(let i=0;i<ring.length;i++){
     const [ax,az]=ring[i], [bx,bz]=ring[(i+1)%ring.length];
@@ -98,17 +97,6 @@ export function addBuildingTrim(ring,holes,style,id,base,wallTop,roof,inside,app
         add(pw,ph,pd,ax+dx*t-nx*out,py,az+dz*t-nz*out,theta,pilasterColor,true);
       }
     }
-
-    // Track 1–2 longest walls for 3D ground-floor entrance canopies (skip bespoke storefronts/overlays & type 8 chapters/co-ops)
-    if(!skipCanopy&&!isGumballAlleyEdge&&style.type!==3&&style.type!==4&&style.type!==8&&!parking&&length>=18&&height>=7){
-      const cand=edges[i];
-      if(!bestEdge||length>bestEdge.length){
-        if(bestEdge&&(!secondEdge||bestEdge.length>secondEdge.length))secondEdge=bestEdge;
-        bestEdge=cand;
-      }else if(!secondEdge||length>secondEdge.length){
-        secondEdge=cand;
-      }
-    }
   }
 
   // 3D Corner Quoins / Structural Piers at major right-angle corners (max 4 per building)
@@ -126,27 +114,6 @@ export function addBuildingTrim(ring,holes,style,id,base,wallTop,roof,inside,app
       if((id===116427226&&vx>439)||(id===116427249&&vx<445))continue;
       add(cw,ph,cw,vx,py,vz,curr.theta,pilasterColor,true);
       placed++;
-    }
-  }
-
-  // 3D Ground-Floor Entrance Canopies / Limestone Portico Hoods (1–2 per large non-service building)
-  if(bestEdge){
-    const canopyTargets=[bestEdge];
-    if(secondEdge&&secondEdge.length>=34){
-      const dot=(bestEdge.dx*secondEdge.dx+bestEdge.dz*secondEdge.dz)/(bestEdge.length*secondEdge.length);
-      if(Math.abs(dot)<.72)canopyTargets.push(secondEdge);
-    }
-    const stonePortico=style.type===1||style.type===7||style.type===10;
-    const hoodColor=stonePortico?'#aea291':'#34393e';
-    const postColor=stonePortico?'#3b3733':'#2c3035';
-    for(const e of canopyTargets){
-      const tx=e.dx/e.length, tz=e.dz/e.length;
-      const cx=e.x, cz=e.z;
-      // Ensure canopy extends outward into open street/plaza space, never into an interior notch
-      if(inside(cx-e.nx*1.45,cz-e.nz*1.45,ring))continue;
-      add(4.6,.22,1.50,cx-e.nx*.72,base+3.45,cz-e.nz*.72,e.theta,hoodColor);
-      add(.14,3.34,.14,cx+tx*2.04-e.nx*1.32,base+1.67,cz+tz*2.04-e.nz*1.32,e.theta,postColor,true);
-      add(.14,3.34,.14,cx-tx*2.04-e.nx*1.32,base+1.67,cz-tz*2.04-e.nz*1.32,e.theta,postColor,true);
     }
   }
 

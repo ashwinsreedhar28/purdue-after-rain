@@ -315,6 +315,63 @@ function visitRingEdges(m, ring, ox, oz, minSpan, cb) {
   }
 }
 
+// Grounded 3D residence-hall entrance vestibule: exact terrain-sampled landing + steps,
+// recessed bronze-and-glass double doors with push bars, and slope-grounded canopy posts.
+function addGroundedDormVestibule(face, b, world, opts = {}) {
+  const {
+    u = 0,
+    openW = 3.2,
+    openH = 2.85,
+    canopyBot = 3.6,
+    postUs = [],
+    postOut = 2.85,
+    postSize = 0.34,
+    padW = openW + 2.4,
+    padD = 2.35,
+  } = opts;
+  const gAt = (uu, oo) => {
+    const [lx, lz] = face.worldPoint(uu, oo);
+    return world ? world.ground(b.x + lx, b.z + lz) - b.y : 0;
+  };
+  const gWall = gAt(u, 0.25);
+  const gOut = gAt(u, padD + 0.25);
+  const gMin = Math.min(gWall, gOut);
+  const doorY = Math.min(canopyBot - openH - 0.12, Math.max(gWall, gOut) + 0.06);
+
+  // Grounded concrete/limestone landing pad & deep foundation skirt (never floats on slopes)
+  const padSkirt = Math.max(0.65, doorY - (gMin - 0.80));
+  face.box(padW, padSkirt, padD, u, doorY - padSkirt * 0.5, padD * 0.5, P.stoneMid, 3);
+  const drop = doorY - gOut;
+  if (drop > 0.20 && drop < 1.8) {
+    const steps = Math.min(4, Math.max(1, Math.round(drop / 0.18)));
+    for (let s = 0; s < steps; s++) {
+      const sy = doorY - ((s + 1) / (steps + 1)) * drop;
+      const sh = Math.max(0.32, sy - (gMin - 0.65));
+      face.box(padW - 0.25, sh, 0.42, u, sy - sh * 0.5, padD + 0.21 + s * 0.40, P.stoneLight, 3);
+    }
+  }
+
+  // Dark-bronze architectural portal surround + recessed warm-glowing glass double doors
+  face.box(0.28, openH + 0.24, 0.32, u - openW * 0.5 - 0.14, doorY + openH * 0.5, 0.15, P.bronzeDark, 0);
+  face.box(0.28, openH + 0.24, 0.32, u + openW * 0.5 + 0.14, doorY + openH * 0.5, 0.15, P.bronzeDark, 0);
+  face.box(openW + 0.68, 0.30, 0.38, u, doorY + openH + 0.15, 0.17, P.stoneLight, 3);
+  face.quad(openW, openH, u, doorY + openH * 0.5, 0.16, P.glassWarmB, 5);
+  // Center vertical mullion, transom bar, kickplate & twin brushed-aluminum push bars
+  face.quad(0.09, openH, u, doorY + openH * 0.5, 0.185, P.bronzeDark, 0);
+  face.quad(openW, 0.09, u, doorY + 2.18, 0.185, P.bronzeDark, 0);
+  face.quad(openW, 0.28, u, doorY + 0.14, 0.185, P.bronzeDark, 0);
+  for (const side of [-1, 1]) {
+    face.quad(0.055, 0.56, u + side * 0.18, doorY + 1.08, 0.205, P.stoneLight, 0);
+  }
+
+  // Slope-grounded canopy columns (each column reaches its own world.ground(x, z) - 0.75m!)
+  for (const pu of postUs) {
+    const postBot = Math.min(doorY, gAt(pu, postOut)) - 0.75;
+    const postH = Math.max(1.0, canopyBot - postBot);
+    face.box(postSize, postH, postSize, pu, postBot + postH * 0.5, postOut, P.stoneLight, 3);
+  }
+}
+
 function buildSignMesh(b, name, cfg, placements) {
   if (typeof document === 'undefined' || !placements.length) return null;
   const canvas = document.createElement('canvas');
@@ -387,7 +444,7 @@ function addTowerWindows(wall, span, yStart, floors, floorH, seed, opts = {}) {
 //    Exact 1964 twin of Shreve Hall: 8-story E/W towers (24.7m) + 2-story lobby (7.8m)
 //    + 1.5-story Earhart Dining Court pavilion (5.8m) facing First St & Earhart Statue
 // ============================================================================
-function buildEarhartHall(scene, b, material) {
+function buildEarhartHall(scene, b, world, material) {
   const group = new T.Group();
   group.name = 'Earhart Hall & Dining Court';
   group.position.set(b.x, b.y, b.z);
@@ -435,13 +492,21 @@ function buildEarhartHall(scene, b, material) {
     diningFace.quad(4.0, 3.65, u, 2.95, 0.12, P.glassWarmA, 5);
     diningFace.quad(0.08, 3.65, u, 2.95, 0.15, P.bronzeDark, 0);
   }
-  // Projecting Earhart Dining Court south entrance canopy facing Earhart Statue
+  // Projecting Earhart Dining Court south entrance canopy facing Earhart Statue + grounded double-door vestibule
   diningFace.box(10.8, 0.42, 3.3, -10.0, 4.25, 1.70, P.bronzeDark, 0);
   diningFace.box(11.0, 0.09, 3.4, -10.0, 4.50, 1.72, P.goldAccent, 0);
   diningFace.box(9.2, 0.06, 2.4, -10.0, 4.00, 1.66, P.glassWarmB, 5);
-  for (const sx of [-14.8, -5.2]) {
-    diningFace.box(0.38, 4.05, 0.38, sx, 2.02, 3.05, P.stoneLight, 3);
-  }
+  addGroundedDormVestibule(diningFace, b, world, {
+    u: -10.0,
+    openW: 3.8,
+    openH: 2.95,
+    canopyBot: 4.04,
+    postUs: [-14.8, -5.2],
+    postOut: 3.05,
+    postSize: 0.38,
+    padW: 8.6,
+    padD: 2.8,
+  });
 
   // North main hall lobby glazing (facing Shreve Hall across First/Third quad)
   const northFace = m.wallFrame(-945.5 - b.x, 286.4 - b.z, 0, -1);
@@ -486,7 +551,7 @@ function buildEarhartHall(scene, b, material) {
 //        Twin 1966 8-story N/S H-towers (24.3m / 24.0m) + 1.5-story central commons (6.2m)
 //        preserving BOTH open-air interior courtyards (holes)!
 // ============================================================================
-function buildTwinNorthSouthTower(scene, b, material, cfg) {
+function buildTwinNorthSouthTower(scene, b, world, material, cfg) {
   const group = new T.Group();
   group.name = cfg.name;
   group.position.set(b.x, b.y, b.z);
@@ -527,13 +592,21 @@ function buildTwinNorthSouthTower(scene, b, material, cfg) {
     entryFace.quad(3.9, 3.2, u, 3.8, 0.12, i % 2 === 0 ? P.glassWarmA : P.glassWarmB, 5);
     entryFace.box(0.46, 4.4, 0.48, u + 2.5, 3.8, 0.20, P.stoneLight, 3);
   }
-  // Projecting entrance canopy
+  // Projecting entrance canopy + grounded double-door vestibule
   entryFace.box(9.8, 0.42, 3.2, 0, 4.3, 1.65, P.bronzeDark, 0);
   entryFace.box(10.0, 0.09, 3.3, 0, 4.54, 1.68, P.goldAccent, 0);
   entryFace.box(8.4, 0.06, 2.3, 0, 4.05, 1.62, P.glassWarmB, 5);
-  for (const sx of [-4.2, 4.2]) {
-    entryFace.box(0.36, 4.1, 0.36, sx, 2.05, 2.95, P.stoneLight, 3);
-  }
+  addGroundedDormVestibule(entryFace, b, world, {
+    u: 0,
+    openW: 3.6,
+    openH: 2.95,
+    canopyBot: 4.09,
+    postUs: [-4.2, 4.2],
+    postOut: 2.95,
+    postSize: 0.36,
+    padW: 8.0,
+    padD: 2.75,
+  });
 
   group.add(m.build(material, cfg.name + ' Structure', true));
 
@@ -976,7 +1049,7 @@ function buildHawkinsHall(scene, b, material) {
 //          Classic 1958 4-story H-Quad dorms: 4-story E/W residential wings (12.8m)
 //          connected by a 1-story central main lounge/lobby (4.6m) w/ 2 real courtyards!
 // ============================================================================
-function buildHQuadDorm(scene, b, material, cfg) {
+function buildHQuadDorm(scene, b, world, material, cfg) {
   const group = new T.Group();
   group.name = cfg.name;
   group.position.set(b.x, b.y, b.z);
@@ -1038,9 +1111,17 @@ function buildHQuadDorm(scene, b, material, cfg) {
       face.box(8.8, 0.36, 3.1, 0, 3.75, 1.60, P.bronzeDark, 0);
       face.box(9.0, 0.08, 3.2, 0, 3.96, 1.62, P.goldAccent, 0);
       face.box(7.6, 0.06, 2.2, 0, 3.54, 1.56, P.glassWarmB, 5);
-      for (const sx of [-3.8, 3.8]) {
-        face.box(0.32, 3.6, 0.32, sx, 1.8, 2.85, P.stoneLight, 3);
-      }
+      addGroundedDormVestibule(face, b, world, {
+        u: 0,
+        openW: 3.2,
+        openH: 2.80,
+        canopyBot: 3.57,
+        postUs: [-3.8, 3.8],
+        postOut: 2.85,
+        postSize: 0.32,
+        padW: 7.4,
+        padD: 2.65,
+      });
       const [px, pz] = face.worldPoint(0, 3.22);
       signPlacements.push({ x: px + b.x, y: 3.76, z: pz + b.z, w: 7.8, h: 0.48, angle: face.angle });
     }
@@ -1077,7 +1158,7 @@ function buildHQuadDorm(scene, b, material, cfg) {
 // 9. MEREDITH HALL (128488696)
 //    1952 4-story X-shaped residence hall (12.5m official) + 1-story central lobby (4.8m)!
 // ============================================================================
-function buildMeredithHall(scene, b, material) {
+function buildMeredithHall(scene, b, world, material) {
   const group = new T.Group();
   group.name = 'Meredith Hall';
   group.position.set(b.x, b.y, b.z);
@@ -1116,12 +1197,24 @@ function buildMeredithHall(scene, b, material) {
     });
   }
 
-  // Central lobby glazed west entrance facing Martin Jischke Dr + sign
+  // Central lobby glazed west entrance facing Martin Jischke Dr + grounded vestibule, steps & canopy posts
   const westLobby = m.wallFrame(-829.2 - b.x, 254.0 - b.z, -1, 0);
   westLobby.box(22.0, 0.30, 0.42, 0, lobbyTop - 0.12, 0.16, P.stoneLight, 3);
   westLobby.quad(14.0, 2.75, 0, 2.85, 0.10, P.glassWarmB, 5);
   westLobby.box(8.4, 0.36, 3.0, 0, 3.85, 1.55, P.bronzeDark, 0);
   westLobby.box(8.6, 0.08, 3.1, 0, 4.06, 1.58, P.goldAccent, 0);
+  westLobby.box(7.2, 0.06, 2.1, 0, 3.64, 1.50, P.glassWarmB, 5);
+  addGroundedDormVestibule(westLobby, b, world, {
+    u: 0,
+    openW: 3.2,
+    openH: 2.85,
+    canopyBot: 3.67,
+    postUs: [-3.6, 3.6],
+    postOut: 2.75,
+    postSize: 0.32,
+    padW: 7.2,
+    padD: 2.55,
+  });
 
   group.add(m.build(material, 'Meredith Hall Structure', true));
 
@@ -1197,7 +1290,7 @@ function addPitchedRoof(m, b, eaves, rise, slope, color) {
   m.add(geo, color, 2);
 }
 
-function buildWindsorWingHall(scene, b, material, name) {
+function buildWindsorWingHall(scene, b, world, material, name) {
   const group = new T.Group();
   group.name = name;
   group.position.set(b.x, b.y, b.z);
@@ -1241,6 +1334,22 @@ function buildWindsorWingHall(scene, b, material, name) {
         wall.quad(1.15, 1.25, u, wallTop + 0.90, 0.16, (di + e.i) % 2 === 0 ? P.glassWarmB : P.glassCoolB, (di + e.i) % 2 === 0 ? 5 : 6);
       }
     }
+    // Classical limestone Georgian entrance porticos on primary long wings (Russell St & Windsor Courtyard fronts)
+    if (span >= 22.0) {
+      wall.box(4.6, 0.34, 1.65, 0, 3.72, 0.82, P.stoneLight, 3);
+      wall.extrude([[-2.4, 0], [2.4, 0], [0, 0.85]], 1.72, 0, 3.89, 0.02, P.stoneLight, 3);
+      addGroundedDormVestibule(wall, b, world, {
+        u: 0,
+        openW: 2.4,
+        openH: 2.75,
+        canopyBot: 3.55,
+        postUs: [-1.85, 1.85],
+        postOut: 1.42,
+        postSize: 0.28,
+        padW: 4.4,
+        padD: 1.65,
+      });
+    }
   });
 
   // Historic Windsor brick chimneys
@@ -1269,9 +1378,9 @@ export function buildResidenceHalls(scene, world, material) {
     }
   };
 
-  addIf(EARHART_ID, (b) => buildEarhartHall(scene, b, material));
+  addIf(EARHART_ID, (b) => buildEarhartHall(scene, b, world, material));
   addIf(HARRISON_ID, (b) =>
-    buildTwinNorthSouthTower(scene, b, material, {
+    buildTwinNorthSouthTower(scene, b, world, material, {
       name: 'Harrison Hall',
       title: 'HARRISON HALL',
       sub: 'HARRISON GRILL · PURDUE RESIDENCES',
@@ -1285,7 +1394,7 @@ export function buildResidenceHalls(scene, world, material) {
     }),
   );
   addIf(MCCUTCHEON_ID, (b) =>
-    buildTwinNorthSouthTower(scene, b, material, {
+    buildTwinNorthSouthTower(scene, b, world, material, {
       name: 'McCutcheon Hall',
       title: 'McCUTCHEON HALL',
       sub: 'PURDUE UNIVERSITY RESIDENCES',
@@ -1301,7 +1410,7 @@ export function buildResidenceHalls(scene, world, material) {
   addIf(HILLENBRAND_ID, (b) => buildHillenbrandHall(scene, b, material));
   addIf(HAWKINS_ID, (b) => buildHawkinsHall(scene, b, material));
   addIf(WILEY_HALL_ID, (b) =>
-    buildHQuadDorm(scene, b, material, {
+    buildHQuadDorm(scene, b, world, material, {
       name: 'Wiley Hall',
       title: 'WILEY HALL',
       westCutX: -616.8,
@@ -1311,7 +1420,7 @@ export function buildResidenceHalls(scene, world, material) {
     }),
   );
   addIf(TARKINGTON_ID, (b) =>
-    buildHQuadDorm(scene, b, material, {
+    buildHQuadDorm(scene, b, world, material, {
       name: 'Tarkington Hall',
       title: 'TARKINGTON HALL',
       westCutX: -616.3,
@@ -1321,7 +1430,7 @@ export function buildResidenceHalls(scene, world, material) {
     }),
   );
   addIf(OWEN_ID, (b) =>
-    buildHQuadDorm(scene, b, material, {
+    buildHQuadDorm(scene, b, world, material, {
       name: 'Owen Hall',
       title: 'OWEN HALL',
       westCutX: -615.6,
@@ -1330,9 +1439,9 @@ export function buildResidenceHalls(scene, world, material) {
       seed: 5,
     }),
   );
-  addIf(MEREDITH_ID, (b) => buildMeredithHall(scene, b, material));
-  addIf(DUHME_ID, (b) => buildWindsorWingHall(scene, b, material, 'Duhme Residence Hall'));
-  addIf(SHEALY_ID, (b) => buildWindsorWingHall(scene, b, material, 'Shealy Residence Hall'));
+  addIf(MEREDITH_ID, (b) => buildMeredithHall(scene, b, world, material));
+  addIf(DUHME_ID, (b) => buildWindsorWingHall(scene, b, world, material, 'Duhme Residence Hall'));
+  addIf(SHEALY_ID, (b) => buildWindsorWingHall(scene, b, world, material, 'Shealy Residence Hall'));
   addIf(FRIEDA_PARKER_ID, (b) => {
     const group = buildFriedaParkerHall(scene, b, material);
     return group ? { group, x: b.x, z: b.z, radius: 460 } : null;
