@@ -134,9 +134,17 @@ function buildHarrys(scene,b,surfaces) {
     front.box(u+1.5,1.62,.17,.22,2.88,.24,wood);
     window(front,u,1.68,2.62,2.44,u >= 3 ? (u % 6 ? warmGlass : warmGlassDeep) : (u % 6 ? '#6b5c50' : warmGlassDeep));
   }
-  // Grounded tavern wainscot kickplate & crisp limestone belt trim
+  // Grounded tavern wainscot kickplate, recessed Harry's doorway surround, warm brass lanterns & limestone belt trim
   front.box(0,.26,.16,43.8,.52,.22,'#362720');
   front.box(0,4.28,.15,43.8,.16,.24,'#a99c8c');
+  front.box(14,1.52,.24,2.35,2.72,.26,'#2d1d17');
+  front.box(14,1.38,.36,1.62,2.34,.10,'#4c2f22');
+  front.box(14,1.72,.42,1.18,1.12,.06,warmGlass);
+  front.box(14.54,1.22,.44,.06,.34,.06,'#e4c37a'); // brass door handle
+  for (const lu of [12.55, 15.45]) {
+    front.box(lu, 2.32, .30, .14, .26, .18, '#23201e');
+    front.box(lu, 2.30, .36, .10, .18, .12, '#f5c76e');
+  }
   for(let u=-8;u<=8;u+=3.1) window(side,u,5.08,.97,1.97,u === -1.8 ? warmGlassDeep : '#64767b');
   for(const u of [-5.5,-2,2,6]) window(side,u,1.44,1.01,1.76,u < 3 ? warmGlass : warmGlassDeep);
   side.box(0,.26,.14,20.6,.52,.18,'#362720');
