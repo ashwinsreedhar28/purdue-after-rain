@@ -373,6 +373,12 @@ async function boot(){
   const chaseSetting=$('#pete-enabled'), difficultySetting=$('#pete-difficulty'), soundSetting=$('#pete-sound');
   const sound=peteSound();
   const campusMusic=createCampusMusic(world);
+  const phiMusic=import.meta.env?.PHI_ROOM_AUDIO?new Audio(import.meta.env.PHI_ROOM_AUDIO):null;
+  if(phiMusic){
+    phiMusic.preload='none';
+    phiMusic.loop=true;
+    phiMusic.volume=.35;
+  }
   const onlineSetting=$('#network-enabled'), onlineStatus=$('#online-status');
   const timeResume=$('#time-resume'), throwButton=$('#touch-throw');
   const projectiles=snowballs(scene,world,(a,b,sender)=>{
@@ -565,12 +571,22 @@ async function boot(){
     if(shopDialog.open)shopDialog.close();
     talking=null;
   }
+  function syncPhiMusic(){
+    if(!phiMusic)return;
+    if(indoorRoom===phi&&soundSetting.checked&&!contextLost){
+      phiMusic.play().catch(()=>{});
+    }else{
+      phiMusic.pause();
+      if(indoorRoom!==phi&&phiMusic.currentTime>0)phiMusic.currentTime=0;
+    }
+  }
   function setIndoors(room){
     indoorRoom=room;
     indoors=room!==null;
     phi.model.visible=room===phi;store.model.visible=room===store;
     document.body.classList.toggle('inside',indoors);
     snapCamera=true;
+    syncPhiMusic();
   }
   function exterior(p){
     const arrival=p.arrival;
@@ -839,6 +855,7 @@ async function boot(){
   soundSetting.addEventListener('change',()=>{
     localStorage.setItem('purdue-pete-sound',soundSetting.checked?'on':'off');
     if(soundSetting.checked){sound.unlock();special.unlockAudio();campusMusic.unlock();}else{sound.silence();special.silence();campusMusic.silence();}
+    syncPhiMusic();
   });
   $('#settings-button').addEventListener('click',()=>open(settings));
   $('#map-button').addEventListener('click',()=>open(dialogMap));
@@ -1591,6 +1608,7 @@ async function boot(){
   canvas.addEventListener('webglcontextlost',event=>{
     event.preventDefault();
     contextLost=true;wasPlayingOnLoss=playing;
+    syncPhiMusic();
     document.body.classList.remove('playing','riding');
     closeConversations();chatButton.hidden=true;
     $('#title').hidden=false;$('#hud').hidden=true;
@@ -1599,6 +1617,7 @@ async function boot(){
   });
   canvas.addEventListener('webglcontextrestored',()=>{
     contextLost=false;
+    syncPhiMusic();
     materials.onContextRestored();
     world.groundFX.onContextRestored?.();
     sky.resetShadow?.();
