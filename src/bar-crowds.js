@@ -181,7 +181,8 @@ function buildSpecs(world) {
     const [ix, iy, iz] = barPt(u, 0.62, 0.16);
     addIn(ix, iy, iz, yawOff, true, id++);
   }
-  for (const [u, yawOff] of [[-7.20, 0.25], [-4.48, -0.30], [-1.76, 0.28]]) {
+  // Flanking 2nd-floor Where Else club silhouettes (center window u = -4.48 belongs to DJ HAY:EL)
+  for (const [u, yawOff] of [[-7.20, 0.25], [-1.76, 0.28]]) {
     const [ix, iy, iz] = barPt(u, 4.35, 0.16);
     addIn(ix, iy, iz, yawOff, id % 2 === 0, id++);
   }

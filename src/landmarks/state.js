@@ -575,12 +575,126 @@ function buildBrothersWhereElse(scene, b, surfaces) {
   }
 
   // 2nd Story Where Else?: 3 tall dark-tinted industrial club windows + bold upstairs marquee (clear above sidewalk tree!)
-  for (const wu of [-2.72, 0, 2.72]) {
+  // Flanking windows keep classic 4-pane smoked club mullions; center window frames DJ HAY:EL!
+  for (const wu of [-2.72, 2.72]) {
     front.box(wU + wu, 5.42, 0.15, 1.94, 1.98, 0.10, clubPilaster);
     front.box(wU + wu, 5.42, 0.21, 1.72, 1.74, 0.04, clubGlassDeep);
     front.box(wU + wu, 5.46, 0.24, 1.74, 0.065, 0.05, darkMetal);
     front.box(wU + wu, 5.42, 0.24, 0.065, 1.76, 0.05, darkMetal);
     front.box(wU + wu, 4.40, 0.22, 2.08, 0.12, 0.22, oldGold);
+  }
+  // Center 2nd-floor Where Else? DJ Booth Window (u = wU, unobstructed opening + DJ HAY:EL facing decks)
+  {
+    const djRed = '#d61d29';
+    const djRedSleeve = '#d4202c';
+    const skin = '#cf9e7e';
+    const capCrown = '#242936';
+    const capBrim = '#151821';
+    const cy = Math.cos(-0.0221), sy = Math.sin(-0.0221);
+    const place = (geo, u, v, d, color) => {
+      geo.rotateY(-0.0221);
+      geo.translate(452.75 + cy * u + sy * d, y + v, 502.10 - sy * u + cy * d);
+      m.add(geo, color);
+    };
+    // Recessed dark-steel window casing (4 outer rails + Old Gold sill + high transom well above cap)
+    front.box(wU - 0.91, 5.42, 0.30, 0.12, 1.98, 0.32, clubPilaster);
+    front.box(wU + 0.91, 5.42, 0.30, 0.12, 1.98, 0.32, clubPilaster);
+    front.box(wU, 6.35, 0.30, 1.94, 0.12, 0.32, clubPilaster);
+    front.box(wU, 4.49, 0.30, 1.94, 0.12, 0.32, clubPilaster);
+    front.box(wU, 4.40, 0.30, 2.08, 0.12, 0.36, oldGold);
+    front.box(wU, 6.18, 0.44, 1.74, 0.045, 0.04, darkMetal);
+    // Warm-lit smoky upstairs DJ booth backdrop + club accent strip + flanking studio monitors
+    front.box(wU, 5.42, 0.16, 1.72, 1.74, 0.04, '#b88246');
+    front.box(wU - 0.81, 5.42, 0.29, 0.08, 1.72, 0.24, '#1b1d25');
+    front.box(wU + 0.81, 5.42, 0.29, 0.08, 1.72, 0.24, '#1b1d25');
+    front.box(wU, 6.23, 0.22, 1.54, 0.06, 0.06, '#d95aa0');
+    for (const su of [-0.66, 0.66]) {
+      front.box(wU + su, 4.78, 0.22, 0.24, 0.42, 0.12, '#1a1c22');
+      front.box(wU + su, 4.84, 0.285, 0.13, 0.13, 0.02, '#d8b256');
+      front.box(wU + su, 4.68, 0.285, 0.08, 0.08, 0.02, '#444854');
+    }
+    // DJ HAY:EL standing with his BACK facing W State St (rounded stylized human proportions)
+    front.box(wU, 4.67, 0.24, 0.56, 0.25, 0.16, '#232934'); // Dark jeans
+    front.box(wU, 5.20, 0.24, 0.72, 0.82, 0.16, djRed);     // Vivid red athletic jersey torso (back at d = 0.32)
+    // Rounded shoulders, red short jersey sleeves, white cuffs & arms angled toward DJ decks
+    for (const side of [-1, 1]) {
+      place(new T.SphereGeometry(0.115, 8, 6).scale(1.0, 0.95, 0.82), wU + side * 0.39, 5.53, 0.24, djRedSleeve);
+      place(new T.CylinderGeometry(0.095, 0.085, 0.26, 8), wU + side * 0.43, 5.40, 0.24, djRedSleeve);
+      place(new T.CylinderGeometry(0.092, 0.092, 0.042, 8), wU + side * 0.43, 5.27, 0.24, '#f5f2ec');
+      place(new T.CylinderGeometry(0.064, 0.056, 0.34, 8).rotateX(0.18), wU + side * 0.43, 5.08, 0.21, skin);
+    }
+    // Rounded neck, head, back hair & ears
+    place(new T.CylinderGeometry(0.072, 0.082, 0.13, 8), wU, 5.66, 0.24, skin);
+    place(new T.SphereGeometry(0.138, 12, 10).scale(0.96, 1.04, 0.94), wU, 5.83, 0.24, skin);
+    place(new T.SphereGeometry(0.142, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.58).rotateX(Math.PI * 0.32), wU, 5.82, 0.255, '#1e1917');
+    for (const side of [-1, 1]) {
+      place(new T.SphereGeometry(0.036, 7, 6).scale(0.65, 1.15, 0.8), wU + side * 0.138, 5.81, 0.24, '#c49272');
+    }
+    // Unmistakable backwards baseball cap: rounded domed crown + curved flat snapback bill jutting straight back (+d)
+    place(new T.SphereGeometry(0.152, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.54).scale(1.02, 0.95, 1.04), wU, 5.885, 0.24, capCrown);
+    place(new T.CylinderGeometry(0.153, 0.153, 0.036, 12), wU, 5.885, 0.24, capBrim); // Lower cap sweatband rim
+    place(new T.SphereGeometry(0.022, 6, 5), wU, 6.032, 0.24, djRed); // Top red cap button
+    // Curved rounded backwards snapback bill projecting straight toward W State St (+d) with crimson underbrim
+    place(new T.CylinderGeometry(0.135, 0.142, 0.022, 12, 1, false, -Math.PI * 0.5, Math.PI).scale(1.05, 1, 1.32).rotateX(-0.10), wU, 5.882, 0.335, capBrim);
+    place(new T.CylinderGeometry(0.128, 0.132, 0.012, 12, 1, false, -Math.PI * 0.5, Math.PI).scale(1.02, 1, 1.26).rotateX(-0.10), wU, 5.868, 0.335, '#d61d29');
+    // Subtle white piping along the backwards bill edge so the backwards-cap bill pops even at night!
+    place(new T.CylinderGeometry(0.137, 0.137, 0.010, 12, 1, true, -Math.PI * 0.48, Math.PI * 0.96).scale(1.06, 1, 1.33).rotateX(-0.10), wU, 5.876, 0.335, '#e8e4dc');
+    // Over-ear black & gold DJ headphones seated over sides of backwards cap
+    place(new T.TorusGeometry(0.165, 0.018, 6, 14, Math.PI), wU, 5.86, 0.24, '#252831');
+    for (const side of [-1, 1]) {
+      place(new T.CylinderGeometry(0.056, 0.056, 0.052, 10).rotateZ(Math.PI / 2), wU + side * 0.165, 5.83, 0.24, '#1b1e25');
+      place(new T.CylinderGeometry(0.036, 0.036, 0.014, 10).rotateZ(Math.PI / 2), wU + side * 0.194, 5.83, 0.24, oldGold);
+    }
+    // Crisp street-readable red jersey back: upper "DJ HAY:EL" nameplate + lower jersey back panel
+    front.sign(wU, 5.42, 0.326, 0.72, 0.36, ctx => {
+      const g = ctx.createLinearGradient(0, 0, 0, 160);
+      g.addColorStop(0, '#c81924');
+      g.addColorStop(0.22, '#dc1f2c');
+      g.addColorStop(1, '#d31b28');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 768, 160);
+      ctx.fillStyle = 'rgba(255,255,255,0.045)';
+      for (let x = 36; x < 732; x += 28) ctx.fillRect(x, 0, 8, 160);
+      ctx.fillStyle = '#9c101a';
+      ctx.fillRect(0, 0, 20, 160);
+      ctx.fillRect(748, 0, 20, 160);
+      // Athletic ribbed back collar dip
+      ctx.fillStyle = '#18191f';
+      ctx.beginPath(); ctx.ellipse(384, -4, 154, 34, 0, 0, Math.PI); ctx.fill();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.ellipse(384, -4, 154, 34, 0, 0, Math.PI); ctx.stroke();
+      // Aspect-corrected bold white athletic jersey print: "DJ HAY:EL" (sx = (0.36/160)/(0.72/768) = 2.40)
+      ctx.save();
+      ctx.translate(384, 98);
+      ctx.scale(2.40, 1);
+      ctx.font = '900 56px "Arial Black", Impact, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 7;
+      ctx.strokeStyle = '#4a060c';
+      ctx.strokeText('DJ HAY:EL', 0, 0, 296);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText('DJ HAY:EL', 0, 0, 296);
+      ctx.restore();
+    });
+    front.sign(wU, 5.02, 0.326, 0.72, 0.44, ctx => {
+      const g = ctx.createLinearGradient(0, 0, 0, 160);
+      g.addColorStop(0, '#d31b28');
+      g.addColorStop(0.75, '#c61824');
+      g.addColorStop(1, '#ae131e');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 768, 160);
+      ctx.fillStyle = 'rgba(255,255,255,0.045)';
+      for (let x = 36; x < 732; x += 28) ctx.fillRect(x, 0, 8, 144);
+      ctx.fillStyle = '#9c101a';
+      ctx.fillRect(0, 0, 20, 160);
+      ctx.fillRect(748, 0, 20, 160);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 144, 768, 7);
+      ctx.fillStyle = '#18191f';
+      ctx.fillRect(0, 151, 768, 9);
+    });
   }
   front.box(wU, 6.84, 0.25, 7.60, 0.54, 0.12, '#121318');
   front.sign(wU, 6.84, 0.33, 7.46, 0.48, ctx => {
