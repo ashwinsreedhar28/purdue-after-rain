@@ -15,6 +15,10 @@ import { skybridgeIds, skybridgeHeights, belowSkybridge } from './landmarks/skyb
 import { MATH_ID, MATH_HEIGHT, belowMathColonnade } from './landmarks/math.js';
 import { createEarthworks } from './landmarks/earthworks.js';
 import { mseeEmbankmentLift } from './landmarks/msee-embankments.js';
+import { isSinningerPondRing } from './landmarks/sinninger-pond.js';
+import { centralCoreIds, centralCoreHeights } from './landmarks/central-core.js';
+import { engineeringIconIds, engineeringIconHeights } from './landmarks/engineering-icons.js';
+import { campusLifeIds, campusLifeHeights } from './landmarks/campus-life-icons.js';
 import { residentialDesign, hippedRoof } from './residences.js';
 import { facadeAttributes, facadeMaterial, facadeStyle, gable } from './facades.js';
 import * as T from 'three';
@@ -240,6 +244,7 @@ export function buildWorld(scene, data, rawHeight, materials) {
   const surface=new Map();
   const cover={water:'#334753',wood:'#414b40',forest:'#414b40',park:'#525d4b',pitch:'#556552',parking:'#555961',garden:'#626951',grass:'#59634c',grassland:'#535f4f',wetland:'#455a50',meadow:'#566251',recreation_ground:'#586055'};
   for(const [type,ring] of areas){
+    if(type==='water'&&isSinningerPondRing(ring))continue;
     const isTerrace=terraceRings.has(ring);
     const isSculpted=!isTerrace&&earthworks.isSculptedRing(ring);
     const ewSpec=isSculpted?earthworks.ringSpec(ring):null;
@@ -343,8 +348,8 @@ export function buildWorld(scene, data, rawHeight, materials) {
   const chunks=new Map(), collision=new Map();
   const buildings=[];
   const residenceStyle=residentialDesign(roads,data.places);
-  const laboratoryHeights={...chemistryHeights,...chaneyHaleHeights,...woodStreetHeights,...skybridgeHeights,[MATH_ID]:MATH_HEIGHT};
-  const custom=new Set([parkShelterId,...Object.keys(laboratoryHeights).map(Number),...academicIds,...chapterIds,...woodStreetIds,...skybridgeIds,MATH_ID,...mcdonaldBranches.map(branch=>branch.id),COREC_ID,HICKS_ID,STEWART_ID,WALC_ID,EDGE_ID,VERVE_ID,301837711,128488704,117396592,74144839,195521218,116427236,230052563,-3001]);
+  const laboratoryHeights={...chemistryHeights,...chaneyHaleHeights,...woodStreetHeights,...skybridgeHeights,...centralCoreHeights,...engineeringIconHeights,...campusLifeHeights,[MATH_ID]:MATH_HEIGHT};
+  const custom=new Set([parkShelterId,...Object.keys(laboratoryHeights).map(Number),...academicIds,...chapterIds,...woodStreetIds,...skybridgeIds,...centralCoreIds,...engineeringIconIds,...campusLifeIds,MATH_ID,...mcdonaldBranches.map(branch=>branch.id),COREC_ID,HICKS_ID,STEWART_ID,WALC_ID,EDGE_ID,VERVE_ID,301837711,128488704,117396592,74144839,195521218,116427236,230052563,-3001]);
   const dinerIds=new Set(mcdonaldBranches.map(branch=>branch.id));
   for(const [id,name,type,height,raw,rawHoles,roofShape] of data.buildings){
     const ring=raw.map(meters), holes=rawHoles.map(h=>h.map(meters));

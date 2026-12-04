@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { landmarkBuilder } from '../landmark-builder.js';
 
-export const academicIds=[75498146,74151922,117146481,159752222,117146497,117146493];
+export const academicIds=[117146497,117146493];
 export const academicHeights={117146497:17.25,117146493:12.6};
 const mortar='#a49a88', limestone='#b7ae99', brick='#87574a', glass='#344d59', mullion='#737c7d';
 
@@ -302,43 +302,10 @@ const entryDetails=[
     stairs(entry,7.6,.42,3);
     entry.label('MATERIALS SCIENCE & ELECTRICAL ENGINEERING',11.2,.46,0,7.89,.59);
   }],
-  [117396593,[301.2,534.0],(entry)=>{
-    // Rawls Hall Grant St entrance portal & cantilevered limestone/steel canopy
-    entry.box(7.6,7.1,.28,0,3.55,.14,'#31383e');
-    for(const x of [-3.55,3.55])entry.box(.68,7.3,.42,x,3.65,.21,limestone,3);
-    entry.box(8.1,.46,.52,0,7.32,.26,limestone,3);
-    // Upper reflective & warm-lit atrium bays
-    for(const x of [-1.85,0,1.85]){
-      entry.box(1.62,2.85,.08,x,5.48,.29,x===0?'#deb672':'#4e6a7b',x===0?5:6);
-    }
-    for(const x of [-.92,.92])entry.box(.08,2.95,.12,x,5.48,.34,'#363c41');
-    // Ground vestibule & cantilevered canopy (1.32m projection keeps Grant St sidewalk clear)
-    for(const x of [-1.75,0,1.75]){
-      entry.box(1.56,2.64,.08,x,1.58,.29,'#dfb873',5);
-      entry.box(.07,2.70,.11,x,1.58,.34,'#363c41');
-    }
-    entry.box(6.9,.32,1.32,0,3.44,.72,'#353c41',2);
-    entry.box(6.4,.04,.18,0,3.27,.82,'#ecd29a',5);
-    entry.box(7.0,.14,1.38,0,3.64,.72,limestone,3);
-    entry.label('RAWLS HALL',5.8,.48,0,7.33,.53);
-  }],
-  [117396623,[280.8,537.6],(entry)=>{
-    // Krannert / Mitch Daniels School of Business Grant St entrance portal
-    entry.box(4.7,3.95,.24,0,1.98,.12,limestone,3);
-    for(const x of [-1.04,1.04]){
-      entry.box(1.82,2.62,.08,x,1.62,.25,'#deb772',5);
-      entry.box(.07,2.68,.11,x,1.62,.30,'#3b3733');
-    }
-    entry.box(.12,2.72,.14,0,1.62,.30,'#3b3733');
-    entry.box(4.8,.32,1.20,0,3.42,.66,'#383d41',2);
-    entry.box(4.4,.04,.16,0,3.25,.74,'#ecd29a',5);
-    entry.box(4.9,.38,.44,0,3.88,.24,limestone,3);
-    entry.label('DANIELS SCHOOL OF BUSINESS',4.65,.34,0,3.88,.48);
-  }],
 ];
 
 export function buildAcademic(scene,world,material){
-  const recipes=[hovde,elliott,armstrong,lawson,forney,grissom];
+  const recipes=[forney,grissom];
   for(let i=0;i<academicIds.length;i++){
     const b=world.buildings.find(item=>item.id===academicIds[i]);
     if(!b)continue;
