@@ -17,29 +17,31 @@ const windows = ['#5a737d', '#495a63', '#8c928e', '#56656c', '#d8a056'];
 
 function batch(evening) {
   const parts = [];
-  function add(source, color) {
+  function add(source, color, roomSeed = 0) {
     const geometry = source.index ? source.toNonIndexed() : source;
     if (geometry !== source) source.dispose();
     geometry.deleteAttribute('uv');
-    const colors = new Float32Array(geometry.attributes.position.count * 3);
+    const count = geometry.attributes.position.count;
+    const colors = new Float32Array(count * 3);
     const tint = new T.Color(color);
     for (let i = 0; i < colors.length; i += 3) tint.toArray(colors, i);
     geometry.setAttribute('color', new T.BufferAttribute(colors, 3));
+    geometry.setAttribute('roomSeed', new T.BufferAttribute(new Float32Array(count).fill(roomSeed), 1));
     parts.push(geometry);
   }
   const toPath = ring => ring.map(([x, z]) => new T.Vector2(x, -z));
   function slab(ring, y, h, color) {
     const outline = new T.Shape(toPath(ring));
-    add(new T.ExtrudeGeometry(outline, { depth: h, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, y, 0), color);
+    add(new T.ExtrudeGeometry(outline, { depth: h, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, y, 0), color, 0);
   }
-  function box(w, h, d, x, y, z, color, angle = 0) {
-    add(new T.BoxGeometry(w, h, d).rotateY(angle).translate(x, y, z), color);
+  function box(w, h, d, x, y, z, color, angle = 0, roomSeed = 0) {
+    add(new T.BoxGeometry(w, h, d).rotateY(angle).translate(x, y, z), color, roomSeed);
   }
-  function plane(w,h,x,y,z,color,angle) {
-    add(new T.PlaneGeometry(w,h).rotateY(angle).translate(x,y,z),color);
+  function plane(w,h,x,y,z,color,angle,roomSeed = 0) {
+    add(new T.PlaneGeometry(w,h).rotateY(angle).translate(x,y,z),color,roomSeed);
   }
   function finish(scene) {
-    const mesh = new T.Mesh(mergeGeometries(parts), landmarkMaterial(evening));
+    const mesh = new T.Mesh(mergeGeometries(parts), landmarkMaterial(evening, { perPane: true }));
     mesh.name = 'VERVE West Lafayette';
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.matrixAutoUpdate = false;
@@ -62,12 +64,12 @@ function wall(model, a, b, ox, oz) {
   function position(u, y, depth) {
     return [a[0] + tx * u + nx * depth, y, a[1] + tz * u + nz * depth];
   }
-  function box(u, y, width, height, depth, color, offset = 0) {
-    model.box(width, height, depth, ...position(u, y, offset), color, angle);
+  function box(u, y, width, height, depth, color, offset = 0, roomSeed = 0) {
+    model.box(width, height, depth, ...position(u, y, offset), color, angle, roomSeed);
   }
   const facing = Math.atan2(nx, nz);
-  function plane(u,y,width,height,color,offset) {
-    model.plane(width,height,...position(u,y,offset),color,facing);
+  function plane(u,y,width,height,color,offset,roomSeed = 0) {
+    model.plane(width,height,...position(u,y,offset),color,facing,roomSeed);
   }
   return { length, box, plane, position, facing };
 }
@@ -97,7 +99,10 @@ function apartmentWindows(edge, start, end, base, roof, color, variant, skipSign
       const w = Math.min(step * .66, tall ? 2.12 : 1.52);
       const h = tall ? 2.42 : 1.46;
       edge.box(x, at, w+.13, h+.14, .13, steel, .40);
-      edge.plane(x, at, w, h, windows[(floor*7+i*3+(variant === 'gray' ? 1 : 0))%windows.length], .53);
+      const suite = ((i + floor) % 3 !== 0) ? Math.floor((i + (floor & 1)) * .5) : i + 50;
+      const [wx, wy, wz] = edge.position(suite * step, at, 0);
+      const rSeed = .06 + (Math.abs(Math.sin(wx * 12.9898 + wy * 78.233 + wz * 37.719 + floor * 7.13) * 43758.5453) % 1) * .92;
+      edge.plane(x, at, w, h, windows[(floor*7+i*3+(variant === 'gray' ? 1 : 0))%windows.length], .53, rSeed);
       if (isDarkBay || i % 3 === 0) {
         edge.plane(x+w*.14, at, .045, h, steel, .555);
       }
@@ -116,7 +121,8 @@ function storefront(edge, start, end, ground, ceiling, coloredBase = false) {
   const bay = length/count;
   for (let i=0;i<count;i++) {
     const x=start+(i+.5)*bay;
-    edge.box(x, ground+height*.51, bay-.15, height-.53, .075, i%3===1?'#d9a258':glass, .26);
+    const gSeed = -(.10 + (Math.abs(Math.sin((start + i * 3.17) * 43.13 + ground * 7.7) * 43758.5453) % 1) * .85);
+    edge.box(x, ground+height*.51, bay-.15, height-.53, .075, i%3===1?'#d9a258':glass, .26, gSeed);
     edge.box(x, ground+height*.39, bay-.15, .075, .13, steel, .31);
     if(i%3===0)edge.box(x+bay*.36, ground+height*.46, .16, height-.22, .40, coloredBase ? charcoal : stone, .30);
   }

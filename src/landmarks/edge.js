@@ -18,30 +18,32 @@ const roof='#565c5d';
 
 function batch(evening){
   const parts=[];
-  function add(geometry,tint){
+  function add(geometry,tint,roomSeed=0){
     const mesh=geometry.index?geometry.toNonIndexed():geometry;
     if(mesh!==geometry)geometry.dispose();
     mesh.deleteAttribute('uv');
+    const count=mesh.attributes.position.count;
     const color=new T.Color(tint);
-    const array=new Float32Array(mesh.attributes.position.count*3);
+    const array=new Float32Array(count*3);
     for(let i=0;i<array.length;i+=3)color.toArray(array,i);
     mesh.setAttribute('color',new T.BufferAttribute(array,3));
+    mesh.setAttribute('roomSeed',new T.BufferAttribute(new Float32Array(count).fill(roomSeed),1));
     parts.push(mesh);
   }
-  function box(x,y,z,w,h,d,color,angle=0){
-    add(new T.BoxGeometry(w,h,d).rotateY(angle).translate(x,y,z),color);
+  function box(x,y,z,w,h,d,color,angle=0,roomSeed=0){
+    add(new T.BoxGeometry(w,h,d).rotateY(angle).translate(x,y,z),color,roomSeed);
   }
-  function plane(x,y,z,w,h,color,angle){
-    add(new T.PlaneGeometry(w,h).rotateY(angle).translate(x,y,z),color);
+  function plane(x,y,z,w,h,color,angle,roomSeed=0){
+    add(new T.PlaneGeometry(w,h).rotateY(angle).translate(x,y,z),color,roomSeed);
   }
   function block(ring,y,height,color){
     const shape=new T.Shape(ring.map(([x,z])=>new T.Vector2(x,-z)));
     add(new T.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false})
-      .rotateX(-Math.PI/2).translate(0,y,0),color);
+      .rotateX(-Math.PI/2).translate(0,y,0),color,0);
   }
   function finish(scene){
     const geometry=mergeGeometries(parts);
-    const mesh=new T.Mesh(geometry,landmarkMaterial(evening));
+    const mesh=new T.Mesh(geometry,landmarkMaterial(evening,{perPane:true}));
     mesh.name='Campus Edge on Pierce';
     mesh.castShadow=mesh.receiveShadow=true;
     mesh.matrixAutoUpdate=false;
@@ -60,11 +62,11 @@ function facade(model,a,b,outX,outZ,base){
   }
   return {
     length,angle,point,
-    flat(u,y,w,h,color,offset=.05){
-      model.plane(...point(u,y,offset),w,h,color,angle);
+    flat(u,y,w,h,color,offset=.05,roomSeed=0){
+      model.plane(...point(u,y,offset),w,h,color,angle,roomSeed);
     },
-    panel(u,y,w,h,d,color,offset=.05){
-      model.box(...point(u,y,offset),w,h,d,color,angle);
+    panel(u,y,w,h,d,color,offset=.05,roomSeed=0){
+      model.box(...point(u,y,offset),w,h,d,color,angle,roomSeed);
     }
   };
 }
@@ -81,8 +83,11 @@ function windows(face,kind,phase=0){
       const y=upperStart+1.57+floor*floorHeight;
       const w=bay*(tall?.79:metal?.67:.61),h=tall?2.59:1.49;
       const lite=(i*19+floor*7+phase)%9===0?warmGlass:glass;
+      const suite=((i+floor+phase)%3!==0)?Math.floor((i+(floor&1))*.5):i+50;
+      const [wx,wy,wz]=face.point(suite*bay,y,0);
+      const rSeed=.06+(Math.abs(Math.sin(wx*12.9898+wy*78.233+wz*37.719+phase*5.17)*43758.5453)%1)*.92;
       face.flat(u,y,w+.12,h+.13,dark,.073);
-      face.flat(u,y,w-.02,h-.03,lite,.084);
+      face.flat(u,y,w-.02,h-.03,lite,.084,rSeed);
       if(w>1.45)face.flat(u,y,.055,h,dark,.097);
       if(tall)face.flat(u,y+.44,w,.055,dark,.099);
       if(kind==='end'&&(i+phase)%5===1&&floor>0){
@@ -105,11 +110,12 @@ function podium(face){
     const x=(i+.5)*spacing;
     const isDoor=i<2;
     face.flat(x,1.91,spacing*.94,3.18,dark);
-    face.flat(x,1.91,spacing*.84,2.99,isDoor||i%3===1?warmGlass:'#5e747c',.065);
+    const gSeed=-(.10+(Math.abs(Math.sin(i*37.13+1.7)*43758.5453)%1)*.85);
+    face.flat(x,1.91,spacing*.84,2.99,isDoor||i%3===1?warmGlass:'#5e747c',.065,gSeed);
     face.flat(x,1.91,.085,3.03,dark,.10);
     face.flat(x,2.58,spacing*.84,.083,dark,.10);
     face.flat(x,4.47,spacing*.81,1.65,dark,.075);
-    face.flat(x,4.47,spacing*.74,1.49,glass,.088);
+    face.flat(x,4.47,spacing*.74,1.49,glass,.088,gSeed*.85);
     face.flat(x,4.47,.07,1.53,dark,.105);
     if(i%2===0)face.panel(x-spacing*.47,2.94,.24,5.37,.26,shadowBrick,.14);
   }

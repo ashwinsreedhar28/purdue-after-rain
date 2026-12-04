@@ -224,6 +224,7 @@ export function atmosphere(scene,renderer,tier){
     fill.intensity=T.MathUtils.lerp(a[7],b[7],p)*(1-.14*rainfall);
     sun.intensity=T.MathUtils.lerp(a[8],b[8],p)*(1-.52*weather.strength);
     world.evening.value=evening;
+    if(world.evening.clock)world.evening.clock.value.set(h,runtime,evening);
     shadow.intensity=.76-.24*evening;
 
     if(world.groundFX){

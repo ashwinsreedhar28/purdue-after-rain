@@ -515,7 +515,7 @@ export function buildWorld(scene, data, rawHeight, materials) {
   }
   const surfaceMaterial=groundDetail(materials,T.DoubleSide,snowCover,groundFX);
   batches(scene,surface,surfaceMaterial,false,surfaceChunks,250);
-  const evening={value:.8};
+  const evening={value:.8,clock:{value:new T.Vector3(12.5,0,.8)}};
   const buildingMaterial=facadeMaterial(evening,materials,groundFX.wetHorizon);
   const chunks=new Map(), collision=new Map();
   const buildings=[];

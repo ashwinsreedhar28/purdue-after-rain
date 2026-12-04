@@ -124,9 +124,11 @@ export function gable(ring,y,top){
 }
 
 export function facadeMaterial(evening,materials,sky){
+  const clockUniform=evening?.clock||{value:new T.Vector3(21,0,evening?.value??.5)};
   const material=new T.MeshLambertMaterial({vertexColors:true});
   material.onBeforeCompile=shader=>{
     shader.uniforms.evening=evening;
+    shader.uniforms.lightClock=clockUniform;
     shader.uniforms.facadeSky=sky;
     const detail=materials.bind(shader,['brick','limestone','concrete','slate']);
     const varyings='varying vec3 fUV, fNormal, fWorld, fWorldPos, fWorldNormal; varying vec4 fStyle;';
@@ -141,6 +143,7 @@ export function facadeMaterial(evening,materials,sky){
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
       ${varyings}
       uniform float evening;
+      uniform vec3 lightClock;
       uniform vec3 facadeSky;
       ${detail}
       float hashTile(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
@@ -217,20 +220,22 @@ export function facadeMaterial(evening,materials,sky){
           float cable1=1.-smoothstep(.008,.020,abs(pLocal.y-.53));
           float cable2=1.-smoothstep(.008,.020,abs(pLocal.y-.61));
           float cables=max(cable1,cable2)*openDeck*(1.-groundDeck)*railFade;
+          float deckOnStart=.18+fract(pTile.y*.37+fStyle.w*1.17)*.26;
+          float garageOn=smoothstep(deckOnStart,deckOnStart+.055,evening);
           vec3 garageLight=vec3(.78,.80,.72);
-          interiorVoid+=garageLight*ceilingBounce*(.055+duskGlow*.14);
+          interiorVoid+=garageLight*ceilingBounce*(.055+garageOn*.15);
           interiorVoid=mix(interiorVoid,vec3(.24,.25,.27),cables*.55);
-          interiorVoid=mix(interiorVoid,vec3(.92,.93,.86),lightStrip*(.42+duskGlow*.52));
+          interiorVoid=mix(interiorVoid,vec3(.92,.93,.86),lightStrip*(.36+garageOn*.58));
           // Stairwell core bay vertical glass slit
           float slit=isCoreBay*(1.-smoothstep(.07,.09+pAA.x,abs(pLocal.x-.5)))*step(.65,height)*belowRoof;
-          vec3 slitGlass=mix(vec3(.06,.08,.10),vec3(.56,.52,.38),duskGlow*.52);
+          vec3 slitGlass=mix(vec3(.06,.08,.10),vec3(.56,.52,.38),garageOn*.56);
           vec3 col=mix(concreteCol,interiorVoid,openDeck);
           col=mix(col,slitGlass,slit);
           float topCap=1.-smoothstep(.08,.28,abs(fUV.z));
           col=mix(col,col*.68,topCap);
           diffuseColor.rgb=col;
           roomEmission=mix(garageLight,vec3(.74,.62,.38),slit);
-          glow=clamp(lightStrip*.82+slit*.35,0.0,1.0);
+          glow=clamp((lightStrip*.82+slit*.35)*garageOn,0.0,1.0);
         }else{
           float modern=step(1.5,kind)*(1.0-step(2.5,kind));
           float siding=step(2.5,kind)*(1.0-step(3.5,kind));
@@ -474,29 +479,99 @@ export function facadeMaterial(evening,materials,sky){
             glass=mix(glass,mix(vec3(.14,.17,.20),skySheen*.42,.35),railZone*.58);
             glass=mix(glass,vec3(.34,.36,.39),balconyRail*.88);
           }
-          float roomSeed=hashTile(tile*1.37+fStyle.w*2.13);
-          float roomBright=mix(.58,1.20,hashTile(tile*.79+fStyle.w+5.1));
-          float occupied=step(.64,variation)*(1.-.44*blinds);
-          float roomGrad=mix(.64,1.18,smoothstep(-extents.y,extents.y,winLocal.y));
-          vec3 warmTone=roomSeed<.36?vec3(.68,.40,.16):roomSeed<.72?vec3(.80,.61,.32):vec3(.64,.34,.14);
-          float allowCool=step(.5,academicPanes+modern+dorm+apartment)*step(.83,roomSeed);
-          roomEmission=mix(warmTone,vec3(.34,.50,.68),allowCool)*roomGrad*roomBright;
-          glow=recess*(1.0-panes)*(1.-balconyRail*.85)*occupied;
+          // Dynamic per-room / per-suite lighting schedule (staggered dusk pop-on, partial occupancy,
+          // late-night bedtime thinning, pre-dawn risers, and subtle live room toggling)
+          float isLimestone=1.-step(.4,abs(kind-1.));
+          float isResidential=clamp(apartment+modern*.85+siding+chapter+(1.-groundFloor)*(1.-academicPanes-isLimestone-dorm-historic-service),0.,1.);
+          float pairShift=floor(hashTile(vec2(tile.y,fStyle.w*1.91))*2.);
+          vec2 aptSuite=vec2(floor((tile.x+pairShift)*.5),tile.y);
+          vec2 labSuite=vec2(floor((tile.x+pairShift)/2.5),tile.y);
+          float useAptSuite=step(.44,hashTile(aptSuite*2.17+fStyle.w))*clamp(apartment+modern*.85+siding*.70+(1.-groundFloor)*(1.-academicPanes-isLimestone-dorm-historic-chapter-service)*.65,0.,1.);
+          float useLabSuite=step(.35,hashTile(labSuite*1.93+fStyle.w))*clamp(academicPanes+isLimestone,0.,1.);
+          vec2 roomKey=mix(tile,aptSuite+vec2(37.,11.),useAptSuite);
+          roomKey=mix(roomKey,labSuite+vec2(71.,23.),useLabSuite);
+          float rOcc=hashTile(roomKey+vec2(fStyle.w*1.13,fStyle.w*.71));
+          float rOn=hashTile(roomKey*vec2(1.71,1.93)+vec2(fStyle.w*2.37+3.1,fStyle.w*1.17+1.4));
+          float rSleep=hashTile(roomKey*vec2(2.29,1.41)+vec2(fStyle.w*.89+7.7,fStyle.w*2.03+4.9));
+          float rLive=hashTile(roomKey*vec2(3.11,2.71)+vec2(fStyle.w*1.63+13.4,fStyle.w*.59+8.2));
+          float rTone=hashTile(roomKey*1.37+fStyle.w*2.13+5.3);
+          float rBright=mix(.68,1.22,hashTile(roomKey*.79+fStyle.w+9.2));
+          // Occupancy & sleep profile by building type
+          float isDormAll=clamp(dorm+historic,0.,1.);
+          float isHouseAll=clamp(siding+chapter,0.,1.);
+          float isAcadAll=clamp(academicPanes+isLimestone,0.,1.);
+          float isAptAll=clamp(apartment+modern*.85,0.,1.);
+          float eveRate=mix(.50,.80,groundFloor);
+          float lateKeep=mix(.22,.44,groundFloor);
+          float sleepMin=.75; float sleepMax=4.4;
+          eveRate=mix(eveRate,mix(.54,.78,groundFloor),isAptAll);
+          lateKeep=mix(lateKeep,mix(.24,.60,groundFloor),isAptAll);
+          sleepMin=mix(sleepMin,.85,isAptAll); sleepMax=mix(sleepMax,4.8,isAptAll);
+          eveRate=mix(eveRate,mix(.58,.74,groundFloor),isDormAll);
+          lateKeep=mix(lateKeep,mix(.30,.52,groundFloor),isDormAll);
+          sleepMin=mix(sleepMin,1.2,isDormAll); sleepMax=mix(sleepMax,5.4,isDormAll);
+          eveRate=mix(eveRate,mix(.38,.62,groundFloor),isHouseAll);
+          lateKeep=mix(lateKeep,mix(.14,.22,groundFloor),isHouseAll);
+          sleepMin=mix(sleepMin,.4,isHouseAll); sleepMax=mix(sleepMax,3.1,isHouseAll);
+          eveRate=mix(eveRate,mix(.44,.72,groundFloor),isAcadAll);
+          lateKeep=mix(lateKeep,mix(.20,.46,groundFloor),isAcadAll);
+          sleepMin=mix(sleepMin,.25,isAcadAll); sleepMax=mix(sleepMax,2.9,isAcadAll);
+          eveRate=mix(eveRate,.22,service);
+          lateKeep=mix(lateKeep,.16,service);
+          // 1) Staggered dusk light-switch turn-on (crisp switch-on ramp, 0% in midday)
+          float onStart=mix(.22,.84,rOn);
+          onStart=mix(onStart,mix(.32,.86,rOn),isHouseAll*(1.-groundFloor));
+          onStart=mix(onStart,mix(.18,.46,rOn),groundFloor*(1.-isHouseAll-service));
+          float duskSwitch=smoothstep(onStart,onStart+.045,evening);
+          // 2) Evening occupancy + wrap-safe late-night sleep turn-off + pre-dawn early risers
+          float isHome=step(1.-eveRate,rOcc);
+          float after22=mod(lightClock.x-22.+24.,24.);
+          float inNightWin=step(after22,8.2)*smoothstep(0.,.35,after22);
+          float stayUp=step(1.-lateKeep,rOcc);
+          float bedTime=mix(sleepMin,sleepMax,rSleep);
+          float asleep=inNightWin*(1.-stayUp)*smoothstep(bedTime,bedTime+.22,after22);
+          float earlyRiser=step(.86,rSleep)*smoothstep(7.1+rOn*.75,7.28+rOn*.75,after22)*step(after22,8.8)*(1.-service);
+          float awake=clamp(isHome*(1.-asleep)+earlyRiser,0.,1.);
+          // 3) Subtle live room toggling (~12% of upper rooms switch slowly over real time, ~12 flips/min on a 125-window tower)
+          float liveMask=step(.88,rLive)*(1.-groundFloor*(1.-isHouseAll))*(1.-service)*smoothstep(.46,.72,evening);
+          if(liveMask>.5){
+            float period=mix(95.,210.,fract(rLive*19.3));
+            float phase=fract(lightClock.y/period+rOn*.97+rSleep*.53);
+            float duty=mix(.36,.64,awake);
+            float liveOn=smoothstep(0.,.008,phase)*(1.-smoothstep(duty,duty+.008,phase));
+            awake=mix(awake,liveOn,1.-inNightWin*.55);
+          }
+          float roomOn=duskSwitch*awake;
+          // 4) Interior lamp depth, backlit half-drawn blinds, warm/cool bulb variety & subtle TV shimmer
+          float lampX=(rOn-.5)*extents.x*.85;
+          float lampDist=length(vec2((winLocal.x-lampX)*.85,(winLocal.y-.08)*1.15));
+          float roomGrad=mix(1.16,.66,clamp(lampDist*1.45,0.,1.))*mix(.76,1.10,smoothstep(-extents.y,extents.y,winLocal.y));
+          float blindTransmit=mix(1.,.38,blinds);
+          vec3 warmTone=rTone<.32?vec3(.92,.56,.24):rTone<.64?vec3(.98,.75,.44):vec3(.84,.46,.19);
+          float isStudyCool=step(.80,rTone)*step(rTone,.91)*clamp(isAcadAll+isDormAll*.85+isAptAll*.75,0.,1.);
+          float isTvRoom=step(.91,rTone)*clamp(isResidential+isDormAll,0.,1.)*(1.-groundFloor*(1.-isHouseAll));
+          float tvFlicker=.85+.15*sin(lightClock.y*3.7+rOn*40.)*sin(lightClock.y*1.43+rSleep*27.);
+          vec3 roomCol=mix(warmTone,vec3(.74,.84,.94),isStudyCool);
+          roomCol=mix(roomCol,vec3(.46,.66,.94)*tvFlicker,isTvRoom);
+          roomEmission=roomCol*roomGrad*rBright;
+          glow=recess*(1.0-panes)*(1.-balconyRail*.85)*roomOn*blindTransmit;
           // Ground-floor entrance door shading + warm lobby transom glow
           if(isDoorBay>.5){
+            float doorOnStart=.18+fract(fStyle.w*2.31+tile.x*.19)*.22;
+            float doorOn=smoothstep(doorOnStart,doorOnStart+.05,evening);
             vec3 surroundCol=mix(limestoneTrim,vec3(.24,.22,.20),clamp(modern+apartment*.7,0.,1.));
             vec3 doorCol=mix(vec3(.07,.065,.065),vec3(.14,.11,.09),step(.5,oldCampus+historic));
-            vec3 transomGlass=mix(vec3(.05,.07,.09),vec3(.82,.60,.30),duskGlow*.78);
+            vec3 transomGlass=mix(vec3(.05,.07,.09),vec3(.86,.62,.32),doorOn*.82);
             doorCol=mix(doorCol,vec3(.22,.20,.18),doorMullion*.85);
             doorCol=mix(doorCol,vec3(.58,.50,.36),doorHandle*.85);
             doorCol=mix(doorCol,transomGlass,doorTransom);
             wallColor=mix(wallColor,surroundCol,doorSurround*.90);
             wallColor=mix(wallColor,doorCol,doorOpening);
-            float doorGlow=max(doorTransom,doorOpening*.28);
-            roomEmission=mix(roomEmission,vec3(.78,.54,.24),step(.05,doorGlow));
-            glow=max(glow,doorGlow*.82);
+            float doorGlow=max(doorTransom,doorOpening*.28)*doorOn;
+            roomEmission=mix(roomEmission,vec3(.84,.58,.26),step(.04,doorGlow));
+            glow=max(glow,doorGlow*.84);
           }
-          glass=mix(glass,roomEmission*.52,glow*duskGlow*.58);
+          glass=mix(glass,roomEmission*.58,glow*.74);
           // House & Greek/Cooperative shutters color (deep forest green, charcoal-black, navy, or colonial burgundy)
           float shSeed=fract(fStyle.w*3.71);
           vec3 shutterCol=shSeed<.28?vec3(.13,.22,.16):shSeed<.56?vec3(.15,.17,.19):shSeed<.80?vec3(.13,.18,.26):vec3(.30,.13,.15);
@@ -569,27 +644,39 @@ export function facadeMaterial(evening,materials,sky){
         }
       }`)
       .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
-        totalEmissiveRadiance+=roomEmission*glow*duskGlow*(1.05+evening*.22);`);
+        totalEmissiveRadiance+=roomEmission*glow*(1.02+evening*.26);`);
   };
   return material;
 }
 
-export function landmarkMaterial(evening=null){
+export function landmarkMaterial(evening=null,options=null){
   const eveningUniform=evening||{value:.5};
+  const clockUniform=evening?.clock||{value:new T.Vector3(21,0,eveningUniform.value)};
+  const perPane=!!options?.perPane;
   const material=new T.MeshLambertMaterial({vertexColors:true});
   material.userData.evening=eveningUniform;
+  material.customProgramCacheKey=()=>perPane?'landmarkMaterial_perPane':'landmarkMaterial_std';
   material.onBeforeCompile=shader=>{
     shader.uniforms.landmarkEvening=eveningUniform;
-    const varyings='varying vec3 masonryPosition, masonryNormal, masonryWorld, masonryWorldNormal;';
+    shader.uniforms.landmarkClock=clockUniform;
+    const varyings=perPane
+      ?'varying vec3 masonryPosition, masonryNormal, masonryWorld, masonryWorldNormal; varying float vRoomSeed;'
+      :'varying vec3 masonryPosition, masonryNormal, masonryWorld, masonryWorldNormal;';
     shader.vertexShader=shader.vertexShader
-      .replace('#include <common>','#include <common>\n'+varyings)
+      .replace('#include <common>',`#include <common>\n${perPane?'attribute float roomSeed;\n':''}${varyings}`)
       .replace('#include <begin_vertex>',`#include <begin_vertex>
         masonryPosition=position; masonryNormal=normal;
         masonryWorld=(modelMatrix*vec4(position,1.0)).xyz;
         masonryWorldNormal=normalize(mat3(modelMatrix)*normal);
+        ${perPane?'vRoomSeed=roomSeed;':''}
       `);
     shader.fragmentShader=shader.fragmentShader
-      .replace('#include <common>','#include <common>\nuniform float landmarkEvening;\n'+varyings)
+      .replace('#include <common>',`#include <common>
+        uniform float landmarkEvening;
+        uniform vec3 landmarkClock;
+        ${varyings}
+        float lmHash(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
+      `)
       .replace('#include <color_fragment>',`#include <color_fragment>
         vec3 baseCol=diffuseColor.rgb;
         vec3 color=baseCol;
@@ -599,7 +686,58 @@ export function landmarkMaterial(evening=null){
         float warmGlass=vertical*step(.22,color.g)*smoothstep(.14,.21,color.g-color.b)*smoothstep(.11,.19,color.r-color.g)*(1.0-smoothstep(2.1,2.5,color.r/max(color.g,.01)));
         float neonGlow=vertical*(step(.25,color.b)*step(.18,color.r)*step(color.g*1.6,color.b)+step(.42,color.g)*step(color.r*1.45,color.g));
         float coolGlass=vertical*step(.06,color.b)*step(color.r*1.16,color.b)*step(color.r*1.08,color.g)*(1.0-neonGlow);
-        float warm=step(.022,color.r-color.b)*smoothstep(.07,.19,color.r)*(1.0-warmGlass)*(1.0-neonGlow);
+        float dynLit=0.0;
+        vec3 dynGlowCol=vec3(.96,.72,.38);
+        ${perPane?`
+        float isPaneGlass=step(.02,abs(vRoomSeed))*vertical;
+        if(isPaneGlass>.5){
+          warmGlass=0.0; coolGlass=0.0;
+          float isGroundPane=step(vRoomSeed,0.0);
+          float s=abs(vRoomSeed);
+          float rOcc=fract(s*17.31+.13);
+          float rOn=fract(s*31.73+.29);
+          float rSleep=fract(s*47.19+.41);
+          float rLive=fract(s*61.37+.67);
+          float rTone=fract(s*23.53+.19);
+          float eveRate=mix(.54,.80,isGroundPane);
+          float lateKeep=mix(.24,.56,isGroundPane);
+          float onStart=mix(mix(.22,.84,rOn),mix(.18,.44,rOn),isGroundPane);
+          float duskSwitch=smoothstep(onStart,onStart+.045,landmarkEvening);
+          float isHome=step(1.-eveRate,rOcc);
+          float after22=mod(landmarkClock.x-22.+24.,24.);
+          float inNightWin=step(after22,8.2)*smoothstep(0.,.35,after22);
+          float stayUp=step(1.-lateKeep,rOcc);
+          float bedTime=mix(.9,4.8,rSleep);
+          float asleep=inNightWin*(1.-stayUp)*smoothstep(bedTime,bedTime+.22,after22);
+          float earlyRiser=step(.86,rSleep)*smoothstep(7.1+rOn*.75,7.28+rOn*.75,after22)*step(after22,8.8);
+          float awake=clamp(isHome*(1.-asleep)+earlyRiser,0.,1.);
+          float liveMask=step(.88,rLive)*(1.-isGroundPane)*smoothstep(.46,.72,landmarkEvening);
+          if(liveMask>.5){
+            float period=mix(95.,210.,fract(rLive*19.3));
+            float phase=fract(landmarkClock.y/period+rOn*.97+rSleep*.53);
+            float duty=mix(.36,.64,awake);
+            float liveOn=smoothstep(0.,.008,phase)*(1.-smoothstep(duty,duty+.008,phase));
+            awake=mix(awake,liveOn,1.-inNightWin*.55);
+          }
+          dynLit=duskSwitch*awake;
+          vec3 warmCol=rTone<.32?vec3(.94,.58,.25):rTone<.68?vec3(1.0,.76,.44):vec3(.86,.48,.21);
+          float isCoolStudy=step(.82,rTone)*step(rTone,.92)*(1.-isGroundPane);
+          float isTv=step(.92,rTone)*(1.-isGroundPane);
+          float tvFlick=.86+.14*sin(landmarkClock.y*3.7+rOn*40.)*sin(landmarkClock.y*1.43+rSleep*27.);
+          dynGlowCol=mix(warmCol,vec3(.76,.85,.95),isCoolStudy);
+          dynGlowCol=mix(dynGlowCol,vec3(.48,.68,.95)*tvFlick,isTv)*mix(.78,1.14,fract(s*11.7));
+          vec3 vDir=normalize(cameraPosition-masonryWorld);
+          float fr=pow(1.0-max(dot(vDir,wn),0.0),3.0);
+          vec3 reflDir=reflect(-vDir,wn);
+          float skyGrad=smoothstep(-.22,.66,reflDir.y);
+          float diagSheen=smoothstep(.34,.92,sin((masonryWorld.x+masonryWorld.z)*.62+masonryWorld.y*.94)*.5+.5)*.15;
+          float depthBand=.82+.18*sin(masonryWorld.y*2.9+s*18.);
+          vec3 skyCol=mix(vec3(.22,.29,.36),vec3(.50,.61,.73),skyGrad)*mix(1.0,.36,duskGlow);
+          vec3 dayGlass=mix(vec3(.042,.056,.070)*depthBand,skyCol,clamp(.18+fr*.64+diagSheen,0.0,.86));
+          diffuseColor.rgb=mix(dayGlass,dynGlowCol*.82,dynLit*.86);
+        }
+        `:''}
+        float warm=step(.022,color.r-color.b)*smoothstep(.07,.19,color.r)*(1.0-warmGlass)*(1.0-neonGlow)${perPane?'*(1.0-isPaneGlass)':''};
         if(abs(masonryNormal.y)<.32&&warm>0.0){
           float brick=step(.08,color.r-color.b)*(1.0-smoothstep(.43,.58,color.r));
           float along=dot(masonryPosition.xz,vec2(masonryNormal.z,-masonryNormal.x));
@@ -616,6 +754,17 @@ export function landmarkMaterial(evening=null){
           diffuseColor.rgb*=relief*mix(vec3(1.),kilnTint,brick*warm*detail*.68);
         }
         if(warmGlass>.01){
+          float along=dot(masonryWorld.xz,vec2(wn.z,-wn.x));
+          vec2 bayCell=floor(vec2(along/4.4,masonryWorld.y/3.8));
+          float bOn=lmHash(bayCell+vec2(1.7,3.1));
+          float bSleep=lmHash(bayCell*1.73+vec2(5.3,2.9));
+          float onStart=.19+bOn*.42;
+          float bayOn=smoothstep(onStart,onStart+.05,landmarkEvening);
+          float after22=mod(landmarkClock.x-22.+24.,24.);
+          float inNightWin=step(after22,8.0)*smoothstep(0.,.4,after22);
+          float lateDim=1.-inNightWin*step(.74,bSleep)*smoothstep(1.5+bOn*2.5,2.0+bOn*2.5,after22)*.68;
+          dynLit=bayOn*lateDim*warmGlass;
+          dynGlowCol=mix(baseCol,vec3(1.0,.72,.34),.38)*(.84+.16*sin(masonryWorld.x*.9+masonryWorld.z*.7)*cos(masonryWorld.y*1.2));
           vec3 vDir=normalize(cameraPosition-masonryWorld);
           float fr=pow(1.0-max(dot(vDir,wn),0.0),3.0);
           vec3 reflDir=reflect(-vDir,wn);
@@ -624,7 +773,7 @@ export function landmarkMaterial(evening=null){
           float depthBand=.82+.18*sin(masonryWorld.y*3.0+masonryWorld.x*.4);
           vec3 skyCol=mix(vec3(.24,.31,.38),vec3(.50,.61,.72),skyGrad)*mix(1.0,.38,duskGlow);
           vec3 dayGlass=mix(vec3(.046,.060,.074)*depthBand,skyCol,clamp(.18+fr*.62+diagSheen,0.0,.86))+baseCol*.05;
-          diffuseColor.rgb=mix(diffuseColor.rgb,mix(dayGlass,baseCol*.90,duskGlow*.84),warmGlass);
+          diffuseColor.rgb=mix(diffuseColor.rgb,mix(dayGlass,baseCol*.90,dynLit*.84),warmGlass);
         }else if(coolGlass>.5){
           vec3 vDir=normalize(cameraPosition-masonryWorld);
           float fr=pow(1.0-max(dot(vDir,wn),0.0),3.0);
@@ -635,15 +784,14 @@ export function landmarkMaterial(evening=null){
           vec3 darkGlass=baseCol*.44;
           diffuseColor.rgb=mix(darkGlass,skyRefl,clamp(.22+fr*.66+diagSheen,0.0,.88));
         }
-        if(warmGlass<.5&&coolGlass<.5&&neonGlow<.5){
+        if(warmGlass<.5&&coolGlass<.5&&neonGlow<.5${perPane?'&&isPaneGlass<.5':''}){
           float dampBase=step(masonryPosition.y,100.)*(1.-smoothstep(-.15,1.10,masonryPosition.y))*vertical;
           diffuseColor.rgb*=mix(1.,.88,dampBase)*mix(.91,1.04,wn.y*.5+.5);
         }
       `)
       .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
-        if(warmGlass>.01){
-          float paneWave=.84+.16*sin(masonryWorld.x*.9+masonryWorld.z*.7)*cos(masonryWorld.y*1.2);
-          totalEmissiveRadiance+=mix(baseCol,vec3(1.0,.72,.34),.38)*warmGlass*paneWave*duskGlow*(1.02+landmarkEvening*.36);
+        if(dynLit>.01){
+          totalEmissiveRadiance+=dynGlowCol*dynLit*(1.02+landmarkEvening*.32);
         }
         if(neonGlow>.01){
           totalEmissiveRadiance+=baseCol*neonGlow*(.32+duskGlow*1.55);
