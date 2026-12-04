@@ -1,9 +1,9 @@
-const dayLength = 36 * 60 * 1000;
+export const campusDayMilliseconds = 36 * 60 * 1000;
 const weatherWindow = 150 * 1000;
 const clockOffset = 8 * 60 * 1000;
 
 export function campusHour(now = Date.now()) {
-  return ((now + clockOffset) % dayLength) / dayLength * 24;
+  return ((now + clockOffset) % campusDayMilliseconds) / campusDayMilliseconds * 24;
 }
 
 export function campusWeather(now = Date.now()) {

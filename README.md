@@ -41,7 +41,7 @@ The campus clock completes a day every 36 real minutes. Rain and snow roll throu
 
 Choose **Play online** or turn it on in Settings to join the public 16-player campus lobby. For local testing, open the same local address in two tabs. Connected players share their avatar movements, scooter state and snowball throws. Their browsers simulate campus NPCs, buses, and Purdue Pete separately. Solo play continues if the room is unavailable.
 
-The multiplayer server runs as a Cloudflare Worker with a SQLite-backed Durable Object. It relays positions, appearance choices, and snowball events over a same-origin WebSocket. It assigns an anonymous ID per connection, has no accounts and writes no gameplay history to application storage. To deploy the public game, run from the repository root while signed in to the Cloudflare account:
+The multiplayer server runs as a Cloudflare Worker with a SQLite-backed Durable Object. It relays positions, appearance choices, and snowball events over a same-origin WebSocket. It assigns an anonymous ID per connection, has no accounts. Spray paint and active fires are stored temporarily so other visitors in the room can see them. To deploy the public game, run from the repository root while signed in to the Cloudflare account:
 
 ```sh
 npm run build
@@ -96,3 +96,11 @@ Open **Emotes** for mouse or touch buttons. On a keyboard, **Z** toggles crouch,
 ### Academic buildings
 
 Fast-travel destinations include the Wetherill and Brown chemistry laboratories, Chaney-Hale Hall of Science, Forney Hall, Grissom Hall, the Physics Building, Mechanical Engineering, and Brown Family Hall of Electrical Engineering. Their exteriors are drawn from ground-level references and existing mapped footprints. The rest of the academic campus uses building styles with different window sizes, materials and detailing for historic halls, teaching buildings and research blocks. [Wetherill Laboratory](https://www.acs.org/education/whatischemistry/landmarks/purdue-wetherill.html) · [Brown Laboratory](https://www.chem.purdue.edu/about_us/facts-history.html) · [Chaney-Hale](https://www.ennead.com/work/purdue-university-chaney-hale-hall-of-science) · [Forney Hall](https://events.purdue.edu/forney_hall_of_chemical_engineering) · [Grissom Hall](https://engineering.purdue.edu/IE/news/2024/bot-approves-name-edwardson-school)
+
+### Paint, Phi Delta Theta and fire bowls
+
+Press **P** or tap **Paint** while aiming at a nearby surface. Draw freehand, choose a color and brush, then select **Spray**. Marks last one in-game day (36 real minutes) and Purdue Pete clears your paint if he catches you. Online marks are visible to the room. Use **Show other players’ paint** in Settings to hide them.
+
+Walk to the front steps of **Phi Delta Theta** and press **I** or tap **Enter Phi Delta Theta**. The walkable lounge, dining room, and Armstrong exhibit are modeled from public chapter material with an adapted common-area layout. [Armstrong Library photo](https://www.phideltathetaarchive.com/wp-content/uploads/2017/08/SummerScroll17Archive.pdf#page=13) · [Dining room renovation](https://purdue-phi.net/wp-content/uploads/sites/125/datadriven/images/newsletters/2016_November.pdf#page=2)
+
+Press **B** or tap **Ignite** at a designated fire bowl. A fire lasts two real minutes and drains health within its radius. Step clear to recover. Running out of health returns you to Engineering Mall.

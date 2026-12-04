@@ -1,3 +1,4 @@
+import { roomEffects } from './world-effects.js';
 import { DurableObject } from 'cloudflare:workers';
 import campus from './worker.js';
 import { openRoom, roomLimit, roomMessage, roomPlayer } from './room.js';
@@ -19,6 +20,23 @@ export default {
 };
 
 export class CampusRoom extends DurableObject {
+  constructor(ctx,env){
+    super(ctx,env);
+    ctx.blockConcurrencyWhile(async()=>{
+      this.effects=roomEffects(await ctx.storage.get('world-effects'),value=>{
+        const expires=Math.min(...[...value.paint,...value.fires].map(record=>record.until));
+        ctx.waitUntil(Promise.all([
+          ctx.storage.put('world-effects',value),
+          Number.isFinite(expires)?ctx.storage.setAlarm(expires):ctx.storage.deleteAlarm(),
+        ]));
+      });
+    });
+  }
+
+  alarm(){
+    this.effects.expire(Date.now());
+  }
+
   sockets() {
     return this.ctx.getWebSockets().filter(socket => socket.readyState === 1);
   }
@@ -42,15 +60,16 @@ export class CampusRoom extends DurableObject {
     }
     const player = roomPlayer();
     socket.serializeAttachment(player);
-    openRoom(player, others.map(peer => peer.deserializeAttachment()).filter(Boolean),
-      message => socket.send(JSON.stringify(message)));
+    const send=message=>socket.send(JSON.stringify(message));
+    openRoom(player, others.map(peer => peer.deserializeAttachment()).filter(Boolean),send);
+    this.effects.snapshot(send,Date.now());
     return new Response(null, { status: 101, webSocket: client });
   }
 
   webSocketMessage(socket, text) {
     const player = socket.deserializeAttachment();
     if (!player) return;
-    if (roomMessage(text, player, message => this.broadcast(socket,message),Date.now(),message => socket.send(JSON.stringify(message))) === 'close') {
+    if (roomMessage(text, player, message => this.broadcast(socket,message),Date.now(),message => socket.send(JSON.stringify(message)),this.effects) === 'close') {
       socket.close(1008,'Invalid traffic');
     } else socket.serializeAttachment(player);
   }

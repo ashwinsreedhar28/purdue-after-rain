@@ -102,3 +102,25 @@ body.riding #brake-hint{display:inline}
   #emote-menu summary{padding-top:.65rem}
   #emote-menu kbd{display:none}
 }
+
+#world-tools{position:absolute;left:28px;bottom:86px;display:flex;gap:5px;pointer-events:auto;font-size:.78rem}
+#world-tools button{padding:.4rem .55rem;min-height:36px}
+#world-message{position:absolute;left:50%;top:62%;transform:translateX(-50%);max-width:85%;padding:5px 9px;border:1px solid var(--edge);border-radius:5px;background:var(--panel);text-align:center;font-size:.84rem}
+#world-message:empty{display:none}
+#health-status{position:absolute;left:28px;top:240px;padding:.40rem .55rem;background:var(--panel);border:1px solid var(--edge);border-radius:5px;font-size:.72rem}
+#health-meter{width:100px;margin:.3rem 0 0;accent-color:#f18058}
+#paint-dialog{width:min(90vw,380px)}
+#paint-canvas{display:block;width:min(100%,256px);height:auto;aspect-ratio:1;margin:0 auto;border:1px solid #ffffff32;border-radius:5px;background:repeating-conic-gradient(#2c3338 0% 25%,#252b30 0% 50%) 0 0/20px 20px;touch-action:none;cursor:crosshair}
+#paint-colors,.paint-actions{display:flex;gap:.4rem;justify-content:center;margin-top:.66rem;flex-wrap:wrap}
+#paint-colors .swatch{padding:0;width:30px;height:30px;background:var(--ink);border:2px solid #20272c;border-radius:50%}
+#paint-colors [aria-pressed="true"]{outline:2px solid var(--gold)}
+.paint-actions{justify-content:flex-end}
+body.inside #minimap,body.inside #touch-web,body.inside #touch-bus,body.inside #touch-scooter{display:none}
+@media(pointer:coarse){
+  #world-tools{left:12px;bottom:203px;flex-wrap:wrap;right:12px;pointer-events:none}
+  #world-tools button{min-height:44px;pointer-events:auto}
+  #world-tools kbd{display:none}
+  #health-status{left:12px;top:218px}
+}
+#paint-feedback{margin-top:.45rem;color:#dbbe88;font-size:.81rem}
+#paint-feedback:empty{display:none}

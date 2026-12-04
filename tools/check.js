@@ -1,3 +1,5 @@
+import { roomEffects } from '../server/world-effects.js';
+import { fireLifetime, paintLifetime } from '../src/world-effects-rules.js';
 import * as T from 'three';
 import { makePete, hammerImpactPhase } from '../src/pete-model.js';
 import { chromium, devices } from 'playwright';
@@ -51,6 +53,44 @@ assert.equal(broadcasts.at(-1)[2].at(-1),crouchFlag|waveFlag);
 assert.equal(send(['pose',0,0,0,0,0,1,0,punchFlag],3000),true);
 assert.equal(broadcasts.at(-1)[2].at(-1),0);
 
+
+const owner=crypto.randomUUID(), another=crypto.randomUUID(), mark='01'+btoa('AZBQ');
+const effects=roomEffects();
+const example={position:[-17,0,27,0,0,0,0,0]};
+const packets=[], receive=packet=>packets.push(packet);
+const noBroadcast=()=>{};
+const timestamp=50000;
+assert.ok(effects.handle(['paint',owner,[-17,.4,29],[0,1,0],mark],example,receive,noBroadcast,timestamp));
+assert.equal(packets[0][1].until-timestamp,paintLifetime);
+assert.equal(packets[0][1].owner,undefined);
+assert.ok(effects.handle(['clear-paint',another],example,receive,noBroadcast,timestamp));
+effects.snapshot(receive,timestamp+paintLifetime-1);
+assert.equal(packets.at(-1)[1].length,1);
+effects.snapshot(receive,timestamp+paintLifetime);
+assert.equal(packets.at(-1)[1].length,0);
+assert.ok(effects.handle(['paint',owner,[-17,.4,29],[0,1,0],mark],example,receive,noBroadcast,timestamp+paintLifetime));
+assert.ok(effects.handle(['clear-paint',owner],example,receive,noBroadcast,timestamp+paintLifetime));
+assert.equal(packets.at(-1)[0],'paint-remove');
+assert.ok(effects.handle(['ignite','engineering'],example,receive,noBroadcast,timestamp+paintLifetime));
+effects.snapshot(receive,timestamp+paintLifetime+fireLifetime-1);
+assert.equal(packets.at(-1)[2].length,1);
+effects.snapshot(receive,timestamp+paintLifetime+fireLifetime);
+assert.equal(packets.at(-1)[2].length,0);
+
+async function createPainting(page){
+  await page.keyboard.press('KeyP');
+  const pad=page.locator('#paint-canvas');
+  await pad.waitFor();
+  const rect=await pad.boundingBox();
+  await page.getByRole('button',{name:'Orange',exact:true}).click();
+  await page.mouse.move(rect.x+48,rect.y+175);
+  await page.mouse.down();
+  await page.mouse.move(rect.x+126,rect.y+53,{steps:22});
+  await page.mouse.move(rect.x+211,rect.y+175,{steps:22});
+  await page.mouse.up();
+  await page.getByRole('button',{name:'Spray',exact:true}).click();
+  await page.locator('#paint-dialog').waitFor({state:'hidden'});
+}
 
 let snowyTime=Math.ceil(Date.now()/150000)*150000+14000;
 while(campusWeather(snowyTime).kind!=='snow')snowyTime+=150000;
@@ -260,8 +300,13 @@ try{
       assert.deepEqual(await page.evaluate(()=>campusDebug.threat().position),hunter);
       await page.screenshot({path:'labs/pete-map.png'});
       await page.locator('#map [data-close]').click();
+      await page.evaluate(()=>{campusDebug.aim(0,-.50);campusDebug.step(2);});
+      await createPainting(page);
+      await page.waitForFunction(()=>campusDebug.worldEffects().paintRendered===1);
+      await page.screenshot({path:'labs/spray-paint.png'});
       assert.ok(await page.evaluate(()=>campusDebug.encounter(true)));
       await page.waitForFunction(()=>campusDebug.threat().phase==='caught');
+      assert.equal(await page.evaluate(()=>campusDebug.worldEffects().paint),0);
       await page.evaluate(()=>campusDebug.advance(.32));
       await page.screenshot({path:'labs/pete-catch.png'});
       await page.evaluate(()=>campusDebug.advance(2.4));
@@ -371,6 +416,35 @@ try{
       await page.locator('#time').fill('2');
       await page.locator('#settings [data-close]').click();
       await page.waitForFunction(()=>!campusDebug.neighborhood().arrest);
+      await page.evaluate(()=>{
+        campusDebug.travel('Phi Delta Theta');
+        window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyW'}));
+        campusDebug.advance(4);
+        window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyW'}));
+      });
+      await page.locator('#phi-door').waitFor();
+      await page.keyboard.press('KeyI');
+      await page.waitForFunction(()=>campusDebug.worldEffects().indoors);
+      await page.screenshot({path:'labs/phi-interior.png'});
+      await page.evaluate(()=>{campusDebug.aim(Math.PI,-.47);campusDebug.step(2);});
+      await createPainting(page);
+      await page.waitForFunction(()=>campusDebug.worldEffects().paintRendered===1);
+      await page.keyboard.press('KeyI');
+      await page.waitForFunction(()=>!campusDebug.worldEffects().indoors&&campusDebug.worldEffects().paintRendered===0);
+
+      await page.evaluate(()=>{
+        campusDebug.travel('Engineering Mall');
+        campusDebug.aim(Math.atan2(-8,-9));
+        window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyW'}));
+        campusDebug.advance(2.55);
+        window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyW'}));
+      });
+      await page.locator('#ignite-button').waitFor();
+      await page.keyboard.press('KeyB');
+      await page.waitForFunction(()=>campusDebug.worldEffects().health<95);
+      await page.screenshot({path:'labs/campus-fire.png'});
+      await page.waitForFunction(()=>campusDebug.worldEffects().health<75);
+
     }
     assert.deepEqual(errors,[]);
     await context.close();
@@ -421,6 +495,14 @@ try{
       await b.waitForFunction(flag=>campusDebug.emotes().remote[0]===flag,crouchFlag);
       await a.keyboard.press('KeyZ');
       await b.waitForFunction(()=>campusDebug.emotes().remote[0]===0);
+    }
+    if(!process.env.CHECK_DIST){
+      await a.evaluate(()=>{campusDebug.aim(0,-.50);campusDebug.step(2);});
+      await createPainting(a);
+      await Promise.all([a,b].map(tab=>tab.waitForFunction(()=>campusDebug.worldEffects().paintRendered===1)));
+      await a.evaluate(()=>{campusDebug.encounter(true);campusDebug.advance(.05);});
+      await b.waitForFunction(()=>campusDebug.worldEffects().paint===0);
+      await a.locator('#pete-retry').click();
     }
     await a.keyboard.press('KeyT');
     await b.locator('#chat-button').click();

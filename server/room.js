@@ -21,7 +21,7 @@ export function openRoom(player, others, send, now = Date.now()) {
   send(['hello', player.id, others.filter(peer => peer.position).map(peer => [peer.id,peer.position]), now]);
 }
 
-export function roomMessage(text, player, broadcast, now = Date.now(), send = ()=>{}) {
+export function roomMessage(text, player, broadcast, now = Date.now(), send = ()=>{}, effects = null) {
   if (now - player.windowAt >= 1000) {
     player.windowAt = now;
     player.requests = 0;
@@ -64,5 +64,5 @@ export function roomMessage(text, player, broadcast, now = Date.now(), send = ()
     broadcast(['throw',player.id,[x,y,z],heading,lift,now]);
     return true;
   }
-  return false;
+  return effects?.handle(message,player,send,broadcast,now)??false;
 }
