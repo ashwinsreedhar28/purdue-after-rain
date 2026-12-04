@@ -478,4 +478,4 @@ body.inside #minimap,body.inside #touch-web,body.inside #touch-bus,body.inside #
 @media(max-width:620px){#police-alert{top:125px}}
 
 #squirrel-score{display:block;color:#e3c59b;font-size:.74rem}
-#squirrel-collect{color:#f2d6ad;border-color:#d4b7828a}
+#squirrel-collect,#football-join,#football-throw{color:#f2d6ad;border-color:#d4b7828a}

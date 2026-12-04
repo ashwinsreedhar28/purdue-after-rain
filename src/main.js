@@ -63,6 +63,7 @@ import { buildCorec } from './landmarks/corec.js';
 import { buildCampus } from './landmarks/campus.js';
 import { addStateFootprints, buildState } from './landmarks/state.js';
 import { addWoodStreetFootprints, buildWoodStreet, woodStreetLandmark } from './landmarks/wood-street.js';
+import { buildWoodStreetFootball, woodStreetFootballLandmark } from './landmarks/wood-street-football.js';
 import { buildSkybridges } from './landmarks/skybridges.js';
 import { buildMseeEmbankments } from './landmarks/msee-embankments.js';
 import { buildMath, mathLandmark } from './landmarks/math.js';
@@ -70,6 +71,7 @@ import { clappingCircleLandmark } from './landmarks/earthworks.js';
 import { buildSinningerPond, sinningerPondLandmark } from './landmarks/sinninger-pond.js';
 import { buildCentralCore, centralCoreLandmarks } from './landmarks/central-core.js';
 import { buildEngineeringIcons, engineeringIconLandmarks } from './landmarks/engineering-icons.js';
+import { buildNorthwesternStadium, northwesternStadiumLandmarks } from './landmarks/northwestern-stadium.js';
 import { buildCampusLifeIcons, campusLifeLandmarks } from './landmarks/campus-life-icons.js';
 import { buildAthletics, athleticsLandmarks } from './landmarks/athletics.js';
 import { buildSportsFields, sportsFieldLandmarks } from './landmarks/sports-fields.js';
@@ -109,7 +111,7 @@ const landmarks=[
   ['Hicks Undergraduate Library','Hicks Undergraduate Library (HIKS)',96.8,450.2,[72,450.2,.01],null,null,[84,450.2]],
   ['Stewart Center','Stewart Center (STEW)',94.4,388.7,[10.1,395.6,.11],null,null,[28.5,396]],
   ['CoRec','France A. Córdova Recreational Sports Center',-735.9,15,[-642,15,.17],'355 N. Martin Jischke Drive',[-675.2,.4],[-686,19.62]],
-  ['Neil Armstrong Statue','Neil Armstrong Statue',monuments.armstrong.x,monuments.armstrong.z,[-44.5,-218.5,-.10]],
+  ['Neil Armstrong Statue','Neil Armstrong Statue',monuments.armstrong.x,monuments.armstrong.z,[-182.8,-272.2,.14]],
   ['John Purdue Statue','John Purdue Statue',monuments.john.x,monuments.john.z,[-67.9,384.9,-.11]],
   ['John Purdue Gravesite','John Purdue Gravesite',monuments.grave.x,monuments.grave.z,[-76.8,374.7,-.15]],
   ['Tommy Johnston Neighborhood Park','Tommy Johnston Park',parkCenter.x,parkCenter.z,[500,743,.02],'W Wood St. and S Chauncey Ave.'],
@@ -135,11 +137,13 @@ const landmarks=[
   ['Pi Kappa Phi','Pi Kappa Phi',318.7,210.1,null,'330 North Grant Street',[298,208]],
   ['Historic Alpha Tau Omega House','Alpha Tau Omega Fraternity - Gamma Omicron',-488.6,-108.35,[-456.7,-99.9,.03],'314 Russell St.',null,[-476.2,-97.4]],
   woodStreetLandmark,
+  woodStreetFootballLandmark,
   mathLandmark,
   clappingCircleLandmark,
   sinningerPondLandmark,
   ...centralCoreLandmarks,
   ...engineeringIconLandmarks,
+  ...northwesternStadiumLandmarks,
   ...campusLifeLandmarks,
   ...monumentLandmarks,
   ...athleticsLandmarks,
@@ -190,7 +194,7 @@ async function boot(){
   const updateGolfCourse=buildGolfCourse(scene,world,finishMaterial);
   buildMcDonalds(scene,world,finishMaterial);buildWoodStreet(scene,world,finishMaterial);
   buildSkybridges(scene,world,finishMaterial);buildMseeEmbankments(scene,world,finishMaterial);buildMath(scene,world,finishMaterial);
-  buildCentralCore(scene,world,finishMaterial);buildEngineeringIcons(scene,world,finishMaterial);buildCampusLifeIcons(scene,world,finishMaterial);
+  buildCentralCore(scene,world,finishMaterial);buildEngineeringIcons(scene,world,finishMaterial);const updateNorthwesternStadium=buildNorthwesternStadium(scene,world,finishMaterial);buildCampusLifeIcons(scene,world,finishMaterial);
   const updateSinningerPond=buildSinningerPond(scene,world,finishMaterial);
   const updateAthletics=buildAthletics(scene,world,finishMaterial);
   const updateSportsFields=buildSportsFields(scene,world);
@@ -226,6 +230,7 @@ async function boot(){
   const store=buildAmpmInterior(scene,finishMaterial);
   const paint=sprayPaint(scene,paintable,[phi.model,store.model]);
   const neighborhood=neighborhoodScenes(scene,world,finishMaterial);
+  const woodStreetFootball=buildWoodStreetFootball(scene,world);
 
   const sky=atmosphere(scene,renderer,materials.tier), updatePrecipitation=precipitation(scene);
   const aircraft=buildAircraft(scene,world);
@@ -456,6 +461,7 @@ async function boot(){
     updateCentennialMall?.(camera.position,materials.tier.value);
     updateFences(camera,materials.tier.value);
     updateChaunceyPodiums(camera.position.x,camera.position.z,true,materials.tier.value);
+    updateNorthwesternStadium(camera.position.x,camera.position.z,true);
     updateCornerEntrances(camera.position.x,camera.position.z,materials.tier.value,true);
     updateChaunceyPatios(camera.position.x,camera.position.z,materials.tier.value,true,clockPreview??campusHour(),weatherOverride??weather);
     updateGumballAlley(camera.position.x,camera.position.z,materials.tier.value,true,clockPreview??campusHour());
@@ -576,6 +582,25 @@ async function boot(){
   }
   const distanceTo=point=>Math.hypot(position.x-point[0],position.z-point[1]);
   const squirrelButton=$('#squirrel-collect'), squirrelScore=$('#squirrel-score');
+  const footballJoinButton=$('#football-join'), footballThrowButton=$('#football-throw');
+  function canUseFootball(){
+    return playing&&!indoors&&!bus&&!riding&&!anchor&&!isCaught()&&!policeChase&&ampmArrest===null&&
+      !dialogMap.open&&!settings.open&&!chatDialog.open&&!studentDialog.open&&!paintDialog.open&&!story?.modal;
+  }
+  function toggleFootball(){
+    if(!canUseFootball())return false;
+    const acted=woodStreetFootball.toggleJoin(position,worldNotice);
+    if(acted)nextHud=0;
+    return acted;
+  }
+  function throwFootball(){
+    if(!canUseFootball())return false;
+    const acted=woodStreetFootball.throwFromPlayer(position,yaw,worldNotice);
+    if(acted){emote(punchFlag);nextHud=0;}
+    return acted;
+  }
+  footballJoinButton.addEventListener('click',toggleFootball);
+  footballThrowButton.addEventListener('click',throwFootball);
   function squirrelNearby(){
     return playing&&!story?.active&&!indoors&&grounded&&!riding&&!bus&&!anchor&&!isCaught()&&
       !policeChase&&ampmArrest===null&&squirrels.nearby(position);
@@ -733,7 +758,9 @@ async function boot(){
         dialogMap.open||settings.open||chatDialog.open||studentDialog.open||canAcceptAmpmOffer())return null;
     const walking=pedestrians.nearby(position);
     const range=walking?position.distanceToSquared(walking.position):4.5**2;
-    return neighborhood.nearby(position,range)??walking;
+    const hood=neighborhood.nearby(position,range);
+    const nextRange=hood?position.distanceToSquared(hood.position):range;
+    return woodStreetFootball.nearby(position,nextRange)??hood??walking;
   }
   function talk(){
     const student=studentNearby();
@@ -833,9 +860,9 @@ async function boot(){
     pressed.add(event.code);
     if(event.code==='Space'&&!event.repeat)jump=true;
     if(event.code==='KeyE'&&!event.repeat){if(indoors)openCheckout();else ride();}
-    if(event.code==='KeyF'&&!event.repeat)joinParty();
+    if(event.code==='KeyF'&&!event.repeat){if(bus?.leg===2&&bus.wait===0)joinParty();else toggleFootball();}
     if(event.code==='KeyR'&&!event.repeat)toggleScooter();
-    if(event.code==='KeyX'&&!event.repeat)throwSnowball();
+    if(event.code==='KeyX'&&!event.repeat){if(!throwFootball())throwSnowball();}
     if(event.code==='KeyG'&&!event.repeat)acceptAmpmOffer();
     if(event.code==='KeyH'&&!event.repeat)declineAmpmOffer();
   });
@@ -1151,14 +1178,14 @@ async function boot(){
     'elliott':[-52,126,3.6,-102,78,12],
     'university-hall':[-74,368,3.2,-118,368.3,8.5],
     'armory':[-209,138,3.6,-209.9,64.6,11],
-    'armstrong':[-22,-214,3.2,-65,-248,9],
+    'armstrong':[-194.5,-267.5,2.4,-171,-278,10.5],
     'lawson':[-232,146,3.2,-268,108,8],
     'beering':[-158,362,3.4,-191,335,12],
     'union-club':[312,388,3.6,265,365,9.5],
     'cary-quad':[-353,-310,3.8,-353.7,-366.8,10],
     'grant-garage':[304,424,3.4,341.4,372.8,9],
     'unfinished-p':[60.5,330.8,2.4,56.9,321.6,1.9],
-    'armstrong-plaza':[-44.2,-215.2,2.4,-52.2,-220.4,1.1],
+    'armstrong-plaza':[-181.5,-273.0,2.2,-173.2,-278.4,1.6],
     'gateway-arch':[-249.5,-304.5,3.2,-237.2,-294.2,4.2],
     'loeb-fountain':[-173.0,411.5,3.2,-173.0,397.1,1.6],
     'boilermaker-statue':[-284.5,-652.5,3.2,-274.0,-660.0,3.8],
@@ -1291,11 +1318,16 @@ async function boot(){
     throwButton.hidden=!snowReady;
     $('#throw-hint').hidden=!snowReady;
     if(runtime>=snowMessageUntil)$('#snow-message').textContent='';
-    $('#activity').textContent=anchor?'Web attached':bus?'Campus Loop · '+transit.destinations[(bus.leg+1)%transit.destinations.length]:riding?'Scooter · '+Math.round(Math.abs(driveSpeed)*3.6)+' km/h':'';
+    const fb=canUseFootball()?woodStreetFootball.status(position):{near:false,joined:false,hasBall:false,targetName:null,streak:0};
+    footballJoinButton.hidden=!(fb.near||fb.joined);
+    if(!footballJoinButton.hidden)footballJoinButton.firstChild.textContent=fb.joined?'Leave football catch ':'Join football catch ';
+    footballThrowButton.hidden=!fb.hasBall;
+    if(fb.hasBall)footballThrowButton.firstChild.textContent=fb.targetName?'Throw to '+fb.targetName+' ':'Throw football ';
+    $('#activity').textContent=anchor?'Web attached':bus?'Campus Loop · '+transit.destinations[(bus.leg+1)%transit.destinations.length]:riding?'Scooter · '+Math.round(Math.abs(driveSpeed)*3.6)+' km/h':fb.joined?'West Wood Catch · '+(fb.hasBall?(fb.targetName?'Aim: '+fb.targetName+' · Press X':'Hold ball · Press X'):'Open for pass')+(fb.streak?' · Streak '+fb.streak:''):'';
     const party=bus?.leg===2&&bus.wait===0;
     $('#bus-party').hidden=!party||busParty>0;
     $('#bus-prompt').textContent=bus?(bus.wait>0?'Stop · '+transit.destinations[bus.arrived]+' · '+(touch?'Tap Bus':'Press E')+' to get off':'Campus Loop · '+(bus.leg===2?(busParty?'You raise a 44-ounce cup with the Levee crew.':'The Levee crew passes around 44-ounce cups.'):'Next stop '+transit.destinations[(bus.leg+1)%transit.destinations.length])):closestBus()?(touch?'Tap Bus':'Press E')+' to board the Campus Loop':'';
-    updateStorefronts(position.x,position.z,playing);
+    updateStorefronts(position.x,position.z,playing,materials.tier.value);
     const mapYaw=bus?Math.PI-bus.heading:yaw;
     const route=guide.update(position,mapYaw,runtime);
     $('#nav-guide').hidden=!route;
@@ -1379,7 +1411,7 @@ async function boot(){
     }else if(runtime-lastHeat>3)health=Math.min(100,health+dt*14);
     squirrels.update(runtime,position,playing&&!story?.active&&!indoors,reducedMotion);
     deliveries.update(dt,position,playing&&!indoors);
-    traffic.update(runtime,evening);updateMall(dt);updateSinningerPond(dt);updateMonuments(dt);view(dt);neighborhood.update(clock,runtime,camera.position,position,ampmArrest===null?null:runtime-ampmArrest);
+    traffic.update(runtime,evening);updateMall(dt);updateSinningerPond(dt);updateMonuments(dt);view(dt);neighborhood.update(clock,runtime,camera.position,position,ampmArrest===null?null:runtime-ampmArrest);woodStreetFootball.update(dt,runtime,camera.position,position,yaw,canUseFootball(),worldNotice);
     world.updateCulling(camera,tier);updateRoadMarkings(camera,tier);updateVegetation(camera,runtime);updateAthletics(camera,tier);updateSportsFields(camera,tier);updateGreekCoop(camera,tier);updateGolfCourse(camera,tier);updateRiverfront(camera,tier);updateDiningCourts(camera,tier);updateResidenceHalls(camera,tier);updateDiscoveryPark(dt,camera,tier);updateEver(camera,tier);updateChapters(camera,tier);updateUnionTerraces?.(camera.position,tier);updateUnionGateway(camera,tier);updatePmuPorteCochere?.(camera.position,tier);updateHicksPit?.(camera.position,tier);updateStewartPmuHill?.(camera.position,tier);updateStewartPmuCourtyard?.(camera.position,tier);updatePmuEntrance?.(camera.position,tier);updateCentennialMall?.(camera.position,tier);updateFences(camera,tier);updateChaunceyPodiums(camera.position.x,camera.position.z,!indoors,tier);updateCornerEntrances(camera.position.x,camera.position.z,tier,!indoors);updateChaunceyPatios(camera.position.x,camera.position.z,tier,!indoors,clock,weather);updateGumballAlley(camera.position.x,camera.position.z,tier,!indoors,clock);updateUniversityChurch(camera,tier);updateNwChapters(camera,tier,clock);parkingLots.update(camera,tier,evening);sky(clock,camera,world,weather,position,runtime,playing&&!indoors?boundaryProximity(position.x,position.z):0);updateProps(camera,tier);
     world.snowCover.value=weather.kind==='snow'?weather.strength:0;
     updatePrecipitation(indoors?{kind:'clear',strength:0}:weather,camera,runtime,1-world.evening.value,tier);
@@ -1485,7 +1517,7 @@ async function boot(){
         weatherOverride={kind:weatherKind,strength:weatherKind==='clear'?0:1};nextClimate=-1;
         sky(hour,camera,world,weatherOverride,position,runtime);
         transit.update(0,world.evening.value);pedestrians.update(0,hour,position,null,materials.tier.value,weatherOverride);vehicles.update(0,0,position,world.evening.value,materials.tier.value);special.update(0,0,position,yaw,world.evening.value,materials.tier.value,false,false);
-        updateStorefronts(x,z,true);
+        updateStorefronts(x,z,true,materials.tier.value);
         await (world.detailsReady??Promise.resolve());
         const frames=[];
         await new Promise(resolve=>{

@@ -19,10 +19,10 @@ export const engineeringIconLandmarks = [
     'Neil Armstrong Hall of Engineering (ARMS)',
     -100.3,
     -256.3,
-    [-22.0, -214.0, 0.14],
+    [-196.0, -266.2, 0.28],
     '701 W. Stadium Ave.',
-    [-32.0, -226.0],
-    [-38.7, -240.9],
+    [-186.0, -273.5],
+    [-172.0, -278.5],
   ],
   [
     'Lawson Computer Science Building',
@@ -81,6 +81,17 @@ const P = {
   glassWarmA: '#dfad60',
   glassWarmB: '#e8be76',
   soffitGlow: '#f2cf8c',
+  copperTop: '#8b5542',
+  copperSoffit: '#a5624a',
+  copperEdge: '#543328',
+  copperClerestory: '#b3553c',
+  clerestoryWhite: '#e4dfd3',
+  clerestoryTrim: '#cbc4b6',
+  bronzeDark: '#4a3b2e',
+  bronzeMid: '#68523e',
+  bronzeHi: '#8a6f52',
+  graniteDark: '#26292d',
+  footprintPale: '#d2cdc0',
 };
 
 function ringWinding(ring) {
@@ -181,6 +192,69 @@ function addPrism(m, worldPts, originX, originZ, yBot, yTop, color, finish = 0) 
     .rotateX(-Math.PI / 2)
     .translate(0, yBot, 0);
   m.add(geo, color, finish);
+}
+
+// Watertight 6-face sloped quad slab (for Armstrong Hall's soaring cantilevered copper-bronze wing)
+// Corners p0..p3 are [wx, wz, yBot, yTop] ordered CCW when viewed from above (+Y).
+function addSlopedQuadSlab(m, originX, originZ, corners, topColor, botColor, edgeColor, topFinish = 4, botFinish = 4) {
+  const t = corners.map(([wx, wz, , yT]) => [wx - originX, yT, wz - originZ]);
+  const b = corners.map(([wx, wz, yB]) => [wx - originX, yB, wz - originZ]);
+
+  function addQuadFace(a, c1, c2, d, color, finish) {
+    const pos = new Float32Array([
+      ...a, ...c1, ...c2,
+      ...a, ...c2, ...d,
+    ]);
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.BufferAttribute(pos, 3));
+    geo.computeVertexNormals();
+    m.add(geo, color, finish);
+  }
+
+  // Top face (+Y normal): a -> d -> c2 -> c1 when corners are CW in (x, z), so verify orientation with signed area
+  let area = 0;
+  for (let i = 0; i < 4; i++) {
+    const [x0, , z0] = t[i];
+    const [x1, , z1] = t[(i + 1) % 4];
+    area += x0 * z1 - x1 * z0;
+  }
+  const topOrder = area > 0 ? [t[0], t[3], t[2], t[1]] : [t[0], t[1], t[2], t[3]];
+  const botOrder = area > 0 ? [b[0], b[1], b[2], b[3]] : [b[0], b[3], b[2], b[1]];
+  addQuadFace(topOrder[0], topOrder[1], topOrder[2], topOrder[3], topColor, topFinish);
+  addQuadFace(botOrder[0], botOrder[1], botOrder[2], botOrder[3], botColor, botFinish);
+
+  // 4 outward side fascia faces
+  const ringT = area > 0 ? t : [t[0], t[3], t[2], t[1]];
+  const ringB = area > 0 ? b : [b[0], b[3], b[2], b[1]];
+  for (let i = 0; i < 4; i++) {
+    const j = (i + 1) % 4;
+    addQuadFace(ringB[i], ringT[i], ringT[j], ringB[j], edgeColor, 2);
+  }
+}
+
+// 3D rectangular structural strut between any two world points pA=[wx,y,wz] and pB=[wx,y,wz]
+function addBeam3D(m, originX, originZ, pA, pB, width, height, color, finish = 4) {
+  const a = new T.Vector3(pA[0] - originX, pA[1], pA[2] - originZ);
+  const b = new T.Vector3(pB[0] - originX, pB[1], pB[2] - originZ);
+  const dir = new T.Vector3().subVectors(b, a);
+  const len = dir.length();
+  if (len < 0.05) return;
+  const mid = new T.Vector3().addVectors(a, b).multiplyScalar(0.5);
+  const quat = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 0, 1), dir.normalize());
+  const geo = new T.BoxGeometry(width, height, len).applyQuaternion(quat).translate(mid.x, mid.y, mid.z);
+  m.add(geo, color, finish);
+}
+
+function pointInPoly2D(x, z, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, zi] = ring[i];
+    const [xj, zj] = ring[j];
+    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) {
+      inside = !inside;
+    }
+  }
+  return inside;
 }
 
 function addPitchedMonitor(m, cx, cz, length, width, baseY, ridgeY, yaw, wallColor, roofColor) {
@@ -323,122 +397,500 @@ function ribbonBand(wall, u0, u1, yMid, h, bays, seedOffset, opts = {}) {
 }
 
 // ============================================================================
-// 1. NEIL ARMSTRONG HALL OF ENGINEERING (117146481, ARMS) — h = 18.5m
+// 1. NEIL ARMSTRONG HALL OF ENGINEERING (117146481, ARMS) — h = 22.5m (prow)
 // ============================================================================
-function buildArmstrong(scene, b, material) {
-  const m = landmarkBuilder(scene, b, material);
-  const baseDrop = -1.25;
-  const plinthH = 1.45;
-  const brickTop = 14.55;
-  const crownTop = 16.25;
+// Actual enclosed wall polygons pulled back underneath the soaring NW (pt[9]) &
+// SE (pt[12]) cantilevered copper-bronze roof awnings (verified against Tippecanoe
+// 3 cm/px aerials & Wikimedia Commons DSLR photos).
+const ARMS_MAIN_RING = [
+  [-168.1, -269.9], // pt[8] junction with West Brick Wing
+  [-160.2, -276.4], // recessed NW glass atrium inner corner
+  [-165.4, -282.6], // projecting 3-story NW glass curtain-wall corner prow
+  [-92.4, -283.1],  // pt[10] W Stadium Ave north facade
+  [-39.8, -281.1],  // pt[11] NE corner
+  [-29.2, -254.0],  // recessed SE glass corner under SE copper prow
+  [-27.1, -250.4],  // pt[13]
+  [-50.2, -231.3],  // pt[14]
+  [-67.0, -251.4],  // pt[15]
+  [-144.9, -253.6], // pt[16]
+];
 
-  // Grounded Indiana limestone base plinth & rich Purdue red-brown brick main body
-  m.footprint(plinthH - baseDrop, P.limestoneShade, 3, baseDrop);
-  m.footprint(brickTop - plinthH, P.brick, 1, plinthH);
-  // Recessed metallic upper clerestory / aerospace crown fascia + roof membrane
-  m.footprint(crownTop - brickTop, P.metalPewter, 4, brickTop);
-  m.footprint(0.18, P.slateRoof, 2, crownTop);
+const ARMS_WEST_RING = [
+  [-144.9, -253.6], // pt[16]
+  [-136.6, -243.7], // pt[0]
+  [-140.9, -240.5], // pt[1]
+  [-150.9, -227.5], // pt[2]
+  [-155.6, -229.8], // pt[3]
+  [-157.2, -228.4], // pt[4]
+  [-181.4, -257.5], // pt[5]
+  [-179.3, -259.4], // pt[6]
+  [-180.0, -260.4], // pt[7]
+  [-168.1, -269.9], // pt[8]
+];
 
-  // Rooftop mechanical penthouses strictly inside the north & wing footprints
-  const ph = [
-    [-105.0 - b.x, -269.5 - b.z, 90.0, 2.25, 16.0],
-    [-45.0 - b.x, -262.0 - b.z, 20.0, 1.85, 18.0],
-    [-158.0 - b.x, -265.5 - b.z, 18.0, 1.85, 17.0],
+export function belowArmstrongAwning(building, x, y, z) {
+  if (building.id !== 117146481 || y >= building.y + 15.0) return false;
+  return !pointInPoly2D(x, z, ARMS_MAIN_RING) && !pointInPoly2D(x, z, ARMS_WEST_RING);
+}
+
+// Helper: 3-story gleaming glass curtain wall with pale-limestone mullions & warm interior atrium glow
+function addArmstrongCurtainWall(wall, u0, u1, baseDrop, topY, bays, seed, includeDoors = false) {
+  const w = u1 - u0;
+  if (w < 1.2) return;
+  const uMid = (u0 + u1) * 0.5;
+  const step = w / bays;
+  const glassBot = 0.65;
+  const glassTop = topY - 0.55;
+  const glassH = glassTop - glassBot;
+
+  // Grounded limestone curb & pale-limestone top coping fascia
+  wall.box(w + 0.25, glassBot - baseDrop, 0.34, uMid, (glassBot + baseDrop) * 0.5, 0.14, P.limestoneLight, 3);
+  wall.box(w + 0.28, 0.58, 0.38, uMid, topY - 0.28, 0.16, P.limestoneLight, 3);
+
+  // Dark structural glazing backing
+  wall.quad(w + 0.10, glassH + 0.10, uMid, (glassBot + glassTop) * 0.5, 0.08, P.mullionDark, 0);
+
+  // 3 stories of tall crisp glass panels — rich warm glowing interior atrium at night!
+  const floors = [
+    [glassBot + 0.1, 4.75, 0],
+    [5.15, 9.55, 1],
+    [9.95, glassTop - 0.08, 2],
   ];
-  for (const [px, pz, w, h, d] of ph) {
-    m.box(w, h, d, px, crownTop + h * 0.5, pz, P.metalDark, 2);
-    m.box(w + 0.4, 0.18, d + 0.4, px, crownTop + h + 0.08, pz, P.metalSilver, 4);
+  for (const [y0, y1, fIdx] of floors) {
+    const fh = y1 - y0;
+    const ym = (y0 + y1) * 0.5;
+    for (let j = 0; j < bays; j++) {
+      const u = u0 + (j + 0.5) * step;
+      // Atrium glows invitingly warmly on ground & upper galleries at night
+      const warm = fIdx === 0 || (j + fIdx + seed) % 3 !== 0;
+      const col = warm
+        ? ((j + fIdx) % 2 === 0 ? P.glassWarmB : P.glassWarmA)
+        : (j % 2 === 0 ? P.glassMid : P.glassCool);
+      wall.quad(step - 0.12, fh - 0.08, u, ym, 0.13, col, warm ? 5 : 6);
+    }
   }
 
-  let signPlacements = [];
+  // Crisp vertical silver-aluminum curtain-wall mullions + interior floor slab spandrels
+  for (let j = 0; j <= bays; j++) {
+    const thick = j === 0 || j === bays ? 0.26 : 0.11;
+    wall.box(thick, glassH + 0.12, 0.24, u0 + j * step, (glassBot + glassTop) * 0.5, 0.17, P.limestoneLight, 3);
+  }
+  for (const sy of [4.95, 9.75]) {
+    wall.box(w + 0.16, 0.34, 0.26, uMid, sy, 0.16, P.metalSilver, 4);
+  }
 
-  forEachEdge(m, b, (wall, span, i) => {
-    // Continuous limestone water-table & upper cornice on all facades
-    wall.box(span + 0.14, 0.22, 0.24, 0, plinthH, 0.08, P.limestoneLight, 3);
-    wall.box(span + 0.14, 0.28, 0.26, 0, brickTop, 0.10, P.limestone, 3);
-    wall.box(span + 0.18, 0.22, 0.34, 0, crownTop, 0.14, P.metalDark, 2);
+  // Sleek silver entrance doorway marquee & double glass vestibule doors
+  if (includeDoors) {
+    const doorW = Math.min(w - 0.6, 8.6);
+    wall.box(doorW + 0.8, 0.26, 2.35, uMid, 3.65, 1.18, P.metalSilver, 4);
+    wall.box(doorW + 0.86, 0.10, 2.42, uMid, 3.80, 1.18, P.clerestoryWhite, 4);
+    wall.box(doorW - 0.4, 0.06, 0.55, uMid, 3.49, 1.35, P.soffitGlow, 5);
+    // Twin aluminum-framed vestibule doors
+    for (const dx of [-2.0, 2.0]) {
+      wall.box(2.6, 2.85, 0.14, uMid + dx, 1.48, 0.22, P.metalSilver, 4);
+      wall.quad(2.25, 2.55, uMid + dx, 1.46, 0.30, P.glassWarmB, 5);
+      wall.box(0.08, 2.6, 0.10, uMid + dx, 1.48, 0.31, P.metalSilver, 4);
+    }
+  }
+}
 
-    // Signature SE Plaza Atrium (e13: directly behind the Neil Armstrong Statue!)
-    if (i === 13) {
-      const glassW = span - 3.6;
-      const bays = 10;
-      const step = glassW / bays;
+// Chas Fagan's Neil Armstrong Bronze Statue + Apollo 11 Moon Footprints & Kirk Plaza Walk
+function buildArmstrongStatueAndFootprints(m, b, world) {
+  const groundAt = (wx, wz) => (world ? world.ground(wx, wz) : b.y) - b.y;
 
-      // Bold Indiana limestone framing piers anchoring both ends of the glass atrium
-      for (const side of [-1, 1]) {
-        wall.box(1.9, brickTop - baseDrop, 0.55, side * (span * 0.5 - 0.9), (brickTop + baseDrop) * 0.5, 0.22, P.limestone, 3);
-      }
+  // 1. Kirk Plaza light-gray concrete entrance apron underneath the soaring NW cantilevered awning
+  const apronPts = [
+    [-182.8, -262.8],
+    [-168.0, -269.6],
+    [-159.8, -276.2],
+    [-165.4, -283.2],
+    [-177.8, -285.8],
+    [-186.2, -276.0],
+  ];
+  const apronY = groundAt(-172.5, -277.5) + 0.290;
+  addPrism(m, apronPts, b.x, b.z, apronY - 0.18, apronY, '#b5b2aa', 4);
 
-      // 3-story floor-to-ceiling gleaming glass atrium curtain wall
-      wall.quad(glassW + 0.2, 13.0, 0, 7.6, 0.12, P.mullionDark, 0);
-      for (let j = 0; j < bays; j++) {
-        const u = -glassW * 0.5 + (j + 0.5) * step;
-        // Ground-floor glowing vestibule & atrium lobby
-        const warmGround = j >= 2 && j <= 7;
-        wall.quad(step - 0.14, 3.6, u, 2.9, 0.17, warmGround ? P.glassWarmB : P.glassCool, warmGround ? 5 : 6);
-        // Second-floor atrium gallery
-        const warmMid = j % 3 !== 0;
-        wall.quad(step - 0.14, 3.85, u, 7.25, 0.17, warmMid ? P.glassWarmA : P.glassMid, warmMid ? 5 : 6);
-        // Third-floor aerospace display atrium
-        const warmTop = j >= 3 && j <= 6;
-        wall.quad(step - 0.14, 3.85, u, 11.7, 0.17, warmTop ? P.glassWarmA : P.glassCool, warmTop ? 5 : 6);
-      }
-      // Crisp silver aluminum vertical mullions & horizontal floor transoms + sunshade fins
-      for (let j = 0; j <= bays; j++) {
-        wall.box(0.11, 13.1, 0.22, -glassW * 0.5 + j * step, 7.6, 0.20, P.mullionAlum, 0);
-      }
-      for (const y of [4.95, 9.45, 13.85]) {
-        wall.box(glassW + 0.3, 0.42, 0.32, 0, y, 0.20, P.metalPewter, 4);
-        wall.box(glassW + 0.3, 0.09, 0.85, 0, y + 0.24, 0.52, P.bladeAlum, 0);
-      }
+  // 2. Apollo 11 Moon Footprints — dark charcoal-black granite trajectory band across Kirk Plaza
+  // Aerial-verified on Tippecanoe 2025 3 cm/px ortho: (-195.8, -264.8) NE to (-174.6, -282.4)
+  const fpStart = [-195.8, -264.8];
+  const fpEnd = [-174.6, -282.4];
+  const fpDx = fpEnd[0] - fpStart[0];
+  const fpDz = fpEnd[1] - fpStart[1];
+  const fpLen = Math.hypot(fpDx, fpDz);
+  const ux = fpDx / fpLen;
+  const uz = fpDz / fpLen;
+  // Local +X along footprints (NE), local +Z perpendicular toward SE
+  const fpAngle = Math.atan2(-uz, ux);
+  const segCount = 10;
+  const segLen = fpLen / segCount;
 
-      // SIGNATURE SWEEPING METALLIC AIRFOIL / AIRPLANE-WING ROOF OVERHANG
-      // Cambered aerospace wing cross-section in (zOut, y) soaring 4.9m over the SE statue plaza
-      const wingProfile = [
-        [-2.8, 15.10],
-        [-0.2, 16.35],
-        [2.2, 17.35],
-        [4.95, 18.05],
-        [5.05, 17.85],
-        [2.8, 16.75],
-        [0.4, 15.55],
-        [-2.8, 14.55],
-      ];
-      wall.sweepProfile(wingProfile, -span * 0.5 - 2.4, span * 0.5 + 3.2, P.metalSilver, 4);
-      // Crisp upturned dark-pewter airfoil leading-edge trim & structural ribs
-      wall.box(span + 5.8, 0.20, 0.32, 0.4, 17.92, 4.92, P.metalDark, 2);
-      // Recessed warm soffit uplight strip along the sweeping wing underside
-      wall.box(glassW + 2.0, 0.08, 0.38, 0, 16.58, 2.55, P.soffitGlow, 5);
-      wall.box(glassW - 2.0, 0.08, 0.30, 0, 15.72, 1.05, P.soffitGlow, 5);
+  for (let s = 0; s < segCount; s++) {
+    const t0 = (s + 0.5) / segCount;
+    const wx = fpStart[0] + fpDx * t0;
+    const wz = fpStart[1] + fpDz * t0;
+    const ly = groundAt(wx, wz) + 0.298;
+    // Polished dark charcoal-black granite strip (1.68 m wide) with crisp pale limestone curbing
+    m.box(segLen + 0.08, 0.14, 1.68, wx - b.x, ly - 0.06, wz - b.z, P.graniteDark, 2, fpAngle);
+    for (const side of [-1, 1]) {
+      const cx = wx + (-uz) * side * 0.91;
+      const cz = wz + ux * side * 0.91;
+      m.box(segLen + 0.08, 0.14, 0.15, cx - b.x, ly - 0.06, cz - b.z, P.limestoneLight, 3, fpAngle);
+    }
+  }
 
-      // Sleek slender architectural steel columns supporting the cantilevered wing & entry marquee
-      const colPositions = [-11.8, -5.9, 0.0, 5.9, 11.8];
-      for (const cx of colPositions) {
-        wall.column(0.20, 0.26, 16.05, cx, 8.75, 3.35, P.metalSilver, 4, 8);
-        wall.box(0.85, 0.95, 0.85, cx, 0.48, 3.35, P.limestone, 3);
-      }
+  // 17 alternating left/right Apollo A7L lunar boot footprints inlaid in pale stone along the black granite band
+  const stepCount = 17;
+  for (let k = 0; k < stepCount; k++) {
+    const dist = 1.25 + k * ((fpLen - 2.5) / (stepCount - 1));
+    const side = k % 2 === 0 ? -0.27 : 0.27;
+    const wx = fpStart[0] + ux * dist + (-uz) * side;
+    const wz = fpStart[1] + uz * dist + ux * side;
+    const fy = groundAt(wx, wz) + 0.312;
+    const lx = wx - b.x;
+    const lz = wz - b.z;
+    // Sculpted rounded Apollo lunar boot silhouette: rounded toe + contoured mid-sole + rounded heel
+    m.box(0.30, 0.024, 0.215, lx, fy, lz, P.footprintPale, 3, fpAngle);
+    m.add(
+      new T.CylinderGeometry(0.108, 0.108, 0.024, 10).translate(lx + ux * 0.145, fy, lz + uz * 0.145),
+      P.footprintPale,
+      3
+    );
+    m.add(
+      new T.CylinderGeometry(0.095, 0.095, 0.024, 10).translate(lx - ux * 0.145, fy, lz - uz * 0.145),
+      P.footprintPale,
+      3
+    );
+    // Crisp dark horizontal Apollo overshoe ribbed tread grooves across the boot sole
+    for (const tread of [-0.13, -0.06, 0.01, 0.08, 0.15]) {
+      m.box(0.022, 0.028, 0.185, lx + ux * tread, fy + 0.002, lz + uz * tread, P.graniteDark, 2, fpAngle);
+    }
+  }
 
-      // Sleek lower plaza entrance canopy with glowing soffit & limestone steps
-      wall.box(16.5, 0.34, 3.35, 0, 4.75, 1.72, P.metalDark, 2);
-      wall.box(16.7, 0.14, 3.45, 0, 4.96, 1.72, P.metalSilver, 4);
-      wall.box(14.8, 0.06, 0.45, 0, 4.55, 2.25, P.soffitGlow, 5);
-      // Wide limestone entry terrace & steps
-      for (let s = 0; s < 3; s++) {
-        wall.box(17.5 + s * 0.8, 0.24, 1.1 + s * 0.55, 0, 0.65 - s * 0.24, 0.75 + s * 0.32, P.limestone, 3);
-      }
+  // Sloped limestone & bronze Apollo 11 commemorative quote lectern beside the SW trailhead
+  {
+    const qx = fpStart[0] + ux * 0.85 + (-uz) * 1.48;
+    const qz = fpStart[1] + uz * 0.85 + ux * 1.48;
+    const qy = groundAt(qx, qz) + 0.30;
+    m.box(0.96, 0.42, 0.54, qx - b.x, qy + 0.21, qz - b.z, P.limestoneShade, 3, fpAngle);
+    m.add(
+      new T.BoxGeometry(1.04, 0.10, 0.60).rotateX(0.32).rotateY(fpAngle).translate(qx - b.x, qy + 0.45, qz - b.z),
+      P.limestoneLight,
+      3
+    );
+    m.add(
+      new T.BoxGeometry(0.84, 0.03, 0.42).rotateX(0.32).rotateY(fpAngle).translate(qx - b.x, qy + 0.51, qz - b.z),
+      P.bronzeMid,
+      4
+    );
+  }
 
-      // Architectural fascia sign plate right above the entry canopy facing the Neil Armstrong Statue
-      wall.box(15.6, 1.02, 0.26, 0, 5.18, 3.42, P.metalDark, 2);
-      signPlacements.push(wall.signSpec(15.1, 0.92, 0, 5.18, 3.58));
-      return;
+  // 3. Neil Armstrong Bronze Statue (Chas Fagan) on Monolithic Cream Indiana Limestone Plinth Bench
+  // Positioned directly in front of the NW glass atrium corner & underneath the soaring copper-bronze prow
+  const sx = -173.2;
+  const sz = -278.4;
+  const sy = Math.max(groundAt(sx, sz) + 0.292, apronY);
+  // Facing SW straight down Kirk Plaza & the Moon Footprints walk toward Gateway Arch (matching arms_photo_1/3/4/5)
+  const yaw = Math.atan2(-ux, -uz);
+  const cY = Math.cos(yaw);
+  const sY = Math.sin(yaw);
+
+  function sPart(geo, lx, ly, lz, color, finish = 4, rx = 0, ry = 0, rz = 0) {
+    if (rx) geo.rotateX(rx);
+    if (ry) geo.rotateY(ry);
+    if (rz) geo.rotateZ(rz);
+    geo.rotateY(yaw);
+    const wx = sx - b.x + lx * cY + lz * sY;
+    const wz = sz - b.z - lx * sY + lz * cY;
+    geo.translate(wx, sy + ly, wz);
+    m.add(geo, color, finish);
+  }
+  function sBox(w, h, d, lx, ly, lz, color, finish = 4, rx = 0, ry = 0, rz = 0) {
+    sPart(new T.BoxGeometry(w, h, d), lx, ly, lz, color, finish, rx, ry, rz);
+  }
+  function sCyl(rT, rB, h, lx, ly, lz, color, finish = 4, rx = 0, ry = 0, rz = 0, segs = 10) {
+    sPart(new T.CylinderGeometry(rT, rB, h, segs), lx, ly, lz, color, finish, rx, ry, rz);
+  }
+
+  // Monolithic curved-front cream Indiana limestone bench plinth (waist-high, ~2.45m wide, open bench space to right)
+  sBox(2.24, 0.16, 0.94, 0, 0.08, 0, P.limestoneShade, 3);
+  sBox(2.44, 0.92, 1.08, 0, 0.62, 0, P.limestoneLight, 3);
+  sBox(2.54, 0.12, 1.16, 0, 1.12, 0.02, P.limestone, 3);
+  // Subtle curved rear chamfer step & front dedication bronze nameplate
+  sBox(2.40, 0.14, 0.24, 0, 1.24, -0.44, P.limestoneLight, 3);
+  sBox(0.92, 0.18, 0.03, 0.36, 0.72, 0.555, P.bronzeMid, 4);
+  // Recessed warm nighttime ground uplight lenses illuminating the statue & limestone plinth
+  for (const uxOff of [-0.88, 0.88]) {
+    sBox(0.24, 0.035, 0.18, uxOff, 0.018, 0.72, P.soffitGlow, 5);
+  }
+  sBox(0.42, 0.03, 0.14, -0.34, 1.19, 0.42, P.soffitGlow, 5);
+
+  // Bronze stack of 3 engineering textbooks resting on the limestone bench beside Neil (local +X = SE)
+  sBox(0.32, 0.07, 0.24, 0.38, 1.215, 0.04, P.bronzeDark, 4, 0, 0.12, 0);
+  sBox(0.29, 0.065, 0.22, 0.40, 1.280, 0.02, P.bronzeMid, 4, 0, -0.08, 0);
+  sBox(0.26, 0.055, 0.20, 0.39, 1.338, 0.03, P.bronzeDark, 4, 0, 0.24, 0);
+
+  // Sculpted Bronze Young Undergraduate Neil Armstrong (seated on left/NW half of plinth, localX = -0.34)
+  const nx = -0.34;
+  // Seated pelvis & hips grounded flush on top of bench (y = 1.18)
+  sBox(0.46, 0.22, 0.40, nx, 1.29, 0.14, P.bronzeDark, 4);
+  // Thighs extending forward over the front lip of the limestone bench
+  sCyl(0.115, 0.105, 0.50, nx - 0.13, 1.26, 0.42, P.bronzeDark, 4, Math.PI * 0.48, -0.08, 0, 10);
+  sCyl(0.115, 0.105, 0.50, nx + 0.13, 1.26, 0.42, P.bronzeDark, 4, Math.PI * 0.48, 0.14, 0, 10);
+  // Relaxed lower legs hanging naturally over the front face of the plinth (slightly crossed ankles)
+  sCyl(0.088, 0.072, 0.56, nx - 0.15, 0.96, 0.64, P.bronzeDark, 4, 0.16, 0, 0.06, 10);
+  sCyl(0.088, 0.072, 0.56, nx + 0.10, 0.94, 0.67, P.bronzeMid, 4, -0.10, 0, -0.10, 10);
+  // Sculpted 1950s penny loafers
+  sBox(0.12, 0.09, 0.26, nx - 0.16, 0.66, 0.72, P.bronzeDark, 4, 0.14, -0.12, 0);
+  sBox(0.12, 0.09, 0.26, nx + 0.07, 0.64, 0.75, P.bronzeDark, 4, 0.18, 0.16, 0);
+  // Torso in casual 1950s jacket leaning slightly forward in thoughtful posture
+  sCyl(0.20, 0.19, 0.58, nx, 1.66, 0.14, P.bronzeMid, 4, 0.12, 0, 0, 12);
+  sBox(0.48, 0.20, 0.28, nx, 1.92, 0.18, P.bronzeHi, 4, 0.08, 0, 0);
+  // Jacket collar & neck
+  sCyl(0.085, 0.10, 0.14, nx, 2.04, 0.20, P.bronzeDark, 4, 0.08, 0, 0, 10);
+  // Head & sculpted 1950s hair looking slightly SW/upward across Kirk Plaza toward the sky
+  sPart(new T.SphereGeometry(0.135, 12, 10), nx, 2.19, 0.22, P.bronzeHi, 4, -0.10, 0.18, 0);
+  sPart(new T.SphereGeometry(0.13, 10, 8), nx, 2.23, 0.19, P.bronzeDark, 4);
+  // Upper arms & bent forearms resting toward his lap
+  sCyl(0.078, 0.068, 0.36, nx - 0.26, 1.75, 0.22, P.bronzeMid, 4, 0.38, 0, 0.16, 8);
+  sCyl(0.078, 0.068, 0.36, nx + 0.26, 1.75, 0.22, P.bronzeMid, 4, 0.38, 0, -0.16, 8);
+  sCyl(0.064, 0.056, 0.34, nx - 0.18, 1.54, 0.40, P.bronzeDark, 4, 1.15, 0.38, 0, 8);
+  sCyl(0.064, 0.056, 0.34, nx + 0.18, 1.54, 0.40, P.bronzeDark, 4, 1.15, -0.38, 0, 8);
+  // Iconic bronze engineering slide rule held across Neil's hands
+  sBox(0.46, 0.025, 0.055, nx, 1.48, 0.52, P.bronzeHi, 4, 0.18, 0.12, -0.06);
+}
+
+function buildArmstrong(scene, b, material, world) {
+  const m = landmarkBuilder(scene, b, material);
+  const baseDrop = -1.25;
+  const plinthH = 1.35;
+  const mainTop = 15.25;
+  const westBrickTop = 11.75;
+  const westClerestoryBot = 12.10;
+  const westClerestoryTop = 14.35;
+  const westFasciaTop = 15.40;
+
+  // -------------------------------------------------------------------------
+  // A. ENCLOSED BUILDING VOLUMES (recessed cleanly under NW & SE prows!)
+  // -------------------------------------------------------------------------
+  // 1. Main North-South Block (3-story brick + gleaming NW & SE glass curtain walls)
+  addPrism(m, ARMS_MAIN_RING, b.x, b.z, baseDrop, plinthH, P.limestoneShade, 3);
+  addPrism(m, ARMS_MAIN_RING, b.x, b.z, plinthH, mainTop, P.brick, 1);
+  addPrism(m, ARMS_MAIN_RING, b.x, b.z, mainTop, mainTop + 0.20, P.slateRoof, 2);
+
+  // Recessed burnt-copper clerestory box directly behind the NW triangular sky cutout (visible in arms_photo_1/3/5)
+  addPrism(
+    m,
+    [[-161.2, -277.6], [-149.2, -278.4], [-148.5, -267.5], [-159.5, -269.6]],
+    b.x,
+    b.z,
+    mainTop,
+    17.65,
+    P.copperClerestory,
+    4
+  );
+  addPrism(
+    m,
+    [[-161.2, -277.6], [-149.2, -278.4], [-148.5, -267.5], [-159.5, -269.6]],
+    b.x,
+    b.z,
+    17.65,
+    17.85,
+    P.copperEdge,
+    2
+  );
+
+  // 2. West Brick Wing (lower warm red-brown brick + crisp pale-white overhanging clerestory box!)
+  addPrism(m, ARMS_WEST_RING, b.x, b.z, baseDrop, 1.05, P.limestoneShade, 3);
+  addPrism(m, ARMS_WEST_RING, b.x, b.z, 1.05, westBrickTop, P.brickWarm, 1);
+  addPrism(m, ARMS_WEST_RING, b.x, b.z, westBrickTop, westClerestoryBot, P.limestoneLight, 3);
+  // Recessed clerestory core & overhanging bright cream-white parapet fascia
+  addPrism(m, ARMS_WEST_RING, b.x, b.z, westClerestoryBot, westClerestoryTop, P.mullionDark, 0);
+  addPrism(m, ARMS_WEST_RING, b.x, b.z, westClerestoryTop, westFasciaTop, P.clerestoryWhite, 4);
+  addPrism(m, ARMS_WEST_RING, b.x, b.z, westFasciaTop, westFasciaTop + 0.16, '#c8c6be', 4);
+
+  // Rooftop mechanical penthouses strictly inside the main block footprint
+  const ph = [
+    [-104.0 - b.x, -268.5 - b.z, 76.0, 2.05, 13.5],
+    [-49.0 - b.x, -264.0 - b.z, 18.0, 1.80, 14.0],
+  ];
+  for (const [px, pz, w, h, d] of ph) {
+    m.box(w, h, d, px, mainTop + h * 0.5, pz, P.metalDark, 2);
+    m.box(w + 0.4, 0.18, d + 0.4, px, mainTop + h + 0.08, pz, P.metalSilver, 4);
+  }
+
+  // -------------------------------------------------------------------------
+  // B. SIGNATURE SOARING CANTILEVERED COPPER-BRONZE ROOF AWNING (NW & SE!)
+  // -------------------------------------------------------------------------
+  // Verified against Tippecanoe 3cm/px ortho (armstrong_nw_zoom & armstrong_ne_se_zoom)
+  // & Wikimedia DSLR photos (arms_photo_1/3/4/5):
+  // NW Prow Tip A = pt[9] (-181.2, -286.0) soaring steeply upward to y = 24.15m (matching arms_photo_1/3/4/5!),
+  // splitting around the open triangular sky cutout at inner apex B = (-166.8, -279.0)!
+  const nwTip = [-181.2, -286.0, 23.45, 24.15];
+  const nwApex = [-166.8, -279.0, 18.25, 19.05];
+  const nwNorthOuter = [-149.0, -284.4, 15.60, 16.60];
+  const nwNorthInner = [-149.0, -278.6, 15.50, 16.40];
+  const nwSwOuter = [-168.1, -269.9, 16.90, 17.75];
+  const nwSwInner = [-159.5, -270.4, 15.50, 16.40];
+
+  // NW North soaring copper-bronze wing arm (warm bronze-copper soffit catch!)
+  addSlopedQuadSlab(
+    m, b.x, b.z,
+    [nwTip, nwNorthOuter, nwNorthInner, nwApex],
+    P.copperTop, '#b66c50', P.copperEdge
+  );
+  // NW SW soaring copper-bronze wing arm (open sky triangle between nwApex, nwNorthInner, nwSwInner!)
+  addSlopedQuadSlab(
+    m, b.x, b.z,
+    [nwTip, nwApex, nwSwInner, nwSwOuter],
+    P.copperTop, '#b66c50', P.copperEdge
+  );
+  // Central diagonal copper structural spine strut slicing across the open triangular sky cutout!
+  addBeam3D(m, b.x, b.z, [-166.9, 18.55, -279.05], [-154.2, 16.65, -274.0], 0.80, 0.80, '#b66c50', 4);
+
+  // Subtle dark-bronze architectural soffit panel seams & warm nighttime soffit uplight cove along the NW prow
+  for (const frac of [0.22, 0.44, 0.66, 0.84]) {
+    const lx = (a, c) => a + (c - a) * frac;
+    addBeam3D(
+      m, b.x, b.z,
+      [lx(nwTip[0], nwNorthOuter[0]), lx(nwTip[2], nwNorthOuter[2]) - 0.04, lx(nwTip[1], nwNorthOuter[1])],
+      [lx(nwTip[0], nwNorthInner[0]), lx(nwTip[2], nwNorthInner[2]) - 0.04, lx(nwTip[1], nwNorthInner[1])],
+      0.10, 0.06, P.copperEdge, 2
+    );
+    addBeam3D(
+      m, b.x, b.z,
+      [lx(nwTip[0], nwSwOuter[0]), lx(nwTip[2], nwSwOuter[2]) - 0.04, lx(nwTip[1], nwSwOuter[1])],
+      [lx(nwTip[0], nwSwInner[0]), lx(nwTip[2], nwSwInner[2]) - 0.04, lx(nwTip[1], nwSwInner[1])],
+      0.10, 0.06, P.copperEdge, 2
+    );
+  }
+  // Recessed warm soffit architectural uplight bands illuminating the soaring cantilevered copper canopy at night!
+  addBeam3D(m, b.x, b.z, [-179.6, 22.85, -285.2], [-167.2, 18.28, -279.1], 0.34, 0.08, P.soffitGlow, 5);
+  addBeam3D(m, b.x, b.z, [-179.2, 22.72, -285.1], [-150.5, 15.65, -284.1], 0.22, 0.08, '#e39a62', 5);
+  addBeam3D(m, b.x, b.z, [-179.2, 22.72, -284.8], [-168.0, 16.82, -270.2], 0.22, 0.08, '#e39a62', 5);
+  addBeam3D(m, b.x, b.z, [-166.5, 18.08, -279.2], [-151.5, 15.55, -279.5], 0.22, 0.07, P.soffitGlow, 5);
+  addBeam3D(m, b.x, b.z, [-166.5, 18.08, -278.7], [-160.2, 15.60, -270.6], 0.22, 0.07, P.soffitGlow, 5);
+
+  // Continuous copper-bronze roof fascia framing the entire main parallelogram roof (matching armstrong_full.jpg!)
+  addSlopedQuadSlab(
+    m, b.x, b.z,
+    [
+      [-149.0, -284.4, 15.45, 16.45],
+      [-39.2, -281.7, 15.45, 16.45],
+      [-40.5, -276.6, 15.35, 16.30],
+      [-149.0, -278.6, 15.35, 16.30],
+    ],
+    P.copperTop, P.copperSoffit, P.copperEdge
+  );
+  addSlopedQuadSlab(
+    m, b.x, b.z,
+    [
+      nwSwOuter,
+      nwSwInner,
+      [-148.0, -256.8, 15.35, 16.25],
+      [-154.5, -252.6, 15.40, 16.30],
+    ],
+    P.copperTop, P.copperSoffit, P.copperEdge
+  );
+  addSlopedQuadSlab(
+    m, b.x, b.z,
+    [
+      [-154.5, -252.6, 15.35, 16.30],
+      [-148.0, -256.8, 15.35, 16.25],
+      [-28.0, -255.8, 15.45, 16.35],
+      [-27.0, -250.4, 15.50, 16.45],
+    ],
+    P.copperTop, P.copperSoffit, P.copperEdge
+  );
+
+  // Matching SE Cantilevered Copper-Bronze Prow at pt[12] (-19.2, -252.1) with open triangular cutout!
+  const seTip = [-19.2, -252.1, 19.85, 20.45];
+  const seApex = [-29.2, -256.5, 16.65, 17.45];
+  const seNorthOuter = [-39.2, -281.7, 15.45, 16.45];
+  const seNorthInner = [-40.5, -276.6, 15.35, 16.30];
+  const seSouthOuter = [-27.0, -250.4, 15.50, 16.45];
+  const seSouthInner = [-35.5, -255.8, 15.40, 16.30];
+
+  addSlopedQuadSlab(
+    m, b.x, b.z,
+    [seNorthOuter, seTip, seApex, seNorthInner],
+    P.copperTop, P.copperSoffit, P.copperEdge
+  );
+  addSlopedQuadSlab(
+    m, b.x, b.z,
+    [seTip, seSouthOuter, seSouthInner, seApex],
+    P.copperTop, P.copperSoffit, P.copperEdge
+  );
+  addBeam3D(m, b.x, b.z, [-29.3, 17.0, -256.5], [-36.5, 15.9, -261.2], 0.65, 0.65, P.copperSoffit, 4);
+  addBeam3D(m, b.x, b.z, [-21.5, 19.05, -253.2], [-29.2, 16.65, -256.5], 0.22, 0.06, P.soffitGlow, 5);
+
+  // -------------------------------------------------------------------------
+  // C. FACADE ARCHITECTURAL DETAIL — MAIN BLOCK & WEST BRICK WING
+  // -------------------------------------------------------------------------
+  const signPlacements = [];
+  const mainWinding = ringWinding(ARMS_MAIN_RING);
+
+  for (let i = 0; i < ARMS_MAIN_RING.length; i++) {
+    const a = ARMS_MAIN_RING[i];
+    const next = ARMS_MAIN_RING[(i + 1) % ARMS_MAIN_RING.length];
+    const span = Math.hypot(next[0] - a[0], next[1] - a[1]);
+    if (span < 1.2) continue;
+    const wall = makeEdgeFrame(m, b.x, b.z, a, next, mainWinding);
+
+    // Edge 0: Recessed 3-story NW Entrance Glass Atrium Wall (pt[8] -> nwRecessN) with twin vestibule doors!
+    if (i === 0) {
+      addArmstrongCurtainWall(wall, -span * 0.5, span * 0.5, baseDrop, mainTop, 6, 1, true);
+      continue;
     }
 
-    // Secondary SE prow wing (e14) & long South Atrium Courtyard (e15)
-    if (i === 14 || i === 15) {
-      const inset = i === 15 ? 7.0 : 2.2;
+    // Edge 1: Projecting 3-story NW Glass Curtain-Wall Protruding Flank (nwRecessN -> nwGlassCorner)
+    if (i === 1) {
+      addArmstrongCurtainWall(wall, -span * 0.5, span * 0.5, baseDrop, mainTop, 5, 2, false);
+      continue;
+    }
+
+    // Edge 2: North Facade along W Stadium Ave (nwGlassCorner -> pt[10]):
+    // First 14.5m at NW corner is full 3-story glass curtain wall; remaining ~58m is classic brick + limestone rhythm!
+    if (i === 2) {
+      const glassLen = 14.5;
+      addArmstrongCurtainWall(wall, -span * 0.5, -span * 0.5 + glassLen, baseDrop, mainTop, 8, 3, false);
+      const brickStart = -span * 0.5 + glassLen + 0.8;
+      const brickEnd = span * 0.5 - 1.6;
+      const brickSpan = brickEnd - brickStart;
+      wall.box(brickSpan + 1.8, 0.22, 0.24, (brickStart + brickEnd) * 0.5, plinthH, 0.08, P.limestoneLight, 3);
+      wall.box(brickSpan + 1.8, 0.28, 0.26, (brickStart + brickEnd) * 0.5, mainTop - 0.15, 0.10, P.limestone, 3);
+      const bays = 12;
+      for (const [yMid, h, off] of [[3.5, 2.35, 0], [7.6, 2.55, 2], [11.75, 2.55, 1]]) {
+        ribbonBand(wall, brickStart, brickEnd, yMid, h, bays, off, {
+          out: 0.08,
+          mullionColor: P.mullionDark,
+          sillColor: P.limestone,
+          lintelColor: P.limestoneShade,
+          warmEvery: 3,
+        });
+      }
+      for (let p = 0; p <= 6; p++) {
+        const u = brickStart + brickSpan * (p / 6);
+        wall.box(0.75, mainTop - plinthH, 0.28, u, (mainTop + plinthH) * 0.5, 0.12, P.brickDeep, 1);
+      }
+      continue;
+    }
+
+    // Edge 4: Recessed SE Glass Atrium Corner under the SE Copper Prow (pt[11] -> seGlassCorner)
+    if (i === 4) {
+      const cw = span - 3.6;
+      addArmstrongCurtainWall(wall, -cw * 0.5, cw * 0.5, baseDrop, mainTop, 10, 4, true);
+      continue;
+    }
+
+    // Continuous limestone water-table & cornice on remaining main facades
+    wall.box(span + 0.14, 0.22, 0.24, 0, plinthH, 0.08, P.limestoneLight, 3);
+    wall.box(span + 0.14, 0.28, 0.26, 0, mainTop - 0.15, 0.10, P.limestone, 3);
+
+    // South Atrium Courtyard & East Facades (edges 6, 7, 8)
+    if (i === 6 || i === 7 || i === 8) {
+      const inset = i === 8 ? 6.0 : 2.2;
       const cw = span - inset * 2;
-      const bays = i === 15 ? 16 : 7;
-      // Tall multi-story curtain wall across the south courtyard atrium
+      const bays = Math.max(4, Math.min(16, Math.floor(cw / 4.2)));
       for (const [yMid, h, off] of [[3.35, 2.85, 0], [7.55, 3.1, 1], [11.85, 3.1, 2]]) {
         ribbonBand(wall, -cw * 0.5, cw * 0.5, yMid, h, bays, off + i, {
           out: 0.10,
@@ -448,33 +900,72 @@ function buildArmstrong(scene, b, material) {
           sunshade: yMid > 6,
         });
       }
-      // Cantilevered airfoil brow wrapping around the prow & south courtyard
-      const browProfile = [
-        [-1.8, 15.20],
-        [0.4, 16.35],
-        [2.95, 17.05],
-        [3.05, 16.86],
-        [0.8, 15.70],
-        [-1.8, 14.70],
-      ];
-      wall.sweepProfile(browProfile, -cw * 0.5 - 1.5, cw * 0.5 + 1.5, P.metalSilver, 4);
-      wall.box(cw + 2.4, 0.06, 0.32, 0, 16.05, 1.65, P.soffitGlow, 5);
-      // Brick & limestone flank bays on e15 ends
-      if (i === 15) {
-        for (const side of [-1, 1]) {
-          const px = side * (span * 0.5 - inset * 0.5);
-          wall.box(1.1, brickTop - plinthH, 0.36, px, (brickTop + plinthH) * 0.5, 0.16, P.limestone, 3);
-        }
-      }
-      return;
+      continue;
     }
 
-    // Brick & limestone flank wings (Stadium Ave north e9/e10, Northwestern e11, west e4/e8/e1)
+    // Remaining brick facades (edge 3 NE Stadium Ave, etc.)
     if (span >= 8.0) {
-      const bays = Math.max(2, Math.min(14, Math.floor((span - 3.0) / 5.4)));
+      const bays = Math.max(2, Math.min(12, Math.floor((span - 3.0) / 5.0)));
       const usable = span - 3.2;
-      // Continuous horizontal limestone spandrel bands + rhythmic ribbon windows
       for (const [yMid, h, off] of [[3.5, 2.35, 0], [7.6, 2.55, 2], [11.75, 2.55, 1]]) {
+        ribbonBand(wall, -usable * 0.5, usable * 0.5, yMid, h, bays, off + i, {
+          out: 0.08,
+          mullionColor: P.mullionDark,
+          sillColor: P.limestone,
+          lintelColor: P.limestoneShade,
+          warmEvery: 4,
+        });
+      }
+    }
+  }
+
+  // West Brick Wing Facades (including the hero NW Brick Wall with "NEIL ARMSTRONG HALL OF ENGINEERING"!)
+  const westWinding = ringWinding(ARMS_WEST_RING);
+  for (let i = 0; i < ARMS_WEST_RING.length; i++) {
+    const a = ARMS_WEST_RING[i];
+    const next = ARMS_WEST_RING[(i + 1) % ARMS_WEST_RING.length];
+    const span = Math.hypot(next[0] - a[0], next[1] - a[1]);
+    if (span < 1.2 || i === 0 || i === 9) continue; // skip shared internal seam with main block
+    const wall = makeEdgeFrame(m, b.x, b.z, a, next, westWinding);
+
+    // Continuous cream limestone belt at brick top + overhanging pale cream-white clerestory roof cornice
+    wall.box(span + 0.16, 0.24, 0.26, 0, westBrickTop + 0.12, 0.08, P.limestoneLight, 3);
+    wall.box(span + 0.75, 1.05, 0.65, 0, (westClerestoryTop + westFasciaTop) * 0.5, 0.30, P.clerestoryWhite, 4);
+    wall.box(span + 0.80, 0.10, 0.68, 0, westFasciaTop, 0.30, P.clerestoryTrim, 4);
+
+    // Continuous upper white-aluminum & glass clerestory ribbon (y = 12.1..14.35m)
+    if (span >= 4.0) {
+      const cBays = Math.max(2, Math.floor((span - 0.8) / 2.6));
+      ribbonBand(wall, -span * 0.5 + 0.4, span * 0.5 - 0.4, 13.22, 2.05, cBays, i + 5, {
+        out: 0.04,
+        mullionColor: P.clerestoryWhite,
+        sillColor: null,
+        warmEvery: 3,
+      });
+    }
+
+    // Edge 8: HERO NW RED-BRICK WALL (pt[7] -> pt[8], right beside the NW Glass Atrium & Statue!)
+    // Clean uninterrupted Purdue red brick, limestone planter bed + grasses, one accent vertical window at far SW,
+    // and crisp silver-white architectural lettering "NEIL ARMSTRONG HALL OF ENGINEERING"!
+    if (i === 8) {
+      // Limestone planter curb & ornamental grass strip along the wall base
+      wall.box(span - 0.6, 0.62, 1.45, 0, 0.31, 0.72, P.limestoneLight, 3);
+      wall.box(span - 1.0, 0.44, 1.05, 0, 0.76, 0.72, '#4a6035', 0);
+      // Single tall vertical glass accent bay near the far SW corner (matching arms_photo_4.jpg)
+      const accU = -span * 0.5 + 2.2;
+      wall.quad(1.9, 4.8, accU, 3.6, 0.09, P.mullionDark, 0);
+      wall.quad(1.65, 4.5, accU, 3.6, 0.13, P.glassMid, 6);
+      wall.quad(0.95, 1.75, accU - 1.5, 8.6, 0.13, P.glassCool, 6);
+      // Crisp silver-white architectural lettering mounted directly on the brick wall at y = 3.25m
+      signPlacements.push(wall.signSpec(9.8, 0.72, 1.35, 3.25, 0.16));
+      continue;
+    }
+
+    // Remaining West Wing brick facades (Stadium Mall SW face edge 5, etc.)
+    if (span >= 8.0) {
+      const bays = Math.max(2, Math.min(10, Math.floor((span - 3.0) / 4.8)));
+      const usable = span - 3.0;
+      for (const [yMid, h, off] of [[3.5, 2.3, 0], [7.6, 2.45, 1]]) {
         ribbonBand(wall, -usable * 0.5, usable * 0.5, yMid, h, bays, off + i, {
           out: 0.07,
           mullionColor: P.mullionDark,
@@ -483,14 +974,13 @@ function buildArmstrong(scene, b, material) {
           warmEvery: 4,
         });
       }
-      // Vertical brick pilasters for crisp Purdue architectural rhythm
-      const pCount = Math.min(8, Math.max(2, Math.floor(span / 11.5)));
-      for (let p = 0; p <= pCount; p++) {
-        const u = -span * 0.5 + 0.8 + (span - 1.6) * (p / pCount);
-        wall.box(0.75, brickTop - plinthH, 0.28, u, (brickTop + plinthH) * 0.5, 0.12, P.brickDeep, 1);
-      }
     }
-  });
+  }
+
+  // -------------------------------------------------------------------------
+  // D. NEIL ARMSTRONG BRONZE STATUE & APOLLO 11 MOON FOOTPRINTS WALK
+  // -------------------------------------------------------------------------
+  buildArmstrongStatueAndFootprints(m, b, world);
 
   const model = m.finish(b.name);
   freezeGroup(model);
@@ -501,9 +991,8 @@ function buildArmstrong(scene, b, material) {
     'NEIL ARMSTRONG HALL OF ENGINEERING',
     signPlacements,
     {
-      bg: '#2c333a',
-      border: '#b8c2ca',
-      fg: '#f2ece0',
+      bg: null,
+      fg: '#f7f4ec',
       font: '700 44px system-ui, sans-serif',
       canvasW: 1024,
       canvasH: 96,
@@ -984,7 +1473,7 @@ export function buildEngineeringIcons(scene, world, finishMaterial) {
     const b = world.buildings.find(item => item.id === id);
     if (!b) continue;
     const fn = builders.get(id);
-    if (fn) built.push(fn(scene, b, finishMaterial));
+    if (fn) built.push(fn(scene, b, finishMaterial, world));
   }
   return built;
 }

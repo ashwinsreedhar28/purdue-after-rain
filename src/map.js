@@ -1,6 +1,6 @@
 import { distanceLabel, groundDistance } from './navigation.js';
 
-const shopTypes = new Set(['bar', 'pub', 'cafe', 'restaurant', 'fast_food', 'department_store', 'bakery', 'supermarket', 'clothes', 'hairdresser', 'convenience', 'books', 'beauty', 'ice_cream', 'nightclub', 'beverages', 'copyshop', 'gift', 'mobile_phone', 'dentist', 'bank', 'jewelry', 'massage', 'tea', 'deli', 'shoes', 'cinema']);
+const shopTypes = new Set(['bar', 'pub', 'cafe', 'restaurant', 'fast_food', 'department_store', 'bakery', 'pastry', 'supermarket', 'clothes', 'hairdresser', 'convenience', 'books', 'beauty', 'ice_cream', 'nightclub', 'beverages', 'copyshop', 'gift', 'mobile_phone', 'dentist', 'bank', 'jewelry', 'massage', 'tea', 'deli', 'shoes', 'cinema', 'pharmacy', 'fuel']);
 const diningTypes = new Set(['restaurant', 'fast_food', 'cafe', 'bar', 'pub', 'ice_cream', 'deli', 'biergarten', 'food_court']);
 const storeLandmarks = new Set(['Harry’s Chocolate Shop', 'Target', 'Neon Cactus']);
 const housing = new Set(['VERVE West Lafayette', 'Campus Edge on Pierce', 'RISE on Chauncey']);
@@ -8,7 +8,7 @@ const localRoads = new Set(['footway', 'path', 'steps', 'cycleway']);
 const arterialRoads = new Set(['primary', 'secondary', 'trunk', 'tertiary', 'primary_link', 'secondary_link', 'trunk_link']);
 
 export function corridorShops(world, landmarks) {
-  const corridor = world.roads.filter(([, name]) => ['West State Street', 'State Street', 'Mitch Daniels Boulevard', 'Brown Street', 'Tapawingo Drive'].includes(name))
+  const corridor = world.roads.filter(([, name]) => ['West State Street', 'State Street', 'Mitch Daniels Boulevard', 'Brown Street', 'Tapawingo Drive', 'Northwestern Avenue', 'West Stadium Avenue', 'East Stadium Avenue'].includes(name))
     .flatMap(([, , , points]) => points.slice(1).map((p, i) => [points[i], p]));
   const distance = (p, [[ax, az], [bx, bz]]) => {
     const dx = bx - ax, dz = bz - az;

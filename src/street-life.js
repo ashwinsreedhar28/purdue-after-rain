@@ -10,6 +10,7 @@ const lampGlowMaterial = new T.MeshBasicMaterial({ vertexColors: true });
 const colors = [
   '#7e747a', '#a84e3d', '#c5c9be', '#476b7e', '#b6975d', '#344755', '#5e6b5c',
   '#d8d6cf', '#2f343a', '#8c3b36', '#3d5870', '#9a8c76', '#4a554a', '#b86f44',
+  '#e4e2dc', '#1f252b', '#7b2f35', '#2c4a66', '#8d969e', '#c9b382', '#3b4a42',
 ];
 const carPaintPalette = colors.map(c => new T.Color(c));
 const riderJackets = ['#b69458', '#7d525a', '#55727e', '#4f5d52', '#9d6a4c'];
@@ -388,16 +389,17 @@ function loopFor(router, points) {
   return segs;
 }
 
-// Curated West Lafayette & Purdue traffic corridors:
-// - Heavy continuous multi-stream arterial traffic on South & North River Road (52 cars)
-// - Moderate-busy east-west traffic on Mitch Daniels Blvd / W State St / Chauncey / E State St (28 cars)
-// - Campus & West Lafayette neighborhood arterials (24 cars)
+// Curated West Lafayette & Purdue traffic corridors (240 active GPU-instanced cars across 12 draw calls):
+// - Heavy continuous multi-stream arterial traffic on South & North River Road (68 cars)
+// - Busy east-west traffic on Mitch Daniels Blvd / W & E State St / Chauncey Village (48 cars)
+// - Northwestern Ave, W Stadium Ave, Grant St, University St & Academic Core (86 cars)
+// - West Campus / McCormick / Discovery Park & Wabash Landing / Levee (38 cars)
 const carRouteSpecs = [
-  // --- RIVER ROAD HEAVY ARTERIAL (52 cars total) ---
+  // --- RIVER ROAD HEAVY ARTERIAL (68 cars total) ---
   {
     name: 'South & North River Rd Express',
-    count: 20,
-    baseSpeed: 13.4,
+    count: 26,
+    baseSpeed: 13.6,
     speedSpread: 1.8,
     lane: 1.52,
     points: [
@@ -407,8 +409,8 @@ const carRouteSpecs = [
   },
   {
     name: 'South River Rd High-Density Core',
-    count: 16,
-    baseSpeed: 12.6,
+    count: 22,
+    baseSpeed: 12.8,
     speedSpread: 1.6,
     lane: 1.48,
     points: [
@@ -418,7 +420,7 @@ const carRouteSpecs = [
   },
   {
     name: 'South River Rd <-> East State St / Wabash Bridge',
-    count: 10,
+    count: 12,
     baseSpeed: 11.8,
     speedSpread: 1.4,
     lane: 1.48,
@@ -429,7 +431,7 @@ const carRouteSpecs = [
   },
   {
     name: 'River Rd <-> Chauncey / South St Connector',
-    count: 6,
+    count: 8,
     baseSpeed: 11.2,
     speedSpread: 1.2,
     lane: 1.46,
@@ -439,12 +441,12 @@ const carRouteSpecs = [
     ],
   },
 
-  // --- STATE STREET / MITCH DANIELS BLVD MODERATE-BUSY ARTERIAL (28 cars total) ---
+  // --- STATE STREET / MITCH DANIELS BLVD BUSY ARTERIAL (48 cars total) ---
   {
     name: 'Mitch Daniels Blvd & State St Full Corridor',
-    count: 16,
-    baseSpeed: 10.2,
-    speedSpread: 1.4,
+    count: 26,
+    baseSpeed: 10.6,
+    speedSpread: 1.5,
     lane: 1.48,
     points: [
       [-1280, 481], [-720, 481], [-150, 499], [228, 509], [483, 523], [696, 664], [871, 765], [1096, 934],
@@ -453,9 +455,9 @@ const carRouteSpecs = [
   },
   {
     name: 'State St Campus & Chauncey Village Flow',
-    count: 12,
-    baseSpeed: 9.4,
-    speedSpread: 1.2,
+    count: 22,
+    baseSpeed: 9.6,
+    speedSpread: 1.3,
     lane: 1.46,
     points: [
       [-720, 481], [-150, 499], [228, 509], [483, 523], [696, 664], [792, 722],
@@ -464,52 +466,89 @@ const carRouteSpecs = [
     ],
   },
 
-  // --- CAMPUS & WEST LAFAYETTE ARTERIALS (24 cars total) ---
+  // --- CAMPUS CORE, STADIUM AVE, NORTHWESTERN, GRANT & UNIVERSITY (86 cars total) ---
+  {
+    name: 'Stadium Ave / Northwestern / Grant / Mitch Daniels Ring',
+    count: 20,
+    baseSpeed: 9.6,
+    speedSpread: 1.3,
+    lane: 1.48,
+    points: [
+      [-451, -295], [-110, -302], [-30, -305], [160, -90], [290, 173],
+      [298, 515], [-150, 499], [-456, 489],
+    ],
+  },
+  {
+    name: 'Northwestern / Mackey / State Loop',
+    count: 16,
+    baseSpeed: 9.8,
+    speedSpread: 1.4,
+    lane: 1.46,
+    points: [[-200, -520], [295, -260], [490, 246], [435, 529], [-456, 510], [-451, -300]],
+  },
   {
     name: 'Chauncey / Wood St / Harrison Loop',
-    count: 6,
-    baseSpeed: 8.8,
+    count: 14,
+    baseSpeed: 9.0,
     speedSpread: 1.2,
     lane: 1.46,
     points: [[390, 512], [762, 664], [1084, 718], [388, 717], [298, 515]],
   },
   {
     name: 'Grant / Northwestern / Stadium Loop',
-    count: 6,
-    baseSpeed: 9.0,
+    count: 14,
+    baseSpeed: 9.2,
     speedSpread: 1.2,
     lane: 1.46,
     points: [[199, 507], [387, 511], [485, 318], [290, 173], [267, 409]],
   },
   {
     name: 'West Campus / Russell / Stadium Loop',
-    count: 6,
-    baseSpeed: 9.2,
+    count: 14,
+    baseSpeed: 9.4,
     speedSpread: 1.2,
     lane: 1.46,
     points: [[-901, 491], [-456, 489], [-349, -63], [-591, -318], [-1018, -120]],
   },
   {
-    name: 'Northwestern / Mackey / State Loop',
-    count: 6,
-    baseSpeed: 9.4,
-    speedSpread: 1.4,
+    name: 'University St / Jischke / State / Stadium Loop',
+    count: 8,
+    baseSpeed: 9.0,
+    speedSpread: 1.2,
     lane: 1.46,
-    points: [[-200, -520], [295, -260], [490, 246], [435, 529], [-456, 510], [-451, -300]],
+    points: [[-456, 489], [-451, -295], [-700, -290], [-720, 481]],
+  },
+
+  // --- WEST CAMPUS / DISCOVERY PARK & WABASH LANDING / LEVEE (38 cars total) ---
+  {
+    name: 'West Campus / McCormick / Discovery Park Loop',
+    count: 18,
+    baseSpeed: 10.4,
+    speedSpread: 1.4,
+    lane: 1.48,
+    points: [[-1280, 481], [-901, 491], [-1018, -120], [-1150, -310]],
+  },
+  {
+    name: 'Wabash Landing / Tapawingo / Levee Loop',
+    count: 20,
+    baseSpeed: 10.0,
+    speedSpread: 1.3,
+    lane: 1.46,
+    points: [[792, 722], [871, 765], [1096, 934], [1084, 718], [846, 640], [762, 664]],
   },
 ];
 
 const scooterRouteSpecs = [
-  { count: 5, points: [[-5, 13], [6, 150], [201, 428], [402, 529], [258, 407]] },
-  { count: 4, points: [[-885, 205], [-616, 220], [-471, 98], [-106, -20], [-512, -120]] },
-  { count: 5, points: [[390, 611], [534, 723], [695, 650], [851, 620], [490, 527]] },
-  { count: 4, points: [[398, 520], [505, 515], [588, 512], [600, 622], [495, 560]] },
+  { count: 6, points: [[-5, 13], [6, 150], [201, 428], [402, 529], [258, 407]] },
+  { count: 5, points: [[-885, 205], [-616, 220], [-471, 98], [-106, -20], [-512, -120]] },
+  { count: 6, points: [[390, 611], [534, 723], [695, 650], [851, 620], [490, 527]] },
+  { count: 5, points: [[398, 520], [505, 515], [588, 512], [600, 622], [495, 560]] },
 ];
 
 function vehicleBudget(tier) {
-  if (tier === 0 || tier === 'Low') return { rangeSq: 205 * 205, maxCars: 30, maxScooters: 8 };
-  if (tier === 2 || tier === 'High') return { rangeSq: 360 * 360, maxCars: 64, maxScooters: 18 };
-  return { rangeSq: 280 * 280, maxCars: 42, maxScooters: 14 };
+  if (tier === 0 || tier === 'Low') return { rangeSq: 220 * 220, maxCars: 42, maxScooters: 10 };
+  if (tier === 2 || tier === 'High') return { rangeSq: 400 * 400, maxCars: 112, maxScooters: 22 };
+  return { rangeSq: 310 * 310, maxCars: 72, maxScooters: 16 };
 }
 
 export function streetLife(scene, world, traffic) {
@@ -528,6 +567,16 @@ export function streetLife(scene, world, traffic) {
       if (!path.length) return;
       const total = path[path.length - 1].startS + path[path.length - 1].length;
       const stops = path.map(edge => traffic.ruleFor(...edge.b, edge.dx, edge.dz));
+      // Precompute corner speed limits from turn angle between consecutive segments
+      const cornerSpeeds = path.map((edge, idx) => {
+        const next = path[(idx + 1) % path.length];
+        const dot = edge.dx * next.dx + edge.dz * next.dz;
+        if (scooter) return dot > 0.72 ? 5.6 : 3.2;
+        if (dot > 0.96) return 18.0;
+        if (dot > 0.84) return 8.2;
+        if (dot > 0.52) return 5.8;
+        return 4.4;
+      });
       const loopAgents = [];
       const count = spec.count;
       const spacing = total / count;
@@ -551,10 +600,13 @@ export function streetLife(scene, world, traffic) {
         const lane = scooter ? .76 : (spec.lane ?? 1.46);
         const x = seg.a[0] + seg.dx * offset - seg.dz * lane;
         const z = seg.a[1] + seg.dz * offset + seg.dx * lane;
+        const heading = Math.atan2(seg.dx, seg.dz);
 
         const agent = {
+          id: agents.length,
           path,
           stops,
+          cornerSpeeds,
           total,
           loopAgents,
           loopPos: i,
@@ -562,8 +614,12 @@ export function streetLife(scene, world, traffic) {
           offset,
           s,
           topSpeed,
+          maxAccel: scooter ? 2.8 : 2.7 + ((i + routeIndex) % 4) * 0.22,
           speed: topSpeed * .85,
+          prevSpeed: topSpeed * .85,
           wait: 0,
+          launchDelay: 0,
+          yieldStall: 0,
           held: -1,
           scooter,
           lane,
@@ -572,7 +628,11 @@ export function streetLife(scene, world, traffic) {
           x,
           y: world.ground(x, z) + .31,
           z,
-          heading: Math.atan2(seg.dx, seg.dz),
+          heading,
+          fwdX: Math.sin(heading),
+          fwdZ: Math.cos(heading),
+          pitch: 0,
+          roll: 0,
           distSq: Infinity,
         };
         loopAgents.push(agent);
@@ -608,9 +668,20 @@ export function streetLife(scene, world, traffic) {
   const scooterLampMesh = makeInstancedMesh(scooterLampGeometry, lampGlowMaterial, scooterCap, false);
   scene.add(scooterBodyMesh, scooterLampMesh);
 
-  // Pre-allocated index arrays for zero-allocation distance-prioritized rendering
+  // Pre-allocated index arrays & zero-alloc 2D spatial hash grid for cross-route car physics
   const visibleCarIdx = new Int32Array(Math.max(1, carAgents.length));
   const visibleCarDist = new Float32Array(Math.max(1, carAgents.length));
+  const GRID_BUCKETS = 1024;
+  const GRID_MASK = GRID_BUCKETS - 1;
+  const GRID_CELL = 16;
+  const gridHead = new Int32Array(GRID_BUCKETS);
+  const gridStamp = new Int32Array(GRID_BUCKETS);
+  const carNext = new Int32Array(Math.max(1, carAgents.length));
+  let frameStamp = 0;
+
+  function hashCell(cx, cz) {
+    return ((cx * 73856093) ^ (cz * 19349663)) & GRID_MASK;
+  }
 
   function update(dt, seconds, player, evening = .5, tier = 1) {
     const stepDt = Math.min(Math.max(Number.isFinite(dt) ? dt : 0, 0), .1);
@@ -621,7 +692,27 @@ export function streetLife(scene, world, traffic) {
     const maxDistSq = budget.rangeSq;
     const px = player.x, pz = player.z;
 
-    // Pass 1: Simulate all moving vehicles with traffic-signal obedience + O(1) car-following headway
+    // Populate zero-allocation spatial hash grid with all moving cars for cross-route following & intersection yielding
+    frameStamp = (frameStamp + 1) & 0x7fffffff;
+    if (frameStamp === 0) {
+      gridStamp.fill(0);
+      frameStamp = 1;
+    }
+    for (let i = 0; i < carAgents.length; i++) {
+      const c = carAgents[i];
+      const cx = Math.floor(c.x / GRID_CELL);
+      const cz = Math.floor(c.z / GRID_CELL);
+      const bucket = hashCell(cx, cz);
+      if (gridStamp[bucket] !== frameStamp) {
+        gridStamp[bucket] = frameStamp;
+        gridHead[bucket] = -1;
+      }
+      carNext[i] = gridHead[bucket];
+      gridHead[bucket] = i;
+    }
+
+    // Pass 1: Simulate all moving vehicles with real IDM car-following, cross-route collision avoidance,
+    // corner speed limits, traffic-signal obedience, pedestrian yielding, and 3D hill/suspension dynamics
     let nearCarCount = 0;
     for (let i = 0; i < agents.length; i++) {
       const a = agents[i];
@@ -630,32 +721,127 @@ export function streetLife(scene, world, traffic) {
       const rule = a.stops[a.index];
       const shouldHold = rule?.kind === 'stop' && a.held !== a.index;
       const red = rule?.kind === 'traffic_signals' && !traffic.green(rule, seconds);
-      const stopping = left < 17 && (shouldHold || red);
-      let goal = stopping ? Math.min(a.topSpeed, Math.max(0, (left - 1.5) * 1.35)) : a.topSpeed;
+      const stopLine = rule ? Math.min(segment.length * 0.82, a.scooter ? Math.max(1.8, (rule.stopBack ?? 2.2) - 1.6) : (rule.stopBack ?? 2.2)) : 1.5;
 
-      // Same-loop car-following headway so dense River Rd & State St cars queue cleanly without overlap
+      let goal = a.topSpeed;
+      let hardBrake = false;
+
+      // 1a. Corner speed limiting before upcoming bends/intersections
+      const cSpeed = a.cornerSpeeds[a.index];
+      if (cSpeed < goal && left < 18) {
+        const turnGoal = Math.sqrt(Math.max(0, cSpeed * cSpeed + 2 * 2.5 * Math.max(0, left - 1.5)));
+        if (turnGoal < goal) goal = turnGoal;
+      }
+
+      // 1b. Traffic signal & stop-sign progressive braking
+      const stopping = left < stopLine + 20 && (shouldHold || red);
+      if (stopping) {
+        const stopGoal = Math.sqrt(2 * 3.0 * Math.max(0, left - stopLine));
+        if (stopGoal < goal) goal = stopGoal;
+      }
+
+      // 1c. Same-loop car-following headway (IDM time-headway + minimum standstill bumper gap)
       const loopList = a.loopAgents;
       let maxFollowAdvance = Infinity;
       if (loopList.length > 1) {
         const leader = loopList[(a.loopPos + 1) % loopList.length];
         let gap = leader.s - a.s;
         if (gap <= 0) gap += a.total;
-        const minGap = a.scooter ? 3.2 : 8.6;
-        const slowRange = a.scooter ? 7.5 : 22.0;
-        if (gap < slowRange) {
-          const followSpeed = Math.max(0, (gap - minGap) * 1.15);
+        const minGap = a.scooter ? 3.2 : 7.0;
+        const desiredGap = minGap + a.speed * (a.scooter ? 0.35 : 0.62);
+        if (gap < desiredGap + 14.0) {
+          const netGap = Math.max(0, gap - minGap);
+          const followSpeed = Math.min(a.topSpeed, Math.sqrt(2 * 3.2 * netGap) + Math.min(leader.speed, a.topSpeed) * 0.25 * Math.min(1, netGap / 6));
           if (followSpeed < goal) goal = followSpeed;
+          if (gap < minGap + 1.8) hardBrake = true;
         }
-        maxFollowAdvance = Math.max(0, gap - (minGap - .6));
+        maxFollowAdvance = Math.max(0, gap - (minGap - 0.8));
       }
 
-      if (shouldHold && left < 2.3 && a.speed < 1.25) { a.wait = 1.25; a.held = a.index; }
+      // 1d. Cross-route vehicle-to-vehicle collision avoidance & intersection yielding via spatial hash
+      let crossYielding = false;
+      if (!a.scooter) {
+        const fx = a.fwdX, fz = a.fwdZ;
+        const cx = Math.floor(a.x / GRID_CELL);
+        const cz = Math.floor(a.z / GRID_CELL);
+        for (let ox = -1; ox <= 1; ox++) {
+          for (let oz = -1; oz <= 1; oz++) {
+            const bucket = hashCell(cx + ox, cz + oz);
+            if (gridStamp[bucket] !== frameStamp) continue;
+            for (let idx = gridHead[bucket]; idx !== -1; idx = carNext[idx]) {
+              const other = carAgents[idx];
+              if (other === a) continue;
+              const rx = other.x - a.x;
+              const rz = other.z - a.z;
+              const d2 = rx * rx + rz * rz;
+              if (d2 > 440 || d2 < 1e-4) continue;
+              const fwd = rx * fx + rz * fz;
+              if (fwd <= 0.4 || fwd > 20.5) continue;
+              const lat = Math.abs(rx * fz - rz * fx);
+              const align = fx * other.fwdX + fz * other.fwdZ;
+              if (align > 0.65 && lat < 1.95) {
+                // Another car ahead in the same lane (possibly on a different overlapping route!)
+                const minGap = 6.8;
+                const netGap = Math.max(0, fwd - minGap);
+                const followSpeed = Math.sqrt(2 * 3.4 * netGap) + Math.min(other.speed, a.topSpeed) * 0.30 * Math.min(1, netGap / 5.0);
+                if (followSpeed < goal) goal = followSpeed;
+                if (fwd < minGap + 1.6) hardBrake = true;
+                const capAdv = Math.max(0, fwd - 5.6);
+                if (capAdv < maxFollowAdvance) maxFollowAdvance = capAdv;
+              } else if (align > -0.55 && align <= 0.65 && fwd > 1.6 && fwd < 12.0 && lat < 3.4) {
+                // Cross-traffic conflict inside an intersection: yield cleanly with deterministic tie-break
+                const otherCloser = (other.speed > 1.8 && fwd > 4.0) || (other.id < a.id);
+                if (otherCloser && a.yieldStall < 2.6) {
+                  crossYielding = true;
+                  const yieldGoal = Math.sqrt(2 * 3.8 * Math.max(0, fwd - 4.4));
+                  if (yieldGoal < goal) goal = yieldGoal;
+                  if (fwd < 6.0) hardBrake = true;
+                }
+              }
+            }
+          }
+        }
+      }
+      a.yieldStall = crossYielding && a.speed < 0.8 ? a.yieldStall + stepDt : Math.max(0, a.yieldStall - stepDt * 1.5);
+
+      // 1e. Pedestrian / player yielding so cars brake respectfully instead of phasing through the player
+      const pdx = px - a.x;
+      const pdz = pz - a.z;
+      const pDistSq = pdx * pdx + pdz * pdz;
+      if (pDistSq < 225) {
+        const pfwd = pdx * a.fwdX + pdz * a.fwdZ;
+        const plat = Math.abs(pdx * a.fwdZ - pdz * a.fwdX);
+        const pLatLim = a.scooter ? 1.05 : 1.75;
+        const pStop = a.scooter ? 2.2 : 3.9;
+        if (pfwd > 1.1 && pfwd < 14.5 && plat < pLatLim) {
+          const pGoal = Math.sqrt(2 * 4.2 * Math.max(0, pfwd - pStop));
+          if (pGoal < goal) goal = pGoal;
+          if (pfwd < pStop + 1.2) hardBrake = true;
+        }
+      }
+
+      if (shouldHold && left < stopLine + 1.1 && a.speed < 1.25) { a.wait = 1.25; a.held = a.index; }
       a.wait = Math.max(0, a.wait - stepDt);
-      const decel = goal < a.speed ? 5.2 : 2.3;
-      a.speed = T.MathUtils.lerp(a.speed, a.wait > 0 ? 0 : goal, Math.min(1, stepDt * decel));
+
+      // Subtle launch reaction stagger when pulling away from a full stop
+      if (a.speed < 0.25 && goal > 1.5 && a.wait <= 0) {
+        if (a.launchDelay <= 0) a.launchDelay = 0.14 + ((a.id * 7) % 5) * 0.06;
+        a.launchDelay = Math.max(0, a.launchDelay - stepDt);
+      } else if (goal <= 0.5) {
+        a.launchDelay = 0;
+      }
+
+      const targetSpeed = (a.wait > 0 || a.launchDelay > 0.01) ? 0 : goal;
+      a.prevSpeed = a.speed;
+      if (targetSpeed < a.speed) {
+        const decelRate = hardBrake ? 8.5 : 4.6;
+        a.speed = Math.max(targetSpeed, a.speed - decelRate * stepDt);
+      } else {
+        a.speed = Math.min(targetSpeed, a.speed + a.maxAccel * stepDt);
+      }
 
       let advance = a.wait > 0 ? 0 : a.speed * stepDt;
-      if (red && stopping) advance = Math.min(advance, Math.max(0, left - .8));
+      if (red && stopping) advance = Math.min(advance, Math.max(0, left - Math.max(.8, stopLine - .35)));
       if (advance > maxFollowAdvance) advance = maxFollowAdvance;
 
       a.offset += advance;
@@ -678,14 +864,40 @@ export function streetLife(scene, world, traffic) {
 
       if (distSq < maxDistSq) {
         a.y = world.ground(x, z) + .31;
-        let heading = Math.atan2(segment.dx, segment.dz);
-        if (a.offset < 3) {
-          const previous = a.path[(a.index + a.path.length - 1) % a.path.length];
-          const initial = Math.atan2(previous.dx, previous.dz);
-          const turn = Math.atan2(Math.sin(heading - initial), Math.cos(heading - initial));
-          heading = initial + turn * a.offset / 3;
+        // Look-ahead continuous steering for natural smooth corner arcs (zero snappy jumps)
+        let lIdx = a.index;
+        let lOff = a.offset + (a.scooter ? 2.2 : 3.4);
+        while (lOff > a.path[lIdx].length) {
+          lOff -= a.path[lIdx].length;
+          lIdx = (lIdx + 1) % a.path.length;
         }
-        a.heading = heading;
+        const lSeg = a.path[lIdx];
+        const lx = lSeg.a[0] + lSeg.dx * lOff - lSeg.dz * a.lane;
+        const lz = lSeg.a[1] + lSeg.dz * lOff + lSeg.dx * a.lane;
+        const targetHeading = Math.hypot(lx - x, lz - z) > 0.2 ? Math.atan2(lx - x, lz - z) : Math.atan2(segment.dx, segment.dz);
+        const hDiff = Math.atan2(Math.sin(targetHeading - a.heading), Math.cos(targetHeading - a.heading));
+        const maxYawStep = (1.1 + a.speed * 0.30) * stepDt;
+        const yawDelta = stepDt > 0 ? T.MathUtils.clamp(hDiff * Math.min(1, stepDt * 7.5), -maxYawStep, maxYawStep) : hDiff;
+        a.heading += yawDelta;
+        a.fwdX = Math.sin(a.heading);
+        a.fwdZ = Math.cos(a.heading);
+
+        // Real hill-grade pitch (front vs rear wheels) + suspension brake dive / accel squat + cornering body roll
+        const wheelHalf = a.scooter ? 0.55 : 1.45;
+        const yFront = world.ground(x + a.fwdX * wheelHalf, z + a.fwdZ * wheelHalf);
+        const yRear = world.ground(x - a.fwdX * wheelHalf, z - a.fwdZ * wheelHalf);
+        const accel = stepDt > 1e-4 ? (a.speed - a.prevSpeed) / stepDt : 0;
+        const yawRate = stepDt > 1e-4 ? yawDelta / stepDt : 0;
+        const gradePitch = -Math.atan2(yFront - yRear, wheelHalf * 2);
+        const targetPitch = T.MathUtils.clamp(gradePitch - accel * (a.scooter ? 0.004 : 0.0085), -0.24, 0.24);
+        const targetRoll = T.MathUtils.clamp(-yawRate * a.speed * (a.scooter ? 0.022 : 0.0075), a.scooter ? -0.18 : -0.07, a.scooter ? 0.18 : 0.07);
+        const smooth = stepDt > 0 ? Math.min(1, stepDt * 9.0) : 1;
+        a.pitch += (targetPitch - a.pitch) * smooth;
+        a.roll += (targetRoll - a.roll) * smooth;
+      } else {
+        a.heading = Math.atan2(segment.dx, segment.dz);
+        a.fwdX = segment.dx;
+        a.fwdZ = segment.dz;
       }
     }
 
@@ -729,7 +941,7 @@ export function streetLife(scene, world, traffic) {
       const batch = carBatches[a.style];
       const slot = batch.count++;
       _dummy.position.set(a.x, a.y, a.z);
-      _dummy.rotation.set(0, a.heading, 0);
+      _dummy.rotation.set(a.pitch, a.heading, a.roll, 'YXZ');
       _dummy.scale.set(1, 1, 1);
       _dummy.updateMatrix();
       batch.paintMesh.setMatrixAt(slot, _dummy.matrix);
@@ -765,7 +977,7 @@ export function streetLife(scene, world, traffic) {
       const a = scooterAgents[i];
       if (a.distSq >= maxDistSq) continue;
       _dummy.position.set(a.x, a.y, a.z);
-      _dummy.rotation.set(0, a.heading, 0);
+      _dummy.rotation.set(a.pitch, a.heading, a.roll, 'YXZ');
       _dummy.scale.set(1, 1, 1);
       _dummy.updateMatrix();
       scooterBodyMesh.setMatrixAt(sCount, _dummy.matrix);

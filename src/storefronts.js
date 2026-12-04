@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { standaloneRestaurantIds, standaloneRestaurantFronts } from './landmarks/dining.js';
 import { chaunceyPodiumIds } from './landmarks/chauncey-podiums.js';
 import { cornerModeledShopNames } from './landmarks/corner-entrances.js';
+import { northwesternStadiumIds } from './landmarks/northwestern-stadium.js';
 
 // Original sign artwork for the simulator. Colors describe the store identity;
 // a name without a profile uses a storefront appropriate to its business type.
@@ -66,6 +67,12 @@ const brands={
   'Boilermaker Market':['#272526','#e8ce91','BOILERMAKER MARKET'],
   'Shen Ye @ Harrison Grill':['#7c342d','#fff0d4','SHENYE','HARRISON GRILL'],
   'University Book Store':['#18191b','#e3c48d','UNIVERSITY BOOK STORE','PURDUE BOOKS & GEAR','serif'],
+  'Stadium University Book Store':['#18191b','#e3c48d','UNIVERSITY BOOK STORE','PURDUE BOOKS & GEAR','serif'],
+  'CVS Pharmacy':['#cc141d','#ffffff','CVS pharmacy','PHARMACY · HEALTH',null,'CVS'],
+  'Circle K':['#c81f26','#ffffff','CIRCLE K','FUEL · FOOD · DRINKS',null,'K'],
+  'Discount Den':['#c42228','#fff3a8','DISCOUNT DEN','POP SHOP · SNACKS · BOOKS'],
+  'Insomnia Cookies':['#2f1f52','#f8f0ff','INSOMNIA COOKIES','WARM COOKIES · LATE NIGHT'],
+  'Renu Hair Studio':['#3d3339','#f7ead9','RENU HAIR STUDIO','SALON & STYLING','serif'],
   "Mad Mushroom Pizza":['#642d55','#ffee95','MAD MUSHROOM','PIZZA'],
   'Tsaocaa':['#2a1d19','#f6d899','TSAOCAA','BUBBLE TEA · DESSERTS',null,'TC'],
   'Poke Hibachi':['#1e2e36','#f6d483','POKE HIBACHI','POKE BOWLS · HIBACHI',null,'PH'],
@@ -136,7 +143,7 @@ function indoorGroup(shop){
     interiorGroups.find(group=>group.names.includes(shop.name));
 }
 const modeled=new Set(['Harry’s Chocolate Shop','Target','Neon Cactus',"Brother's",'Where Else',"McDonald's"]);
-const modeledBuildingIds=new Set([116427236,230052563,-3001,256640455,116427228]);
+const modeledBuildingIds=new Set([116427236,230052563,-3001,256640455,116427228,...northwesternStadiumIds]);
 const eateryTypes=new Set(['restaurant','fast_food','cafe','bar','ice_cream','confectionery']);
 
 function archetype(shop){
@@ -1004,7 +1011,7 @@ export function buildStorefronts(scene,world,shops){
     if(dirMeshes)signs.push(...dirMeshes);
   }
   let lastEvening=-1;
-  return (x,z,active)=>{
+  return (x,z,active,tier=1)=>{
     const evening=world.evening?.value??.5;
     const dusk=Math.max(0,Math.min(1,(evening-.16)/.56));
     const tintChanged=Math.abs(evening-lastEvening)>.02;
@@ -1012,13 +1019,16 @@ export function buildStorefronts(scene,world,shops){
       lastEvening=evening;
       if(lampBulbMat)lampBulbMat.color.setRGB(.78+dusk*.22,.74+dusk*.15,.64-dusk*.10);
     }
+    const archRange=tier===0?145:tier===1?175:240;
+    const patioRange=tier===0?105:tier===1?125:165;
+    const signRange=tier===0?95:tier===1?115:155;
     for(const cell of districtCells){
       const dist=Math.hypot(cell.x-x,cell.z-z);
-      cell.archGroup.visible=active&&dist<240;
-      cell.patioGroup.visible=active&&dist<165;
+      cell.archGroup.visible=active&&dist<archRange;
+      cell.patioGroup.visible=active&&dist<patioRange;
     }
     for(const sign of signs){
-      const vis=active&&Math.hypot(sign.position.x-x,sign.position.z-z)<155;
+      const vis=active&&Math.hypot(sign.position.x-x,sign.position.z-z)<signRange;
       sign.visible=vis;
       if(vis&&tintChanged&&sign.material){
         if('emissiveIntensity' in sign.material){

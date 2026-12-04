@@ -741,10 +741,20 @@ function buildRisePodium(kit) {
 
   // 1) Continuous elevated concrete terrace slab wrapping The Tap Chauncey Ave & State St corner + YGF front
   kit.slab([
-    [571.6, 646.5], [577.6, 625.5], [583.0, 611.2], [589.5, 610.5],
-    [605.5, 616.0], [623.0, 625.2], [623.6, 631.0], [606.1, 621.2],
+    [571.6, 646.5], [576.8, 627.0], [580.8, 611.2], [588.5, 609.8],
+    [606.4, 613.8], [623.0, 625.2], [623.6, 631.0], [606.1, 621.2],
     [587.1, 618.2], [581.5, 629.5], [576.4, 646.8],
   ], yDeck - 3.6, 3.6, concrete, 4);
+
+  // 1b) Solid 1st-floor buff-brick podium volume sealing the flush Chauncey/State street wall cleanly around Rise's indented upper tower bays (pt[1..12])
+  kit.slab([
+    [581.25, 628.92], [585.15, 616.52], [606.25, 619.15],
+    [605.8, 622.6], [587.2, 621.4], [583.4, 629.6],
+  ], yDeck - 3.6, 8.36, buffBrick, 1);
+  kit.slab([
+    [581.20, 628.95], [585.10, 616.46], [606.30, 619.10],
+    [605.8, 622.6], [587.2, 621.4], [583.4, 629.6],
+  ], yDeck + 4.76, 0.16, darkMetal, 2);
 
   // 2) 1-Story Buff-Brick Courtyard Bridge spanning between Rise's west & east tower wings (YGF Malatang + Cane's west entry!)
   kit.slab([
@@ -759,45 +769,45 @@ function buildRisePodium(kit) {
     bridge.box(i * 2.1, 5.56, 0.20, 0.07, 1.05, 0.09, '#34383d', 0);
   }
 
-  // 3) THE TAP — W State St Frontage (edge 7+9+11: west tower NW corner -> courtyard, len ~19.3m)
-  const tapState = kit.wallFrame([587.1, 617.6], [606.1, 620.6], yDeck);
+  // 3) THE TAP — W State St Frontage (flush podium line clearing protruding Rise tower bay pt[11] at 600.4, 618.6)
+  const tapState = kit.wallFrame([585.15, 616.52], [606.25, 619.15], yDeck);
   // Warm taupe/buff brick 1st-floor podium fascia wrapping the west tower base
   tapState.box(0, 2.38, 0.06, tapState.len + 0.4, 4.76, 0.34, buffBrick, 1);
-  tapState.box(4.6, 4.02, 0.18, 10.4, 1.48, 0.30, taupeFascia, 1); // proud Tap corner fascia band
-  tapState.box(4.6, 3.24, 0.24, 10.6, 0.14, 0.38, darkMetal, 2);   // crisp soffit fascia
+  tapState.box(5.0, 4.02, 0.18, 10.8, 1.48, 0.30, taupeFascia, 1); // proud Tap corner fascia band
+  tapState.box(5.0, 3.24, 0.24, 11.0, 0.14, 0.38, darkMetal, 2);   // crisp soffit fascia
   // Curtain wall across both the corner Tap bar & east Tap side-patio dining bay
-  tapState.curtainWall(-8.8, -0.4, 0.04, 3.16, 0.18, 4, 1, 0); // east Tap bay under dark brick tower
-  tapState.curtainWall(0.4, 9.2, 0.04, 3.16, 0.18, 4, 3, 2);   // west Tap corner bar & angled entry
+  tapState.curtainWall(-9.6, -0.4, 0.04, 3.16, 0.18, 4, 1, 0); // east Tap bay under dark brick tower
+  tapState.curtainWall(0.4, 9.8, 0.04, 3.16, 0.18, 4, 3, 2);   // west Tap corner bar & angled entry
   // Iconic "THE [red tap] TAP" channel-letter fascia sign facing W State St
-  tapState.sign(4.8, 4.02, 0.38, 6.4, 1.18, paintTheTapFascia);
+  tapState.sign(5.2, 4.02, 0.38, 6.4, 1.18, paintTheTapFascia);
   // Crisp window graphics: DRINK GOOD BEER + Suite 120
-  tapState.sign(4.8, 1.68, 0.32, 8.4, 1.95, paintTheTapStateWindows);
+  tapState.sign(5.2, 1.68, 0.32, 8.4, 1.95, paintTheTapStateWindows);
 
   // Signature Black Steel Corner Pergola over The Tap's State St patio (step_156 & step_174)
-  const pOut = 3.55, pTop = 3.38;
-  tapState.box(5.0, pTop, pOut, 10.2, 0.16, 0.16, darkMetal, 0);        // front perimeter beam
-  tapState.box(10.0, pTop, pOut * 0.5, 0.16, 0.16, pOut, darkMetal, 0); // west return beam
-  tapState.box(0.0, pTop, pOut * 0.5, 0.16, 0.16, pOut, darkMetal, 0);  // east return beam
-  for (const pu of [0.1, 5.0, 9.95]) {
+  const pOut = 3.25, pTop = 3.38;
+  tapState.box(5.2, pTop, pOut, 10.2, 0.16, 0.16, darkMetal, 0);        // front perimeter beam
+  tapState.box(10.2, pTop, pOut * 0.5, 0.16, 0.16, pOut, darkMetal, 0); // west return beam
+  tapState.box(0.2, pTop, pOut * 0.5, 0.16, 0.16, pOut, darkMetal, 0);  // east return beam
+  for (const pu of [0.3, 5.2, 10.15]) {
     tapState.box(pu, pTop * 0.5, pOut, 0.14, pTop, 0.14, darkMetal, 0); // slender steel corner posts
   }
-  for (let ru = 1.1; ru <= 9.0; ru += 1.55) {
+  for (let ru = 1.3; ru <= 9.2; ru += 1.55) {
     tapState.box(ru, pTop + 0.02, pOut * 0.5, 0.08, 0.11, pOut, darkMetal, 0); // open pergola rafters
   }
   // Warm Edison string lights draped across the pergola & east side patio
-  tapState.stringLights(0.2, pTop - 0.18, pOut - 0.1, 9.8, pTop - 0.18, pOut - 0.1, 9, 0.22);
-  tapState.stringLights(0.2, pTop - 0.20, 1.8, 9.8, pTop - 0.20, 1.8, 8, 0.18);
-  tapState.stringLights(-8.6, 3.05, 1.9, -0.4, 3.05, 1.9, 7, 0.18);
+  tapState.stringLights(0.4, pTop - 0.18, pOut - 0.1, 10.0, pTop - 0.18, pOut - 0.1, 9, 0.22);
+  tapState.stringLights(0.4, pTop - 0.20, 1.65, 10.0, pTop - 0.20, 1.65, 8, 0.18);
+  tapState.stringLights(-9.2, 3.05, 1.75, -0.4, 3.05, 1.75, 7, 0.18);
 
   // Long outdoor granite/concrete bar counter + black barstools + matte-black flower planter boxes (step_156)
-  tapState.box(4.8, 0.52, pOut - 0.42, 6.8, 1.04, 0.52, '#282b2f', 0);
-  tapState.box(4.8, 1.07, pOut - 0.42, 7.0, 0.07, 0.66, '#d2cdc4', 4); // light concrete bar top
-  for (let su = 2.0; su <= 7.6; su += 0.92) {
+  tapState.box(5.0, 0.52, pOut - 0.42, 6.8, 1.04, 0.52, '#282b2f', 0);
+  tapState.box(5.0, 1.07, pOut - 0.42, 7.0, 0.07, 0.66, '#d2cdc4', 4); // light concrete bar top
+  for (let su = 2.2; su <= 7.8; su += 0.92) {
     tapState.box(su, 0.72, pOut - 0.92, 0.34, 0.05, 0.34, '#1b1d20', 0); // barstool seat
     tapState.box(su, 0.36, pOut - 0.92, 0.06, 0.72, 0.06, '#1b1d20', 0); // stool post
   }
   // Row of matte-black steel rectangular flower planters with bright floral blooms in front of bar
-  for (let fu = 1.2; fu <= 8.6; fu += 1.85) {
+  for (let fu = 1.4; fu <= 8.8; fu += 1.85) {
     tapState.box(fu, 0.44, pOut + 0.28, 1.62, 0.88, 0.44, '#1b1e22', 0);
     tapState.box(fu, 0.92, pOut + 0.28, 1.48, 0.22, 0.36, '#395c32', 0); // lush foliage
     tapState.box(fu - 0.38, 1.04, pOut + 0.30, 0.32, 0.14, 0.24, '#e64d68', 0); // pink/red blooms
@@ -805,39 +815,39 @@ function buildRisePodium(kit) {
     tapState.box(fu + 0.46, 1.03, pOut + 0.30, 0.28, 0.13, 0.22, '#f8f2e8', 0); // white blooms
   }
   // Black picket fence & lush shrubs fronting east Tap side patio + low retaining bench wall
-  tapState.picketFence(-8.8, -0.2, 0.0, 2.45, 1.02);
-  tapState.patioSet(-4.5, 0.0, 1.35);
-  tapState.shrub(-6.6, -0.35, 3.6, 2.8, 1.25, 1.35, '#3a5d2e');
-  tapState.shrub(-2.2, -0.35, 3.5, 2.6, 1.32, 1.30, '#446836');
-  tapState.box(0.5, -0.45, 5.2, 17.5, 1.05, 0.55, concrete, 4); // low sidewalk retaining wall
-  tapState.box(4.5, 0.11, 5.2, 6.2, 0.09, 0.58, woodBench, 0);   // warm wood-slat bench ledge
+  tapState.picketFence(-9.4, -0.2, 0.0, 2.35, 1.02);
+  tapState.patioSet(-4.8, 0.0, 1.25);
+  tapState.shrub(-6.9, -0.35, 3.4, 2.8, 1.25, 1.35, '#3a5d2e');
+  tapState.shrub(-2.4, -0.35, 3.3, 2.6, 1.32, 1.30, '#446836');
+  tapState.box(0.5, -0.45, 4.75, 18.8, 1.05, 0.55, concrete, 4); // low sidewalk retaining wall
+  tapState.box(4.8, 0.11, 4.75, 6.2, 0.09, 0.58, woodBench, 0);   // warm wood-slat bench ledge
   // Black U-shaped bike racks along State St sidewalk (step_174)
-  for (let bu = -7.5; bu <= 7.0; bu += 2.2) {
-    tapState.box(bu, -0.38, 6.2, 0.05, 0.72, 0.05, '#1d2024', 0);
-    tapState.box(bu + 0.42, -0.38, 6.2, 0.05, 0.72, 0.05, '#1d2024', 0);
-    tapState.box(bu + 0.21, -0.02, 6.2, 0.47, 0.05, 0.05, '#1d2024', 0);
+  for (let bu = -7.8; bu <= 7.2; bu += 2.2) {
+    tapState.box(bu, -0.38, 5.75, 0.05, 0.72, 0.05, '#1d2024', 0);
+    tapState.box(bu + 0.42, -0.38, 5.75, 0.05, 0.72, 0.05, '#1d2024', 0);
+    tapState.box(bu + 0.21, -0.02, 5.75, 0.47, 0.05, 0.05, '#1d2024', 0);
   }
 
-  // 4) THE TAP — S Chauncey Ave Frontage (North Patio Wrap + South Dining Murals + RISE (R) Lobby)
-  const tapChN = kit.wallFrame([581.5, 629.0], [587.1, 617.6], yDeck);
-  tapChN.box(0, 2.38, 0.06, tapChN.len + 0.5, 4.76, 0.34, buffBrick, 1);
-  tapChN.box(-1.8, 4.02, 0.18, 9.6, 1.48, 0.30, taupeFascia, 1);
-  tapChN.box(-1.8, 3.24, 0.24, 9.8, 0.14, 0.38, darkMetal, 2);
-  tapChN.curtainWall(-5.8, 5.6, 0.04, 3.16, 0.18, 4, -1, 1);
-  tapChN.sign(-2.2, 4.02, 0.38, 5.8, 1.12, paintTheTapFascia);
-  tapChN.sign(0.2, 1.66, 0.32, 10.6, 1.98, paintTheTapChaunceyWindows);
+  // 4) THE TAP — S Chauncey Ave Frontage (collinear with pt[0]->pt[1]->pt[4]->pt[5] so Rise tower bay never clips through!)
+  const tapChN = kit.wallFrame([581.25, 628.92], [585.15, 616.52], yDeck);
+  tapChN.box(0, 2.38, 0.06, tapChN.len + 0.4, 4.76, 0.34, buffBrick, 1);
+  tapChN.box(-1.6, 4.02, 0.18, 9.8, 1.48, 0.30, taupeFascia, 1);
+  tapChN.box(-1.6, 3.24, 0.24, 10.0, 0.14, 0.38, darkMetal, 2);
+  tapChN.curtainWall(-5.9, 5.7, 0.04, 3.16, 0.18, 4, -1, 1);
+  tapChN.sign(-1.8, 4.02, 0.38, 5.8, 1.12, paintTheTapFascia);
+  tapChN.sign(0.1, 1.66, 0.32, 10.6, 1.98, paintTheTapChaunceyWindows);
   // Chauncey Ave fenced patio + retaining planter wall + wood tables & chairs + Edison string lights
-  tapChN.picketFence(-6.0, 5.8, 0.0, 3.35, 1.04);
-  tapChN.box(0.0, -0.35, 4.25, 12.8, 1.15, 0.58, concrete, 4);
-  tapChN.box(-3.6, 0.26, 4.25, 4.4, 0.09, 0.62, woodBench, 0);
-  tapChN.shrub(2.5, -0.1, 3.8, 3.6, 0.65, 0.72, '#3d5c33');
-  tapChN.patioSet(-3.0, 0.0, 1.75);
-  tapChN.patioSet(2.2, 0.0, 1.75);
-  for (const pu of [-5.8, 0.0, 5.6]) tapChN.box(pu, 1.62, 3.35, 0.09, 3.24, 0.09, darkMetal, 0);
-  tapChN.stringLights(-5.8, 3.18, 3.35, 5.6, 3.18, 3.35, 9, 0.22);
+  tapChN.picketFence(-6.1, 5.9, 0.0, 2.65, 1.04);
+  tapChN.box(0.0, -0.35, 3.45, 13.0, 1.15, 0.58, concrete, 4);
+  tapChN.box(-3.6, 0.26, 3.45, 4.4, 0.09, 0.62, woodBench, 0);
+  tapChN.shrub(2.5, -0.1, 3.05, 3.6, 0.65, 0.72, '#3d5c33');
+  tapChN.patioSet(-3.0, 0.0, 1.42);
+  tapChN.patioSet(2.2, 0.0, 1.42);
+  for (const pu of [-5.9, 0.0, 5.7]) tapChN.box(pu, 1.62, 2.65, 0.09, 3.24, 0.09, darkMetal, 0);
+  tapChN.stringLights(-5.9, 3.18, 2.65, 5.7, 3.18, 2.65, 9, 0.22);
 
   // South Chauncey Ave: 4 Tap back-dining bays (south of gold vertical strip) + RISE (R) residential lobby
-  const tapChS = kit.wallFrame([575.9, 646.5], [581.5, 629.0], yDeck);
+  const tapChS = kit.wallFrame([575.65, 646.42], [581.25, 628.92], yDeck);
   tapChS.box(0, 2.25, 0.06, tapChS.len + 0.3, 4.50, 0.32, buffBrick, 1);
   tapChS.box(0, 0.42, 0.18, tapChS.len, 0.84, 0.22, buffBrick, 1); // tan brick knee wall
   tapChS.curtainWall(-7.6, 2.8, 0.84, 3.22, 0.18, 4, -1, 0);       // 4 back dining bays
@@ -923,13 +933,22 @@ function buildHubPodium(kit) {
   for (let su = -6.0; su <= 6.0; su += 3.0) hubW.shrub(su, 0.22, 2.65, 2.3, 0.72, 1.15, '#3b5d31');
 
   // 2) HUB UPPER COLONNADE — BIBIBOP asian grill + Auntie Anne's / CINNABON / CARVEL (edge 2)
-  // Solid red herringbone-brick terrace filling the recessed courtyard cleanly above terrain (-14.25 max)
-  kit.slab([
-    [651.0, 661.8], [656.5, 650.0], [671.8, 658.2], [668.7, 669.6],
-  ], yUpper - 4.4, 4.4, herringboneBrick, 1);
-
   const hubU = kit.wallFrame([651.1, 661.8], [668.6, 669.5], yUpper);
   const colOut = 2.65;
+  const uDeckD = 6.20;
+  // Architectural cast-concrete retaining substructure topped with a crisp herringbone-brick dining patio deck
+  // (trimmed to d = 6.2m so it sits cleanly behind the W State St sidewalk & exposes the sculpted concrete planters!)
+  const uSlabRing = [
+    hubU.pt(9.65, 0, -0.35),
+    hubU.pt(9.65, 0, uDeckD),
+    hubU.pt(-9.65, 0, uDeckD),
+    hubU.pt(-9.65, 0, -0.35),
+  ].map(([x, , z]) => [x, z]);
+  kit.slab(uSlabRing, yUpper - 4.4, 4.24, concrete, 4);
+  kit.slab(uSlabRing, yUpper - 0.16, 0.16, herringboneBrick, 1);
+  // Crisp cast-concrete patio coping edge + black picket safety railing along the raised upper terrace
+  hubU.box(0, -0.06, uDeckD + 0.04, hubU.len + 0.3, 0.20, 0.24, concrete, 4);
+  hubU.picketFence(-9.4, 9.4, 0.04, uDeckD - 0.06, 0.96);
   // Deep dark-charcoal 2nd-floor colonnade overhang soffit + fascia (step_188 & step_190)
   hubU.box(0, 2.25, 0.06, hubU.len + 0.4, 4.50, 0.28, darkBrick, 1);
   hubU.box(0, 4.62, colOut * 0.52, hubU.len + 0.8, 0.78, colOut + 0.45, darkCharcoal, 2);
@@ -960,21 +979,30 @@ function buildHubPodium(kit) {
   hubU.sign(-4.6, 4.66, colOut + 0.34, 8.2, 0.88, paintAuntieCinnabonCarvel);
   hubU.patioSet(-5.2, 0.0, 4.10, null);
 
-  // Sculptural angular cast-concrete planter boxes fronting the Hub upper herringbone patio (step_190)
-  for (const [pu, pw, pd] of [[6.4, 3.8, 7.6], [0.8, 3.4, 7.4], [-4.8, 4.2, 7.2]]) {
-    hubU.box(pu, -0.75, pd, pw, 2.55, 1.45, concrete, 4);
-    hubU.shrub(pu, 0.52, pd, pw * 0.72, 0.58, 0.92, '#3d5e31');
+  // Sculptural angular cast-concrete planter boxes stepping cleanly down the front face of the Hub upper patio
+  for (const [pu, pw, vTop] of [[6.4, 4.2, -0.35], [0.6, 4.0, -0.85], [-5.2, 4.6, -1.35]]) {
+    hubU.box(pu, vTop - 1.65, uDeckD + 0.72, pw, 3.30, 1.38, concrete, 4);
+    hubU.shrub(pu, vTop + 0.02, uDeckD + 0.72, pw * 0.78, 0.64, 0.92, '#3d5e31');
   }
 
   // 3) HUB LOWER COLONNADE & CORNER WRAP — PIZZA UNCOMMON (Suite 120) + THE VILLA (Suite 110) (edge 4)
-  kit.slab([
-    [669.2, 666.8], [671.5, 657.8], [689.2, 665.4], [686.6, 671.6],
-  ], yLower - 3.6, 3.6, herringboneBrick, 1);
-  // Clean concrete transition retaining wall & steps bridging Upper (-14.10) down to Lower (-16.80) at edge 3
-  const stepLink = kit.wallFrame([668.6, 669.5], [669.9, 666.9], yLower);
-  stepLink.box(0, 1.35, -0.2, 4.2, 2.9, 1.4, concrete, 4);
-
   const hubL = kit.wallFrame([669.9, 666.9], [686.4, 671.3], yLower);
+  const lDeckD = 3.45;
+  // Cast-concrete retaining plinth + crisp herringbone-brick colonnade terrace trimmed to d = 3.45m
+  // (keeps W State St sidewalk clear and exposes the full corner stairs & sculptural planters!)
+  const lSlabRing = [
+    hubL.pt(8.80, 0, -0.35),
+    hubL.pt(8.80, 0, lDeckD),
+    hubL.pt(-8.90, 0, lDeckD),
+    hubL.pt(-8.90, 0, -0.35),
+  ].map(([x, , z]) => [x, z]);
+  kit.slab(lSlabRing, yLower - 3.6, 3.44, concrete, 4);
+  kit.slab(lSlabRing, yLower - 0.16, 0.16, herringboneBrick, 1);
+  hubL.box(0, -0.06, lDeckD + 0.04, hubL.len + 0.7, 0.20, 0.22, concrete, 4);
+  // Clean cast-concrete transition wall bridging Upper (-14.10) down to Lower (-16.80) at edge 3
+  const stepLink = kit.wallFrame([668.6, 669.5], [669.9, 666.9], yLower);
+  stepLink.box(0, 1.35, 1.6, 3.4, 2.85, 3.6, concrete, 4);
+
   hubL.box(0, 2.25, 0.06, hubL.len + 0.5, 4.50, 0.28, darkBrick, 1);
   // Deep overhanging dark-charcoal colonnade soffit extending cleanly past the NE Salisbury corner
   hubL.box(-0.6, 4.62, colOut * 0.52, hubL.len + 2.2, 0.78, colOut + 0.55, darkCharcoal, 2);
@@ -992,19 +1020,21 @@ function buildHubPodium(kit) {
   // BAY C (West half, u = +0.4..+8.0): PIZZA UNCOMMON (Suite 120)
   hubL.sign(4.2, 4.68, colOut + 0.36, 6.8, 0.86, paintPizzaUncommonFascia);
   hubL.sign(4.2, 2.45, 0.32, 3.6, 1.35, paintPizzaUncommonWindow);
-  // Colorful street banner hanging on column in front of Pizza Uncommon (step_190)
-  hubL.box(3.6, 2.85, colOut + 0.50, 0.06, 1.65, 0.44, '#d99838', 0);
+  // Street banner + black steel mounting arms attached cleanly to the Pizza Uncommon column
+  hubL.box(3.6, 3.62, colOut + 0.42, 0.05, 0.05, 0.56, '#1b1e22', 0);
+  hubL.box(3.6, 2.08, colOut + 0.42, 0.05, 0.05, 0.56, '#1b1e22', 0);
+  hubL.box(3.6, 2.85, colOut + 0.50, 0.06, 1.56, 0.44, '#d99838', 0);
 
   // BAY D (East half, u = -8.0..-0.2): THE VILLA (Suite 110 — bright lime-green sign w/ palm tree + neon!)
   hubL.sign(-4.2, 4.72, colOut + 0.38, 5.4, 0.96, paintTheVillaFascia);
   hubL.sign(-4.2, 2.30, 0.32, 6.6, 1.48, paintTheVillaNeon);
 
-  // Sculptural stepped concrete planter walls + corner concrete stairs with black handrails (step_195!)
-  hubL.box(4.0, -1.15, 6.4, 7.6, 2.45, 1.65, concrete, 4);
-  hubL.shrub(4.0, 0.12, 6.4, 5.8, 0.72, 1.05, '#3b5d30');
-  hubL.stairs(-4.6, 0.0, -2.05, 3.4, 2.8, 2.9, '#1f2226'); // iconic W State & S Salisbury corner stairs!
-  hubL.box(-7.8, -1.35, 5.6, 3.2, 2.05, 1.65, concrete, 4);
-  hubL.shrub(-7.8, -0.32, 5.6, 2.2, 0.68, 1.05, '#3f6233');
+  // Sculptural stepped concrete planter walls + unobstructed corner concrete stairs descending to W State St sidewalk!
+  hubL.box(3.2, -1.25, lDeckD + 0.72, 10.6, 2.75, 1.35, concrete, 4);
+  hubL.shrub(3.2, 0.14, lDeckD + 0.72, 8.8, 0.64, 0.88, '#3b5d30');
+  hubL.stairs(-4.6, 0.0, -2.05, lDeckD, 2.8, 2.05, '#1f2226'); // iconic W State & S Salisbury corner stairs!
+  hubL.box(-7.55, -1.45, lDeckD + 0.48, 2.35, 2.35, 0.92, concrete, 4);
+  hubL.shrub(-7.55, -0.26, lDeckD + 0.48, 1.75, 0.56, 0.62, '#3f6233');
 
   // 4) HUB S SALISBURY ST WRAP (edge 5 top 31m: THE VILLA side curtain wall + geometric mural bay + 111 HUB lobby!)
   const hubS = kit.wallFrame([686.4, 671.3], [673.8, 700.2], yLower);
@@ -1044,7 +1074,7 @@ export function buildChaunceyPodiums(scene, world, finishMaterial) {
   let lastEvening = -1;
 
   return (x, z, active, tier = 1) => {
-    const maxDist = tier === 0 ? 220 : tier === 1 ? 295 : 440;
+    const maxDist = tier === 0 ? 135 : tier === 1 ? 155 : 440;
     const vis = active && Math.hypot(cx - x, cz - z) < maxDist;
     group.visible = vis;
     if (vis && signMat) {

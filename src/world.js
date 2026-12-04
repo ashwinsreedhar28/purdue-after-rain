@@ -27,7 +27,8 @@ import { UNIVERSITY_CHURCH_ID, UNIVERSITY_CHURCH_HEIGHT } from './landmarks/univ
 import { NW_CHAPTER_IDS, NW_CHAPTER_HEIGHTS, DEMOLISHED_NW_IDS, dsigPatioOffset, isInDsigPatio, isNwChapterTreeExclusion } from './landmarks/nw-chapters.js';
 import { isSinningerPondRing } from './landmarks/sinninger-pond.js';
 import { centralCoreIds, centralCoreHeights } from './landmarks/central-core.js';
-import { engineeringIconIds, engineeringIconHeights } from './landmarks/engineering-icons.js';
+import { engineeringIconIds, engineeringIconHeights, belowArmstrongAwning } from './landmarks/engineering-icons.js';
+import { northwesternStadiumIds, northwesternStadiumHeights, isCircleKForecourt } from './landmarks/northwestern-stadium.js';
 import { campusLifeIds, campusLifeHeights } from './landmarks/campus-life-icons.js';
 import { athleticsIds, athleticsHeights } from './landmarks/athletics.js';
 import { riverfrontIds, riverfrontHeights } from './landmarks/riverfront.js';
@@ -370,7 +371,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
   const chunks=new Map(), collision=new Map();
   const buildings=[];
   const residenceStyle=residentialDesign(roads,data.places);
-  const laboratoryHeights={...chemistryHeights,...chaneyHaleHeights,...woodStreetHeights,...skybridgeHeights,...centralCoreHeights,...engineeringIconHeights,...campusLifeHeights,...standaloneRestaurantHeights,...athleticsHeights,...riverfrontHeights,...diningCourtHeights,...discoveryParkHeights,...golfCourseHeights,...NW_CHAPTER_HEIGHTS,[MATH_ID]:MATH_HEIGHT,[EVER_ID]:EVER_HEIGHT,[UNIVERSITY_CHURCH_ID]:UNIVERSITY_CHURCH_HEIGHT};
+  const laboratoryHeights={...chemistryHeights,...chaneyHaleHeights,...woodStreetHeights,...skybridgeHeights,...centralCoreHeights,...engineeringIconHeights,...northwesternStadiumHeights,...campusLifeHeights,...standaloneRestaurantHeights,...athleticsHeights,...riverfrontHeights,...diningCourtHeights,...discoveryParkHeights,...golfCourseHeights,...NW_CHAPTER_HEIGHTS,[MATH_ID]:MATH_HEIGHT,[EVER_ID]:EVER_HEIGHT,[UNIVERSITY_CHURCH_ID]:UNIVERSITY_CHURCH_HEIGHT};
   const campusCalibratedHeights={
     [parkShelterId]:parkShelterHeight,[saintTomsId]:saintTomsHeight,[COREC_ID]:COREC_HEIGHT,[HICKS_ID]:HICKS_HEIGHT,[STEWART_ID]:STEWART_HEIGHT,[WALC_ID]:WALC_HEIGHT,[EDGE_ID]:EDGE_HEIGHT,[VERVE_ID]:VERVE_HEIGHT,
     128488704:22.8,74144839:19.2,195521218:6,117396592:13.65,1558636642:27,
@@ -384,7 +385,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     309492283:9.8,117396615:6.2,117396626:10.5,283275001:10.2,117396594:8.5,1106726514:9.5,
     301832273:9.0,301832276:7.5,283274993:8.0,159752235:8.2,117146486:10.8,283275010:10.5,13928949:11.5,
   };
-  const custom=new Set([parkShelterId,saintTomsId,UNIVERSITY_CHURCH_ID,...NW_CHAPTER_IDS,...Object.keys(laboratoryHeights).map(Number),...academicIds,...chapterIds,...woodStreetIds,...skybridgeIds,...centralCoreIds,...engineeringIconIds,...campusLifeIds,...standaloneRestaurantIds,...athleticsIds,...riverfrontIds,...diningCourtIds,...residenceHallIds,...discoveryParkIds,...golfCourseIds,MATH_ID,EVER_ID,...mcdonaldBranches.map(branch=>branch.id),COREC_ID,HICKS_ID,STEWART_ID,WALC_ID,EDGE_ID,VERVE_ID,301837711,128488704,117396592,74144839,195521218,116427236,230052563,-3001]);
+  const custom=new Set([parkShelterId,saintTomsId,UNIVERSITY_CHURCH_ID,...NW_CHAPTER_IDS,...Object.keys(laboratoryHeights).map(Number),...academicIds,...chapterIds,...woodStreetIds,...skybridgeIds,...centralCoreIds,...engineeringIconIds,...northwesternStadiumIds,...campusLifeIds,...standaloneRestaurantIds,...athleticsIds,...riverfrontIds,...diningCourtIds,...residenceHallIds,...discoveryParkIds,...golfCourseIds,MATH_ID,EVER_ID,...mcdonaldBranches.map(branch=>branch.id),COREC_ID,HICKS_ID,STEWART_ID,WALC_ID,EDGE_ID,VERVE_ID,301837711,128488704,117396592,74144839,195521218,116427236,230052563,-3001]);
   const bespokeCanopySkipIds=new Set([117146490,74340895,158307862,158307860,117147170,158307858,604071163,843163261,116427239,71497514,116427224,116427226,116427249,302408404,301838019,860916350,1040689750]);
   const shopPlacePts=data.places.filter(([, , ,t,shop])=>shop||t==='restaurant'||t==='cafe'||t==='fast_food'||t==='bar'||t==='pub'||t==='convenience'||t==='supermarket').map(([,x,z])=>[x/10,z/10]);
   const demolishedNwSet=new Set(DEMOLISHED_NW_IDS);
@@ -428,7 +429,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
   }
   batches(scene,chunks,buildingMaterial,true,buildingChunks,250);
   function buildingAt(x,z,y){
-    return collision.get(cell(x,z,24))?.find(b=>x>=b.box[0]&&x<=b.box[2]&&z>=b.box[1]&&z<=b.box[3]&&(y===undefined||(!belowChemistryBridge(b,x,y,z)&&!belowSkybridge(b,x,y,z)&&!belowMathColonnade(b,x,y,z)&&!belowFriedaParkerBridge(b,x,y,z)&&!belowPmuPorteCochere(b,x,y,z)))&&inRing(x,z,b.ring)&&!b.holes.some(h=>inRing(x,z,h)));
+    return collision.get(cell(x,z,24))?.find(b=>x>=b.box[0]&&x<=b.box[2]&&z>=b.box[1]&&z<=b.box[3]&&(y===undefined||(!belowChemistryBridge(b,x,y,z)&&!belowSkybridge(b,x,y,z)&&!belowMathColonnade(b,x,y,z)&&!belowFriedaParkerBridge(b,x,y,z)&&!belowPmuPorteCochere(b,x,y,z)&&!belowArmstrongAwning(b,x,y,z)))&&inRing(x,z,b.ring)&&!b.holes.some(h=>inRing(x,z,h)));
   }
 
   function classifySegment(type,name,mx,mz){
@@ -728,7 +729,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     return false;
   }
   const treePoints=data.trees.map(meters)
-    .filter(([x,z])=>Math.hypot(x+10,z-22)>7&&Math.hypot(x-585.9,z-779.8)>1.5&&Math.hypot(x+155.1,z+195.1)>2&&Math.hypot(x+764,z-761.5)>18&&!isStewartPmuHardscape(x,z)&&!buildingAt(x,z)&&!nearPath(streetSegments,x,z,0)&&!nearPath(cycleSegments,x,z,0))
+    .filter(([x,z])=>Math.hypot(x+10,z-22)>7&&Math.hypot(x-585.9,z-779.8)>1.5&&Math.hypot(x-519.9,z-503.1)>2.0&&Math.hypot(x+155.1,z+195.1)>2&&Math.hypot(x+190.4,z+276.8)>2.5&&Math.hypot(x+195.9,z+268.3)>2.5&&Math.hypot(x+764,z-761.5)>18&&!isStewartPmuHardscape(x,z)&&!buildingAt(x,z)&&!nearPath(streetSegments,x,z,0)&&!nearPath(cycleSegments,x,z,0))
     .map(([x,z])=>{
       if(Math.hypot(x-401.9,z-505.4)<1.5)return [399.8,505.9];
       if(Math.hypot(x+20.9,z-159.3)<1.2)return [-30.2,155.8];
@@ -793,18 +794,22 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     if(Math.hypot(x-.8,z+4.7)<18.5||Math.hypot(x+10,z-22)<9)return true; // Engineering Fountain
     if(Math.hypot(x+173,z-397.1)<13||Math.hypot(x+76.3,z-367.5)<8||Math.hypot(x+65.3,z-367.5)<7)return true; // Loeb & John Purdue fountains
     if(Math.hypot(x+237.2,z+294.2)<11||Math.hypot(x-56.9,z-321.6)<9||Math.hypot(x-162.8,z-310.7)<13)return true; // Gateway, Block P, Clapping Circle
+    if(x>-198&&x<-163&&z>-291&&z<-260)return true; // Neil Armstrong Hall Kirk Plaza, Statue & Apollo 11 Moon Footprints walk
+    if(isCircleKForecourt(x,z))return true; // Circle K Northwestern & Stadium gas station forecourt
+    if(x>-1150&&x<-1060&&z>-116&&z<34)return true; // Purdue IM Fields open soccer pitches
     if(Math.hypot(x+274,z+660)<10||Math.hypot(x+268,z+562)<10||Math.hypot(x+933.5,z-351.5)<9)return true; // Athletic & Earhart monuments
     if(Math.hypot(x-404.6,z-499)<8.5)return true; // Mad Mushroom storefront sign clearance
     if(x>-812&&x<-692&&z>-306&&z<-104)return true; // Dave Rankin Track & Field Complex
     if(x>110&&x<275&&z>-875&&z<-740)return true; // WLHS Gordon Straley Track & Field
     if(Math.hypot(x+765,z+565)<52)return true; // Slayter Hill central grassy amphitheater bowl
+    if(x>-661&&x<-561&&z>38&&z<91)return true; // Krach Lawn open central grass (preserve real OSM perimeter trees)
     if(x>172&&x<290&&z>430&&z<472)return true; // PMU Union Terraces & PURDUE topiary hedge
     if(isStewartPmuHardscape(x,z))return true; // 2025 Stewart-PMU Courtyard concrete & brick bike lane
     if(x>273&&x<292&&z>372&&z<450)return true; // PMU East driveway, porte-cochere & flush Grant St bike-path island
     if(x>264&&x<284&&z>480&&z<502)return true; // Purdue University Gateway Arch (State & Grant)
     if(x>301&&x<357&&z>250&&z<297)return true; // University Church (320 North St) courtyard & portico
     if(isNwChapterTreeExclusion(x,z))return true; // Kappa Delta (358 NW Ave) & Delta Sigma Phi (341 NW Ave) grounds & sunken patio
-    if((x>522.5&&x<547&&z>505&&z<510.8)||(x>595.2&&x<607&&z>507.5&&z<512.2))return true; // Vienna & Noodles outdoor patios
+    if((x>517&&x<535&&z>497.5&&z<510.8)||(x>595.2&&x<607&&z>507.5&&z<512.2))return true; // Vienna courtyard + front & Noodles outdoor patios
     if(isChaunceyPodiumZone(x,z))return true; // Rise on Chauncey & Hub on Campus retail terraces/colonnade
     if(x>-355&&x<-312&&z>-375&&z<-320)return true; // Phi Delta Theta grounds
     if(Math.hypot(x-1255.2,z-883.5)<23||Math.hypot(x-1220,z-932.2)<13.5)return true; // Riverside Skating Oval & Tapawingo Fountain Plaza

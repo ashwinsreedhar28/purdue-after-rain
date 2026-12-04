@@ -42,9 +42,12 @@ const HONK_LANDMARKS = [
   [-110, 498],  // Memorial Mall / Hicks
 ];
 
-const CRUISE_SPEED = 9.4; // ~21 mph classic campus parade cruise
+const CRUISE_SPEED = 9.8; // ~22 mph classic campus parade cruise
 const LANE_OFFSET = 1.52;
 const HEAR_RANGE = 310;
+const MAX_ACCEL = 2.6;
+const COMFORT_DECEL = 4.2;
+const HARD_DECEL = 7.5;
 const WHEEL_POSITIONS = [
   { x: -1.04, y: 0.44, z: 2.38, r: 0.44, scaleY: 1.0, scaleX: 1.0 },
   { x: 1.04, y: 0.44, z: 2.38, r: 0.44, scaleY: 1.0, scaleX: 1.0 },
@@ -778,6 +781,7 @@ export function buildBoilermakerSpecial(scene, world, traffic) {
   let segIndex = startIndex;
   let offset = 0;
   let speed = CRUISE_SPEED * 0.85;
+  let prevSpeed = speed;
   let wait = 0;
   let held = -1;
   let wheelAngle = 0;
@@ -785,11 +789,22 @@ export function buildBoilermakerSpecial(scene, world, traffic) {
   let honkCount = 0;
   let lastLandmarkIdx = -1;
 
+  // Precompute corner sharpness at the end of every route edge so the locomotive slows naturally for turns
+  const cornerLimit = path.map((edge, i) => {
+    const next = path[(i + 1) % path.length];
+    const dot = edge.dx * next.dx + edge.dz * next.dz;
+    if (dot > 0.96) return CRUISE_SPEED;
+    if (dot > 0.82) return 7.4;
+    if (dot > 0.50) return 5.6;
+    return 4.4;
+  });
+
   let x = path.length ? path[segIndex].a[0] - path[segIndex].dz * LANE_OFFSET : 225;
   let z = path.length ? path[segIndex].a[1] + path[segIndex].dx * LANE_OFFSET : 42;
   let y = world.ground(x, z) + 0.30;
   let heading = path.length ? Math.atan2(path[segIndex].dx, path[segIndex].dz) : 0;
   let pitch = 0;
+  let roll = 0;
 
   function spawnPuff(px, py, pz, vx, vy, vz, life, baseScale) {
     const p = puffs[nextPuff];
@@ -857,49 +872,109 @@ export function buildBoilermakerSpecial(scene, world, traffic) {
     if (!path.length) return;
     const stepDt = Math.min(Math.max(Number.isFinite(dt) ? dt : 0, 0), 0.1);
 
-    // 1. Advance along the Campus + Chauncey loop with traffic signal & stop sign obedience
-    const edge = path[segIndex];
+    // 1. Advance along the Campus + Chauncey loop with proper traffic_signals & stop sign physics
+    let edge = path[segIndex];
     const rule = stops[segIndex];
     const remaining = edge.length - offset;
-    const stopping = rule && remaining < 8.5 && remaining > 0.8 && (
-      rule.kind === 'signal'
-        ? !traffic.green(rule, seconds)
-        : (wait > 0 || held !== segIndex)
-    );
-    if (rule?.kind === 'stop' && held !== segIndex && remaining < 3.6) {
+    const isSignal = rule?.kind === 'traffic_signals';
+    const isStop = rule?.kind === 'stop';
+    const red = isSignal && !traffic.green(rule, seconds);
+    const shouldHold = isStop && held !== segIndex;
+    const stopLine = rule ? Math.min(edge.length * 0.82, rule.stopBack ?? 3.2) : 2.0;
+
+    let targetSpeed = CRUISE_SPEED;
+
+    // Slow smoothly into upcoming corners (realistic lateral g-force limit)
+    const nextLimit = cornerLimit[segIndex];
+    if (nextLimit < targetSpeed && remaining < 18) {
+      const turnGoal = Math.sqrt(Math.max(0, nextLimit * nextLimit + 2 * 2.4 * Math.max(0, remaining - 2.0)));
+      if (turnGoal < targetSpeed) targetSpeed = turnGoal;
+    }
+
+    // Progressive braking to stop line on red traffic signals or stop signs
+    const stopping = (red || shouldHold) && remaining < stopLine + 20;
+    if (stopping) {
+      const distToLine = Math.max(0, remaining - stopLine);
+      const brakeGoal = Math.sqrt(2 * 2.8 * distToLine);
+      if (brakeGoal < targetSpeed) targetSpeed = brakeGoal;
+    }
+
+    // Yield smoothly if the player is standing directly in front of the locomotive
+    let playerBlocking = false;
+    if (player && !indoors) {
+      const pdx = player.x - x;
+      const pdz = player.z - z;
+      const sinCur = Math.sin(heading), cosCur = Math.cos(heading);
+      const fwd = pdx * sinCur + pdz * cosCur;
+      const lat = Math.abs(pdx * cosCur - pdz * sinCur);
+      if (fwd > 1.8 && fwd < 16.0 && lat < 2.15) {
+        const stopDist = Math.max(0, fwd - 5.2);
+        const yieldGoal = Math.sqrt(2 * 3.4 * stopDist);
+        if (yieldGoal < targetSpeed) targetSpeed = yieldGoal;
+        if (fwd < 5.8) playerBlocking = true;
+      }
+    }
+
+    if (shouldHold && remaining < stopLine + 1.4 && speed < 1.3) {
       held = segIndex;
-      wait = 1.65;
+      wait = 1.45;
     }
-    if (wait > 0) wait = Math.max(0, wait - stepDt);
+    if (wait > 0) {
+      wait = Math.max(0, wait - stepDt);
+      targetSpeed = 0;
+    }
+    if (playerBlocking) targetSpeed = 0;
 
-    const targetSpeed = stopping ? 0 : CRUISE_SPEED;
-    speed += (targetSpeed - speed) * Math.min(1, stepDt * (stopping ? 5.2 : 2.8));
-    offset += speed * stepDt;
-    while (offset >= path[segIndex].length) {
-      offset -= path[segIndex].length;
+    // Real kinematic acceleration / deceleration clamping
+    prevSpeed = speed;
+    if (targetSpeed < speed) {
+      const decelRate = playerBlocking ? HARD_DECEL : COMFORT_DECEL;
+      speed = Math.max(targetSpeed, speed - decelRate * stepDt);
+    } else {
+      speed = Math.min(targetSpeed, speed + MAX_ACCEL * stepDt);
+    }
+
+    let advance = speed * stepDt;
+    if (red && stopping) advance = Math.min(advance, Math.max(0, remaining - Math.max(0.8, stopLine - 0.35)));
+    offset += advance;
+    while (offset >= edge.length) {
+      offset -= edge.length;
       segIndex = (segIndex + 1) % path.length;
-      if (held !== segIndex) held = -1;
+      held = -1;
+      edge = path[segIndex];
     }
 
-    const seg = path[segIndex];
+    const seg = edge;
     x = seg.a[0] + seg.dx * offset - seg.dz * LANE_OFFSET;
     z = seg.a[1] + seg.dz * offset + seg.dx * LANE_OFFSET;
     y = world.ground(x, z) + 0.30;
 
-    let targetHeading = Math.atan2(seg.dx, seg.dz);
-    if (offset < 4.0) {
-      const prev = path[(segIndex + path.length - 1) % path.length];
-      const initial = Math.atan2(prev.dx, prev.dz);
-      const turn = Math.atan2(Math.sin(targetHeading - initial), Math.cos(targetHeading - initial));
-      targetHeading = initial + turn * (offset / 4.0);
+    // Smooth look-ahead steering so corners trace natural locomotive arcs without snapping
+    let lookIdx = segIndex;
+    let lookOff = offset + 4.5;
+    while (lookOff > path[lookIdx].length) {
+      lookOff -= path[lookIdx].length;
+      lookIdx = (lookIdx + 1) % path.length;
     }
-    heading = targetHeading;
+    const lookSeg = path[lookIdx];
+    const lx = lookSeg.a[0] + lookSeg.dx * lookOff - lookSeg.dz * LANE_OFFSET;
+    const lz = lookSeg.a[1] + lookSeg.dz * lookOff + lookSeg.dx * LANE_OFFSET;
+    const targetHeading = Math.hypot(lx - x, lz - z) > 0.25 ? Math.atan2(lx - x, lz - z) : Math.atan2(seg.dx, seg.dz);
+    const hDiff = Math.atan2(Math.sin(targetHeading - heading), Math.cos(targetHeading - heading));
+    const maxYawStep = (0.9 + speed * 0.24) * stepDt;
+    const yawDelta = stepDt > 0 ? T.MathUtils.clamp(hDiff * Math.min(1, stepDt * 6.5), -maxYawStep, maxYawStep) : hDiff;
+    heading += yawDelta;
 
-    // Terrain pitch alignment between front cowcatcher & rear tender
+    // Terrain grade pitch + subtle suspension dive/squat & cornering body roll
     const sinH = Math.sin(heading), cosH = Math.cos(heading);
     const yFront = world.ground(x + sinH * 3.2, z + cosH * 3.2);
     const yRear = world.ground(x - sinH * 3.2, z - cosH * 3.2);
-    pitch = T.MathUtils.clamp(-Math.atan2(yFront - yRear, 6.4), -0.18, 0.18);
+    const accel = stepDt > 1e-4 ? (speed - prevSpeed) / stepDt : 0;
+    const targetPitch = T.MathUtils.clamp(-Math.atan2(yFront - yRear, 6.4) - accel * 0.0055, -0.20, 0.20);
+    const yawRate = stepDt > 1e-4 ? yawDelta / stepDt : 0;
+    const targetRoll = T.MathUtils.clamp(-yawRate * speed * 0.0065, -0.055, 0.055);
+    pitch += (targetPitch - pitch) * Math.min(1, stepDt * 8.0);
+    roll += (targetRoll - roll) * Math.min(1, stepDt * 7.0);
 
     // 2. Honking schedule (24/7 at all times of day!)
     honkCooldown -= stepDt;
@@ -942,7 +1017,7 @@ export function buildBoilermakerSpecial(scene, world, traffic) {
 
     // 4. Visual transforms, spinning wheels, dusk/night headlamp glow & rising steam puffs
     root.position.set(x, y, z);
-    root.rotation.set(pitch, heading, 0, 'YXZ');
+    root.rotation.set(pitch, heading, roll, 'YXZ');
 
     wheelAngle += (speed * stepDt) / 0.44;
     updateWheelMatrices();

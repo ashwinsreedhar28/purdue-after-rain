@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BAR_DISTRICT_CENTER, isBarNightHour } from './bar-crowds.js';
 
 // Nighttime bar-atmosphere lighting for Chauncey Village (306–329 W State St):
@@ -121,6 +122,24 @@ function makeLightBuffer() {
     );
   }
 
+  // Angled interior spotlight cone inside the DJ booth window (narrow at overhead par-can, flared onto DJ HAY:EL)
+  function spotCone(origin, yaw, uTop, vTop, dTop, uBot, vBot, dBot, wTop, wBot, kind, barOrTint, phase, dimScale = 1) {
+    const cy = Math.cos(yaw), sy = Math.sin(yaw);
+    const toW = (lu, lv, ld) => [
+      origin[0] + cy * lu + sy * ld,
+      origin[1] + lv,
+      origin[2] - sy * lu + cy * ld,
+    ];
+    const piv = toW(uTop, vTop, dTop);
+    pushQuad(
+      toW(uBot - wBot * 0.5, vBot, dBot),
+      toW(uBot + wBot * 0.5, vBot, dBot),
+      toW(uTop + wTop * 0.5, vTop, dTop),
+      toW(uTop - wTop * 0.5, vTop, dTop),
+      kind, barOrTint, phase, dimScale, piv
+    );
+  }
+
   function finish() {
     const geo = new T.BufferGeometry();
     geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
@@ -131,7 +150,7 @@ function makeLightBuffer() {
     return geo;
   }
 
-  return { wallQuad, beamCone, groundPool, finish };
+  return { wallQuad, beamCone, groundPool, spotCone, finish };
 }
 
 function createClubMaterial(uTime, uIntensity, uReduced) {
@@ -166,6 +185,14 @@ function createClubMaterial(uTime, uIntensity, uReduced) {
           float sn = sin(swing * flex);
           p.x = aPivot.x + rel.x * cs - rel.z * sn;
           p.z = aPivot.z + rel.x * sn + rel.z * cs;
+        }
+
+        // Kind 4: Subtle overhead par-can sweep inside the DJ HAY:EL window
+        if (aMeta.x > 3.5) {
+          float amp = 0.16 * mix(1.0, 0.18, uReduced);
+          float swing = sin(uTime * 1.35 + aMeta.z * 6.28318) * amp;
+          float flex = 1.0 - uv.y;
+          p.x += swing * flex;
         }
 
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
@@ -252,12 +279,23 @@ function createClubMaterial(uTime, uIntensity, uReduced) {
           rgb = mix(colA, colB, swirl);
           rgb = mix(rgb, duskyAccent, clamp(shimmer * 0.22, 0.0, 0.26));
           alpha = pool * (0.24 + bassPump * 0.09 + shimmer * 0.08);
-        } else {
+        } else if (kind < 3.5) {
           // Kind 3: Restrained dusky neon aura around projecting club blade signs
           vec2 d = vUv * 2.0 - 1.0;
           float halo = exp(-dot(d, d) * 3.3) * smoothstep(1.0, 0.16, length(d));
           rgb = mix(colA, duskyAccent, clamp(shimmer * 0.18, 0.0, 0.22));
           alpha = halo * (0.22 + bassPump * 0.07 + shimmer * 0.06);
+        } else {
+          // Kind 4: Overhead DJ booth club spotlight cones shining diagonally down onto DJ HAY:EL
+          float across = 1.0 - abs(vUv.x * 2.0 - 1.0);
+          float cone = pow(max(0.0, across), 1.65);
+          float core = pow(max(0.0, across), 4.2);
+          float topFade = smoothstep(1.0, 0.88, vUv.y);
+          float botFade = smoothstep(0.0, 0.34, vUv.y);
+          rgb = mix(colA, colB, clamp(0.35 + 0.35 * sin(uTime * 1.4 + phase * 6.0), 0.0, 1.0));
+          rgb = mix(rgb, vec3(1.0, 0.90, 0.96), clamp(core * 0.28 + shimmer * 0.18, 0.0, 0.40));
+          alpha = (cone * 0.32 + core * 0.18) * topFade * botFade * dimScale
+                * (0.82 + bassPump * 0.30 + shimmer * 0.24);
         }
 
         alpha *= uIntensity;
@@ -338,6 +376,295 @@ function createDiveBarMaterial(uTime, uIntensity) {
   });
 }
 
+function createDjBoothMaterial(uTime, uIntensity, uReduced, texture = null) {
+  return new T.ShaderMaterial({
+    uniforms: {
+      uTime,
+      uIntensity,
+      uReduced,
+      uMap: { value: texture },
+    },
+    vertexShader: /* glsl */`
+      ${texture ? '' : 'attribute vec3 color;'}
+      varying vec3 vColor;
+      varying vec3 vLocalPos;
+      varying vec3 vNormalDir;
+      varying vec3 vViewDir;
+      varying vec2 vUv;
+      void main() {
+        vColor = ${texture ? 'vec3(1.0)' : 'color'};
+        vUv = uv;
+        vLocalPos = position;
+        vNormalDir = normalize(normalMatrix * normal);
+        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+        vViewDir = normalize(-mvPos.xyz);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: /* glsl */`
+      uniform float uTime;
+      uniform float uIntensity;
+      uniform float uReduced;
+      ${texture ? 'uniform sampler2D uMap;' : ''}
+      varying vec3 vColor;
+      varying vec3 vLocalPos;
+      varying vec3 vNormalDir;
+      varying vec3 vViewDir;
+      varying vec2 vUv;
+
+      vec3 djClubPalette(float t) {
+        vec3 c0 = vec3(0.60, 0.18, 0.98); // Velvet Violet
+        vec3 c1 = vec3(0.98, 0.18, 0.52); // Crimson-Magenta
+        vec3 c2 = vec3(0.22, 0.48, 0.98); // Midnight Indigo-Blue
+        vec3 c3 = vec3(0.84, 0.24, 0.90); // Plum-Orchid
+        vec3 c4 = vec3(0.98, 0.48, 0.18); // Warm Club Amber
+        float f = fract(t) * 5.0;
+        if (f < 1.0) return mix(c0, c1, smoothstep(0.0, 1.0, f));
+        if (f < 2.0) return mix(c1, c2, smoothstep(0.0, 1.0, f - 1.0));
+        if (f < 3.0) return mix(c2, c3, smoothstep(0.0, 1.0, f - 2.0));
+        if (f < 4.0) return mix(c3, c4, smoothstep(0.0, 1.0, f - 3.0));
+        return mix(c4, c0, smoothstep(0.0, 1.0, f - 4.0));
+      }
+
+      void main() {
+        vec3 albedo = ${texture ? 'texture2D(uMap, vUv).rgb' : 'vColor'};
+        vec3 N = normalize(vNormalDir);
+        vec3 V = normalize(vViewDir);
+
+        // Synced with Where Else? 120 BPM late-night club pulse
+        float beat = uTime * (120.0 / 60.0) + 1.37;
+        float bassPump = pow(max(0.0, 1.0 - fract(beat) * 2.2), 2.5);
+        float barPos = mod(beat, 16.0);
+        float accent = smoothstep(12.0, 13.0, barPos) * (1.0 - smoothstep(14.8, 15.6, barPos));
+        float shimmer = accent * pow(0.5 + 0.5 * sin(uTime * 6.4 + 2.1), 2.4) * (1.0 - uReduced);
+
+        float rate = mix(0.075, 0.02, uReduced);
+        vec3 colL = djClubPalette(uTime * rate + 0.28);
+        vec3 colR = djClubPalette(uTime * rate + 0.66);
+
+        // Moody booth overhead key spotlight (kept restrained so colored club spotlights dominate the mood!)
+        vec3 warmKey = vec3(0.96, 0.82, 0.68);
+        float keyNdotL = 0.42 + 0.58 * clamp(dot(N, normalize(vec3(0.06, 0.68, 0.73))), 0.0, 1.0);
+        // Stronger illumination on upper head/shoulders/nameplate, falling into moody shadow toward the desk
+        float overheadFalloff = smoothstep(-0.88, 0.48, vLocalPos.y);
+
+        // Two angled sweeping club spotlights from the top-left & top-right par-cans washing directly across DJ HAY:EL
+        float sway = mix(0.38, 0.07, uReduced);
+        float beamL = exp(-pow((vLocalPos.x + 0.18 + sin(uTime * 1.45) * sway) * 2.55 - (vLocalPos.y - 0.10) * 0.92, 2.0));
+        float beamR = exp(-pow((vLocalPos.x - 0.18 + cos(uTime * 1.18 + 1.4) * sway) * 2.55 + (vLocalPos.y - 0.10) * 0.92, 2.0));
+        float ndotL = 0.36 + 0.64 * clamp(dot(N, normalize(vec3(-0.64, 0.58, 0.50))), 0.0, 1.0);
+        float ndotR = 0.36 + 0.64 * clamp(dot(N, normalize(vec3( 0.64, 0.58, 0.50))), 0.0, 1.0);
+
+        // Strong colored club rim/edge light from booth lights (catches backwards cap brim, shoulders & headphones!)
+        float fresnel = pow(1.0 - max(0.0, dot(N, V)), 1.9);
+        vec3 rimCol = mix(colL, colR, smoothstep(-0.32, 0.32, vLocalPos.x));
+
+        vec3 lit = albedo * (
+          vec3(0.11, 0.07, 0.14)
+          + warmKey * (0.24 + 0.24 * overheadFalloff) * keyNdotL
+          + colL * (0.22 + 0.88 * beamL + bassPump * 0.24) * ndotL
+          + colR * (0.22 + 0.88 * beamR + bassPump * 0.24) * ndotR
+        );
+        // Colored club spotlight pools & glossy sheen directly ON his red jersey, backwards cap & gold headphones
+        lit += (colL * beamL + colR * beamR) * (0.16 + bassPump * 0.11 + shimmer * 0.12) * (0.30 + 0.70 * overheadFalloff);
+        lit += rimCol * fresnel * (0.55 + bassPump * 0.32 + shimmer * 0.22);
+
+        // Smooth fade-in/out with barNightIntensity so he blends cleanly into dark smoked glass at dusk/dawn
+        lit *= clamp(uIntensity * 1.15, 0.0, 1.0);
+        gl_FragColor = vec4(lit, 1.0);
+      }
+    `,
+    toneMapped: true,
+  });
+}
+
+function buildDjHayelBooth(origin, yaw, wU, uTime, uIntensity, uReduced) {
+  const cy = Math.cos(yaw), sy = Math.sin(yaw);
+  const boothPivotV = 5.42;
+  const boothOriginX = origin[0] + cy * wU;
+  const boothOriginY = origin[1] + boothPivotV;
+  const boothOriginZ = origin[2] - sy * wU;
+
+  const boothGroup = new T.Group();
+  boothGroup.name = 'DJ HAY:EL night booth (Where Else 2nd floor)';
+  boothGroup.position.set(boothOriginX, boothOriginY, boothOriginZ);
+  boothGroup.rotation.y = yaw;
+
+  const djRig = new T.Group();
+  djRig.name = 'DJ HAY:EL animated rig';
+  boothGroup.add(djRig);
+
+  const staticParts = [];
+  const rigParts = [];
+  const tmpColor = new T.Color();
+  const pushGeo = (list, geo, lx, ly, lz, hex) => {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    if (geo.index) geo.dispose();
+    g.translate(lx, ly, lz);
+    const count = g.attributes.position.count;
+    const colors = new Float32Array(count * 3);
+    tmpColor.set(hex);
+    for (let i = 0; i < count; i++) {
+      colors[i * 3] = tmpColor.r;
+      colors[i * 3 + 1] = tmpColor.g;
+      colors[i * 3 + 2] = tmpColor.b;
+    }
+    g.setAttribute('color', new T.BufferAttribute(colors, 3));
+    if (!g.attributes.normal) g.computeVertexNormals();
+    if (!g.attributes.uv) g.setAttribute('uv', new T.BufferAttribute(new Float32Array(count * 2), 2));
+    list.push(g);
+  };
+
+  // --- Static night-only booth interior: backlit smoky wall, overhead LED truss spots, flanking studio monitors ---
+  // Back wall sits at d = 0.20 (cleanly in front of state.js daytime smoked glass at d = 0.175)
+  pushGeo(staticParts, new T.BoxGeometry(1.70, 1.72, 0.025), 0, 0, 0.20, '#3a2a36');
+  // Overhead mini club light bar & two angled par-can spotlight fixtures aimed down at DJ HAY:EL
+  pushGeo(staticParts, new T.BoxGeometry(1.52, 0.055, 0.055), 0, 0.80, 0.26, '#22242c');
+  for (const su of [-0.54, 0.54]) {
+    pushGeo(staticParts, new T.CylinderGeometry(0.052, 0.062, 0.12, 8).rotateZ(su < 0 ? 0.42 : -0.42), su, 0.74, 0.31, '#191b22');
+    pushGeo(staticParts, new T.CylinderGeometry(0.044, 0.044, 0.018, 8).rotateZ(su < 0 ? 0.42 : -0.42), su + (su < 0 ? 0.024 : -0.024), 0.685, 0.31, '#ff9ad6');
+  }
+  // Flanking studio monitors on the booth desk
+  for (const su of [-0.66, 0.66]) {
+    pushGeo(staticParts, new T.BoxGeometry(0.24, 0.42, 0.12), su, -0.64, 0.24, '#1a1c22');
+    pushGeo(staticParts, new T.BoxGeometry(0.13, 0.13, 0.02), su, -0.58, 0.305, '#d8b256');
+    pushGeo(staticParts, new T.BoxGeometry(0.08, 0.08, 0.02), su, -0.74, 0.305, '#444854');
+  }
+
+  // --- DJ HAY:EL standing with his BACK facing W State St (d = 0.27..0.38, centered in window bay) ---
+  const djRed = '#d61d29';
+  const djRedSleeve = '#d4202c';
+  const skin = '#cf9e7e';
+  const capCrown = '#242936';
+  const capBrim = '#151821';
+  const oldGold = '#cfa652';
+  const djD = 0.27;
+
+  // Dark jeans + vivid red athletic jersey torso (back face at djD + 0.08 = 0.35)
+  pushGeo(rigParts, new T.BoxGeometry(0.56, 0.25, 0.16), 0, -0.75, djD, '#232934');
+  pushGeo(rigParts, new T.BoxGeometry(0.72, 0.82, 0.16), 0, -0.22, djD, djRed);
+  // Rounded shoulders, red short jersey sleeves, white cuffs & arms angled toward DJ decks
+  for (const side of [-1, 1]) {
+    pushGeo(rigParts, new T.SphereGeometry(0.115, 8, 6).scale(1.0, 0.95, 0.82), side * 0.39, 0.11, djD, djRedSleeve);
+    pushGeo(rigParts, new T.CylinderGeometry(0.095, 0.085, 0.26, 8), side * 0.43, -0.02, djD, djRedSleeve);
+    pushGeo(rigParts, new T.CylinderGeometry(0.092, 0.092, 0.042, 8), side * 0.43, -0.15, djD, '#f5f2ec');
+    pushGeo(rigParts, new T.CylinderGeometry(0.064, 0.056, 0.34, 8).rotateX(0.18), side * 0.43, -0.34, djD - 0.03, skin);
+  }
+  // Rounded neck, head, back hair & ears
+  pushGeo(rigParts, new T.CylinderGeometry(0.072, 0.082, 0.13, 8), 0, 0.24, djD, skin);
+  pushGeo(rigParts, new T.SphereGeometry(0.138, 12, 10).scale(0.96, 1.04, 0.94), 0, 0.41, djD, skin);
+  pushGeo(rigParts, new T.SphereGeometry(0.142, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.58).rotateX(Math.PI * 0.32), 0, 0.40, djD + 0.015, '#1e1917');
+  for (const side of [-1, 1]) {
+    pushGeo(rigParts, new T.SphereGeometry(0.036, 7, 6).scale(0.65, 1.15, 0.8), side * 0.138, 0.39, djD, '#c49272');
+  }
+  // Unmistakable backwards baseball cap: domed crown + curved flat snapback bill jutting toward W State St (+Z)
+  pushGeo(rigParts, new T.SphereGeometry(0.152, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.54).scale(1.02, 0.95, 1.04), 0, 0.465, djD, capCrown);
+  pushGeo(rigParts, new T.CylinderGeometry(0.153, 0.153, 0.036, 12), 0, 0.465, djD, capBrim);
+  pushGeo(rigParts, new T.SphereGeometry(0.022, 6, 5), 0, 0.612, djD, djRed);
+  pushGeo(rigParts, new T.CylinderGeometry(0.135, 0.142, 0.022, 12, 1, false, -Math.PI * 0.5, Math.PI).scale(1.05, 1, 1.32).rotateX(-0.10), 0, 0.462, djD + 0.095, capBrim);
+  pushGeo(rigParts, new T.CylinderGeometry(0.128, 0.132, 0.012, 12, 1, false, -Math.PI * 0.5, Math.PI).scale(1.02, 1, 1.26).rotateX(-0.10), 0, 0.448, djD + 0.095, djRed);
+  pushGeo(rigParts, new T.CylinderGeometry(0.137, 0.137, 0.010, 12, 1, true, -Math.PI * 0.48, Math.PI * 0.96).scale(1.06, 1, 1.33).rotateX(-0.10), 0, 0.456, djD + 0.095, '#e8e4dc');
+  // Over-ear black & gold DJ headphones seated over sides of backwards cap
+  pushGeo(rigParts, new T.TorusGeometry(0.165, 0.018, 6, 14, Math.PI), 0, 0.44, djD, '#252831');
+  for (const side of [-1, 1]) {
+    pushGeo(rigParts, new T.CylinderGeometry(0.056, 0.056, 0.052, 10).rotateZ(Math.PI / 2), side * 0.165, 0.41, djD, '#1b1e25');
+    pushGeo(rigParts, new T.CylinderGeometry(0.036, 0.036, 0.014, 10).rotateZ(Math.PI / 2), side * 0.194, 0.41, djD, oldGold);
+  }
+
+  const staticGeo = mergeGeometries(staticParts, false);
+  for (const g of staticParts) g.dispose();
+  const rigGeo = mergeGeometries(rigParts, false);
+  for (const g of rigParts) g.dispose();
+
+  const bodyMat = createDjBoothMaterial(uTime, uIntensity, uReduced, null);
+  const staticMesh = new T.Mesh(staticGeo, bodyMat);
+  staticMesh.name = 'Where Else DJ booth fixtures';
+  boothGroup.add(staticMesh);
+
+  const rigMesh = new T.Mesh(rigGeo, bodyMat);
+  rigMesh.name = 'DJ HAY:EL stylized figure';
+  djRig.add(rigMesh);
+
+  // Crisp single-texture street-readable red jersey back ("DJ HAY:EL" nameplate + ribbed hem), club-lit!
+  let jerseyTex = null;
+  let jerseyGeo = null;
+  let jerseyMat = null;
+  if (typeof document !== 'undefined') {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+    const g = ctx.createLinearGradient(0, 0, 0, 512);
+    g.addColorStop(0, '#c81924');
+    g.addColorStop(0.14, '#e0212e');
+    g.addColorStop(0.84, '#cc1925');
+    g.addColorStop(1, '#ae131e');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 512, 512);
+    // Subtle athletic mesh vertical stripes + darker side seams
+    ctx.fillStyle = 'rgba(255,255,255,0.055)';
+    for (let x = 26; x < 486; x += 20) ctx.fillRect(x, 0, 6, 484);
+    ctx.fillStyle = '#9c101a';
+    ctx.fillRect(0, 0, 14, 512);
+    ctx.fillRect(498, 0, 14, 512);
+    // Ribbed back collar dip
+    ctx.fillStyle = '#18191f';
+    ctx.beginPath(); ctx.ellipse(256, -4, 108, 42, 0, 0, Math.PI); ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 10;
+    ctx.beginPath(); ctx.ellipse(256, -4, 108, 42, 0, 0, Math.PI); ctx.stroke();
+    // Crisp bold white athletic jersey print: "DJ HAY:EL"
+    ctx.save();
+    ctx.translate(256, 152);
+    ctx.font = '900 84px "Arial Black", Impact, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = '#4a060c';
+    ctx.strokeText('DJ HAY:EL', 0, 0, 444);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText('DJ HAY:EL', 0, 0, 444);
+    ctx.restore();
+    // Bottom jersey white + dark athletic hem trim
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 476, 512, 16);
+    ctx.fillStyle = '#18191f';
+    ctx.fillRect(0, 492, 512, 20);
+
+    jerseyTex = new T.CanvasTexture(canvas);
+    jerseyTex.colorSpace = T.SRGBColorSpace;
+    jerseyTex.anisotropy = 4;
+    jerseyGeo = new T.PlaneGeometry(0.72, 0.80);
+    jerseyGeo.translate(0, -0.22, djD + 0.086);
+    jerseyMat = createDjBoothMaterial(uTime, uIntensity, uReduced, jerseyTex);
+    const jerseyMesh = new T.Mesh(jerseyGeo, jerseyMat);
+    jerseyMesh.name = 'DJ HAY:EL red jersey back';
+    djRig.add(jerseyMesh);
+  }
+
+  function updateGroove(t, reduced) {
+    if (reduced) {
+      djRig.position.y = 0;
+      djRig.rotation.z = 0;
+      return;
+    }
+    const beatPhase = t * (120 / 60) * Math.PI * 2 + 1.37;
+    djRig.position.y = Math.abs(Math.sin(beatPhase * 0.5)) * 0.022;
+    djRig.rotation.z = Math.sin(beatPhase * 0.25) * 0.036;
+  }
+
+  function dispose() {
+    staticGeo.dispose();
+    rigGeo.dispose();
+    bodyMat.dispose();
+    if (jerseyGeo) jerseyGeo.dispose();
+    if (jerseyMat) jerseyMat.dispose();
+    if (jerseyTex) jerseyTex.dispose();
+  }
+
+  return { group: boothGroup, updateGroove, dispose };
+}
+
 export function createBarLighting(scene, world) {
   const harrys = world.buildings.find(b => b.id === 116427236);
   const whereB = world.buildings.find(b => b.id === 116427249);
@@ -392,9 +719,13 @@ export function createBarLighting(scene, world) {
   club.wallQuad(barOrigin, barYaw, wU - 2.70, 1.84, 0.27, 2.30, 1.86, 0, 1, 0.19, 0.96);
   club.wallQuad(barOrigin, barYaw, wU,        1.48, 0.27, 2.00, 2.24, 0, 1, 0.43, 1.00);
   club.wallQuad(barOrigin, barYaw, wU + 2.70, 1.84, 0.27, 2.30, 1.86, 0, 1, 0.72, 0.96);
-  // 2nd-floor Where Else 3 tall upstairs club lounge windows (dim smoky upstairs glow)
+  // 2nd-floor Where Else 3 tall upstairs club lounge windows (flanking smoked haze + backlit DJ HAY:EL center booth)
   club.wallQuad(barOrigin, barYaw, wU - 2.72, 5.42, 0.27, 1.74, 1.76, 0, 1, 0.55, 0.82);
-  club.wallQuad(barOrigin, barYaw, wU,        5.42, 0.27, 1.74, 1.76, 0, 1, 0.91, 0.82);
+  // Center DJ booth smoky club glow sits at d = 0.225 (cleanly BEHIND DJ HAY:EL so it backlights him!)
+  club.wallQuad(barOrigin, barYaw, wU,        5.42, 0.225, 1.70, 1.72, 0, 1, 0.91, 1.10);
+  // Twin angled overhead club spotlight cones beaming from the top par-cans diagonally DOWN onto DJ HAY:EL!
+  club.spotCone(barOrigin, barYaw, wU - 0.52, 6.12, 0.34, wU + 0.10, 4.86, 0.40, 0.14, 0.96, 4, 1, 0.28, 1.05);
+  club.spotCone(barOrigin, barYaw, wU + 0.52, 6.12, 0.34, wU - 0.10, 4.86, 0.405, 0.14, 0.96, 4, 1, 0.66, 1.05);
   club.wallQuad(barOrigin, barYaw, wU + 2.72, 5.42, 0.27, 1.74, 1.76, 0, 1, 0.27, 0.82);
 
   // Intimate smoky doorway & window spills outside Where Else (slower, lower, duskier)
@@ -416,6 +747,10 @@ export function createBarLighting(scene, world) {
   clubMesh.frustumCulled = false;
   clubMesh.renderOrder = 3;
   group.add(clubMesh);
+
+  // Night-only DJ HAY:EL booth inside Where Else?'s center 2nd-floor window (lit by live 120 BPM club spotlights)
+  const djBooth = buildDjHayelBooth(barOrigin, barYaw, wU, uTime, uIntensity, uReduced);
+  group.add(djBooth.group);
 
   // =========================================================================
   // 2. CLASSIC DIVE BAR LIGHTING: HARRY'S CHOCOLATE SHOP (329 W State St)
@@ -476,6 +811,7 @@ export function createBarLighting(scene, world) {
     if (active) {
       uTime.value = t;
       uIntensity.value = intensity;
+      djBooth.updateGroove(t, reduced);
     }
     return active;
   }
@@ -483,6 +819,7 @@ export function createBarLighting(scene, world) {
   function dispose() {
     clubGeo.dispose();
     clubMat.dispose();
+    djBooth.dispose();
     diveGeo.dispose();
     diveMat.dispose();
     scene.remove(group);

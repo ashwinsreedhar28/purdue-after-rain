@@ -13,8 +13,8 @@ const WALK_CURB_BREAK_TYPES = new Set(['footway', 'cycleway', 'pedestrian', 'ste
 const BRICK_CROSSWALK_STREETS = /mitch daniels|state st|grant st|university st|northwestern|pierce|chauncey/i;
 const PRIORITY_CAMPUS_STREETS = /mitch daniels|state st|northwestern|grant st|stadium ave|jischke|university st|oval dr|wood st|pierce|chauncey|russell st|waldron|marsteller|harrison st|williams st|3rd st|fowler/i;
 
-const PAINT_Y_OFFSET = 0.313;
-const BRICK_Y_OFFSET = 0.308;
+const PAINT_Y_OFFSET = 0.321;
+const BRICK_Y_OFFSET = 0.314;
 const CURB_INNER_INSET = 0.04;
 const CURB_BEVEL_W = 0.04;
 const CURB_TOTAL_W = 0.22;
@@ -560,19 +560,24 @@ export function buildRoadMarkings(scene, world) {
     const { cx, cz, tx, tz, rx, rz, width, controlled, brick, approachDir } = cw;
 
     // Authentic Purdue / State Street Redevelopment terracotta-brick paver crosswalk bed.
+    // Subdivide across width (<=2.2m) and length (2 slices) so crosswalks hug convex hill crests (e.g. Chauncey Hill) cleanly.
     if (brick) {
       brickCrosswalkCount++;
       const bedHalfL = 1.58; // 3.16m along street framing the 2.60m white bars
       const bedSpan = width - 0.36;
-      const strips = bedSpan >= 7.5 ? 2 : 1;
+      const strips = Math.max(2, Math.ceil(bedSpan / 2.2));
       const stripW = bedSpan / strips;
       for (let st = 0; st < strips; st++) {
         const lat = -bedSpan * 0.5 + stripW * (st + 0.5);
-        const bx0 = cx - tx * bedHalfL + rx * lat;
-        const bz0 = cz - tz * bedHalfL + rz * lat;
-        const bx1 = cx + tx * bedHalfL + rx * lat;
-        const bz1 = cz + tz * bedHalfL + rz * lat;
-        pushFlatQuad(brickCells, bx0, bz0, bx1, bz1, rx, rz, stripW * 0.5, BRICK_Y_OFFSET, null, 'core');
+        for (let sl = 0; sl < 2; sl++) {
+          const d0 = -bedHalfL + bedHalfL * sl;
+          const d1 = d0 + bedHalfL;
+          const bx0 = cx + tx * d0 + rx * lat;
+          const bz0 = cz + tz * d0 + rz * lat;
+          const bx1 = cx + tx * d1 + rx * lat;
+          const bz1 = cz + tz * d1 + rz * lat;
+          pushFlatQuad(brickCells, bx0, bz0, bx1, bz1, rx, rz, stripW * 0.5, BRICK_Y_OFFSET, null, 'core');
+        }
       }
     }
 
@@ -585,11 +590,15 @@ export function buildRoadMarkings(scene, world) {
     const totalSpan = (barCount - 1) * pitch;
     for (let b = 0; b < barCount; b++) {
       const lat = -totalSpan * 0.5 + b * pitch;
-      const bx0 = cx - tx * barHalfL + rx * lat;
-      const bz0 = cz - tz * barHalfL + rz * lat;
-      const bx1 = cx + tx * barHalfL + rx * lat;
-      const bz1 = cz + tz * barHalfL + rz * lat;
-      pushFlatQuad(paintCells, bx0, bz0, bx1, bz1, rx, rz, barW * 0.5, PAINT_Y_OFFSET, whiteRGB);
+      for (let sl = 0; sl < 2; sl++) {
+        const d0 = -barHalfL + barHalfL * sl;
+        const d1 = d0 + barHalfL;
+        const bx0 = cx + tx * d0 + rx * lat;
+        const bz0 = cz + tz * d0 + rz * lat;
+        const bx1 = cx + tx * d1 + rx * lat;
+        const bz1 = cz + tz * d1 + rz * lat;
+        pushFlatQuad(paintCells, bx0, bz0, bx1, bz1, rx, rz, barW * 0.5, PAINT_Y_OFFSET, whiteRGB);
+      }
     }
 
     // Crisp 0.40m-wide white stop bars 1.3m upstream of crosswalk in right-hand travel lane(s).
@@ -770,11 +779,11 @@ export function buildRoadMarkings(scene, world) {
         }
       }
 
-      mergeExclusions(curbExclL, len, curbKeep, 2.4, 0.8);
+      mergeExclusions(curbExclL, len, curbKeep, 2.4, 1.4);
       for (let k = 0; k < curbKeep.length; k++) {
         pushCurbRibbon(ax, az, tx, tz, rx, rz, curbKeep[k][0], curbKeep[k][1], halfW, -1);
       }
-      mergeExclusions(curbExclR, len, curbKeep, 2.4, 0.8);
+      mergeExclusions(curbExclR, len, curbKeep, 2.4, 1.4);
       for (let k = 0; k < curbKeep.length; k++) {
         pushCurbRibbon(ax, az, tx, tz, rx, rz, curbKeep[k][0], curbKeep[k][1], halfW, 1);
       }

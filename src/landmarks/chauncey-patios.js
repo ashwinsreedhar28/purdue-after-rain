@@ -8,10 +8,13 @@ import { enhanceCharacterMaterial } from '../character-lighting.js';
 //    and ornamental tree bed (x 595.7..606.6, z 507.8..511.7) with café tables, chairs, branded
 //    espresso/gold umbrellas, planters, warm dusk festoon string lights, and seated diners.
 // 2. Vienna Espresso Bar & Bakery (208 South St, Building 116427239):
-//    European sidewalk café seating terrace (x 523.6..546.2, z 505.8..510.2) with bistro tables,
-//    burgundy/forest striped café umbrellas, zigzag South St planter beds, chalkboard A-frame menu
-//    sign, Chauncey Hill Mall concrete terrace ramp & twin-bar steel handrail, festoon string lights,
-//    and seated coffee drinkers — kept strictly west of x = 547 so AM:PM (x = 554.9) stays untouched.
+//    Main sheltered European brick-courtyard patio tucked in Vienna's west-side alcove
+//    (x 518.3..523.5, z 498.4..507.6) with dense bistro tables, burgundy/forest striped café
+//    umbrellas, terracotta planters, criss-crossing warm festoon string lights, and seated coffee
+//    drinkers, plus a couple of intimate sidewalk bistro tables flanking the front South St doorway
+//    (x 524.5..533.5, z 506.0..508.8), chalkboard A-frame menu sign, zigzag South St planter beds,
+//    and the Chauncey Hill Mall concrete terrace ramp & twin-bar steel handrail (strictly west of
+//    x = 547 so AM:PM at x = 554.9 stays untouched).
 //
 // Performance: merged into 4 total draw calls (~4k tris) and distance-culled outside Chauncey
 // (0 draw calls & 0 tris at Engineering Fountain, Bell Tower, WALC, PMU, and Mackey).
@@ -423,17 +426,22 @@ export function buildChaunceyPatios(scene, world) {
 
   // =========================================================================
   // 2. VIENNA ESPRESSO BAR & BAKERY OUTDOOR SEATING (208 South St, ID 116427239)
-  //    Verified against Spring 2025 aerial: south storefront sidewalk café terrace
-  //    (x 523.6..535.8) + Chauncey Hill Mall concrete ramp & pipe railing
-  //    (x 536.6..546.2) + iconic zigzag planter border along South St sidewalk.
-  //    Strictly west of x = 547 so AM:PM (x = 554.9) & its guest stay 100% clear!
+  //    Main sheltered outdoor patio sits in the west-side brick courtyard alcove
+  //    (x 518.3..523.5, z 498.4..507.6, leaving a walkable pass-through along Greyhouse's
+  //    east wall at x 516.4..518.2), paired with a couple of light sidewalk bistro tables
+  //    flanking the front South St doorway (x 524.5..533.5), zigzag South St planter border,
+  //    and the Chauncey Hill Mall concrete ramp & pipe railing (x 536.6..546.2).
   // =========================================================================
   {
-    const vY = groundAt(529.5, 508.0);
-    // Warm limestone-gray café sidewalk accent paving right in front of Vienna
-    staticCol.box(12.6, 0.10, 4.35, 529.8, vY - 0.02, 508.05, '#c2b9aa');
+    // A. Main west courtyard patio paving (sheltered L-shaped brick nook west of Vienna)
+    const cY = groundAt(520.9, 503.0);
+    staticCol.box(5.25, 0.10, 9.25, 520.9, cY - 0.02, 502.95, '#c2b9aa');
 
-    // Sawtooth / zigzag South St raised concrete planter boxes visible in 2025 aerial (x 522..536, z ~511.4)
+    // Compact front sidewalk accent paving right outside Vienna's south doorway
+    const vY = groundAt(528.8, 507.35);
+    staticCol.box(9.2, 0.10, 3.25, 528.8, vY - 0.02, 507.35, '#c2b9aa');
+
+    // Sawtooth / zigzag South St raised concrete planter boxes (x 522..536, z ~511.55)
     for (const zx of [523.6, 527.2, 530.8, 534.4]) {
       const zy = groundAt(zx, 511.55);
       staticCol.box(1.88, 0.36, 1.28, zx, zy + 0.12, 511.55, '#c8c0b2', 0, Math.PI / 4);
@@ -442,67 +450,100 @@ export function buildChaunceyPatios(scene, world) {
       staticCol.sphere(0.18, 5, 4, zx + 0.34, zy + 0.41, 511.45, '#5b7a4c');
     }
 
-    // Terracotta flower planters framing Vienna's brick doorway (~x = 528.5, z = 505.7)
+    // Terracotta flower planters framing the west courtyard nook & Vienna's front doorway
+    addPlanterBox(520.30, 498.45, 0.72, 0.46, 0.56, '#9a543c', '#3f673f', '#f0cf65');
+    addPlanterBox(523.00, 498.45, 0.72, 0.46, 0.56, '#8f4f38', '#456b41', '#e06c64');
+    addPlanterBox(518.45, 501.65, 0.52, 0.74, 0.54, '#9a543c', '#3f673f', '#f3dfb6');
+    addPlanterBox(518.45, 505.25, 0.52, 0.74, 0.54, '#8f4f38', '#466a42', '#e7c36a');
+    addPlanterBox(523.15, 505.95, 0.62, 0.46, 0.54, '#9a543c', '#3f673f', '#f0cf65');
     addPlanterBox(527.15, 506.15, 0.56, 0.44, 0.54, '#9a543c', '#3f673f', '#f0cf65');
     addPlanterBox(529.85, 506.15, 0.56, 0.44, 0.54, '#9a543c', '#3f673f', '#e06c64');
-    addPlanterBox(523.85, 506.35, 0.68, 0.46, 0.56, '#8f4f38', '#456b41', '#f3dfb6');
 
-    // 5 European sidewalk bistro tables outside Vienna (leaving clear doorway aisle at x = 527.6..529.4)
-    addCafeTable(525.05, 507.65, {
+    // Main Vienna outdoor seating cluster — 6 cozy European café tables in the west courtyard alcove
+    addCafeTable(522.15, 499.85, {
       round: true, radius: 0.44, topColor: '#7a5438', rimColor: '#262422',
-      umbrella: '#7a2f32', umbrellaTrim: '#f2e7d2',
       items: 'cafe',
       chairs: [
         { ang: -1.55, seat: '#5a3a29', patron: { jacket: '#557084', skin: '#d8a688', pants: '#363f4b', hair: '#4d3326', laptop: true } },
-        { ang: 1.55, seat: '#5a3a29' },
+        { ang: 1.65, seat: '#5a3a29' },
       ],
     });
-    addCafeTable(526.45, 509.45, {
+    addCafeTable(519.65, 500.45, {
       round: true, radius: 0.44, topColor: '#7a5438', rimColor: '#262422',
-      items: 'cafe',
-      chairs: [
-        { ang: -1.75, seat: '#3f5a46' },
-        { ang: 1.35, seat: '#3f5a46', patron: { jacket: '#b78950', skin: '#b58468', pants: '#2f353d', hair: '#211c1a' } },
-      ],
-    });
-    addCafeTable(531.25, 507.85, {
-      round: true, radius: 0.45, topColor: '#7a5438', rimColor: '#262422',
       umbrella: '#2f4f3c', umbrellaTrim: '#f2e7d2',
       items: 'cafe',
       chairs: [
-        { ang: -1.45, seat: '#5a3a29', patron: { jacket: '#70586d', skin: '#dfac8e', pants: '#3e4752', hair: '#694732' } },
-        { ang: 1.60, seat: '#5a3a29', patron: { jacket: '#394048', skin: '#8d5f4a', pants: '#45484f', hair: '#1a1818' } },
+        { ang: -1.55, seat: '#3f5a46' },
+        { ang: 1.50, seat: '#3f5a46', patron: { jacket: '#b78950', skin: '#b58468', pants: '#2f353d', hair: '#211c1a' } },
       ],
     });
-    addCafeTable(533.45, 509.15, {
-      round: true, radius: 0.44, topColor: '#7a5438', rimColor: '#262422',
+    addCafeTable(522.10, 502.55, {
+      round: true, radius: 0.45, topColor: '#7a5438', rimColor: '#262422',
+      umbrella: '#7a2f32', umbrellaTrim: '#f2e7d2',
       items: 'cafe',
       chairs: [
-        { ang: -1.60, seat: '#7a3b34' },
-        { ang: 1.45, seat: '#7a3b34', patron: { jacket: '#4d6552', skin: '#cf9e80', pants: '#333b44', hair: '#38271e', laptop: true } },
+        { ang: 0.05, seat: '#5a3a29', patron: { jacket: '#70586d', skin: '#dfac8e', pants: '#3e4752', hair: '#694732' } },
+        { ang: Math.PI - 0.05, seat: '#5a3a29', patron: { jacket: '#394048', skin: '#8d5f4a', pants: '#45484f', hair: '#1a1818' } },
       ],
     });
-    addCafeTable(535.15, 507.65, {
+    addCafeTable(519.65, 503.35, {
+      round: false, size: 0.84, topColor: '#7a5438', rimColor: '#262422',
+      umbrella: '#7a2f32', umbrellaTrim: '#f2e7d2',
+      items: 'cafe',
+      chairs: [
+        { ang: -1.55, seat: '#7a3b34', patron: { jacket: '#4d6552', skin: '#cf9e80', pants: '#333b44', hair: '#38271e', laptop: true } },
+        { ang: 0.05, seat: '#7a3b34' },
+        { ang: 1.55, seat: '#7a3b34', patron: { jacket: '#c8b99c', skin: '#c49375', pants: '#2f3842', hair: '#2e221b' } },
+      ],
+    });
+    addCafeTable(521.85, 505.45, {
+      round: true, radius: 0.44, topColor: '#7a5438', rimColor: '#262422',
+      umbrella: '#2f4f3c', umbrellaTrim: '#f2e7d2',
+      items: 'cafe',
+      chairs: [
+        { ang: -1.55, seat: '#5a3a29', patron: { jacket: '#68798a', skin: '#dfb192', pants: '#343b44', hair: '#4a3123', laptop: true } },
+        { ang: 1.55, seat: '#5a3a29' },
+      ],
+    });
+    addCafeTable(519.55, 506.35, {
       round: true, radius: 0.43, topColor: '#7a5438', rimColor: '#262422',
+      items: 'cafe',
+      chairs: [
+        { ang: -1.40, seat: '#3f5a46' },
+        { ang: 1.65, seat: '#3f5a46' },
+      ],
+    });
+
+    // A couple of light sidewalk bistro tables & chairs right in front of Vienna's South St doorway
+    addCafeTable(525.55, 507.35, {
+      round: true, radius: 0.42, topColor: '#7a5438', rimColor: '#262422',
+      items: 'cafe',
+      chairs: [
+        { ang: -1.55, seat: '#5a3a29', patron: { jacket: '#7e5c4a', skin: '#d6a485', pants: '#323942', hair: '#2a1f19' } },
+        { ang: 1.55, seat: '#5a3a29' },
+      ],
+    });
+    addCafeTable(531.65, 507.45, {
+      round: true, radius: 0.42, topColor: '#7a5438', rimColor: '#262422',
       umbrella: '#7a2f32', umbrellaTrim: '#f2e7d2',
       items: 'cafe',
       chairs: [
         { ang: -1.50, seat: '#5a3a29' },
-        { ang: 1.55, seat: '#5a3a29' },
+        { ang: 1.55, seat: '#5a3a29', patron: { jacket: '#485c6b', skin: '#bc8a6d', pants: '#2f353d', hair: '#1d1a18' } },
       ],
     });
 
-    // Vienna sidewalk chalkboard A-frame easel near (529.35, 509.75)
-    const sX = 529.35, sZ = 509.75, sY = groundAt(sX, sZ);
-    staticCol.box(0.62, 0.92, 0.05, sX, sY + 0.46, sZ - 0.14, '#5a3b26', -0.18, 0.22);
-    staticCol.box(0.62, 0.92, 0.05, sX, sY + 0.46, sZ + 0.14, '#5a3b26', 0.18, 0.22);
+    // Vienna sidewalk chalkboard A-frame easel at the corner bridging the courtyard & front entrance
+    const sX = 523.75, sZ = 507.45, sY = groundAt(sX, sZ);
+    staticCol.box(0.62, 0.92, 0.05, sX, sY + 0.46, sZ - 0.14, '#5a3b26', -0.18, 0.28);
+    staticCol.box(0.62, 0.92, 0.05, sX, sY + 0.46, sZ + 0.14, '#5a3b26', 0.18, 0.28);
 
     const chalkTex = makeChalkboardTexture();
     if (chalkTex) {
       const signMat = new T.MeshLambertMaterial({ map: chalkTex });
       const signPlane = new T.Mesh(new T.PlaneGeometry(0.54, 0.78), signMat);
-      signPlane.position.set(sX + 0.04, sY + 0.48, sZ + 0.18);
-      signPlane.rotation.set(-0.18, 0.22, 0, 'YXZ');
+      signPlane.position.set(sX + 0.05, sY + 0.48, sZ + 0.18);
+      signPlane.rotation.set(-0.18, 0.28, 0, 'YXZ');
       group.add(signPlane);
     }
 
@@ -513,31 +554,14 @@ export function buildChaunceyPatios(scene, world) {
     staticCol.box(9.6, 0.06, 0.14, 541.4, rY + 0.20, 507.82, '#aba497');
     staticCol.railSpan(536.65, 507.84, 546.15, 507.84, groundAt, 0.96, '#2f353b', false);
     staticCol.railSpan(536.65, 506.35, 536.65, 507.84, groundAt, 0.96, '#2f353b', false);
-
-    // 2 extra Vienna café bistro tables tucked beside the terrace railing (well clear of diagonal parking at z >= 511.2)
-    addCafeTable(538.95, 509.15, {
-      round: true, radius: 0.42, topColor: '#7a5438', rimColor: '#262422',
-      items: 'cafe',
-      chairs: [
-        { ang: -1.55, seat: '#3f5a46', patron: { jacket: '#c8b99c', skin: '#c49375', pants: '#2f3842', hair: '#2e221b' } },
-        { ang: 1.55, seat: '#3f5a46' },
-      ],
-    });
-    addCafeTable(542.65, 509.15, {
-      round: true, radius: 0.42, topColor: '#7a5438', rimColor: '#262422',
-      umbrella: '#2f4f3c', umbrellaTrim: '#f2e7d2',
-      items: 'cafe',
-      chairs: [
-        { ang: -1.55, seat: '#5a3a29' },
-        { ang: 1.55, seat: '#5a3a29' },
-      ],
-    });
     addPlanterBox(545.60, 508.75, 0.72, 0.46, 0.56, '#8f4f38', '#466a42', '#e7c36a');
 
-    // Warm festoon cafe string lights along Vienna's frontage
-    addStringLights(524.2, 506.0, 529.8, 506.1, 3.10, 0.24, 6);
-    addStringLights(529.8, 506.1, 535.8, 506.2, 3.10, 0.24, 6);
-    addStringLights(535.8, 506.2, 544.5, 506.4, 3.10, 0.28, 8);
+    // Warm festoon cafe string lights criss-crossing Vienna's west courtyard & framing the front entrance
+    addStringLights(518.5, 498.6, 523.5, 500.6, 3.15, 0.24, 6);
+    addStringLights(523.5, 500.6, 518.5, 503.4, 3.15, 0.24, 6);
+    addStringLights(518.5, 503.4, 523.5, 505.6, 3.15, 0.24, 6);
+    addStringLights(523.5, 505.6, 518.7, 507.2, 3.10, 0.22, 5);
+    addStringLights(523.9, 506.0, 533.4, 506.1, 3.10, 0.26, 8);
   }
 
   // Build final merged meshes (3 core draw calls + optional 1 chalkboard sign = 4 max)

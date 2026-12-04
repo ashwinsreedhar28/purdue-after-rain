@@ -14,7 +14,7 @@ const brick = '#7f5546';
 const iron = '#2c2f34';
 
 export const monuments = {
-  armstrong: { x: -48, z: -222, yaw: .82 },
+  armstrong: { x: -173.2, z: -278.4, yaw: -2.26 },
   john: { x: -72.1, z: 383.8, yaw: 1.54 },
   grave: { x: -81, z: 371.7, yaw: 1.1 },
   johnFountain: { x: -76.3, z: 367.5, yaw: 0 },
@@ -1392,9 +1392,9 @@ function buildHailPurdueWall(scene, world, material) {
 }
 
 export function buildMonuments(scene, world, material) {
-  body(scene, world, monuments.armstrong, material, 'Neil Armstrong Statue', false);
+  // Neil Armstrong Statue & Apollo 11 Moon Footprints are built directly at their real NW Kirk Plaza
+  // coordinates inside buildArmstrong() (src/landmarks/engineering-icons.js).
   body(scene, world, monuments.john, material, 'John Purdue Statue', true);
-  footprints(scene, world, material);
 
   // John Purdue Gravesite & Monumental Memorial Mall Flagpole
   const { x, z, yaw } = monuments.grave;

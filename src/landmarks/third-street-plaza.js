@@ -1,0 +1,435 @@
+import * as T from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { landmarkBuilder } from '../landmark-builder.js';
+import { enhanceCharacterMaterial } from '../character-lighting.js';
+import { studentProfile } from '../majors.js';
+
+// Krach Leadership Center / 3rd Street Mall outdoor games & corner grass piano
+// - Cornhole courts & outdoor foosball tables along Krach south plaza (3rd St Mall, x: -662..-618, z: 129..136)
+// - Outdoor painted Purdue upright piano + animated student pianist on SE grassy corner of 3rd St & N Martin Jischke Dr
+export const thirdStreetPianoCenter = { x: -682.8, z: 147.8 };
+export const thirdStreetPlazaCenter = { x: -650.0, z: 138.0 };
+
+function coloredPart(source, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
+  const g = source.index ? source.toNonIndexed() : source;
+  if (g !== source) source.dispose();
+  if (g.attributes.uv) g.deleteAttribute('uv');
+  if (rx) g.rotateX(rx);
+  if (ry) g.rotateY(ry);
+  if (rz) g.rotateZ(rz);
+  if (x || y || z) g.translate(x, y, z);
+  const c = new T.Color(color);
+  const data = new Float32Array(g.attributes.position.count * 3);
+  for (let i = 0; i < data.length; i += 3) c.toArray(data, i);
+  g.setAttribute('color', new T.BufferAttribute(data, 3));
+  return g;
+}
+
+function mergeColored(parts) {
+  const merged = mergeGeometries(parts);
+  for (let i = 0; i < parts.length; i++) parts[i].dispose();
+  return merged;
+}
+
+function addLocalHelper(m, originX, originZ, cx, cy, cz, yaw) {
+  const c = Math.cos(yaw);
+  const s = Math.sin(yaw);
+
+  function part(geo, lx, ly, lz, color, finish = 0, rx = 0, ry = 0, rz = 0) {
+    if (rx) geo.rotateX(rx);
+    if (ry) geo.rotateY(ry);
+    if (rz) geo.rotateZ(rz);
+    if (yaw) geo.rotateY(yaw);
+    const wx = cx - originX + lx * c + lz * s;
+    const wz = cz - originZ - lx * s + lz * c;
+    geo.translate(wx, cy + ly, wz);
+    m.add(geo, color, finish);
+  }
+
+  function box(w, h, d, lx, ly, lz, color, finish = 0, rx = 0, ry = 0, rz = 0) {
+    part(new T.BoxGeometry(w, h, d), lx, ly, lz, color, finish, rx, ry, rz);
+  }
+
+  function cyl(rT, rB, h, lx, ly, lz, color, finish = 0, rx = 0, ry = 0, rz = 0, segs = 10) {
+    part(new T.CylinderGeometry(rT, rB, h, segs), lx, ly, lz, color, finish, rx, ry, rz);
+  }
+
+  return { part, box, cyl };
+}
+
+// Weatherproof outdoor Purdue foosball table (1.48m x 0.80m x 0.90m)
+function addFoosballTable(m, ox, oz, cx, cy, cz, yaw) {
+  const f = addLocalHelper(m, ox, oz, cx, cy, cz, yaw);
+  const steel = '#2e343a';
+  const cabinet = '#22262b';
+  const trimSilver = '#cfd5db';
+  const gold = '#d4a644';
+  const pitch = '#347c44';
+  const lineWhite = '#ece9e0';
+
+  // 4 sturdy angled outdoor steel legs embedded slightly below plaza surface + lower crossbars
+  for (const sx of [-0.58, 0.58]) {
+    for (const sz of [-0.31, 0.31]) {
+      f.box(0.085, 0.72, 0.085, sx, 0.32, sz, steel, 2);
+      f.box(0.14, 0.04, 0.14, sx, -0.01, sz, '#1c2024', 2);
+    }
+    f.box(0.06, 0.06, 0.62, sx, 0.24, 0, steel, 2);
+  }
+  f.box(1.16, 0.05, 0.06, 0, 0.24, 0, steel, 2);
+
+  // Cabinet base + outer sidewalls + Old Gold end goal trim + crisp brushed aluminum top rails
+  f.box(1.48, 0.24, 0.82, 0, 0.72, 0, cabinet, 2);
+  f.box(1.48, 0.14, 0.055, 0, 0.88, -0.382, cabinet, 2);
+  f.box(1.48, 0.14, 0.055, 0, 0.88, 0.382, cabinet, 2);
+  f.box(0.055, 0.14, 0.82, -0.712, 0.88, 0, gold, 4);
+  f.box(0.055, 0.14, 0.82, 0.712, 0.88, 0, gold, 4);
+  // Top metallic rails + recessed goal openings
+  f.box(1.50, 0.025, 0.065, 0, 0.955, -0.382, trimSilver, 4);
+  f.box(1.50, 0.025, 0.065, 0, 0.955, 0.382, trimSilver, 4);
+  f.box(0.065, 0.025, 0.84, -0.712, 0.955, 0, trimSilver, 4);
+  f.box(0.065, 0.025, 0.84, 0.712, 0.955, 0, trimSilver, 4);
+  f.box(0.06, 0.10, 0.24, -0.68, 0.85, 0, '#121518', 2);
+  f.box(0.06, 0.10, 0.24, 0.68, 0.85, 0, '#121518', 2);
+
+  // Turf-green playing pitch & crisp white soccer markings
+  f.box(1.36, 0.02, 0.71, 0, 0.835, 0, pitch, 0);
+  f.box(0.02, 0.022, 0.70, 0, 0.838, 0, lineWhite, 0);
+  f.box(0.22, 0.022, 0.38, -0.56, 0.838, 0, lineWhite, 0);
+  f.box(0.18, 0.023, 0.34, -0.57, 0.839, 0, pitch, 0);
+  f.box(0.22, 0.022, 0.38, 0.56, 0.838, 0, lineWhite, 0);
+  f.box(0.18, 0.023, 0.34, 0.57, 0.839, 0, pitch, 0);
+
+  // 8 chrome stainless steel rods + black grips + alternating Purdue Gold & Charcoal/White foosball figures
+  const rodSpec = [
+    { x: -0.58, team: 0, players: [0] },
+    { x: -0.42, team: 0, players: [-0.16, 0.16] },
+    { x: -0.25, team: 1, players: [-0.21, 0, 0.21] },
+    { x: -0.09, team: 0, players: [-0.24, -0.08, 0.08, 0.24] },
+    { x: 0.09, team: 1, players: [-0.24, -0.08, 0.08, 0.24] },
+    { x: 0.25, team: 0, players: [-0.21, 0, 0.21] },
+    { x: 0.42, team: 1, players: [-0.16, 0.16] },
+    { x: 0.58, team: 1, players: [0] },
+  ];
+  for (let i = 0; i < rodSpec.length; i++) {
+    const r = rodSpec[i];
+    const handleSide = r.team === 0 ? 1 : -1;
+    // Chrome rod spanning across cabinet + extending out handle side
+    f.cyl(0.008, 0.008, 1.12, r.x, 0.905, handleSide * 0.12, '#dfe5ea', 4, Math.PI / 2, 0, 0, 6);
+    // Ergonomic black rubber handle
+    f.cyl(0.019, 0.019, 0.13, r.x, 0.905, handleSide * 0.62, '#1a1d21', 2, Math.PI / 2, 0, 0, 6);
+    const col = r.team === 0 ? gold : '#e4e1d8';
+    for (const pz of r.players) {
+      f.box(0.028, 0.095, 0.036, r.x, 0.895, pz, col, 4);
+    }
+  }
+  // White foosball in play near midfield
+  f.part(new T.IcosahedronGeometry(0.022, 1), 0.04, 0.865, -0.05, '#f6f4ee', 4);
+}
+
+// Regulation angled Purdue Black & Old Gold wooden cornhole board + scattered bean bags
+function addCornholeBoard(m, ox, oz, cx, cy, cz, yaw, seed = 0) {
+  const f = addLocalHelper(m, ox, oz, cx, cy, cz, yaw);
+  // Board faces +Z (front low edge at z = +0.61, high back edge at z = -0.61)
+  const pitch = 0.205; // ~11.7 deg authentic regulation slope
+  const wood = '#caa876';
+  const woodDark = '#8e6d45';
+  const black = '#22262b';
+  const gold = '#d4a644';
+
+  // Fold-out rear wooden legs & low front skirt grounded solidly on plaza
+  f.box(0.055, 0.33, 0.075, -0.255, 0.15, -0.52, woodDark, 0, -0.10, 0, 0);
+  f.box(0.055, 0.33, 0.075, 0.255, 0.15, -0.52, woodDark, 0, -0.10, 0, 0);
+  f.box(0.60, 0.095, 0.05, 0, 0.038, 0.57, woodDark, 0);
+
+  // Angled side frame & birch plywood deck (center y = 0.215)
+  f.box(0.62, 0.06, 1.24, 0, 0.205, 0, woodDark, 0, pitch, 0, 0);
+  f.box(0.61, 0.024, 1.22, 0, 0.238, 0, wood, 0, pitch, 0, 0);
+  // Crisp Purdue Black & Old Gold painted frame border stripes on the deck
+  for (const sx of [-0.265, 0.265]) {
+    f.box(0.072, 0.026, 1.20, sx, 0.241, 0, black, 2, pitch, 0, 0);
+  }
+  f.box(0.59, 0.026, 0.09, 0, 0.241 + 0.54 * Math.sin(pitch), -0.54 * Math.cos(pitch), gold, 4, pitch, 0, 0);
+  f.box(0.59, 0.026, 0.09, 0, 0.241 - 0.54 * Math.sin(pitch), 0.54 * Math.cos(pitch), gold, 4, pitch, 0, 0);
+  // Subtle Purdue gold center chevron accent
+  f.box(0.24, 0.026, 0.055, 0, 0.241 - 0.12 * Math.sin(pitch), 0.12 * Math.cos(pitch), gold, 4, pitch, 0, 0);
+
+  // Dark recessed 15 cm target hole near the high back end (zLocal = -0.35)
+  const holeZ = -0.35;
+  f.cyl(0.088, 0.088, 0.032, 0, 0.244 - holeZ * Math.sin(pitch), holeZ * Math.cos(pitch), '#101215', 2, pitch, 0, 0, 12);
+
+  // Scattered bean bags (Purdue Old Gold & Boiler Black / Crimson) on deck and plaza beside board
+  const bagCols = [gold, '#23272c', gold, '#9c3636'];
+  const onDeckZ = seed % 2 === 0 ? 0.18 : -0.06;
+  const onDeckX = seed % 2 === 0 ? -0.10 : 0.12;
+  f.box(0.145, 0.032, 0.145, onDeckX, 0.266 - onDeckZ * Math.sin(pitch), onDeckZ * Math.cos(pitch), bagCols[seed % 4], 0, pitch, 0.35, 0);
+  if (seed % 2 === 0) {
+    const z2 = -0.22;
+    f.box(0.145, 0.032, 0.145, 0.13, 0.266 - z2 * Math.sin(pitch), z2 * Math.cos(pitch), bagCols[(seed + 1) % 4], 0, pitch, -0.42, 0);
+  }
+  // 2 bags resting on the plaza right beside the board
+  f.box(0.145, 0.032, 0.145, 0.48, 0.016, 0.26, bagCols[(seed + 2) % 4], 0, 0, 0.55, 0);
+  f.box(0.145, 0.032, 0.145, -0.46, 0.016, -0.18, bagCols[(seed + 3) % 4], 0, 0, -0.30, 0);
+}
+
+// Outdoor painted Purdue upright piano + wooden bench on the SE grass corner of 3rd St & N Martin Jischke Dr
+function addOutdoorPiano(m, ox, oz, cx, cy, cz, yaw) {
+  const f = addLocalHelper(m, ox, oz, cx, cy, cz, yaw);
+  // Keyboard & seated pianist face local +Z
+  const woodBody = '#2b221e';
+  const woodTrim = '#46342a';
+  const muralGold = '#d4a644';
+  const muralTeal = '#477b8e';
+  const muralCream = '#e6dec8';
+  const brass = '#d8b052';
+
+  // Weatherproof dark cedar ground skid pad resting cleanly on the grass (embeds 6cm so zero floating)
+  f.box(1.66, 0.10, 1.54, 0, -0.01, 0.24, '#3a2d24', 0);
+
+  // Upright piano main vertical body (back at z = -0.30..0.06, height 1.24m)
+  f.box(1.48, 1.22, 0.38, 0, 0.65, -0.11, woodBody, 4);
+  // Top lid overhang & subtle upper cornice molding
+  f.box(1.54, 0.055, 0.44, 0, 1.27, -0.10, woodTrim, 4);
+  // Painted Purdue "Play Me, I'm Yours" artistic mural panels on the front upper cabinet & sides
+  f.box(1.32, 0.36, 0.025, 0, 1.02, 0.085, muralTeal, 0);
+  f.box(0.46, 0.26, 0.03, -0.36, 1.02, 0.09, muralGold, 4);
+  f.box(0.40, 0.20, 0.03, 0.34, 1.00, 0.09, muralCream, 0);
+  for (const sx of [-0.748, 0.748]) {
+    f.box(0.02, 0.86, 0.30, sx, 0.72, -0.11, muralGold, 4);
+    f.box(0.024, 0.44, 0.22, sx, 0.82, -0.11, muralTeal, 0);
+  }
+  // Rear soundboard decorative painted panel (visible from behind/south too!)
+  f.box(1.34, 0.96, 0.025, 0, 0.68, -0.305, muralTeal, 0);
+  f.box(1.10, 0.32, 0.03, 0, 0.86, -0.31, muralGold, 4);
+
+  // Projecting keybed shelf, sculpted cheek blocks & front console support legs
+  f.box(1.48, 0.09, 0.34, 0, 0.71, 0.19, woodBody, 4);
+  for (const sx of [-0.69, 0.69]) {
+    f.box(0.09, 0.16, 0.30, sx, 0.79, 0.19, woodTrim, 4);
+    f.box(0.08, 0.66, 0.08, sx, 0.35, 0.30, woodTrim, 4);
+  }
+
+  // Crisp full keyboard: white ivory key bed + 22 raised ebony black keys
+  f.box(1.26, 0.032, 0.18, 0, 0.768, 0.24, '#f4f1e8', 0);
+  const blackPattern = [1, 1, 0, 1, 1, 1, 0]; // standard C-D-E-F-G-A-B octave pattern
+  const numKeys = 32;
+  const keyStep = 1.20 / numKeys;
+  for (let k = 0; k < numKeys; k++) {
+    if (blackPattern[k % 7]) {
+      const kx = -0.58 + k * keyStep;
+      f.box(0.020, 0.022, 0.105, kx, 0.792, 0.195, '#16181c', 2);
+    }
+  }
+
+  // Hinged music desk + open sheet music pages + warm glowing clip-on music-stand lamp!
+  f.box(0.68, 0.22, 0.025, 0, 0.93, 0.125, woodTrim, 4, -0.22, 0, 0);
+  f.box(0.46, 0.24, 0.016, 0, 0.95, 0.145, '#f8f4e8', 0, -0.22, 0, 0);
+  // Subtle dark music staff lines on the open pages
+  for (const sy of [0.90, 0.95, 1.00]) {
+    f.box(0.38, 0.012, 0.020, 0, sy, 0.152, '#3d3a35', 0, -0.22, 0, 0);
+  }
+  // Brass clip-on banker/piano lamp glowing warmly at night over sheet music & keys!
+  f.cyl(0.012, 0.012, 0.16, 0, 1.12, 0.14, brass, 4, 0.35, 0, 0, 6);
+  f.box(0.30, 0.055, 0.08, 0, 1.18, 0.19, brass, 4);
+  f.box(0.26, 0.028, 0.055, 0, 1.152, 0.19, '#fae0a2', 5);
+  // Subtle warm down-wash strip on keybed fallboard so keyboard pops warmly in night rain/snow
+  f.box(0.62, 0.022, 0.024, 0, 0.84, 0.10, '#f5d28c', 5);
+
+  // 3 gleaming brass foot pedals at the base center
+  for (const px of [-0.11, 0, 0.11]) {
+    f.box(0.036, 0.024, 0.12, px, 0.10, 0.14, brass, 4, 0.18, 0, 0);
+  }
+
+  // Matching wooden piano bench positioned cleanly in front of keyboard (z = +0.66)
+  f.box(0.78, 0.065, 0.36, 0, 0.48, 0.66, woodTrim, 4);
+  f.box(0.74, 0.035, 0.32, 0, 0.52, 0.66, '#231d1b', 0); // padded leather bench cushion
+  for (const sx of [-0.33, 0.33]) {
+    for (const sz of [-0.13, 0.13]) {
+      f.box(0.052, 0.48, 0.052, sx, 0.24, 0.66 + sz, woodBody, 4);
+    }
+  }
+}
+
+// Stylized animated Purdue student seated on the piano bench actively playing the keys!
+function buildPianist(scene, world, px, py, pz, yaw) {
+  const root = new T.Group();
+  root.name = '3rd Street outdoor pianist';
+  // Positioned centered on the wooden bench (local z = +0.66 in piano frame), facing piano (-Z -> rotateY(yaw + Math.PI))
+  const c = Math.cos(yaw);
+  const s = Math.sin(yaw);
+  const bx = px + 0.66 * s;
+  const bz = pz + 0.66 * c;
+  root.position.set(bx, py, bz);
+  root.rotation.y = yaw + Math.PI; // student local +Z now points directly toward piano keyboard!
+  scene.add(root);
+
+  const charMat = enhanceCharacterMaterial(new T.MeshLambertMaterial({ vertexColors: true }));
+  const jacket = '#b88b3e'; // cozy Purdue Old Gold knit sweater/jacket
+  const shirt = '#262b31';
+  const pants = '#2a3542';
+  const shoe = '#24292e';
+  const sole = '#eae5da';
+  const skin = '#b68366';
+  const hair = '#2c2019';
+
+  // Seated pelvis & thighs grounded cleanly on top of bench cushion (y = 0.535)
+  const lowerGeo = mergeColored([
+    coloredPart(new T.BoxGeometry(0.36, 0.16, 0.30), pants, 0, 0.60, 0.02),
+    // Left thigh & bent lower leg + sneaker resting on cedar skid near pedals
+    coloredPart(new T.CapsuleGeometry(0.072, 0.32, 2, 6), pants, -0.11, 0.60, 0.22, Math.PI * 0.48),
+    coloredPart(new T.CapsuleGeometry(0.064, 0.40, 2, 6), pants, -0.11, 0.34, 0.36, 0.08),
+    coloredPart(new T.BoxGeometry(0.13, 0.068, 0.24), shoe, -0.11, 0.095, 0.42),
+    coloredPart(new T.BoxGeometry(0.136, 0.025, 0.25), sole, -0.11, 0.056, 0.42),
+    // Right thigh & lower leg extending slightly forward toward sustain pedal
+    coloredPart(new T.CapsuleGeometry(0.072, 0.34, 2, 6), pants, 0.11, 0.60, 0.23, Math.PI * 0.47),
+    coloredPart(new T.CapsuleGeometry(0.064, 0.40, 2, 6), pants, 0.11, 0.34, 0.38, -0.06),
+  ]);
+  const lowerMesh = new T.Mesh(lowerGeo, charMat);
+  root.add(lowerMesh);
+
+  // Articulated right foot tapping/pressing the brass sustain pedal
+  const pedalFootPivot = new T.Group();
+  pedalFootPivot.position.set(0.11, 0.11, 0.39);
+  const footGeo = mergeColored([
+    coloredPart(new T.BoxGeometry(0.13, 0.068, 0.24), shoe, 0, -0.015, 0.05),
+    coloredPart(new T.BoxGeometry(0.136, 0.025, 0.25), sole, 0, -0.052, 0.05),
+  ]);
+  pedalFootPivot.add(new T.Mesh(footGeo, charMat));
+  root.add(pedalFootPivot);
+
+  // Articulated upper torso swaying gently with the music
+  const torsoPivot = new T.Group();
+  torsoPivot.position.set(0, 0.66, 0.02);
+  root.add(torsoPivot);
+
+  const torsoGeo = mergeColored([
+    coloredPart(new T.CapsuleGeometry(0.175, 0.29, 3, 8), jacket, 0, 0.23, 0),
+    coloredPart(new T.TorusGeometry(0.115, 0.036, 6, 12), shirt, 0, 0.46, 0.01, Math.PI / 2),
+    // Cozy backpack resting neatly on the ground? No, keep clean silhouette for pianist!
+  ]);
+  torsoPivot.add(new T.Mesh(torsoGeo, charMat));
+
+  // Expressive animated head nodding gently while reading sheet music & watching hands
+  const headPivot = new T.Group();
+  headPivot.position.set(0, 0.49, 0.02);
+  torsoPivot.add(headPivot);
+
+  const headGeo = mergeColored([
+    coloredPart(new T.IcosahedronGeometry(0.132, 2), skin, 0, 0.13, 0.01),
+    coloredPart(new T.IcosahedronGeometry(0.136, 1), hair, 0, 0.17, -0.02),
+    coloredPart(new T.BoxGeometry(0.03, 0.018, 0.015), '#1d1916', -0.044, 0.14, 0.125),
+    coloredPart(new T.BoxGeometry(0.03, 0.018, 0.015), '#1d1916', 0.044, 0.14, 0.125),
+  ]);
+  headPivot.add(new T.Mesh(headGeo, charMat));
+
+  // Left & Right articulated arms + forearms + hands hovering over the ivory/ebony keyboard!
+  function makeArm(side) {
+    const shoulder = new T.Group();
+    shoulder.position.set(side * 0.22, 0.40, 0.03);
+    torsoPivot.add(shoulder);
+
+    const upperGeo = coloredPart(new T.CapsuleGeometry(0.052, 0.24, 2, 6), jacket, 0, -0.14, 0);
+    shoulder.add(new T.Mesh(upperGeo, charMat));
+
+    const elbow = new T.Group();
+    elbow.position.set(0, -0.27, 0);
+    shoulder.add(elbow);
+
+    const foreGeo = mergeColored([
+      coloredPart(new T.CapsuleGeometry(0.045, 0.22, 2, 6), jacket, 0, 0, 0.13, Math.PI / 2),
+      coloredPart(new T.BoxGeometry(0.082, 0.036, 0.11), skin, 0, -0.01, 0.28),
+    ]);
+    elbow.add(new T.Mesh(foreGeo, charMat));
+    return { shoulder, elbow };
+  }
+
+  const leftArm = makeArm(-1);
+  const rightArm = makeArm(1);
+
+  const profile = studentProfile(219);
+
+  function update(t, visible) {
+    root.visible = visible;
+    if (!visible) return;
+    // Expressive, natural piano phrasing (sway, melodic right hand, chordal left hand, sustain pedal)
+    const sway = Math.sin(t * 1.35) * 0.085;
+    const lean = 0.14 + Math.sin(t * 0.92 + 0.4) * 0.055;
+    torsoPivot.rotation.set(lean, sway * 0.6, -sway * 0.9);
+    headPivot.rotation.set(0.24 + Math.sin(t * 2.1) * 0.06, Math.sin(t * 0.85) * 0.14, sway * 0.5);
+
+    // Left hand (bass accompaniment): gentle octave reach & steady rhythm
+    const lhSweep = Math.sin(t * 1.7 + 0.3) * 0.18;
+    const lhTap = Math.sin(t * 5.2) * 0.07 + Math.sin(t * 2.6) * 0.05;
+    leftArm.shoulder.rotation.set(-0.44 + lhTap * 0.3, -0.12 + lhSweep, 0.10 - lhSweep * 0.2);
+    leftArm.elbow.rotation.set(-0.08 + lhTap, 0.18 + lhSweep * 0.5, 0);
+
+    // Right hand (melody/arpeggios): lively finger/wrist runs across upper registers
+    const rhSweep = Math.sin(t * 2.35 + 1.1) * 0.24 + Math.cos(t * 1.1) * 0.08;
+    const rhTap = Math.sin(t * 8.4) * 0.09 + Math.sin(t * 4.2 + 0.7) * 0.06;
+    rightArm.shoulder.rotation.set(-0.46 + rhTap * 0.35, 0.10 + rhSweep, -0.10 - rhSweep * 0.2);
+    rightArm.elbow.rotation.set(-0.10 + rhTap, -0.16 + rhSweep * 0.55, 0);
+
+    // Subtle right-foot sustain pedal press
+    pedalFootPivot.rotation.x = 0.08 + Math.max(0, Math.sin(t * 1.35 - 0.5)) * 0.16;
+  }
+
+  function nearby(player, range) {
+    if (!root.visible) return null;
+    const d2 = player.distanceToSquared(root.position);
+    return d2 < range ? { profile, position: root.position } : null;
+  }
+
+  return { root, update, nearby };
+}
+
+export function buildThirdStreetPlaza(scene, world, finishMaterial) {
+  const ox = thirdStreetPlazaCenter.x;
+  const oz = thirdStreetPlazaCenter.z;
+  const baseY = world.ground(ox, oz);
+  const anchor = { x: ox, y: baseY, z: oz, ring: [] };
+  const m = landmarkBuilder(scene, anchor, finishMaterial);
+
+  const plazaY = (x, z) => world.ground(x, z) - baseY + 0.286;
+  const grassY = (x, z) => world.ground(x, z) - baseY + 0.255;
+
+  // 1. Two outdoor Purdue weatherproof foosball tables in the open east-central Krach south plaza bay
+  addFoosballTable(m, ox, oz, -623.8, plazaY(-623.8, 134.2), 134.2, 0.02);
+  addFoosballTable(m, ox, oz, -628.2, plazaY(-628.2, 134.2), 134.2, -0.02);
+
+  // 2. Two full outdoor Purdue cornhole courts (4 boards + scattered bean bags) in the open west Krach plaza bay
+  // Court 1 along the 3rd St Mall edge (z = 134.5)
+  addCornholeBoard(m, ox, oz, -648.0, plazaY(-648.0, 134.5), 134.5, -Math.PI / 2, 0);
+  addCornholeBoard(m, ox, oz, -656.5, plazaY(-656.5, 134.5), 134.5, Math.PI / 2, 1);
+  // Court 2 parallel closer to Krach Leadership Center's glass facade (z = 131.2)
+  addCornholeBoard(m, ox, oz, -648.0, plazaY(-648.0, 131.2), 131.2, -Math.PI / 2, 2);
+  addCornholeBoard(m, ox, oz, -656.5, plazaY(-656.5, 131.2), 131.2, Math.PI / 2, 3);
+
+  // 3. Outdoor painted Purdue upright piano + bench on the SE grass corner of 3rd St & N Martin Jischke Dr
+  const px = thirdStreetPianoCenter.x;
+  const pz = thirdStreetPianoCenter.z;
+  const py = grassY(px, pz);
+  // Keyboard & pianist face NNW (~-2.75 rad -> local +Z points NNW toward 3rd St & Jischke crosswalk!)
+  // Check: local +Z rotated by yaw -> (sin(yaw), 0, cos(yaw)).
+  // We want local +Z pointing NNW (-0.32, 0, -0.95) so passersby on 3rd St & Jischke see the keyboard & pianist!
+  const pianoYaw = Math.atan2(-0.34, -0.94);
+  addOutdoorPiano(m, ox, oz, px, py, pz, pianoYaw);
+
+  const staticModel = m.finish('3rd Street Krach plaza games & outdoor piano');
+  staticModel.matrixAutoUpdate = false;
+  staticModel.updateMatrix();
+  for (const child of staticModel.children) {
+    child.matrixAutoUpdate = false;
+    child.updateMatrix();
+  }
+
+  // 4. Animated Purdue student seated at the outdoor corner piano playing it!
+  const pianist = buildPianist(scene, world, px, baseY + py, pz, pianoYaw);
+
+  return {
+    update(t, camera) {
+      const dist = Math.hypot(camera.x - px, camera.z - pz);
+      staticModel.visible = dist < 260;
+      pianist.update(t, dist < 125);
+    },
+    nearby: pianist.nearby,
+  };
+}

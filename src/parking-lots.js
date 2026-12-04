@@ -785,7 +785,9 @@ export function buildParkingLots(scene, world) {
         }
 
         // Populate parked car (leave ~55% of ADA stalls open so the blue emblems clearly shine!)
-        const occProb = s.ada ? 0.35 : baseOcc;
+        // Keep the West Wood parking lot football catch circle open for Xavier, Abhiram, Hayyan, Samarth, Rahul, Ashwin, Shiv & Kirby.
+        const inWoodFootballCircle = s.cx >= 501.0 && s.cx <= 529.0 && s.cz >= 676.0 && s.cz <= 709.0;
+        const occProb = inWoodFootballCircle ? 0 : (s.ada ? 0.35 : baseOcc);
         const h1 = hash(s.cx, s.cz, 101);
         if (h1 < occProb) {
           const h2 = hash(s.cx, s.cz, 211);
