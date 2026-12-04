@@ -371,6 +371,59 @@ function buildChaunceyRoofs(scene, world, surfaces) {
     // Low-pitched corner parapet cap at Grant & State
     m.box(309.5, y + 6.42, 490.2, 18.4, 0.52, 17.6, '#c7b8a3');
   }
+  // Street-View-referenced Pierce St house porches & 128 Pierce cornice directly behind Harry's
+  const p114 = world.buildings.find(b => b.id === 1040689754);
+  if (p114) {
+    const y = p114.y;
+    // Small dark-brown entry stoop canopy, posts, light-blue door & low brick yard wall (114 Pierce St)
+    m.box(399.38, y + 2.74, 565.0, 2.38, 0.12, 1.24, '#3e3530', Math.PI / 2, -0.24);
+    m.box(398.90, y + 1.32, 564.05, 0.11, 2.64, 0.11, '#4b3e36');
+    m.box(398.90, y + 1.32, 565.95, 0.11, 2.64, 0.11, '#4b3e36');
+    m.box(399.45, y + 0.34, 565.0, 0.95, 0.68, 2.1, '#7c6b5a');
+    m.box(399.84, y + 1.62, 565.0, 0.12, 2.08, 0.96, '#6aa0c6');
+    m.box(398.95, y + 0.38, 561.35, 0.30, 0.76, 4.9, '#7a493c');
+  }
+  const p120 = world.buildings.find(b => b.id === 1040689752);
+  if (p120) {
+    const y = p120.y;
+    const deckWood = '#7b6552', railWood = '#8c745e', blueDoor = '#6aa0c6';
+    // Raised wooden front deck, railings, central steps, 3 light-blue doors & brick chimney (120 Pierce St)
+    m.box(400.48, y + 0.56, 575.2, 2.15, 0.22, 7.1, deckWood);
+    m.box(400.48, y + 0.22, 575.2, 2.02, 0.44, 6.95, '#59493b');
+    m.box(399.46, y + 1.32, 572.78, 0.10, 0.09, 2.18, railWood);
+    m.box(399.46, y + 1.32, 577.62, 0.10, 0.09, 2.18, railWood);
+    for (const rz of [571.75, 573.85, 576.55, 578.65]) m.box(399.46, y + 0.98, rz, 0.11, 0.84, 0.11, railWood);
+    for (const rz of [571.75, 578.65]) m.box(400.52, y + 1.32, rz, 2.12, 0.09, 0.10, railWood);
+    m.box(399.18, y + 0.38, 575.2, 0.45, 0.34, 2.45, deckWood);
+    m.box(398.88, y + 0.16, 575.2, 0.42, 0.22, 2.45, deckWood);
+    for (const [dx, dz] of [[401.76, 572.65], [401.64, 574.38], [401.56, 575.56]]) {
+      m.box(dx - 0.02, y + 1.58, dz, 0.10, 1.98, 0.96, '#ebe7dd');
+      m.box(dx - 0.05, y + 1.56, dz, 0.10, 1.88, 0.82, blueDoor);
+    }
+    m.box(407.6, y + 6.95, 573.1, 0.54, 1.15, 0.54, '#7d4b3f');
+  }
+  const p124 = world.buildings.find(b => b.id === 1040689751);
+  if (p124) {
+    const y = p124.y;
+    const blockStone = '#d2cfc7', blockRail = '#b5b0a5';
+    // Full-width covered front porch w/ 4 concrete-block piers, railings, hipped porch roof & brick chimney (124 Pierce St)
+    m.box(400.62, y + 0.46, 594.1, 2.65, 0.92, 10.6, '#a9a499');
+    for (const pz of [589.15, 592.45, 595.75, 599.05]) m.box(399.55, y + 2.02, pz, 0.46, 2.28, 0.46, blockStone);
+    m.box(399.58, y + 1.24, 590.8, 0.24, 0.68, 2.86, blockRail);
+    m.box(399.58, y + 1.24, 597.4, 0.24, 0.68, 2.86, blockRail);
+    m.box(399.60, y + 3.12, 594.1, 0.30, 0.34, 10.65, '#e0e2df');
+    m.box(400.78, y + 3.42, 594.1, 10.85, 0.16, 3.15, '#686d70', Math.PI / 2, -0.22);
+    m.box(406.0, y + 3.95, 588.45, 0.78, 7.9, 0.48, '#7e4a3d');
+  }
+  const p128 = world.buildings.find(b => b.id === 1040689750);
+  if (p128) {
+    const y = p128.y;
+    const stucco = '#cfc3aa', greenCornice = '#3b6d55';
+    // 128 Pierce St (Red Wok) sloped green standing-seam roofline cornice & upper cream stucco pilasters
+    m.box(399.85, y + 8.42, 606.1, 10.1, 0.14, 1.05, greenCornice, Math.PI / 2, -0.52);
+    m.box(399.42, y + 8.08, 606.1, 0.32, 0.30, 10.25, stucco);
+    for (const pz of [601.35, 604.25, 607.95, 610.85]) m.box(399.48, y + 5.85, pz, 0.26, 4.35, 0.42, stucco);
+  }
   m.finish();
 }
 

@@ -44,6 +44,11 @@ const chaunceyStyles={
   71497515:{...styles.modern,walls:['#966b5c'],roof:'#5a5d60',floors:4.4,bay:2.45},  // 208 W Columbia (West Lafayette Public Library, 2-story glass/brick)
   671108497:{...styles.brick,walls:['#824a3e'],roof:'#4c4948',floors:3.6,bay:2.7,hip:true,roofRise:1.8}, // WL Fire Station No. 1 (2-story hipped brick)
   860916353:{...styles.brick,walls:['#8d5c4e'],roof:'#564f4b',floors:3.6,bay:2.6},   // Eclectic Hair Salon (1-story brick strip)
+  1040689753:{...styles.house,walls:['#d0d2d0'],roof:'#5e5954',floors:2.8,bay:2.3,roofRise:1.15,seed:.03},         // 110 Pierce St (1-story gabled gray cottage behind Harry's)
+  1040689754:{...styles.house,walls:['#dfd4b4'],roof:'#554e48',floors:2.82,bay:2.35,hip:true,roofRise:1.75,seed:.06}, // 114 Pierce St (2-story pale-yellow hipped house)
+  1040689752:{...styles.house,walls:['#e1d4b2'],roof:'#655a50',floors:2.75,bay:2.35,hip:true,roofRise:1.7,seed:.09},  // 120 Pierce St (2-story pale-yellow hipped house)
+  1040689751:{...styles.house,walls:['#d8dbd8'],roof:'#686d70',floors:3.05,bay:2.45,hip:true,roofRise:2.1,seed:.36},  // 124 Pierce St (2-story white hipped house)
+  1040689750:{...styles.brick,walls:['#9c5b46'],roof:'#4b5e54',floors:4.0,bay:2.6},   // 128 Pierce St (Red Wok, 2-story brick & stucco commercial)
 };
 
 export function facadeStyle(id,name,type,box){
@@ -80,7 +85,7 @@ export function facadeAttributes(geometry,style,id,origin,base,wallTop){
     const isWall=Math.abs(ny)<.32;
     (isWall?wall:roof).toArray(colors,i*3);
     coordinates.set([x*nz-z*nx,p.getY(i)-base,wallTop-p.getY(i)],i*3);
-    details.set([floorHeight,style.bay,style.type,(Math.abs(id)%1021)/13],i*4);
+    details.set([floorHeight,style.bay,style.type,style.seed??(Math.abs(id)%1021)/13],i*4);
   }
   geometry.setAttribute('color',new T.BufferAttribute(colors,3));
   geometry.setAttribute('facadeUV',new T.BufferAttribute(coordinates,3));
