@@ -31,6 +31,8 @@ import { residenceHallIds, residenceHallHeights, belowFriedaParkerBridge } from 
 import { discoveryParkIds, discoveryParkHeights } from './landmarks/discovery-park.js';
 import { EVER_ID, EVER_HEIGHT, isDemolishedEverWay } from './landmarks/ever.js';
 import { isChaunceyPodiumZone } from './landmarks/chauncey-podiums.js';
+import { golfCourseHeights, golfCourseIds, classifyGolfArea, isGolfCartPath, shadeGolfVertex, WATER_TOWER_POS } from './landmarks/golf-course.js';
+import { towerAcresHeights } from './landmarks/greek-coop.js';
 import { residentialDesign, hippedRoof } from './residences.js';
 import { facadeAttributes, facadeMaterial, facadeStyle, gable } from './facades.js';
 import * as T from 'three';
@@ -87,9 +89,21 @@ function addTo(map,key,value){
   if(!map.has(key))map.set(key,[]);
   map.get(key).push(value);
 }
-export function buildWorld(scene, data, rawHeight, materials) {
+export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
   const bounds=meters(data.bounds);
   const [west,north,east,south]=bounds;
+  let lcW=0, lcH=0, lcBytes=null;
+  if(landcover&&landcover.byteLength>4){
+    const dv=new DataView(landcover);
+    lcW=dv.getUint16(0,true); lcH=dv.getUint16(2,true);
+    if(lcW*lcH<=landcover.byteLength-4)lcBytes=new Uint8Array(landcover,4,lcW*lcH);
+  }
+  function isPavedLandcover(x,z){
+    if(!lcBytes)return false;
+    const u=(x-west)/(east-west), v=(z-north)/(south-north);
+    if(u<0||u>=1||v<0||v>=1)return false;
+    return lcBytes[Math.floor(v*lcH)*lcW+Math.floor(u*lcW)]>0;
+  }
   const w=Math.ceil((east-west)/5)+1, h=Math.ceil((south-north)/5)+1;
   const samples=new Int16Array(rawHeight);
   if(samples.length!==w*h)throw Error('Elevation grid dimensions do not match the campus map.');
@@ -209,21 +223,36 @@ export function buildWorld(scene, data, rawHeight, materials) {
     return geo;
   }
   const surface=new Map();
+  function distToEdge(x,z,ring){
+    let best=Infinity;
+    for(let i=0;i<ring.length;i++){
+      const [ax,az]=ring[i],[bx,bz]=ring[(i+1)%ring.length];
+      const dx=bx-ax,dz=bz-az,l2=dx*dx+dz*dz||1;
+      const t=T.MathUtils.clamp(((x-ax)*dx+(z-az)*dz)/l2,0,1);
+      const d=Math.hypot(x-(ax+dx*t),z-(az+dz*t));
+      if(d<best)best=d;
+    }
+    return best;
+  }
   const cover={water:'#334753',wood:'#414b40',forest:'#414b40',park:'#525d4b',pitch:'#556552',parking:'#555961',garden:'#626951',grass:'#59634c',grassland:'#535f4f',wetland:'#455a50',meadow:'#566251',recreation_ground:'#586055'};
+  const greenProtectedTypes=new Set(['pitch','wood','forest','meadow','wetland','garden','recreation_ground']);
+  const golfExcludedRings=[];
   for(const [type,ring] of areas){
     if(type==='water'&&isSinningerPondRing(ring))continue;
     const terraceSpec=terraceByRing.get(ring)||null;
     const isTerrace=!!terraceSpec;
     const isSculpted=!isTerrace&&earthworks.isSculptedRing(ring);
     const ewSpec=isSculpted?earthworks.ringSpec(ring):null;
+    const golfKind=(!isTerrace&&!isSculpted)?classifyGolfArea(type,ring):null;
+    if(golfKind==='fairway'||golfKind==='green'||golfKind==='tee')golfExcludedRings.push(ring);
     const geo = new T.ShapeGeometry(shapeOf(ring)).rotateX(-Math.PI/2);
     const p=geo.attributes.position;
-    // Large land patches are split to follow the elevation surface; Engineering Mall terraces & sculpted embankments subdivide finer for smooth berms.
+    // Large land patches are split to follow the elevation surface; Engineering Mall terraces, sculpted embankments & golf features subdivide finer.
     const flat=geo.toNonIndexed();
     const f=flat.attributes.position;
-    const coords=[], colors=(isTerrace||isSculpted)?[]:null;
+    const coords=[], colors=(isTerrace||isSculpted||golfKind)?[]:null;
     const edgeGrass=new T.Color('#4d5b44'), crownGrass=new T.Color('#667452'), vGrass=new T.Color();
-    const maxEdgeSq=isTerrace?terraceSpec.maxEdge**2:isSculpted?ewSpec.maxEdge**2:30**2;
+    const maxEdgeSq=isTerrace?terraceSpec.maxEdge**2:isSculpted?ewSpec.maxEdge**2:golfKind?(golfKind==='fairway'?14**2:10**2):30**2;
     function triangle(a,b,c,depth=0){
       const d=(u,v)=>(u[0]-v[0])**2+(u[1]-v[1])**2;
       if(depth<8&&Math.max(d(a,b),d(b,c),d(c,a))>maxEdgeSq){
@@ -241,6 +270,11 @@ export function buildWorld(scene, data, rawHeight, materials) {
           const lift=earthworks.liftForRing(x,z,ring);
           coords.push(x,baseGround(x,z)+.22+lift,z);
           earthworks.shadeGrass(x,z,lift,ewSpec.maxLift,colors);
+        }else if(golfKind){
+          const yLift=golfKind==='green'?.255:golfKind==='tee'?.252:.225;
+          coords.push(x,baseGround(x,z)+yLift,z);
+          const dEdge=(golfKind==='fairway'||golfKind==='green')?distToEdge(x,z,ring):4;
+          shadeGolfVertex(golfKind,x,z,dEdge,colors);
         }else coords.push(x,baseGround(x,z)+.22,z);
       }
     }
@@ -249,8 +283,8 @@ export function buildWorld(scene, data, rawHeight, materials) {
     const mesh=new T.BufferGeometry();
     mesh.setAttribute('position',new T.Float32BufferAttribute(coords,3));
     mesh.computeVertexNormals();
-    const areaSurf=type==='water'?7:type==='parking'?1:0;
-    if(isTerrace||isSculpted){
+    const areaSurf=(type==='water'||golfKind==='creek')?7:type==='parking'?1:(isTerrace||isSculpted||golfKind||greenProtectedTypes.has(type))?-1:0;
+    if(isTerrace||isSculpted||golfKind){
       mesh.setAttribute('color',new T.Float32BufferAttribute(colors,3));
       addTo(surface,cell(p.getX(0),p.getZ(0),250),tagSurface(mesh,areaSurf));
     }else addTo(surface,cell(p.getX(0),p.getZ(0),250),tagSurface(paint(mesh,cover[type]||cover.grass),areaSurf));
@@ -265,7 +299,10 @@ export function buildWorld(scene, data, rawHeight, materials) {
 
   function classifySegment(type,name,mx,mz){
     if(type==='steps')return {surf:8,yOff:.289};
-    if(type==='path'||type==='track')return {surf:6,yOff:.284};
+    if(type==='path'||type==='track'){
+      if(isGolfCartPath(type,name,mx,mz))return {surf:2,yOff:.286};
+      return {surf:6,yOff:.284};
+    }
     if(type==='cycleway'){
       // State Street Redevelopment red-clay paver cycle tracks along Mitch Daniels Blvd / State St & Grant St
       const stateTrack=(mz>=455&&mz<=565&&mx>=-1020&&mx<=760)||(mx>=255&&mx<=320&&mz>=450&&mz<=580);
@@ -501,8 +538,8 @@ export function buildWorld(scene, data, rawHeight, materials) {
   const chunks=new Map(), collision=new Map();
   const buildings=[];
   const residenceStyle=residentialDesign(roads,data.places);
-  const laboratoryHeights={...chemistryHeights,...chaneyHaleHeights,...woodStreetHeights,...skybridgeHeights,...centralCoreHeights,...engineeringIconHeights,...campusLifeHeights,...standaloneRestaurantHeights,...athleticsHeights,...riverfrontHeights,...diningCourtHeights,...discoveryParkHeights,[MATH_ID]:MATH_HEIGHT,[EVER_ID]:EVER_HEIGHT};
-  const custom=new Set([parkShelterId,saintTomsId,...Object.keys(laboratoryHeights).map(Number),...academicIds,...chapterIds,...woodStreetIds,...skybridgeIds,...centralCoreIds,...engineeringIconIds,...campusLifeIds,...standaloneRestaurantIds,...athleticsIds,...riverfrontIds,...diningCourtIds,...residenceHallIds,...discoveryParkIds,MATH_ID,EVER_ID,...mcdonaldBranches.map(branch=>branch.id),COREC_ID,HICKS_ID,STEWART_ID,WALC_ID,EDGE_ID,VERVE_ID,301837711,128488704,117396592,74144839,195521218,116427236,230052563,-3001]);
+  const laboratoryHeights={...chemistryHeights,...chaneyHaleHeights,...woodStreetHeights,...skybridgeHeights,...centralCoreHeights,...engineeringIconHeights,...campusLifeHeights,...standaloneRestaurantHeights,...athleticsHeights,...riverfrontHeights,...diningCourtHeights,...discoveryParkHeights,...golfCourseHeights,[MATH_ID]:MATH_HEIGHT,[EVER_ID]:EVER_HEIGHT};
+  const custom=new Set([parkShelterId,saintTomsId,...Object.keys(laboratoryHeights).map(Number),...academicIds,...chapterIds,...woodStreetIds,...skybridgeIds,...centralCoreIds,...engineeringIconIds,...campusLifeIds,...standaloneRestaurantIds,...athleticsIds,...riverfrontIds,...diningCourtIds,...residenceHallIds,...discoveryParkIds,...golfCourseIds,MATH_ID,EVER_ID,...mcdonaldBranches.map(branch=>branch.id),COREC_ID,HICKS_ID,STEWART_ID,WALC_ID,EDGE_ID,VERVE_ID,301837711,128488704,117396592,74144839,195521218,116427236,230052563,-3001]);
   const dinerIds=new Set(mcdonaldBranches.map(branch=>branch.id));
   for(const [id,name,type,height,raw,rawHoles,roofShape] of data.buildings){
     const ring=raw.map(meters), holes=rawHoles.map(h=>h.map(meters));
@@ -511,7 +548,7 @@ export function buildWorld(scene, data, rawHeight, materials) {
     const x=(box[0]+box[2])/2,z=(box[1]+box[3])/2;
     const levels=ring.map(([px,pz])=>ground(px,pz)).sort((a,b)=>a-b);
     const y=levels[Math.floor(levels.length/2)];
-    const top=y+(dinerIds.has(id)?4.25:laboratoryHeights[id]??residenceHallHeights[id]??academicHeights[id]??{[parkShelterId]:parkShelterHeight,[saintTomsId]:saintTomsHeight,[COREC_ID]:COREC_HEIGHT,[HICKS_ID]:HICKS_HEIGHT,[STEWART_ID]:STEWART_HEIGHT,[WALC_ID]:WALC_HEIGHT,[EDGE_ID]:EDGE_HEIGHT,[VERVE_ID]:VERVE_HEIGHT,128488704:22.8,74144839:19.2,195521218:6,117396592:13.65,1558636642:27,71497486:5.0,116427250:6.3,107141384:3.85,116427257:9.2,71497496:5.0,71497514:11.8,117396621:6.2,117396625:11.4,116427224:13.6,116427226:10.4,116427249:11.0,116427263:5.0,116427239:11.2,71497515:9.8,301838019:17.2,671108497:8.6,860916353:5.2,1040689753:3.9,1040689754:7.4,1040689752:7.2,1040689751:8.3,1040689750:8.2}[id]??height);
+    const top=y+(dinerIds.has(id)?4.25:laboratoryHeights[id]??towerAcresHeights[id]??residenceHallHeights[id]??academicHeights[id]??{[parkShelterId]:parkShelterHeight,[saintTomsId]:saintTomsHeight,[COREC_ID]:COREC_HEIGHT,[HICKS_ID]:HICKS_HEIGHT,[STEWART_ID]:STEWART_HEIGHT,[WALC_ID]:WALC_HEIGHT,[EDGE_ID]:EDGE_HEIGHT,[VERVE_ID]:VERVE_HEIGHT,128488704:22.8,74144839:19.2,195521218:6,117396592:13.65,1558636642:27,71497486:5.0,116427250:6.3,107141384:3.85,116427257:9.2,71497496:5.0,71497514:11.8,117396621:6.2,117396625:11.4,116427224:13.6,116427226:10.4,116427249:11.0,116427263:5.0,116427239:11.2,71497515:9.8,301838019:17.2,671108497:8.6,860916353:5.2,1040689753:3.9,1040689754:7.4,1040689752:7.2,1040689751:8.3,1040689750:8.2}[id]??height);
     if(!custom.has(id)){
       const style=residenceStyle(id,id===1558636642?'South Hall':name,type,box)??facadeStyle(id,name,type,box);
       const explicitlyPitched=roofShape==='gabled';
@@ -583,8 +620,7 @@ export function buildWorld(scene, data, rawHeight, materials) {
     return false;
   }
   const excludedAreas=new Map();
-  for(const [type,ring] of areas){
-    if(type!=='parking'&&type!=='pitch'&&type!=='water')continue;
+  const addExcludedRing=ring=>{
     const xs=ring.map(p=>p[0]), zs=ring.map(p=>p[1]);
     const box=[Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)];
     for(let gx=Math.floor(box[0]/80);gx<=Math.floor(box[2]/80);gx++)
@@ -593,7 +629,12 @@ export function buildWorld(scene, data, rawHeight, materials) {
         if(!excludedAreas.has(key))excludedAreas.set(key,[]);
         excludedAreas.get(key).push({box,ring});
       }
+  };
+  for(const [type,ring] of areas){
+    if(type!=='parking'&&type!=='pitch'&&type!=='water')continue;
+    addExcludedRing(ring);
   }
+  for(const ring of golfExcludedRings)addExcludedRing(ring);
   function inExcludedArea(x,z){
     const list=excludedAreas.get(Math.floor(x/80)+','+Math.floor(z/80));
     if(!list)return false;
@@ -641,6 +682,7 @@ export function buildWorld(scene, data, rawHeight, materials) {
     if(x>830&&x<886&&z>292&&z<324)return true; // Littleton cul-de-sac / north chapter parking loop
     if(Math.hypot(x+764,z-761.5)<11||(x>-798&&x<-777&&z>555&&z<588))return true; // Discovery Park VOSS Sun & McGinley plazas
     if(x>303&&x<319.4&&z>31.8&&z<46.2)return true; // Delta Tau Delta purple/gold basketball court
+    if(Math.hypot(x-WATER_TOWER_POS.x,z-WATER_TOWER_POS.z)<16)return true; // Purdue Water Tower
     if(x<-1000&&z>1050)return true; // Purdue Airport open approach
     return false;
   }
@@ -846,9 +888,9 @@ export function buildWorld(scene, data, rawHeight, materials) {
     buildingMaterial.dispose();
     groundFX.dispose?.();
   }
-  const worldApi={bounds,ground,roads,areas,buildings,buildingAt,evening,snowCover,groundFX,trees:treePoints,lamps,lampLights:[],
+  const worldApi={bounds,ground,roads,areas,buildings,buildingAt,evening,snowCover,groundFX,trees:treePoints,lamps,lampLights:[],isPavedLandcover,
     updateCulling,dispose,
-    prepareGround:maxSize=>groundFX.bake(bounds,roads,areas,buildings,treePoints,ground,maxSize,worldApi.lampLights?.length?worldApi.lampLights:lamps),
+    prepareGround:maxSize=>groundFX.bake(bounds,roads,areas,buildings,treePoints,ground,maxSize,worldApi.lampLights?.length?worldApi.lampLights:lamps,landcover),
     traffic:(data.traffic||[]).map(([kind,x,z,direction,all])=>({kind,x:x/10,z:z/10,direction,all})),
     entrances:(data.entrances||[]).map(([x,z,main])=>({x:x/10,z:z/10,main})),places:data.places.map(([name,x,z,type,shop])=>({name,x:x/10,z:z/10,type,shop}))};
   return worldApi;

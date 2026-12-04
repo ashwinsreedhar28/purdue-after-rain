@@ -41,13 +41,38 @@ const chapters=[
   {walls:['#cfc6b6','#c7beae','#d6cebf'],roof:'#454a52',floors:3.22,bay:2.88,type:8,hip:true,roofRise:3.8},
   // 5: Historic Collegiate Red-Tiled Roof Bluff Manor (Sigma Chi 202 Littleton & East Bluff)
   {walls:['#8c4d3e','#965545'],roof:'#7c3f34',floors:3.22,bay:2.85,type:8,hip:true,roofRise:3.9},
+  // 6: Flat-Roofed Modernist Light Precast Concrete / Cream Stucco (Alpha Phi 801, Phi Sigma Rho 1001)
+  {walls:['#d2cdc3','#dad5cb'],roof:'#595c60',floors:3.35,bay:2.95,type:6,hip:false,roofRise:0},
+  // 7: Flat-Roofed Modernist Warm Tan / Beige Brick & Siding (Gamma Phi Beta 810, ZBT Pavilion 900, Crosswalk 925)
+  {walls:['#c2b39c','#b7a48a'],roof:'#56595d',floors:3.35,bay:2.90,type:6,hip:false,roofRise:0},
+  // 8: Flat-Roofed Modernist Dark Red-Brown Brick (Circle Pines 1000, Alpha Sigma Phi 951)
+  {walls:['#7b473b','#864e41'],roof:'#4b4e52',floors:3.30,bay:2.85,type:6,hip:false,roofRise:0},
+  // 9: Flat-Roofed Modernist Deep Charcoal / Dark Brown Residential Wing (ZBT SE Wing 900, Alpha Epsilon Pi 1051)
+  {walls:['#584840','#4f423c'],roof:'#d4d6d8',floors:3.30,bay:2.80,type:6,hip:false,roofRise:0},
 ];
 // Verified Purdue Greek Life (Fraternity / Sorority) & Cooperative House building IDs -> palette index
 const greekCoopStyleById=new Map([
-  // Tower Acres (David Ross Rd & Tower Dr)
-  [220568267,3],[301841256,2],[301841257,4],[301841330,4],[301841328,0],[301841329,1],
-  [301841332,2],[301841334,2],[301841331,3],[301841600,4],[301841602,0],[301841609,2],
-  [301841603,4],[301841608,1],[301841607,2],[301841605,4],
+  // Tower Acres (David Ross Rd, Tower Dr, W Stadium Ave, Hilltop Dr — April 2026 Street View verified)
+  [220568267,2], // BYX Fairway House: red brick + dark gray hipped
+  [301841256,2], // Delta Upsilon: red brick + dark gray gable
+  [301841257,2], // Phi Kappa Psi: red brick + dark gray pitched
+  [301841330,2], // Sigma Nu: red brick + dark gray pitched
+  [301841328,2], // Theta Chi: red brick + low charcoal hipped
+  [301841329,7], // Gamma Phi Beta: 2-story flat-roofed cream/tan modernist!
+  [301841331,6], // Alpha Phi: 3-story flat-roofed light precast concrete!
+  [301841332,9], // Zeta Beta Tau SE Wing: 3-story flat-roofed dark brown!
+  [301841334,7], // Zeta Beta Tau Front Pavilion: 2-story flat-roofed tan/glass!
+  [301841602,0], // Alpha Chi Omega: red brick + dark charcoal mansard
+  [301841603,8], // Alpha Sigma Phi: dark red-brown brick low-roof modernist
+  [301841607,6], // Phi Sigma Rho: 3-story flat-roofed white/cream brick!
+  [301841605,9], // Alpha Epsilon Pi: 3-story flat-roofed dark brown brick/mansard!
+  [301841608,1], // Alpha Gamma Delta: light gray-tan / taupe stucco gable
+  [301841610,2], // Evans Scholars: red-brown brick + dark charcoal hipped
+  [301841609,8], // Circle Pines Cooperative: 2-story flat-roofed dark red brick!
+  [301841600,2], // Chi Psi: medium-dark red brick hipped
+  [231217849,7], // Crosswalk Commons: 3-story flat-roofed beige/brown siding!
+  [301841601,3], // Delta Zeta: tan/buff brick steep gable
+  [301841333,3], // Delta Delta Delta: buff/tan brick pitched gable
   // North Island (4th St to Stadium Ave: Waldron / Russell / University)
   [301841245,4],[301841244,0],[301840869,2],[301841249,3],[301841248,0],[301841254,4],
   [7091598,4],[301837281,2],[301837282,1],[301841251,2],[301841250,0],[301841253,2],[301841252,1],

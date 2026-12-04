@@ -7,61 +7,101 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // so central campus viewpoints take zero draw-call or triangle overhead.
 
 // Architectural archetypes:
-// - 'colonial'  : Southern / Classical Greek Revival portico (4 tapered ivory columns, pediment, double doors, fanlight)
-// - 'georgian'  : Collegiate Georgian brick/limestone portico with balustraded upper balcony & keystone arch
-// - 'tudor'     : Steep brick/stone Tudor gable entry pavilion with cream stucco & half-timbering + pointed arch
-// - 'craftsman' : Full-width Purdue Cooperative Craftsman front porch with brick piers, timber columns, railing & porch bench
+// - 'colonial'       : Southern / Classical Greek Revival portico (4 tapered ivory columns, pediment, double doors, fanlight)
+// - 'georgian'       : Collegiate Georgian brick/limestone portico with balustraded upper balcony & keystone arch
+// - 'tudor'          : Steep brick/stone Tudor gable entry pavilion with cream stucco & half-timbering + pointed arch
+// - 'craftsman'      : Full-width Purdue Cooperative Craftsman front porch with brick piers, timber columns, railing & porch bench
+// - 'modernist'      : Flat-roofed modernist entry canopy, slim steel columns & projecting vertical accent pylon
+// - 'modernist-deck' : Zeta Beta Tau raised red wooden front deck & overhanging flat fascia pavilion
+// - 'tri-delt'       : Delta Delta Delta curved 2-story white 4-column rotunda portico
+// - 'zbt-wing'       : Clean dark-brown modernist residential wing (no front portico or lawn monument)
+
+// April 2026 Google Street View verified heights for all 20 Tower Acres buildings (consumed by src/world.js)
+export const towerAcresHeights = {
+  220568267: 9.8,  // Beta Upsilon Chi (BYX — The Fairway House), 2.5 stories (was 12.3m)
+  301841256: 10.8, // Delta Upsilon, 3 stories (was 13.0m)
+  301841257: 11.2, // Phi Kappa Psi, 3 stories (was 12.9m)
+  301841330: 11.2, // Sigma Nu, 3 stories (was 13.2m)
+  301841328: 10.8, // Theta Chi, 3 stories (was 13.9m)
+  301841329: 7.4,  // Gamma Phi Beta, 2-story flat-roofed modernist (was 13.1m!)
+  301841331: 10.4, // Alpha Phi, 3-story flat-roofed modernist precast concrete (was 13.5m)
+  301841332: 10.2, // Zeta Beta Tau SE 3-story flat residential wing (was 13.0m)
+  301841334: 7.6,  // Zeta Beta Tau NW 2-story front pavilion w/ red deck (was 12.3m!)
+  301841602: 9.8,  // Alpha Chi Omega, 2.5-story mansard (was 13.7m)
+  301841603: 10.6, // Alpha Sigma Phi, 3 stories (was 13.6m)
+  301841607: 10.4, // Phi Sigma Rho, 3-story flat-roofed white/cream brick (was 13.7m)
+  301841605: 10.4, // Alpha Epsilon Pi, 3-story flat-roofed dark brick/mansard (was 12.6m)
+  301841608: 9.2,  // Alpha Gamma Delta, 2.5-story taupe gable (was 14.6m!)
+  301841610: 7.6,  // Evans Scholars, 1.5-story brick w/ white cupola (was 14.5m!)
+  301841609: 7.6,  // Circle Pines Cooperative, 2-story flat-roofed dark brick (was 15.1m!)
+  301841600: 8.2,  // Chi Psi, 2-story red brick hipped (was 12.6m!)
+  231217849: 11.2, // Crosswalk Commons, 3-story flat-roofed beige/brown (was 14.3m)
+  301841601: 10.2, // Delta Zeta, 2.5-story buff brick steep twin-gable (was 14.8m!)
+  301841333: 9.8,  // Delta Delta Delta, 2.5-story buff brick w/ curved rotunda portico (was 15.0m!)
+};
 
 const HOUSES = [
-  // === DISTRICT 1: TOWER ACRES (David Ross Rd & Tower Dr) ===
-  { id: 220568267, dist: 'tower-acres', kind: 'coop', arch: 'craftsman', face: [1, 0], roofRise: 3.3,
-    name: 'Fairway Cooperative', letters: 'FAIRWAY', sub: 'COOPERATIVE HOUSE', addr: '1320 DAVID ROSS RD',
-    accent: '#234934', brick: '#8d5d48', trim: '#e2dacb' },
-  { id: 301841256, dist: 'tower-acres', kind: 'frat', arch: 'georgian', face: [0, 1], roofRise: 3.6,
-    name: 'Theta Chi', letters: 'ΘΧ', sub: 'THETA CHI · ALPHA DELTA', addr: '800 DAVID ROSS RD',
-    accent: '#7a1f24', brick: '#874c3e', trim: '#e0d8c8' },
-  { id: 301841257, dist: 'tower-acres', kind: 'soror', arch: 'colonial', face: [1, 0], roofRise: 3.8,
-    name: 'Alpha Phi', letters: 'ΑΦ', sub: 'ALPHA PHI · GAMMA PI', addr: '801 DAVID ROSS RD',
-    accent: '#6b1d2f', brick: '#cfc6b6', trim: '#ebe5d8' },
-  { id: 301841330, dist: 'tower-acres', kind: 'soror', arch: 'colonial', face: [0, -1], roofRise: 3.8,
-    name: 'Delta Delta Delta', letters: 'ΔΔΔ', sub: 'DELTA DELTA DELTA', addr: '1200 TOWER DR',
-    accent: '#1d4368', brick: '#d2cab9', trim: '#ece7dc' },
-  { id: 301841328, dist: 'tower-acres', kind: 'frat', arch: 'tudor', face: [0, 1], roofRise: 3.7,
+  // === DISTRICT 1: TOWER ACRES (100% April 2026 Google Street View verified — ALL 20 buildings) ===
+  { id: 220568267, dist: 'tower-acres', kind: 'frat', arch: 'colonial', face: [-0.80, 0.60], roofRise: 2.9,
+    name: 'Beta Upsilon Chi', letters: 'BYX', sub: 'BETA UPSILON CHI · FAIRWAY', addr: '1320 DAVID ROSS RD',
+    accent: '#233b5c', brick: '#8d4f40', trim: '#ebe6dc', oneStoryPortico: true, gazebo: true },
+  { id: 301841256, dist: 'tower-acres', kind: 'frat', arch: 'tudor', face: [0, 1], roofRise: 3.1,
+    name: 'Delta Upsilon', letters: 'ΔΥ', sub: 'DELTA UPSILON · PURDUE', addr: '1300 W STADIUM AVE',
+    accent: '#1b4776', brick: '#8c4c3d', trim: '#e2dacb' },
+  { id: 301841257, dist: 'tower-acres', kind: 'frat', arch: 'colonial', face: [0.75, 0.66], roofRise: 3.2,
     name: 'Phi Kappa Psi', letters: 'ΦΚΨ', sub: 'PHI KAPPA PSI · IN DELTA', addr: '1307 TOWER DR',
-    accent: '#1f4a32', brick: '#7d493c', trim: '#ddd4c2' },
-  { id: 301841329, dist: 'tower-acres', kind: 'soror', arch: 'colonial', face: [0, 1], roofRise: 3.5,
+    accent: '#1f4a32', brick: '#8e4d3e', trim: '#eee9df' },
+  { id: 301841330, dist: 'tower-acres', kind: 'frat', arch: 'georgian', face: [-0.30, -0.95], roofRise: 3.2,
+    name: 'Sigma Nu', letters: 'ΣΝ', sub: 'SIGMA NU · BETA ZETA', addr: '1301 TOWER DR',
+    accent: '#232529', brick: '#8d4e3f', trim: '#e6dfd1' },
+  { id: 301841328, dist: 'tower-acres', kind: 'frat', arch: 'georgian', face: [-0.35, 0.94], roofRise: 2.4,
+    name: 'Theta Chi', letters: 'ΘΧ', sub: 'THETA CHI · ALPHA DELTA', addr: '800 DAVID ROSS RD',
+    accent: '#821f24', brick: '#8d4c3e', trim: '#dfd4be' },
+  { id: 301841329, dist: 'tower-acres', kind: 'soror', arch: 'modernist', face: [0.71, 0.71], roofRise: 0,
+    name: 'Gamma Phi Beta', letters: 'ΓΦΒ', sub: 'GAMMA PHI BETA · DELTA IOTA', addr: '810 DAVID ROSS RD',
+    accent: '#6b3e2e', brick: '#b79e80', trim: '#e4ddd0', towerAccent: '#9e8162' },
+  { id: 301841331, dist: 'tower-acres', kind: 'soror', arch: 'modernist', face: [0.85, 0.52], roofRise: 0,
+    name: 'Alpha Phi', letters: 'ΑΦ', sub: 'ALPHA PHI · GAMMA PI', addr: '801 DAVID ROSS RD',
+    accent: '#6e1d2f', brick: '#cbc7be', trim: '#e8e5dd', towerAccent: '#bdb8ad' },
+  { id: 301841332, dist: 'tower-acres', kind: 'frat', arch: 'zbt-wing', face: [0.60, 0.80], roofRise: 0,
+    name: 'Zeta Beta Tau (Wing)', letters: 'ZBT', sub: 'ZETA BETA TAU · RESIDENTIAL', addr: '900 DAVID ROSS RD',
+    accent: '#1e3e66', brick: '#4a3f3a', trim: '#e4e0d8' },
+  { id: 301841334, dist: 'tower-acres', kind: 'frat', arch: 'modernist-deck', face: [-0.75, -0.66], roofRise: 0,
+    name: 'Zeta Beta Tau', letters: 'ZBT', sub: 'ZETA BETA TAU · ALPHA ALPHA', addr: '900 DAVID ROSS RD',
+    accent: '#1e3e66', brick: '#bfb49e', trim: '#e6e0d4', cupola: true },
+  { id: 301841602, dist: 'tower-acres', kind: 'soror', arch: 'colonial', face: [0.75, 0.66], roofRise: 2.5,
     name: 'Alpha Chi Omega', letters: 'ΑΧΩ', sub: 'ALPHA CHI OMEGA · ALPHA BETA', addr: '851 DAVID ROSS RD',
-    accent: '#7b222a', brick: '#b6a388', trim: '#e8e2d5' },
-  { id: 301841332, dist: 'tower-acres', kind: 'frat', arch: 'georgian', face: [-1, 0], roofRise: 3.6,
-    name: 'Zeta Beta Tau', letters: 'ΖΒΤ', sub: 'ZETA BETA TAU · ALPHA ALPHA', addr: '900 DAVID ROSS RD',
-    accent: '#1e3e66', brick: '#8d5342', trim: '#dfd7c8' },
-  { id: 301841334, dist: 'tower-acres', kind: 'soror', arch: 'georgian', face: [-1, 0], roofRise: 3.6,
+    accent: '#7b222a', brick: '#8b4c3d', trim: '#ece7dc' },
+  { id: 301841603, dist: 'tower-acres', kind: 'frat', arch: 'modernist', face: [0.85, 0.52], roofRise: 2.0,
+    name: 'Alpha Sigma Phi', letters: 'ΑΣΦ', sub: 'ALPHA SIGMA PHI · ALPHA PI', addr: '951 DAVID ROSS RD',
+    accent: '#7a1f26', brick: '#7e483c', trim: '#dcd4c5', towerAccent: '#6b3e35' },
+  { id: 301841607, dist: 'tower-acres', kind: 'soror', arch: 'modernist', face: [0.85, 0.52], roofRise: 0,
     name: 'Phi Sigma Rho', letters: 'ΦΣΡ', sub: 'PHI SIGMA RHO · ALPHA', addr: '1001 DAVID ROSS RD',
-    accent: '#6e2138', brick: '#8e5846', trim: '#e4dccd' },
-  { id: 301841331, dist: 'tower-acres', kind: 'coop', arch: 'craftsman', face: [1, 0], roofRise: 3.3,
-    name: 'Circle Pines Cooperative', letters: 'CIRCLE PINES', sub: 'COOPERATIVE HOUSE', addr: '1000 DAVID ROSS RD',
-    accent: '#234a31', brick: '#967258', trim: '#e2dac8' },
-  { id: 301841600, dist: 'tower-acres', kind: 'soror', arch: 'colonial', face: [-1, 0], roofRise: 3.8,
-    name: 'Alpha Omicron Pi', letters: 'ΑΟΠ', sub: 'ALPHA OMICRON PI · PHI UPSILON', addr: '1001 DAVID ROSS RD',
-    accent: '#7c1c29', brick: '#cfc6b7', trim: '#ebe5d8' },
-  { id: 301841602, dist: 'tower-acres', kind: 'soror', arch: 'tudor', face: [1, 0], roofRise: 3.7,
+    accent: '#8a1f32', brick: '#ded8cc', trim: '#f0ece3', towerAccent: '#c9bea9' },
+  { id: 301841605, dist: 'tower-acres', kind: 'frat', arch: 'modernist', face: [0.35, 0.94], roofRise: 0,
+    name: 'Alpha Epsilon Pi', letters: 'ΑΕΠ', sub: 'ALPHA EPSILON PI · PI UPSILON', addr: '1051 DAVID ROSS RD',
+    accent: '#1d3f70', brick: '#64463c', trim: '#cfb991', towerAccent: '#4b3b34' },
+  { id: 301841608, dist: 'tower-acres', kind: 'soror', arch: 'colonial', face: [0, 1], roofRise: 2.8,
     name: 'Alpha Gamma Delta', letters: 'ΑΓΔ', sub: 'ALPHA GAMMA DELTA · DELTA IOTA', addr: '1010 DAVID ROSS RD',
-    accent: '#7c2128', brick: '#814c3e', trim: '#dfd6c5' },
-  { id: 301841609, dist: 'tower-acres', kind: 'frat', arch: 'georgian', face: [-1, 0], roofRise: 3.6,
-    name: 'Alpha Epsilon Pi', letters: 'ΑΕΠ', sub: 'ALPHA EPSILON PI · PI', addr: '1051 DAVID ROSS RD',
-    accent: '#1e3d6b', brick: '#8b5241', trim: '#e3dbc9' },
-  { id: 301841603, dist: 'tower-acres', kind: 'soror', arch: 'colonial', face: [1, 0], roofRise: 3.8,
-    name: 'Kappa Kappa Gamma', letters: 'ΚΚΓ', sub: 'KAPPA KAPPA GAMMA · GAMMA DELTA', addr: '325 WALDRON / ACRES',
-    accent: '#1b3f6b', brick: '#d1c8b8', trim: '#ede7db' },
-  { id: 301841608, dist: 'tower-acres', kind: 'soror', arch: 'colonial', face: [-1, 0], roofRise: 3.5,
-    name: 'Pi Beta Phi', letters: 'ΠΒΦ', sub: 'PI BETA PHI · IN DELTA', addr: '1012 DAVID ROSS RD',
-    accent: '#6c2235', brick: '#b8a58b', trim: '#e7e0d2' },
-  { id: 301841607, dist: 'tower-acres', kind: 'soror', arch: 'georgian', face: [1, 0], roofRise: 3.6,
-    name: 'Sigma Kappa', letters: 'ΣΚ', sub: 'SIGMA KAPPA · BETA SIGMA', addr: '1020 DAVID ROSS RD',
-    accent: '#5d2642', brick: '#8d5545', trim: '#e3dbcc' },
-  { id: 301841605, dist: 'tower-acres', kind: 'soror', arch: 'colonial', face: [0, 1], roofRise: 3.8,
-    name: 'Gamma Phi Beta', letters: 'ΓΦΒ', sub: 'GAMMA PHI BETA · DELTA IOTA', addr: '1030 DAVID ROSS RD',
-    accent: '#6b3e2e', brick: '#cfc6b6', trim: '#eae4d7' },
+    accent: '#7a1f28', brick: '#b4ab9c', trim: '#eae5db', oneStoryPortico: true },
+  { id: 301841610, dist: 'tower-acres', kind: 'frat', arch: 'georgian', face: [0.95, 0.30], roofRise: 2.8,
+    name: 'Evans Scholars', letters: 'ES', sub: 'EVANS SCHOLARS · PURDUE', addr: '1001 HILLTOP DR',
+    accent: '#1e5434', brick: '#8b4e3f', trim: '#eee9df', cupola: true },
+  { id: 301841609, dist: 'tower-acres', kind: 'coop', arch: 'modernist', face: [-0.85, -0.52], roofRise: 0,
+    name: 'Circle Pines Cooperative', letters: 'CP', sub: 'CIRCLE PINES COOPERATIVE', addr: '1000 DAVID ROSS RD',
+    accent: '#234a78', brick: '#7c4539', trim: '#e4dfd6', towerAccent: '#6b3b32' },
+  { id: 301841600, dist: 'tower-acres', kind: 'frat', arch: 'colonial', face: [-0.85, -0.52], roofRise: 2.5,
+    name: 'Chi Psi', letters: 'ΧΨ', sub: 'CHI PSI · ALPHA DELTA', addr: '950 DAVID ROSS RD',
+    accent: '#4a2661', brick: '#874b3d', trim: '#e8e2d5', oneStoryPortico: true },
+  { id: 231217849, dist: 'tower-acres', kind: 'coop', arch: 'modernist', face: [0.90, 0.42], roofRise: 0,
+    name: 'Crosswalk Commons', letters: 'CROSSWALK', sub: 'CROSSWALK COMMONS', addr: '925 HILLTOP DR',
+    accent: '#24292e', brick: '#c2b39c', trim: '#ded8cc', towerAccent: '#7b6c5c' },
+  { id: 301841601, dist: 'tower-acres', kind: 'soror', arch: 'tudor', face: [0.96, 0.28], roofRise: 3.4,
+    name: 'Delta Zeta', letters: 'ΔΖ', sub: 'DELTA ZETA · BETA OMICRON', addr: '825 HILLTOP DR',
+    accent: '#1e593e', brick: '#b69c7e', trim: '#ebe6dc' },
+  { id: 301841333, dist: 'tower-acres', kind: 'soror', arch: 'tri-delt', face: [0.10, 0.99], roofRise: 3.0,
+    name: 'Delta Delta Delta', letters: 'ΔΔΔ', sub: 'DELTA DELTA DELTA', addr: '1200 TOWER DR',
+    accent: '#1b4776', brick: '#c5b08f', trim: '#f0ece3' },
 
   // === DISTRICT 2: NORTH ISLAND (4th St to Stadium Ave: Waldron / Russell / University) ===
   { id: 301841245, dist: 'island-north', kind: 'soror', arch: 'colonial', face: [-1, 0], roofRise: 3.8,
@@ -192,7 +232,7 @@ const HOUSES = [
 ];
 
 const DISTRICTS = {
-  'tower-acres':     { x: -1015, z: -605, radius: 345 },
+  'tower-acres':     { x: -975,  z: -610, radius: 375 },
   'island-north':    { x: -375,  z: -155, radius: 265 },
   'island-south':    { x: -385,  z:  255, radius: 260 },
   'east-campus':     { x:  415,  z:  185, radius: 235 },
@@ -208,7 +248,10 @@ export const greekCoopLandmarks = [
   ['FarmHouse Fraternity', 'FarmHouse Fraternity, Purdue Chapter', -483.8, 450.7, [-455.5, 450.5, 0.05], '1028 W. State St.', null, [-470.0, 450.5]],
   ['Shoemaker Cooperative', 'Shoemaker Cooperative', 354.6, 179.3, [377.0, 180.0, 0.05], '351 Northwestern Ave.', null, [365.0, 180.0]],
   ['Twin Pines Cooperative', 'Twin Pines Cooperative', -320.3, 60.8, [-346.5, 61.0, 0.04], '322 Waldron St.', null, [-332.0, 61.0]],
-  ['Fairway Cooperative', 'Fairway Cooperative', -1123.7, -375.7, [-1093.0, -376.0, 0.05], '1320 David Ross Rd.', null, [-1108.0, -376.0]],
+  ['Beta Upsilon Chi (Fairway House)', 'Beta Upsilon Chi', -1123.7, -375.7, [-1156.0, -355.0, 0.05], '1320 David Ross Rd.', null, [-1132.0, -370.0]],
+  ['Delta Delta Delta', 'Delta Delta Delta', -845.3, -556.6, [-845.0, -520.0, 0.05], '1200 Tower Dr.', null, [-845.0, -545.0]],
+  ['Alpha Chi Omega', 'Alpha Chi Omega', -1072.8, -680.9, [-1042.0, -654.0, 0.05], '851 David Ross Rd.', null, [-1062.0, -672.0]],
+  ['Zeta Beta Tau', 'Zeta Beta Tau', -972.5, -626.1, [-999.0, -642.0, 0.05], '900 David Ross Rd.', null, [-980.0, -631.0]],
   ['Phi Gamma Delta (FIJI)', 'Phi Gamma Delta', -421.5, -276.2, [-450.0, -276.0, 0.05], '640 N. Russell St.', null, [-434.0, -276.0]],
   ['Sigma Chi', 'Sigma Chi', 888.0, 401.0, [834.0, 402.0, 0.06], '202 Littleton St.', null, [878.0, 401.0]],
   ['Beta Theta Pi', 'Beta Theta Pi', 819.0, 530.0, [790.0, 518.0, 0.06], '150 Littleton St.', null, [818.0, 530.0]],
@@ -586,8 +629,8 @@ function buildColonialPortico(wf, h, eavesH, wallLen, signParts, uv) {
   const deckH = 0.62;
   addEntryBase(wf, h, 1.56, deckW, deckD, deckH);
 
-  // Choose 2-story monumental portico if eaves >= 7.8m, otherwise stately 1-story portico
-  const twoStory = eavesH >= 7.8;
+  // Choose 2-story monumental portico if eaves >= 7.8m (unless house specifies a 1-story portico)
+  const twoStory = !h.oneStoryPortico && eavesH >= 7.8;
   const entabY = twoStory ? Math.min(eavesH - 1.55, 6.75) : Math.min(eavesH - 1.15, 4.15);
   const colBottom = deckH + 0.15;
   const colH = Math.max(2.6, entabY - colBottom - 0.22);
@@ -788,6 +831,135 @@ function buildCraftsmanPorch(wf, h, eavesH, wallLen, signParts, uv) {
   addAtlasQuad(signParts, signW, signH, sx, sy, sz, angle, uv.frieze);
 }
 
+// 5. Modernist Flat-Roofed Entry Canopy & Projecting Entry Accent (Gamma Phi Beta, Alpha Phi, Phi Sigma Rho, AEPi, Circle Pines, Alpha Sigma Phi, Crosswalk Commons)
+function buildModernistEntry(wf, h, eavesH, wallLen, signParts, uv) {
+  const deckW = Math.min(Math.max(4.6, wallLen * 0.28), 6.8);
+  const deckD = 2.15;
+  const deckH = 0.44;
+  addEntryBase(wf, h, 1.56, deckW, deckD, deckH, false);
+
+  const canopyY = Math.min(eavesH - 0.9, 3.45);
+  // Crisp architectural flat canopy slab & dark metal fascia edge
+  wf.box(deckW + 0.45, 0.26, deckD + 0.45, 0, canopyY, deckD * 0.5 + 0.12, h.trim, 3);
+  wf.box(deckW + 0.52, 0.10, deckD + 0.52, 0, canopyY + 0.14, deckD * 0.5 + 0.12, PALETTE.iron, 0);
+  // Slim steel tubular canopy columns
+  for (const s of [-1, 1]) {
+    wf.box(0.16, canopyY - deckH, 0.16, s * (deckW * 0.44), deckH + (canopyY - deckH) * 0.5, deckD - 0.18, PALETTE.iron, 0);
+  }
+
+  // Projecting modern vertical accent pylon / stair tower above the canopy (characteristic of Gamma Phi Beta, Alpha Phi, Crosswalk)
+  const towerH = Math.max(2.6, eavesH - 0.25);
+  const towerW = Math.min(deckW * 0.62, 4.2);
+  wf.box(towerW, towerH, 0.58, 0, towerH * 0.5 + 0.1, 0.28, h.towerAccent || h.brick, 4);
+  // Clean parapet cap
+  wf.box(towerW + 0.18, 0.16, 0.72, 0, towerH + 0.16, 0.28, h.trim, 3);
+
+  // High-mounted modern facade Greek letters plaque
+  const signW = Math.min(towerW * 0.72, 2.65);
+  const signH = 0.76;
+  const angle = Math.atan2(wf.toWorld(0, 0, 1)[0] - wf.toWorld(0, 0, 0)[0], wf.toWorld(0, 0, 1)[2] - wf.toWorld(0, 0, 0)[2]);
+  const signY = Math.min(towerH - 0.85, canopyY + 1.85);
+  const [sx, sy, sz] = wf.toWorld(0, signY, 0.60);
+  addAtlasQuad(signParts, signW, signH, sx, sy, sz, angle, uv.frieze);
+}
+
+// 6. Zeta Beta Tau Front Pavilion — Raised Red Wooden Deck & Overhanging Flat Fascia (`301841334`, 900 David Ross Rd)
+function buildZbtDeckEntry(wf, h, eavesH, wallLen, signParts, uv) {
+  const deckW = Math.min(Math.max(8.2, wallLen * 0.72), 12.6);
+  const deckD = 3.6;
+  const deckH = 0.86;
+  const redDeck = '#8d2f2b';
+  const darkBase = '#2b2c30';
+
+  // Dark base skirt + raised red-painted wooden deck platform
+  wf.box(deckW, deckH + 0.9, deckD, 0, (deckH - 0.9) * 0.5, deckD * 0.5, darkBase, 0);
+  wf.box(deckW + 0.16, 0.14, deckD + 0.16, 0, deckH + 0.07, deckD * 0.5, redDeck, 0);
+
+  // Red wooden perimeter deck railing
+  const railY = deckH + 0.14;
+  wf.box(deckW + 0.12, 0.10, 0.10, 0, railY + 0.88, deckD - 0.04, redDeck, 0);
+  wf.box(deckW + 0.12, 0.08, 0.08, 0, railY + 0.22, deckD - 0.04, redDeck, 0);
+  for (let u = -deckW * 0.48; u <= deckW * 0.48 + 0.05; u += 1.05) {
+    wf.box(0.08, 0.88, 0.08, u, railY + 0.44, deckD - 0.04, redDeck, 0);
+  }
+  for (const s of [-1, 1]) {
+    wf.box(0.10, 0.10, deckD, s * (deckW * 0.49), railY + 0.88, deckD * 0.5, redDeck, 0);
+  }
+
+  // Wide cantilevered tan overhang roof fascia
+  const roofY = Math.min(eavesH - 0.1, 6.8);
+  wf.box(deckW + 1.2, 0.36, 1.45, 0, roofY, 0.65, h.brick, 3);
+
+  // Double glass entrance + lanterns
+  wf.box(2.2, 2.35, 0.12, 0, railY + 1.18, 0.08, PALETTE.glassWarm, 5);
+  for (const s of [-1, 1]) wf.lantern(s * 1.45, railY + 1.95, 0.24);
+
+  // Silver ZBT letters centered above front doors
+  const angle = Math.atan2(wf.toWorld(0, 0, 1)[0] - wf.toWorld(0, 0, 0)[0], wf.toWorld(0, 0, 1)[2] - wf.toWorld(0, 0, 0)[2]);
+  const [sx, sy, sz] = wf.toWorld(0, railY + 2.85, 0.22);
+  addAtlasQuad(signParts, 2.4, 0.76, sx, sy, sz, angle, uv.frieze);
+}
+
+// 7. Delta Delta Delta Iconic Curved 2-Story White 4-Column Rotunda Portico (`301841333`, 1200 Tower Dr)
+function buildTriDeltRotunda(wf, h, eavesH, wallLen, signParts, uv) {
+  const r = 3.25;
+  const deckH = 0.68;
+  addEntryBase(wf, h, 1.52, r * 1.9, r * 0.92, deckH);
+
+  const entabY = Math.min(eavesH - 0.95, 6.45);
+  const colBottom = deckH + 0.15;
+  const colH = Math.max(4.4, entabY - colBottom - 0.22);
+
+  // 4 tall tapered white classical columns arranged along a semicircular arc
+  for (const ang of [-1.05, -0.36, 0.36, 1.05]) {
+    const cu = Math.sin(ang) * (r - 0.28);
+    const cv = Math.cos(ang) * (r - 0.28) + 0.15;
+    wf.box(0.56, 0.26, 0.56, cu, colBottom + 0.13, cv, PALETTE.limestone, 3);
+    wf.cyl(0.20, 0.25, colH, 10, cu, colBottom + 0.26 + colH * 0.5, cv, h.trim, 3);
+    wf.box(0.56, 0.22, 0.56, cu, entabY - 0.11, cv, h.trim, 3);
+  }
+
+  // Semicircular white rotunda drum entablature & cornice cap
+  wf.cyl(r + 0.12, r + 0.12, 0.82, 16, 0, entabY + 0.41, 0.15, h.trim, 3);
+  wf.cyl(r + 0.28, r + 0.24, 0.18, 16, 0, entabY + 0.88, 0.15, PALETTE.limestone, 3);
+  // 2nd-story curved balcony slab & balustrade inside the rotunda
+  const balY = deckH + 3.35;
+  wf.cyl(r * 0.66, r * 0.66, 0.14, 14, 0, balY, 0.15, h.trim, 3);
+  for (const ang of [-0.95, -0.55, -0.18, 0.18, 0.55, 0.95]) {
+    wf.box(0.06, 0.72, 0.06, Math.sin(ang) * (r * 0.62), balY + 0.40, Math.cos(ang) * (r * 0.62) + 0.15, h.trim, 0);
+  }
+
+  // ΔΔΔ letters centered on the curved rotunda frieze
+  const angle = Math.atan2(wf.toWorld(0, 0, 1)[0] - wf.toWorld(0, 0, 0)[0], wf.toWorld(0, 0, 1)[2] - wf.toWorld(0, 0, 0)[2]);
+  const [sx, sy, sz] = wf.toWorld(0, entabY + 0.42, r + 0.30);
+  addAtlasQuad(signParts, 2.55, 0.72, sx, sy, sz, angle, uv.frieze);
+}
+
+// 8. Signature Rooftop Cupola (Evans Scholars & ZBT Pavilion) + Corner Octagonal Gazebo (BYX Fairway House)
+function addSignatureExtras(batch, b, h, edge, world) {
+  if (h.cupola) {
+    const topY = b.top;
+    // White square louvered cupola + dark hipped cap + gold finial (Evans Scholars / ZBT Pavilion)
+    batch.box(1.9, 1.35, 1.9, b.x, topY + 0.45, b.z, '#f0ece3', 3, edge.angle);
+    batch.box(2.15, 0.16, 2.15, b.x, topY + 1.18, b.z, '#e4dfd3', 3, edge.angle);
+    batch.cyl(0.10, 1.38, 1.05, 4, b.x, topY + 1.74, b.z, '#474c52', 2);
+    batch.cyl(0.08, 0.12, 0.55, 6, b.x, topY + 2.45, b.z, PALETTE.gold, 2);
+  }
+  if (h.gazebo) {
+    // BYX Fairway House white octagonal corner gazebo porch at SE corner of front facade
+    const cos = Math.cos(edge.angle), sin = Math.sin(edge.angle);
+    const gx = edge.mx + 7.2 * cos + 2.8 * sin;
+    const gz = edge.mz - 7.2 * sin + 2.8 * cos;
+    const gy = world.ground(gx, gz);
+    batch.cyl(2.1, 2.2, 1.1, 8, gx, gy + 0.15, gz, PALETTE.limestone, 3);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      batch.box(0.14, 2.45, 0.14, gx + Math.cos(a) * 1.85, gy + 1.92, gz + Math.sin(a) * 1.85, '#f0ece3', 0);
+    }
+    batch.cyl(0.18, 2.45, 1.45, 8, gx, gy + 3.85, gz, PALETTE.slate, 2);
+  }
+}
+
 // Grounded Brick & Indiana-Limestone Front Lawn Monument Sign
 function buildLawnMonument(batch, signParts, world, b, h, edge, uv) {
   const cos = Math.cos(edge.angle), sin = Math.sin(edge.angle);
@@ -892,10 +1064,15 @@ export function buildGreekCoop(scene, world, finishMaterial) {
       if (h.arch === 'colonial') buildColonialPortico(wf, h, eavesH, edge.len, signParts, uv);
       else if (h.arch === 'georgian') buildGeorgianPortico(wf, h, eavesH, edge.len, signParts, uv);
       else if (h.arch === 'tudor') buildTudorPortico(wf, h, eavesH, edge.len, signParts, uv);
+      else if (h.arch === 'modernist') buildModernistEntry(wf, h, eavesH, edge.len, signParts, uv);
+      else if (h.arch === 'modernist-deck') buildZbtDeckEntry(wf, h, eavesH, edge.len, signParts, uv);
+      else if (h.arch === 'tri-delt') buildTriDeltRotunda(wf, h, eavesH, edge.len, signParts, uv);
+      else if (h.arch === 'zbt-wing') { /* clean dark-brown wing — no front portico */ }
       else buildCraftsmanPorch(wf, h, eavesH, edge.len, signParts, uv);
 
-      buildLawnMonument(batch, signParts, world, b, h, edge, uv);
-      addRooftopChimneys(batch, b, h, wallTop, b.top, edge);
+      if (h.arch !== 'zbt-wing') buildLawnMonument(batch, signParts, world, b, h, edge, uv);
+      if (h.roofRise > 0) addRooftopChimneys(batch, b, h, wallTop, b.top, edge);
+      addSignatureExtras(batch, b, h, edge, world);
     }
 
     const structMesh = batch.finish(finishMaterial, `Greek & Co-op Architecture (${distKey})`);

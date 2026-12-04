@@ -4,7 +4,7 @@ import { mkdir, readFile, writeFile, rm, readdir } from 'node:fs/promises';
 await rm('dist',{recursive:true,force:true});
 await mkdir('dist/data',{recursive:true});
 const packs={};
-for(const name of ['world.json','terrain.bin']){
+for(const name of ['world.json','terrain.bin','landcover.bin']){
   const data=await readFile('data/'+name+'.gz');
   const hash=createHash('sha256').update(data).digest('hex').slice(0,12);
   packs[name]=name+'.'+hash;

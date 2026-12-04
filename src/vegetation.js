@@ -557,7 +557,7 @@ export function vegetation(scene,world,library){
       for(let distance=2;distance<length;distance+=3.4){
         const sign=hash(x+distance,z,44)>.5?1:-1, off=sign*(width*.5+.68);
         const px=x+(dx*distance-dz*off)/length,pz=z+(dz*distance+dx*off)/length;
-        if(!world.buildingAt(px,pz)&&!onRoad(px,pz)&&!onPlazaOrHardscape(px,pz))collect(grassSpots,px,pz,140,[px,pz]);
+        if(!world.buildingAt(px,pz)&&!onRoad(px,pz)&&!onPlazaOrHardscape(px,pz)&&!world.isPavedLandcover?.(px,pz))collect(grassSpots,px,pz,140,[px,pz]);
       }
     }
   }

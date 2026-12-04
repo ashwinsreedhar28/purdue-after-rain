@@ -124,16 +124,19 @@ function makeArchNameplateTexture(lit = false) {
     ctx.fillStyle = '#ece3cc';
     ctx.fillText('PURDUE UNIVERSITY', 512, 90, 890);
   } else {
-    // Pure emissive mask for dusk/night warm backlit laser-cut letters
+    // Pure emissive mask for dusk/night warm backlit laser-cut letters + subtle Old Gold hairline frame
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, 1024, 176);
+    ctx.strokeStyle = 'rgba(218, 178, 102, 0.36)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(18, 16, 988, 144);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '800 72px "Trebuchet MS", "Arial Black", sans-serif';
+    ctx.font = '800 74px "Trebuchet MS", "Arial Black", sans-serif';
     ctx.shadowColor = '#ffd582';
-    ctx.shadowBlur = 14;
-    ctx.fillStyle = '#ffe9b8';
-    ctx.fillText('PURDUE UNIVERSITY', 512, 90, 890);
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = '#ffecc0';
+    ctx.fillText('PURDUE UNIVERSITY', 512, 90, 880);
   }
 
   const tex = new T.CanvasTexture(canvas);
@@ -295,10 +298,11 @@ function buildCornerGateway(scene, world, material) {
     // Heavy bolted dark-steel arch saddle & exposed industrial gusset plates atop each main pier
     b.box(1.22, 0.14, 1.22, px, gOff + 6.38, 0, C.steel);
     b.box(0.92, 0.42, 0.92, px, gOff + 6.64, 0, C.steelMid);
-    // Warm dusk pier uplight recesses (finish=5 glows warmly at dusk/night)
-    for (const fz of [-0.74, 0.74]) {
-      b.box(0.36, 0.06, 0.14, px, gOff + 5.76, fz, C.warmLed, 5);
+    // Warm dusk pier architectural cornice uplights on front, back & inner faces (finish=5)
+    for (const fz of [-0.76, 0.76]) {
+      b.box(0.86, 0.07, 0.14, px, gOff + 5.76, fz, C.warmLed, 5);
     }
+    b.box(0.14, 0.07, 0.86, px - side * 0.76, gOff + 5.76, 0, C.warmLed, 5);
 
     // --- Flanking Angled Side Portal + Secondary Pier + Low Brick/Limestone Seat Wall ---
     // Angles gracefully away from the corner (NE wing hugs Grant St edge; SW wing hugs State St edge)
@@ -334,56 +338,55 @@ function buildCornerGateway(scene, world, material) {
     placeWing(5.84, 0.52, 0.88, 0.74, -0.16, C.limestone, 3, true);
   }
 
-  // --- Iconic 2019 Welded Charcoal-Black Structural Steel Arch Truss ---
+  // --- Iconic 2019 Welded Charcoal-Black Structural Steel Arch (Smooth Parabolic Profile) ---
+  // Uses a smooth segmental parabola so pier shoulders join gracefully with zero vertical cliff,
+  // and curves the proud double-sided nameplate along the exact same profile so zero truss bars clip text.
   const archSegs = 16;
-  const span = mainSpanHalf - 0.50;
-  const archCurve = (u, baseY, rise) => baseY + rise * Math.sqrt(Math.max(0, 1 - u * u));
+  const span = mainSpanHalf - 0.52; // embeds cleanly ~0.27m into both main brick piers (inner face at +-3.56)
+  const lowerY = u => 5.88 + 1.02 * (1 - u * u);
+  const upperY = u => 6.94 + 1.18 * (1 - u * u);
 
   for (let i = 0; i < archSegs; i++) {
     const u0 = -1 + (2 * i) / archSegs;
     const u1 = -1 + (2 * (i + 1)) / archSegs;
+    const um = (u0 + u1) * 0.5;
     const x0 = u0 * span, x1 = u1 * span;
     const xm = (x0 + x1) * 0.5;
 
-    const ly0 = archCurve(u0, 5.72, 1.24), ly1 = archCurve(u1, 5.72, 1.24);
-    const lLen = Math.hypot(x1 - x0, ly1 - ly0) + 0.05;
+    const ly0 = lowerY(u0), ly1 = lowerY(u1);
+    const lLen = Math.hypot(x1 - x0, ly1 - ly0) + 0.04;
     const lAng = Math.atan2(ly1 - ly0, x1 - x0);
     const lym = (ly0 + ly1) * 0.5;
 
-    const uy0 = archCurve(u0, 6.56, 1.54), uy1 = archCurve(u1, 6.56, 1.54);
-    const uLen = Math.hypot(x1 - x0, uy1 - uy0) + 0.05;
+    const uy0 = upperY(u0), uy1 = upperY(u1);
+    const uLen = Math.hypot(x1 - x0, uy1 - uy0) + 0.04;
     const uAng = Math.atan2(uy1 - uy0, x1 - x0);
     const uym = (uy0 + uy1) * 0.5;
 
-    // Twin front & rear curved steel wide-flange girders
-    for (const fz of [-0.34, 0.34]) {
-      b.add(new T.BoxGeometry(lLen, 0.19, 0.16).rotateZ(lAng).translate(xm, lym, fz), C.steel);
-      b.add(new T.BoxGeometry(uLen, 0.22, 0.18).rotateZ(uAng).translate(xm, uym, fz), C.steel);
-    }
-    // Connecting top & bottom steel tie plates + Old Gold crown accent bead
-    b.add(new T.BoxGeometry(uLen, 0.08, 0.84).rotateZ(uAng).translate(xm, uym + 0.11, 0), C.steelMid);
-    b.add(new T.BoxGeometry(uLen, 0.045, 0.88).rotateZ(uAng).translate(xm, uym + 0.165, 0), C.gold);
-    addSnowBox(uLen * 0.96, 0.075, 0.78, xm, uym + 0.21, 0, 0, uAng);
+    // Continuous curved lower & upper wide-flange steel arch chords (z in [-0.38, +0.38])
+    b.add(new T.BoxGeometry(lLen, 0.18, 0.76).rotateZ(lAng).translate(xm, lym, 0), C.steel);
+    b.add(new T.BoxGeometry(uLen, 0.20, 0.76).rotateZ(uAng).translate(xm, uym, 0), C.steel);
+    // Subtle Old Gold crown edge bead & cap along top chord (z in [-0.40, +0.40], strictly above nameplate)
+    b.add(new T.BoxGeometry(uLen, 0.065, 0.80).rotateZ(uAng).translate(xm, uym + 0.125, 0), C.gold);
+    b.add(new T.BoxGeometry(lLen, 0.045, 0.79).rotateZ(lAng).translate(xm, lym - 0.105, 0), C.steelMid);
+    addSnowBox(uLen * 0.96, 0.075, 0.74, xm, uym + 0.185, 0, 0, uAng);
 
-    // Industrial exposed-bolt vertical truss web struts
-    const webH = Math.max(0.24, uym - lym);
-    for (const fz of [-0.30, 0.30]) {
-      b.box(0.085, webH, 0.085, xm, (lym + uym) * 0.5, fz, C.steelMid);
-    }
-    if (i % 2 === 0) {
-      b.box(0.08, 0.08, 0.66, xm, lym + 0.02, 0, C.steelBolt);
+    // Central solid curved steel web housing (|um| <= 0.76) vs open industrial shoulder truss struts (|um| > 0.76)
+    const webH = Math.max(0.24, uym - lym - 0.16);
+    if (Math.abs(um) <= 0.76) {
+      b.add(new T.BoxGeometry(Math.max(lLen, uLen), webH, 0.72).rotateZ((lAng + uAng) * 0.5).translate(xm, (lym + uym) * 0.5, 0), C.steel);
+    } else {
+      for (const fz of [-0.26, 0.26]) {
+        b.box(0.085, webH, 0.085, xm, (lym + uym) * 0.5, fz, C.steelMid);
+      }
+      b.box(0.08, 0.08, 0.58, xm, lym + 0.12, 0, C.steelBolt);
     }
   }
 
-  // Central structural steel nameplate housing spanning the crown (legible from both sides)
-  b.box(6.24, 1.04, 0.54, 0, 7.52, 0, C.steel);
-  b.box(6.38, 0.08, 0.62, 0, 8.06, 0, C.gold);
-  b.box(6.38, 0.08, 0.62, 0, 6.98, 0, C.gold);
-  addSnowBox(6.24, 0.085, 0.56, 0, 8.13, 0);
-
   const model = b.finish('Purdue University Gateway');
 
-  // Double-sided "PURDUE UNIVERSITY" nameplate + warm dusk backlit emissive layer
+  // Curved double-sided "PURDUE UNIVERSITY" nameplate mounted strictly proud at z = +-0.405
+  // (follows exact arch curvature with ZERO vertical struts or flange girders clipping the lettering)
   const signTex = makeArchNameplateTexture(false);
   const signGlowTex = makeArchNameplateTexture(true);
   let signMat = null;
@@ -395,11 +398,37 @@ function buildCornerGateway(scene, world, material) {
       emissive: new T.Color('#ffd484'),
       emissiveMap: signGlowTex,
       emissiveIntensity: 0.0,
-      roughness: 0.55,
-      metalness: 0.25,
+      roughness: 0.48,
+      metalness: 0.22,
     });
-    const signGeoF = new T.PlaneGeometry(6.08, 0.96).translate(0, 7.52, 0.278);
-    const signGeoB = new T.PlaneGeometry(6.08, 0.96).rotateY(Math.PI).translate(0, 7.52, -0.278);
+    const buildCurvedSign = (zOff, flip) => {
+      const segs = 14;
+      const uMax = 0.74;
+      const pos = [], norm = [], uv = [], idx = [];
+      for (let i = 0; i <= segs; i++) {
+        const f = i / segs;
+        const u = flip ? (uMax - 2 * uMax * f) : (-uMax + 2 * uMax * f);
+        const lx = u * span;
+        const yb = lowerY(u) + 0.14;
+        const yt = upperY(u) - 0.14;
+        const nz = flip ? -1 : 1;
+        pos.push(lx, yb, zOff, lx, yt, zOff);
+        norm.push(0, 0, nz, 0, 0, nz);
+        uv.push(f, 0, f, 1);
+        if (i < segs) {
+          const k = i * 2;
+          idx.push(k, k + 2, k + 3, k, k + 3, k + 1);
+        }
+      }
+      const g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+      g.setAttribute('normal', new T.Float32BufferAttribute(norm, 3));
+      g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+      g.setIndex(idx);
+      return g;
+    };
+    const signGeoF = buildCurvedSign(0.405, false);
+    const signGeoB = buildCurvedSign(-0.405, true);
     const mergedSignGeo = mergeGeometries([signGeoF, signGeoB]);
     signGeoF.dispose();
     signGeoB.dispose();
@@ -407,10 +436,25 @@ function buildCornerGateway(scene, world, material) {
     signMesh.name = 'Purdue Gateway Nameplate';
     model.add(signMesh);
 
-    // Concealed warm LED light strip tucked under the arch crown
+    // Concealed warm LED light strip curved cleanly along the underside of the arch crown
     ledStripMat = new T.MeshBasicMaterial({ color: '#ffdfa0', transparent: true, opacity: 0.0 });
-    ledMesh = new T.Mesh(new T.PlaneGeometry(5.6, 0.16).rotateX(Math.PI / 2), ledStripMat);
-    ledMesh.position.set(0, 6.935, 0);
+    const ledPos = [], ledIdx = [];
+    const ledSegs = 12, ledU = 0.72, ledHalfW = 0.08;
+    for (let i = 0; i <= ledSegs; i++) {
+      const u = -ledU + (2 * ledU * i) / ledSegs;
+      const lx = u * span;
+      const ly = lowerY(u) - 0.135;
+      ledPos.push(lx, ly, -ledHalfW, lx, ly, ledHalfW);
+      if (i < ledSegs) {
+        const k = i * 2;
+        ledIdx.push(k, k + 2, k + 3, k, k + 3, k + 1);
+      }
+    }
+    const ledGeo = new T.BufferGeometry();
+    ledGeo.setAttribute('position', new T.Float32BufferAttribute(ledPos, 3));
+    ledGeo.setIndex(ledIdx);
+    ledGeo.computeVertexNormals();
+    ledMesh = new T.Mesh(ledGeo, ledStripMat);
     ledMesh.visible = false;
     model.add(ledMesh);
   }
@@ -420,9 +464,16 @@ function buildCornerGateway(scene, world, material) {
   if (sealTex) {
     const sealMesh = new T.Mesh(
       new T.CircleGeometry(1.74, 28).rotateX(-Math.PI / 2),
-      new T.MeshStandardMaterial({ map: sealTex, roughness: 0.62, metalness: 0.28 })
+      new T.MeshStandardMaterial({
+        map: sealTex,
+        roughness: 0.62,
+        metalness: 0.28,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+      })
     );
-    sealMesh.position.set(0, 0.044, 0);
+    sealMesh.position.set(0, 0.048, 0);
     sealMesh.receiveShadow = true;
     sealMesh.name = 'Purdue Gateway Plaza Seal';
     model.add(sealMesh);
@@ -456,7 +507,7 @@ function buildCornerGateway(scene, world, material) {
     radius: 280,
     updateLook(evening, snow) {
       const dusk = T.MathUtils.smoothstep(evening, 0.18, 0.72);
-      if (signMat) signMat.emissiveIntensity = dusk * 1.15;
+      if (signMat) signMat.emissiveIntensity = dusk * 1.35;
       if (ledStripMat && ledMesh) {
         ledStripMat.opacity = dusk * 0.92;
         ledMesh.visible = dusk > 0.03;

@@ -3,6 +3,55 @@ import * as T from 'three';
 const pavingTypes=new Set(['pedestrian','living_street']);
 const pathTypes=new Set(['footway','path','steps','cycleway']);
 const hash=(x,z)=>((Math.imul(Math.round(x*89)^Math.imul(Math.round(z*89),1103515245),1664525)>>>0)%1009)/1009;
+const landcoverLut=new Int32Array(256);
+landcoverLut[1]=1;
+landcoverLut[2]=256;
+landcoverLut[3]=65536;
+
+function buildLandcoverTexture(landcover){
+  if(!landcover)return null;
+  const bytes=landcover instanceof Uint8Array?landcover
+    :ArrayBuffer.isView(landcover)?new Uint8Array(landcover.buffer,landcover.byteOffset,landcover.byteLength)
+    :landcover instanceof ArrayBuffer?new Uint8Array(landcover)
+    :null;
+  if(!bytes||bytes.byteLength<4)return null;
+  const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  const lw=view.getUint16(0,true);
+  const lh=view.getUint16(2,true);
+  if(lw<1||lh<1||bytes.byteLength<4+lw*lh)return null;
+
+  const src=bytes.subarray(4,4+lw*lh);
+  const rgba=new Uint8Array(lw*lh*4);
+  // 3x3 binomial smoothing kernel [1,2,1; 2,4,2; 1,2,1]/16 across concrete (R), asphalt (G), campus paver (B).
+  for(let y=0;y<lh;y++){
+    const r0=(y>0?y-1:0)*lw;
+    const r1=y*lw;
+    const r2=(y<lh-1?y+1:lh-1)*lw;
+    let dst=r1*4;
+    for(let x=0;x<lw;x++){
+      const x0=x>0?x-1:0;
+      const x1=x<lw-1?x+1:lw-1;
+      const sum=
+        (landcoverLut[src[r0+x0]]+(landcoverLut[src[r0+x]]<<1)+landcoverLut[src[r0+x1]])+
+        ((landcoverLut[src[r1+x0]]<<1)+(landcoverLut[src[r1+x]]<<2)+(landcoverLut[src[r1+x1]]<<1))+
+        (landcoverLut[src[r2+x0]]+(landcoverLut[src[r2+x]]<<1)+landcoverLut[src[r2+x1]]);
+      rgba[dst]=((sum&255)*255+8)>>4;
+      rgba[dst+1]=(((sum>>8)&255)*255+8)>>4;
+      rgba[dst+2]=(((sum>>16)&255)*255+8)>>4;
+      rgba[dst+3]=255;
+      dst+=4;
+    }
+  }
+  const texture=new T.DataTexture(rgba,lw,lh,T.RGBAFormat);
+  texture.flipY=false;
+  texture.generateMipmaps=false;
+  texture.minFilter=T.LinearFilter;
+  texture.magFilter=T.LinearFilter;
+  texture.wrapS=T.ClampToEdgeWrapping;
+  texture.wrapT=T.ClampToEdgeWrapping;
+  texture.needsUpdate=true;
+  return texture;
+}
 
 function canvasMap(w,h){
   const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
@@ -60,6 +109,7 @@ export function groundDetail(materials,side,snow,features,evening){
         float grass=sId<.5?smoothstep(-.012,.032,floorColor.g-floorColor.b):0.;
         float coat=0., puddle=0., tone=1., groundAO=1., groundLight=0., asphaltMask=0., concreteMask=0., paverMask=0., curbEdge=0.;
         vec2 xz=floorPosition.xz;
+        vec2 fwXZ=fwidth(xz);
         float hasPathUV=step(.05,vPathUV.z);
         float halfW=max(vPathUV.z,.5);
         float crossNorm=vPathUV.y;
@@ -69,8 +119,9 @@ export function groundDetail(materials,side,snow,features,evening){
         vec2 puv=hasPathUV>.5?vec2(vPathUV.x,crossM):xz;
         if(materialTier>.5&&groundReady>.5){
           vec2 st=(xz-groundBounds.xy)*groundBounds.zw;
+          bool inBounds=all(greaterThanEqual(st,vec2(0.)))&&all(lessThanEqual(st,vec2(1.)));
           vec3 relief=vec3(1.,0.,0.);
-          if(all(greaterThanEqual(st,vec2(0.)))&&all(lessThanEqual(st,vec2(1.)))){
+          if(inBounds){
             relief=texture2D(groundShade,st).rgb;
           }
           groundAO=mix(.64,1.,relief.r);
@@ -79,8 +130,51 @@ export function groundDetail(materials,side,snow,features,evening){
           tone=turfTone;
 
           if(sId<.5){
-            // 0: Turf / Campus Lawns (zero canvas-bleed gray halos!)
+            // -1: Protected Green Lawns / Terraces / Pitches / Golf | 0: Base terrain + GIS-baked landcover
             tone=mix(1.,turfTone,.78+.22*grass);
+            if(sId>=-.5&&inBounds){
+              vec3 lc=texture2D(groundSurface,st).rgb;
+              float lcSum=lc.r+lc.g+lc.b;
+              float pavedAmt=smoothstep(.26,.66,lcSum);
+              if(pavedAmt>.005){
+                vec3 w=lc/max(lcSum,.0001);
+                // 1 (R): Brushed Light-Gray Concrete Aprons & Urban Plazas
+                vec2 slab=xz/1.75;
+                vec2 se=abs(fract(slab)-.5);
+                float joint=smoothstep(.468,.496,max(se.x,se.y));
+                joint*=1.-smoothstep(.15,.52,length(fwXZ/1.75));
+                float slabHash=fract(sin(dot(floor(slab),vec2(93.7,219.3)))*43758.5453);
+                vec3 lcConcrete=mix(vec3(.292,.298,.286),vec3(.340,.344,.330),slabHash);
+                float cTone=surfaceDetail(concreteTile,xz/2.8)*(1.-.20*joint);
+
+                // 2 (G): Weathered Asphalt Parking Lots, Alleys & Service Yards
+                float fineAgg=surfaceDetail(asphaltTile,xz/2.6);
+                float macroWear=.94+.12*sin(xz.x*.14+sin(xz.y*.11)*1.7)*cos(xz.y*.13-sin(xz.x*.09)*1.5);
+                float wheelPath=.5+.5*sin(xz.x*.42+sin(xz.y*.19)*1.3)*cos(xz.y*.38-sin(xz.x*.17)*1.2);
+                vec3 lcAsphalt=vec3(.086,.093,.106)+vec3(.011,.012,.013)*wheelPath*(1.-groundWetness*.65);
+                float aTone=fineAgg*macroWear;
+
+                // 3 (B): Campus Architectural Unit / Brick Pavers
+                vec2 tile=xz*vec2(2.6,3.4);
+                tile.x+=mod(floor(tile.y),2.)*.50;
+                vec2 pEdge=abs(fract(tile)-.5);
+                float pGrout=smoothstep(.435,.49,max(pEdge.x,pEdge.y));
+                pGrout*=1.-smoothstep(.18,.68,length(fwXZ*vec2(2.6,3.4)));
+                float pHash=fract(sin(dot(floor(tile),vec2(127.1,311.7)))*43758.5453);
+                vec3 lcPaver=mix(vec3(.248,.232,.212),vec3(.336,.312,.282),pHash);
+                lcPaver=mix(lcPaver,vec3(.165,.158,.150),pGrout*.55);
+                float pTone=surfaceDetail(paversTile,xz/3.6)*(1.-.18*pGrout);
+
+                vec3 pavedCol=lcConcrete*w.r+lcAsphalt*w.g+lcPaver*w.b;
+                float pavedTone=cTone*w.r+aTone*w.g+pTone*w.b;
+                floorColor=mix(floorColor,pavedCol,pavedAmt);
+                tone=mix(tone,pavedTone,pavedAmt);
+                concreteMask=pavedAmt*w.r;
+                asphaltMask=pavedAmt*w.g;
+                paverMask=pavedAmt*w.b;
+                grass*=(1.-pavedAmt);
+              }
+            }
           }else if(sId<1.5){
             // 1: Vehicle Asphalt Streets & Parking Lots
             asphaltMask=1.;
@@ -199,16 +293,30 @@ export function groundDetail(materials,side,snow,features,evening){
           }
 
           float water=step(6.5,sId)*step(sId,7.5);
-          float paving=max(asphaltMask,paverMask);
-          float wetBase=(paving+concreteMask*.58)*groundWetness*(1.-snowCover);
+          float paving=min(1.,asphaltMask+paverMask);
+          float wetBase=min(1.,paving+concreteMask*.58)*groundWetness*(1.-snowCover);
           coat=(1.-water)*wetBase;
           puddle=(1.-water)*relief.g*max(paving,concreteMask*.42)*(1.-snowCover);
         }else{
           tone=mix(1.,surfaceDetail(turfTile,xz/4.),grass*.65);
-          if(groundReady>.5&&groundEvening>.08){
+          if(groundReady>.5){
             vec2 st=(xz-groundBounds.xy)*groundBounds.zw;
             if(all(greaterThanEqual(st,vec2(0.)))&&all(lessThanEqual(st,vec2(1.)))){
-              groundLight=texture2D(groundShade,st).b;
+              if(groundEvening>.08)groundLight=texture2D(groundShade,st).b;
+              if(sId>=-.5&&sId<.5){
+                vec3 lc=texture2D(groundSurface,st).rgb;
+                float lcSum=lc.r+lc.g+lc.b;
+                float pavedAmt=smoothstep(.26,.66,lcSum);
+                if(pavedAmt>.005){
+                  vec3 w=lc/max(lcSum,.0001);
+                  vec3 pavedCol=vec3(.316,.321,.308)*w.r+vec3(.092,.099,.112)*w.g+vec3(.292,.272,.247)*w.b;
+                  floorColor=mix(floorColor,pavedCol,pavedAmt);
+                  concreteMask=pavedAmt*w.r;
+                  asphaltMask=pavedAmt*w.g;
+                  paverMask=pavedAmt*w.b;
+                  grass*=(1.-pavedAmt);
+                }
+              }
             }
           }
         }
@@ -294,13 +402,15 @@ export function groundDetail(materials,side,snow,features,evening){
 export function groundFeatures(){
   const sample=new T.DataTexture(new Uint8Array([255,0,0,255]),1,1);
   sample.needsUpdate=true;
+  const blankSurface=new T.DataTexture(new Uint8Array([0,0,0,255]),1,1);
+  blankSurface.needsUpdate=true;
   const wetHorizon={value:new T.Color('#6c7680')},wetSky={value:new T.Color('#363f4d')};
   const warmGlow={value:new T.Color('#e89c58')};
   const uniforms={
     wetHorizon,wetSky,warmGlow,
     groundWetness:{value:.73},groundReady:{value:0},
     groundTime:{value:0},rainStrength:{value:0},warmAmount:{value:0},
-    groundSurface:{value:sample},groundShade:{value:sample},groundBounds:{value:new T.Vector4()},
+    groundSurface:{value:blankSurface},groundShade:{value:sample},groundBounds:{value:new T.Vector4()},
   };
   let surfaceTex=null, shadeTex=null;
 
@@ -309,8 +419,9 @@ export function groundFeatures(){
     if(shadeTex){shadeTex.dispose();shadeTex=null;}
   }
 
-  function bake(bounds,roads,areas,buildings,trees,ground,maxSize=4096,lampLights=null){
+  function bake(bounds,roads,areas,buildings,trees,ground,maxSize=4096,lampLights=null,landcover=null){
     disposeBaked();
+    surfaceTex=buildLandcoverTexture(landcover);
     const [w,n,e,s]=bounds, sx=e-w, sz=s-n;
     const touch=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches;
     const cap=Math.max(512,Math.min(maxSize||4096,touch?2048:3072));
@@ -423,19 +534,21 @@ export function groundFeatures(){
       }
     }
     uniforms.groundBounds.value.set(w,n,1/sx,1/sz);
-    uniforms.groundSurface.value=sample;uniforms.groundShade.value=relief;uniforms.groundReady.value=1;
+    uniforms.groundSurface.value=surfaceTex||blankSurface;uniforms.groundShade.value=relief;uniforms.groundReady.value=1;
   }
 
   function dispose(){
     disposeBaked();
-    uniforms.groundSurface.value=sample;
+    uniforms.groundSurface.value=blankSurface;
     uniforms.groundShade.value=sample;
     uniforms.groundReady.value=0;
     sample.dispose();
+    blankSurface.dispose();
   }
 
   function onContextRestored(){
     sample.needsUpdate=true;
+    blankSurface.needsUpdate=true;
     if(surfaceTex)surfaceTex.needsUpdate=true;
     if(shadeTex)shadeTex.needsUpdate=true;
   }

@@ -6,6 +6,7 @@ import { person } from './people.js';
 import { policeCarModel } from './street-life.js';
 import { buildJohnstonPark } from './landmarks/johnston-park.js';
 import { createBarNightlife } from './bar-crowds.js';
+import { createBarLighting } from './bar-lighting.js';
 
 export const parkCenter={x:491,z:750};
 export const rawlsLawnCenter={x:359.7,z:555.8};
@@ -676,6 +677,7 @@ export function neighborhoodScenes(scene,world,material){
   const rawls=rawlsSmokers(scene,world);
   const chiller=chillerImSmoker(scene,world);
   const bars=createBarNightlife(scene,world);
+  const barLights=createBarLighting(scene,world);
   const nearbySources=[danceNearby,rawls.nearby,chiller.nearby,bars.nearby];
   let start=-1,lastHour=-1;
   const state={dancers:0,arrest:false,elapsed:0,rawlsSmokers:0,chillerSmoker:false,barCrowds:0};
@@ -700,6 +702,7 @@ export function neighborhoodScenes(scene,world,material){
     const chillerActive=nearChiller&&isChillerNightHour(hour);
     chiller.update(t,chillerActive);
     const barCount=bars.update(hour,t,camera);
+    barLights.update(hour,t,camera);
     state.dancers=cookout?dancers:0;
     state.arrest=arrest;
     state.elapsed=elapsed;
