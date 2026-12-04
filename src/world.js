@@ -3,6 +3,7 @@ import { VERVE_ID, VERVE_HEIGHT } from './landmarks/verve.js';
 import { WALC_ID, WALC_HEIGHT } from './landmarks/walc.js';
 import { HICKS_ID, HICKS_HEIGHT } from './landmarks/hicks.js';
 import { STEWART_ID, STEWART_HEIGHT } from './landmarks/stewart.js';
+import { saintTomsId, saintTomsHeight } from './landmarks/saint-toms.js';
 import { academicHeights, academicIds } from './landmarks/academic.js';
 import { belowChemistryBridge, chemistryHeights } from './landmarks/chemistry.js';
 import { chaneyHaleHeights } from './landmarks/chaney-hale.js';
@@ -349,7 +350,7 @@ export function buildWorld(scene, data, rawHeight, materials) {
   const buildings=[];
   const residenceStyle=residentialDesign(roads,data.places);
   const laboratoryHeights={...chemistryHeights,...chaneyHaleHeights,...woodStreetHeights,...skybridgeHeights,...centralCoreHeights,...engineeringIconHeights,...campusLifeHeights,...standaloneRestaurantHeights,[MATH_ID]:MATH_HEIGHT};
-  const custom=new Set([parkShelterId,...Object.keys(laboratoryHeights).map(Number),...academicIds,...chapterIds,...woodStreetIds,...skybridgeIds,...centralCoreIds,...engineeringIconIds,...campusLifeIds,...standaloneRestaurantIds,MATH_ID,...mcdonaldBranches.map(branch=>branch.id),COREC_ID,HICKS_ID,STEWART_ID,WALC_ID,EDGE_ID,VERVE_ID,301837711,128488704,117396592,74144839,195521218,116427236,230052563,-3001]);
+  const custom=new Set([parkShelterId,saintTomsId,...Object.keys(laboratoryHeights).map(Number),...academicIds,...chapterIds,...woodStreetIds,...skybridgeIds,...centralCoreIds,...engineeringIconIds,...campusLifeIds,...standaloneRestaurantIds,MATH_ID,...mcdonaldBranches.map(branch=>branch.id),COREC_ID,HICKS_ID,STEWART_ID,WALC_ID,EDGE_ID,VERVE_ID,301837711,128488704,117396592,74144839,195521218,116427236,230052563,-3001]);
   const dinerIds=new Set(mcdonaldBranches.map(branch=>branch.id));
   for(const [id,name,type,height,raw,rawHoles,roofShape] of data.buildings){
     const ring=raw.map(meters), holes=rawHoles.map(h=>h.map(meters));
@@ -358,7 +359,7 @@ export function buildWorld(scene, data, rawHeight, materials) {
     const x=(box[0]+box[2])/2,z=(box[1]+box[3])/2;
     const levels=ring.map(([px,pz])=>ground(px,pz)).sort((a,b)=>a-b);
     const y=levels[Math.floor(levels.length/2)];
-    const top=y+(dinerIds.has(id)?4.25:laboratoryHeights[id]??academicHeights[id]??{[parkShelterId]:parkShelterHeight,[COREC_ID]:COREC_HEIGHT,[HICKS_ID]:HICKS_HEIGHT,[STEWART_ID]:STEWART_HEIGHT,[WALC_ID]:WALC_HEIGHT,[EDGE_ID]:EDGE_HEIGHT,[VERVE_ID]:VERVE_HEIGHT,128488704:22.8,74144839:19.2,195521218:6,117396592:13.65,1558636642:27,71497486:5.0}[id]??height);
+    const top=y+(dinerIds.has(id)?4.25:laboratoryHeights[id]??academicHeights[id]??{[parkShelterId]:parkShelterHeight,[saintTomsId]:saintTomsHeight,[COREC_ID]:COREC_HEIGHT,[HICKS_ID]:HICKS_HEIGHT,[STEWART_ID]:STEWART_HEIGHT,[WALC_ID]:WALC_HEIGHT,[EDGE_ID]:EDGE_HEIGHT,[VERVE_ID]:VERVE_HEIGHT,128488704:22.8,74144839:19.2,195521218:6,117396592:13.65,1558636642:27,71497486:5.0,116427250:6.3}[id]??height);
     if(!custom.has(id)){
       const style=residenceStyle(id,id===1558636642?'South Hall':name,type,box)??facadeStyle(id,name,type,box);
       const explicitlyPitched=roofShape==='gabled';

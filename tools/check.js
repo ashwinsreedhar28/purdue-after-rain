@@ -1,3 +1,5 @@
+import { roomEffects } from '../server/world-effects.js';
+import { fireLifetime, paintLifetime } from '../src/world-effects-rules.js';
 import * as T from 'three';
 import { makePete, hammerImpactPhase } from '../src/pete-model.js';
 import { chromium, devices } from 'playwright';
@@ -51,6 +53,44 @@ assert.equal(broadcasts.at(-1)[2].at(-1),crouchFlag|waveFlag);
 assert.equal(send(['pose',0,0,0,0,0,1,0,punchFlag],3000),true);
 assert.equal(broadcasts.at(-1)[2].at(-1),0);
 
+
+const owner=crypto.randomUUID(), another=crypto.randomUUID(), mark='01'+btoa('AZBQ');
+const effects=roomEffects();
+const example={position:[-17,0,27,0,0,0,0,0]};
+const packets=[], receive=packet=>packets.push(packet);
+const noBroadcast=()=>{};
+const timestamp=50000;
+assert.ok(effects.handle(['paint',owner,[-17,.4,29],[0,1,0],mark],example,receive,noBroadcast,timestamp));
+assert.equal(packets[0][1].until-timestamp,paintLifetime);
+assert.equal(packets[0][1].owner,undefined);
+assert.ok(effects.handle(['clear-paint',another],example,receive,noBroadcast,timestamp));
+effects.snapshot(receive,timestamp+paintLifetime-1);
+assert.equal(packets.at(-1)[1].length,1);
+effects.snapshot(receive,timestamp+paintLifetime);
+assert.equal(packets.at(-1)[1].length,0);
+assert.ok(effects.handle(['paint',owner,[-17,.4,29],[0,1,0],mark],example,receive,noBroadcast,timestamp+paintLifetime));
+assert.ok(effects.handle(['clear-paint',owner],example,receive,noBroadcast,timestamp+paintLifetime));
+assert.equal(packets.at(-1)[0],'paint-remove');
+assert.ok(effects.handle(['ignite','engineering'],example,receive,noBroadcast,timestamp+paintLifetime));
+effects.snapshot(receive,timestamp+paintLifetime+fireLifetime-1);
+assert.equal(packets.at(-1)[2].length,1);
+effects.snapshot(receive,timestamp+paintLifetime+fireLifetime);
+assert.equal(packets.at(-1)[2].length,0);
+
+async function createPainting(page){
+  await page.keyboard.press('KeyP');
+  const pad=page.locator('#paint-canvas');
+  await pad.waitFor();
+  const rect=await pad.boundingBox();
+  await page.getByRole('button',{name:'Orange',exact:true}).click();
+  await page.mouse.move(rect.x+48,rect.y+175);
+  await page.mouse.down();
+  await page.mouse.move(rect.x+126,rect.y+53,{steps:22});
+  await page.mouse.move(rect.x+211,rect.y+175,{steps:22});
+  await page.mouse.up();
+  await page.getByRole('button',{name:'Spray',exact:true}).click();
+  await page.locator('#paint-dialog').waitFor({state:'hidden'});
+}
 
 let snowyTime=Math.ceil(Date.now()/150000)*150000+14000;
 while(campusWeather(snowyTime).kind!=='snow')snowyTime+=150000;
@@ -174,7 +214,7 @@ try{
     }
     await page.locator('#map-button').click();
     assert.ok(await page.locator('#map').isVisible());
-    for(const name of ['Neon Cactus','Target','Harry’s Chocolate Shop','Shreve Hall','Hicks Undergraduate Library','Stewart Center','CoRec','Red Wok','VERVE West Lafayette','Campus Edge on Pierce','RISE on Chauncey',"Henni's Hair Shop",'Eclectic Massage Studio','Neil Armstrong Statue','John Purdue Statue','John Purdue Gravesite',
+    for(const name of ['Neon Cactus','Target','Harry’s Chocolate Shop','Shreve Hall','Hicks Undergraduate Library','Stewart Center','CoRec','Phi Delta Theta Basketball Court','Purdue Memorial Union Terraces','St. Thomas Aquinas Catholic Center','Red Wok','VERVE West Lafayette','Campus Edge on Pierce','RISE on Chauncey',"Henni's Hair Shop",'Eclectic Massage Studio','Neil Armstrong Statue','John Purdue Statue','John Purdue Gravesite',
       'Tommy Johnston Neighborhood Park','Wetherill Laboratory of Chemistry','Brown Laboratory of Chemistry',
       'Chaney-Hale Hall of Science','Forney Hall of Chemical Engineering','Grissom Hall','Physics Building',
       'Mechanical Engineering Building','Brown Family Hall of Electrical Engineering','AM:PM General Store','Delta Tau Delta','Kappa Sigma','Historic Alpha Tau Omega House','210 W Wood Street',
@@ -260,8 +300,13 @@ try{
       assert.deepEqual(await page.evaluate(()=>campusDebug.threat().position),hunter);
       await page.screenshot({path:'labs/pete-map.png'});
       await page.locator('#map [data-close]').click();
+      await page.evaluate(()=>{campusDebug.aim(0,-.50);campusDebug.step(2);});
+      await createPainting(page);
+      await page.waitForFunction(()=>campusDebug.worldEffects().paintRendered===1);
+      await page.screenshot({path:'labs/spray-paint.png'});
       assert.ok(await page.evaluate(()=>campusDebug.encounter(true)));
       await page.waitForFunction(()=>campusDebug.threat().phase==='caught');
+      assert.equal(await page.evaluate(()=>campusDebug.worldEffects().paint),0);
       await page.evaluate(()=>campusDebug.advance(.32));
       await page.screenshot({path:'labs/pete-catch.png'});
       await page.evaluate(()=>campusDebug.advance(2.4));
@@ -319,6 +364,8 @@ try{
         ['Neil Armstrong Statue','armstrong-statue'],['John Purdue Statue','john-purdue-statue'],
         ['John Purdue Gravesite','john-purdue-gravesite'],['Stadium Avenue','stadium-mcdonalds'],
         ['Delta Tau Delta','delta-tau-delta'],['Tommy Johnston Neighborhood Park','tommy-johnston-cookout'],
+        ['Phi Delta Theta Basketball Court','phi-basketball-court'],['Purdue Memorial Union Terraces','pmu-terraces'],
+        ['St. Thomas Aquinas Catholic Center','saint-toms'],
         ['Wetherill Laboratory of Chemistry','wetherill'],['Brown Laboratory of Chemistry','brown-chemistry'],
         ['Chaney-Hale Hall of Science','chaney-hale'],['Forney Hall of Chemical Engineering','forney'],
         ['Grissom Hall','grissom'],['Physics Building','physics'],['Mechanical Engineering Building','mechanical-engineering'],
@@ -356,6 +403,52 @@ try{
       await page.screenshot({path:'labs/ampm-officers.png'});
       await page.evaluate(()=>campusDebug.advance(1));
       await page.getByRole('dialog',{name:'Arrested outside AM:PM'}).waitFor({state:'visible'});
+      await page.getByRole('button',{name:'Run away',exact:true}).click();
+      await page.locator('#police-alert').waitFor();
+      await page.evaluate(()=>{
+        for(const code of ['KeyW','ShiftLeft'])window.dispatchEvent(new KeyboardEvent('keydown',{code}));
+        campusDebug.advance(3.3);
+        for(const code of ['KeyW','ShiftLeft'])window.dispatchEvent(new KeyboardEvent('keyup',{code}));
+      });
+      await page.getByText('You escaped the police.',{exact:true}).waitFor();
+      assert.ok(!await page.locator('#ampm-arrest').isVisible());
+
+      await approachAmpm();
+      await page.locator('#ampm-accept').click();
+      await page.evaluate(()=>campusDebug.advance(4.6));
+      await page.getByRole('button',{name:'Run away',exact:true}).click();
+      await page.evaluate(()=>campusDebug.advance(2.2));
+      await page.getByText('The officers caught up with you.',{exact:true}).waitFor();
+      assert.ok(!await page.locator('#ampm-run').isVisible());
+      await page.locator('#ampm-retry').click();
+
+      await approachAmpm();
+      await page.getByRole('button',{name:/Enter AM:PM/}).click();
+      await page.waitForFunction(()=>campusDebug.ampm().inside);
+      await page.screenshot({path:'labs/ampm-interior.png'});
+      await page.evaluate(()=>{
+        window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyD'}));
+        campusDebug.advance(.55);
+        window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyD'}));
+      });
+      const checkout=page.getByRole('button',{name:/Checkout/});
+      await checkout.click();
+      await page.getByRole('button',{name:'Buy a snack',exact:true}).click();
+      await page.getByText('Purchased a snack.',{exact:true}).waitFor();
+      await checkout.click();
+      await page.getByRole('button',{name:'Buy a beer',exact:true}).click();
+      await page.getByText('Can I see your ID for the beer?',{exact:true}).waitFor();
+      await page.getByRole('button',{name:'Present real ID',exact:true}).click();
+      await page.getByText('Purchased a beer.',{exact:true}).waitFor();
+      await checkout.click();
+      await page.getByText('Bag · 1 snack · 1 beer',{exact:true}).waitFor();
+
+      await page.getByRole('button',{name:'Buy a vape',exact:true}).click();
+      await page.getByText('Can I see your ID for the vape?',{exact:true}).waitFor();
+      await page.getByRole('button',{name:'Present fake ID',exact:true}).click();
+      await page.getByRole('dialog',{name:'Arrested inside AM:PM'}).waitFor();
+      assert.deepEqual(await page.evaluate(()=>campusDebug.ampm().purchases),{snack:1,beer:1,vape:0});
+      assert.ok(!await page.locator('#ampm-run').isVisible());
       await page.locator('#ampm-retry').click();
       await page.waitForFunction(()=>document.querySelector('#place').textContent==='Engineering Mall');
       await page.evaluate(()=>campusDebug.travel('VERVE West Lafayette'));
@@ -371,6 +464,50 @@ try{
       await page.locator('#time').fill('2');
       await page.locator('#settings [data-close]').click();
       await page.waitForFunction(()=>!campusDebug.neighborhood().arrest);
+      await page.evaluate(()=>{
+        campusDebug.travel('Phi Delta Theta');
+        window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyW'}));
+        campusDebug.advance(4);
+        window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyW'}));
+      });
+      await page.locator('#phi-door').waitFor();
+      await page.keyboard.press('KeyI');
+      await page.locator('#phi-entry').waitFor();
+      assert.ok(await page.locator('#phi-submit').isDisabled());
+      await page.getByRole('radio',{name:"What's the password",exact:true}).check();
+      await page.getByLabel('Your answer',{exact:true}).fill('incorrect');
+      await page.getByRole('button',{name:'Enter',exact:true}).click();
+      await page.locator('#phi-entry-feedback').getByText(/incorrect/).waitFor();
+      assert.equal(await page.evaluate(()=>campusDebug.worldEffects().indoors),false);
+      await page.getByLabel('Your answer',{exact:true}).fill('mOrRiSoN');
+      await page.getByLabel('Your answer',{exact:true}).press('Enter');
+      await page.waitForFunction(()=>campusDebug.worldEffects().indoors);
+      await page.screenshot({path:'labs/phi-interior.png'});
+      await page.evaluate(()=>{campusDebug.aim(Math.PI,-.47);campusDebug.step(2);});
+      await createPainting(page);
+      await page.waitForFunction(()=>campusDebug.worldEffects().paintRendered===1);
+      await page.keyboard.press('KeyI');
+      await page.waitForFunction(()=>!campusDebug.worldEffects().indoors&&campusDebug.worldEffects().paintRendered===0);
+      await page.keyboard.press('KeyI');
+      await page.getByRole('radio',{name:'Who is the 7th immortal phi',exact:true}).check();
+      await page.getByLabel('Your answer',{exact:true}).fill('VaRuN   RaO');
+      await page.getByRole('button',{name:'Enter',exact:true}).click();
+      await page.waitForFunction(()=>campusDebug.worldEffects().indoors);
+      await page.keyboard.press('KeyI');
+      await page.waitForFunction(()=>!campusDebug.worldEffects().indoors);
+
+      await page.evaluate(()=>{
+        campusDebug.travel('Engineering Mall');
+        campusDebug.aim(Math.atan2(-8,-9));
+        window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyW'}));
+        campusDebug.advance(2.55);
+        window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyW'}));
+      });
+      await page.locator('#ignite-button').waitFor();
+      await page.keyboard.press('KeyB');
+      await page.waitForFunction(()=>campusDebug.worldEffects().health<95);
+      await page.screenshot({path:'labs/campus-fire.png'});
+      await page.waitForFunction(()=>campusDebug.worldEffects().health<75);
 
       // Stability & budget regression stress test: rapid multi-landmark travel,
       // weather cycling, quality-tier switching, and context-loss recovery.
@@ -487,6 +624,14 @@ try{
       await b.waitForFunction(flag=>campusDebug.emotes().remote[0]===flag,crouchFlag);
       await a.keyboard.press('KeyZ');
       await b.waitForFunction(()=>campusDebug.emotes().remote[0]===0);
+    }
+    if(!process.env.CHECK_DIST){
+      await a.evaluate(()=>{campusDebug.aim(0,-.50);campusDebug.step(2);});
+      await createPainting(a);
+      await Promise.all([a,b].map(tab=>tab.waitForFunction(()=>campusDebug.worldEffects().paintRendered===1)));
+      await a.evaluate(()=>{campusDebug.encounter(true);campusDebug.advance(.05);});
+      await b.waitForFunction(()=>campusDebug.worldEffects().paint===0);
+      await a.locator('#pete-retry').click();
     }
     await a.keyboard.press('KeyT');
     await b.locator('#chat-button').click();

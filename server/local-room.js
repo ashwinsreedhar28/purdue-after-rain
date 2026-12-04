@@ -1,3 +1,4 @@
+import { roomEffects } from './world-effects.js';
 import { roomPayloadLimit } from '../src/chat-rules.js';
 import { WebSocketServer } from 'ws';
 import { acceptsRoom, openRoom, roomLimit, roomMessage, roomPlayer } from './room.js';
@@ -5,6 +6,7 @@ import { acceptsRoom, openRoom, roomLimit, roomMessage, roomPlayer } from './roo
 export function attachRoom(server, now = Date.now) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: roomPayloadLimit });
   const peers = new Map();
+  const effects=roomEffects();
   server.on('upgrade', (request,socket,head) => {
     const url = 'http://' + request.headers.host + request.url;
     if (request.url !== '/room' || !acceptsRoom(url,request.headers.upgrade,request.headers.origin)) {
@@ -28,10 +30,12 @@ export function attachRoom(server, now = Date.now) {
       return;
     }
     const player = roomPlayer();
-    openRoom(player,[...peers.values()],message => socket.send(JSON.stringify(message)),now());
+    const send=message=>socket.send(JSON.stringify(message));
+    openRoom(player,[...peers.values()],send,now());
+    effects.snapshot(send,now());
     peers.set(socket,player);
     socket.on('message',(data,binary) => {
-      if (roomMessage(binary ? null : data.toString(),player,message => broadcast(socket,message),now(),message => socket.send(JSON.stringify(message))) === 'close') {
+      if (roomMessage(binary ? null : data.toString(),player,message => broadcast(socket,message),now(),send,effects) === 'close') {
         socket.close(1008,'Invalid traffic');
       }
     });

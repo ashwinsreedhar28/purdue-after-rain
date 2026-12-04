@@ -91,6 +91,8 @@ export function onlineCampus(scene, events) {
         events.chat(id,value,angle,id===localId);
       } else if (type === 'chat-wait') {
         events.chatWait();
+      } else if (['effects','paint-add','paint-remove','paint-own','fire-add'].includes(type)) {
+        events.effects(message);
       } else if (type === 'throw') {
         events.toss(value,angle,lift,id,(whoseTime()-at)/1000);
       }
@@ -198,6 +200,11 @@ export function onlineCampus(scene, events) {
     socket.send(JSON.stringify(['chat',draft,major]));
     return true;
   }
+  function sendEffect(packet){
+    if(!localId||socket?.readyState!==WebSocket.OPEN||socket.bufferedAmount>=4096)return false;
+    socket.send(JSON.stringify(packet));
+    return true;
+  }
   const peerEmotes=()=>[...peers.values()].map(peer=>peer.emote);
-  return { setEnabled, update, toss, hit, chat, whoseTime, peerEmotes, get connected(){return localId!==null; }, get enabled(){return enabled;}, get count(){return localId ? 1 + peers.size : 0;} };
+  return { setEnabled, update, toss, hit, chat, sendEffect, whoseTime, peerEmotes, get connected(){return localId!==null; }, get enabled(){return enabled;}, get count(){return localId ? 1 + peers.size : 0;} };
 }
