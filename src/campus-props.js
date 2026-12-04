@@ -554,14 +554,34 @@ export function buildProps(scene,world){
     }
   }
 
-  const meshes=[bench,bin,rack,bollard].map((make,i)=>instance(make(),material,placements[i]));
-  for(const mesh of meshes)mesh.castShadow=true;
-
-  const planterMesh=planters.length?instance(planterWall(),material,planters):null;
-  if(planterMesh){
-    planterMesh.name='Limestone campus planters';
-    planterMesh.castShadow=true;
-    planterMesh.receiveShadow=true;
+  // Pre-bake flat typed transform buffers for distance-streamed campus street furniture (cuts 75k-110k off-range tris!)
+  function bakeFurnitureStream(geometry,surface,locations,name,castShadow=true,receiveShadow=false){
+    const n=locations.length;
+    const xs=new Float32Array(n), zs=new Float32Array(n), mats=new Float32Array(n*16);
+    transform.scale.set(1,1,1);
+    for(let i=0;i<n;i++){
+      const [x,z,angle]=locations[i];
+      xs[i]=x; zs[i]=z;
+      transform.position.set(x,world.ground(x,z)+.30,z);
+      transform.rotation.set(0,angle,0);
+      transform.updateMatrix();
+      transform.matrix.toArray(mats,i*16);
+    }
+    const mesh=new T.InstancedMesh(geometry,surface,Math.max(1,n));
+    mesh.name=name;
+    mesh.count=0;
+    mesh.visible=false;
+    mesh.frustumCulled=false;
+    mesh.castShadow=castShadow;
+    mesh.receiveShadow=receiveShadow;
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    scene.add(mesh);
+    return {mesh,arr:mesh.instanceMatrix.array,xs,zs,mats,n};
+  }
+  const propNames=['Campus benches','Campus trash bins','Campus bike racks','Campus bollards'];
+  const propStreams=[bench,bin,rack,bollard].map((make,i)=>bakeFurnitureStream(make(),material,placements[i],propNames[i],true,false));
+  if(planters.length){
+    propStreams.push(bakeFurnitureStream(planterWall(),material,planters,'Limestone campus planters',true,true));
   }
 
   // Blocked areas (sports pitches, water, fountains, terraces & pits) for poles
@@ -971,9 +991,28 @@ export function buildProps(scene,world){
     const movedLamps=Math.abs(cx-lastLampX)+Math.abs(cz-lastLampZ)>=16;
     if(t!==lastLampTier||movedLamps||halosActive!==lastHaloOn){
       lastLampX=cx; lastLampZ=cz; lastLampTier=t; lastHaloOn=halosActive;
-      const rPed=t===0?155:t===1?225:360;
-      const rRoad=t===0?210:t===1?290:460;
-      const rPed2=rPed*rPed, rRoad2=rRoad*rRoad;
+      const rPed=t===0?145:t===1?200:260;
+      const rRoad=t===0?195:t===1?270:360;
+      const rProp=t===0?115:t===1?165:220;
+      const rPed2=rPed*rPed, rRoad2=rRoad*rRoad, rProp2=rProp*rProp;
+      for(let s=0;s<propStreams.length;s++){
+        const ps=propStreams[s];
+        if(t===0&&(s===1||s===3||s===4)){
+          ps.mesh.count=0;
+          ps.mesh.visible=false;
+          continue;
+        }
+        let out=0;
+        for(let i=0;i<ps.n;i++){
+          const dx=ps.xs[i]-cx, dz=ps.zs[i]-cz;
+          if(dx*dx+dz*dz<=rProp2){
+            copyMat(ps.mats,i,ps.arr,out++);
+          }
+        }
+        ps.mesh.count=out;
+        ps.mesh.visible=out>0;
+        if(out>0)ps.mesh.instanceMatrix.needsUpdate=true;
+      }
       let pOut=0, rOut=0, hOut=0;
       for(let i=0;i<nPed;i++){
         const dx=pedX[i]-cx, dz=pedZ[i]-cz;
@@ -1058,9 +1097,9 @@ export function buildProps(scene,world){
 
     if(tier!==undefined){
       const minor=tier>0;
-      meshes[1].visible=minor;
-      meshes[3].visible=minor;
-      if(planterMesh)planterMesh.visible=minor;
+      propStreams[1].mesh.visible=minor&&propStreams[1].mesh.count>0;
+      propStreams[3].mesh.visible=minor&&propStreams[3].mesh.count>0;
+      if(propStreams[4])propStreams[4].mesh.visible=minor&&propStreams[4].mesh.count>0;
     }
   };
 }

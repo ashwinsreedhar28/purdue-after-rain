@@ -20,7 +20,7 @@ const noBottomBox=(()=>{
   return g;
 })();
 
-export function addBuildingTrim(ring,holes,style,id,base,wallTop,roof,inside,append){
+export function addBuildingTrim(ring,holes,style,id,base,wallTop,roof,inside,append,skipCanopy=false){
   const height=wallTop-base;
   const brick=style.type===0||style.type===1||style.type===5||style.type===7||style.type===8||style.type===10||style.type===11;
   const modern=style.type===2||style.type===6||style.type===12;
@@ -99,8 +99,8 @@ export function addBuildingTrim(ring,holes,style,id,base,wallTop,roof,inside,app
       }
     }
 
-    // Track 1–2 longest walls for 3D ground-floor entrance canopies (skip type 8 chapters/co-ops which receive bespoke porticos/porches)
-    if(!isGumballAlleyEdge&&style.type!==3&&style.type!==4&&style.type!==8&&!parking&&length>=18&&height>=7){
+    // Track 1–2 longest walls for 3D ground-floor entrance canopies (skip bespoke storefronts/overlays & type 8 chapters/co-ops)
+    if(!skipCanopy&&!isGumballAlleyEdge&&style.type!==3&&style.type!==4&&style.type!==8&&!parking&&length>=18&&height>=7){
       const cand=edges[i];
       if(!bestEdge||length>bestEdge.length){
         if(bestEdge&&(!secondEdge||bestEdge.length>secondEdge.length))secondEdge=bestEdge;

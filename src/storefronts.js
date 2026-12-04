@@ -662,10 +662,11 @@ function directory(scene,world,group,shops){
   const width=1.7,height=width*canvas.height/canvas.width;
   const material=signMaterial(canvas),yaw=Math.atan2(nx,nz);
   const centerY=y+.53+height/2;
-  signPanel(scene,material,width,height,x,centerY,z,yaw,group.title+' exterior dining directory');
+  const panel=signPanel(scene,material,width,height,x,centerY,z,yaw,group.title+' exterior dining directory');
   const backing=new T.Mesh(new T.BoxGeometry(width,.53+height,.10),new T.MeshLambertMaterial({color:'#343630'}));
   backing.position.set(x-nx*.06,y+(.53+height)/2,z-nz*.06);backing.rotation.y=yaw;
   backing.matrixAutoUpdate=false;backing.updateMatrix();scene.add(backing);
+  return [panel,backing];
 }
 
 // Helper: clean non-indexed geometry merger for batched architectural storefront kits
@@ -998,7 +999,10 @@ export function buildStorefronts(scene,world,shops){
     districtCells.push(b);
   }
 
-  for(const entry of grouped)directory(scene,world,entry.group,entry.shops);
+  for(const entry of grouped){
+    const dirMeshes=directory(scene,world,entry.group,entry.shops);
+    if(dirMeshes)signs.push(...dirMeshes);
+  }
   let lastEvening=-1;
   return (x,z,active)=>{
     const evening=world.evening?.value??.5;

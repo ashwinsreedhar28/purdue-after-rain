@@ -1062,11 +1062,11 @@ function createAnimatedFlag(parent, world, { name, tex, flagW, flagH, hoistX, to
   const uNorm = new Float32Array(count);
   const vNorm = new Float32Array(count);
   for (let i = 0; i < count; i++) {
-    const bx = posAttr.getX(i);
+    const bx = Math.max(0, posAttr.getX(i));
     const by = posAttr.getY(i);
     baseX[i] = bx;
     baseY[i] = by;
-    uNorm[i] = bx / flagW;
+    uNorm[i] = Math.max(0, Math.min(1, bx / flagW));
     vNorm[i] = by / (flagH * .5);
   }
 
@@ -1104,7 +1104,7 @@ function createAnimatedFlag(parent, world, { name, tex, flagW, flagH, hoistX, to
     for (let i = 0; i < count; i++) {
       const u = uNorm[i];
       const v = vNorm[i];
-      const sqrtU = Math.sqrt(u);
+      const sqrtU = Math.sqrt(Math.max(0, u));
       const pin = u * sqrtU;
       const dPinDu = 1.5 * sqrtU;
 

@@ -238,7 +238,7 @@ if ( vCharWorldPos.y > -20.0 ) {
       }
     }
 
-    // 4. Neon Cactus (360 Brown St / The Levee) — glowing marquee + westward Levee queue canopy lights
+    // 4. Neon Cactus (360 Brown St / The Levee) — glowing marquee + continuous Levee canopy & front street fill
     if ( cBarNight > 0.005 && cP.x > 1066.0 && cP.x < 1144.0 && cP.z > 586.0 && cP.z < 610.0 ) {
       float pulse = 0.92 + 0.08 * sin( cTime * 3.2 );
       float cycle = 0.5 + 0.5 * sin( cTime * 0.55 );
@@ -247,15 +247,22 @@ if ( vCharWorldPos.y > -20.0 ) {
       vec3 cactusCyan = vec3( 0.16, 0.86, 1.00 );
       vec3 marqueeCol = mix( mix( cactusGreen, cactusPink, cycle ), cactusCyan, 0.5 + 0.5 * cos( cTime * 0.41 ) ) * 0.55 + cactusGreen * 0.45;
       float mx = clamp( cP.x, 1120.5, 1134.5 );
-      charAddLight( cP, cN, cV, vec3( mx, cP.y + 2.25, 594.0 ), 6.8, marqueeCol, 1.65 * cBarNight * pulse, cDiffAcc, cRimAcc );
+      charAddLight( cP, cN, cV, vec3( mx, cP.y + 2.25, 595.4 ), 7.6, marqueeCol, 1.78 * cBarNight * pulse, cDiffAcc, cRimAcc );
 
-      // Westward Levee canopy fixtures along the 105-person queue (x = 1074..1119)
-      if ( cP.x < 1124.0 ) {
-        float lx = clamp( floor( ( cP.x - 1074.0 ) / 9.0 + 0.5 ) * 9.0 + 1074.0, 1074.0, 1119.0 );
+      // Continuous westward Levee canopy soffit wash along the 105-person queue (x = 1074..1122)
+      if ( cP.x < 1126.0 ) {
+        float lx = clamp( cP.x, 1074.0, 1122.0 );
+        float scallop = 0.86 + 0.14 * cos( ( cP.x - 1074.0 ) * 0.85 );
         float neonBleed = smoothstep( 1086.0, 1122.0, cP.x );
         vec3 leveeCol = mix( vec3( 1.00, 0.74, 0.42 ), mix( cactusPink, cactusGreen, 0.45 ), neonBleed * 0.65 );
-        charAddLight( cP, cN, cV, vec3( lx, cP.y + 2.20, 594.2 ), 6.0, leveeCol, 1.18 * cBarNight, cDiffAcc, cRimAcc );
+        charAddLight( cP, cN, cV, vec3( lx, cP.y + 2.25, 595.6 ), 6.8, leveeCol, 1.48 * scallop * cBarNight, cDiffAcc, cRimAcc );
       }
+
+      // Modest warm-sodium + neon-bounce front fill from Brown St / Levee parking-lot poles (z = 599.2)
+      float fx = clamp( cP.x, 1074.0, 1136.0 );
+      float frontNeon = smoothstep( 1092.0, 1126.0, cP.x ) * 0.42;
+      vec3 frontFillCol = mix( vec3( 1.00, 0.78, 0.48 ), mix( cactusPink, cactusGreen, 0.45 ), frontNeon );
+      charAddLight( cP, cN, cV, vec3( fx, cP.y + 2.60, 599.2 ), 8.5, frontFillCol, 0.88 * cBarNight, cDiffAcc, cRimAcc );
     }
 
     // 5. Chauncey outdoor patio festoon string lights (Vienna Coffee & Noodles & Co., dusk–dawn)

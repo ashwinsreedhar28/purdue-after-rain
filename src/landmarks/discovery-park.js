@@ -510,7 +510,7 @@ function buildVossModel(scene, world, material, glowMaterials) {
   const orbitRadii = [11.4, 16.5, 23.8, 31.8, 45.2, 68.5];
   const halfW = 0.24;
   for (const rad of orbitRadii) {
-    const segs = Math.max(24, Math.min(84, Math.round((2 * Math.PI * rad) / 3.4)));
+    const segs = Math.max(24, Math.min(112, Math.round((2 * Math.PI * rad) / 2.4)));
     for (let i = 0; i < segs; i++) {
       const a0 = (i / segs) * Math.PI * 2;
       const a1 = ((i + 1) / segs) * Math.PI * 2;
@@ -525,10 +525,10 @@ function buildVossModel(scene, world, material, glowMaterials) {
       const bx = sx + c0 * (rad + halfW), bz = sz + s0 * (rad + halfW);
       const cx = sx + c1 * (rad + halfW), cz = sz + s1 * (rad + halfW);
       const dx = sx + c1 * (rad - halfW), dz = sz + s1 * (rad - halfW);
-      const ya = world.ground(ax, az) + 0.292;
-      const yb = world.ground(bx, bz) + 0.292;
-      const yc = world.ground(cx, cz) + 0.292;
-      const yd = world.ground(dx, dz) + 0.292;
+      const ya = world.ground(ax, az) + 0.295;
+      const yb = world.ground(bx, bz) + 0.295;
+      const yc = world.ground(cx, cz) + 0.295;
+      const yd = world.ground(dx, dz) + 0.295;
       m.quad([ax, ya, az], [dx, yd, dz], [cx, yc, cz], [bx, yb, bz], P.concreteLight, 4);
     }
   }

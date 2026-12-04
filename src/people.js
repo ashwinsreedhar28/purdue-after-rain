@@ -358,9 +358,10 @@ let crowdAssets = null;
 function getCrowdAssets() {
   if (crowdAssets) return crowdAssets;
 
-  // 1. Torso / hoodie (~60 tris): body + collar + folded hood back
+  // 1. Torso / hoodie (~60 tris): flat-hem hoodie cylinder + shoulder bevel + collar + folded hood back
   const torsoGeo = mergeColored([
-    coloredGeo(new T.CapsuleGeometry(.192, .28, 1, 6), '#ffffff', 0, 1.18, 0),
+    coloredGeo(new T.CylinderGeometry(.186, .198, .54, 6), '#ffffff', 0, 1.13, 0),
+    coloredGeo(new T.CylinderGeometry(.132, .186, .10, 6, 1, true), '#ffffff', 0, 1.45, 0),
     coloredGeo(new T.CylinderGeometry(.125, .138, .06, 6, 1, true), '#e2e2e2', 0, 1.47, -.005),
     coloredGeo(new T.BoxGeometry(.21, .10, .10), '#d4d4d4', 0, 1.43, -.145, -.22),
   ]);
@@ -373,10 +374,10 @@ function getCrowdAssets() {
     coloredGeo(new T.TetrahedronGeometry(.018, 0), '#15171c', .046, .122, .135),
   ]);
 
-  // 3. Leg (~22 tris each, x2 = 44 tris): pants cylinder + sneaker box, pivoted at hip (0, 0, 0)
+  // 3. Leg (~22 tris each, x2 = 44 tris): pants cylinder overlapping cleanly into torso & flush sneaker
   const legGeo = mergeColored([
-    coloredGeo(new T.CylinderGeometry(.070, .058, .71, 5, 1, true), '#6d6d6d', 0, -.37, 0),
-    coloredGeo(new T.BoxGeometry(.146, .092, .255), '#464646', 0, -.78, .054),
+    coloredGeo(new T.CylinderGeometry(.076, .058, .88, 5, 1, true), '#6d6d6d', 0, -.34, 0),
+    coloredGeo(new T.BoxGeometry(.146, .092, .255), '#464646', 0, -.814, .054),
   ]);
 
   // 4. Arm (~18 tris each, x2 = 36 tris): jacket sleeve + hand, pivoted at shoulder (0, 0, 0)
@@ -1317,7 +1318,7 @@ export function students(scene, world, landmarks) {
       const legBaseSlot = slot * 2;
       const pantsColor = pantsPalette[p.pantsIdx];
       const legScaleY = 1 - duck * .26;
-      const hipY = .85 - duck * .20;
+      const hipY = .86 - duck * .20;
       for (let sideIdx = 0; sideIdx < 2; sideIdx++) {
         const side = sideIdx === 0 ? -1 : 1;
         const legSwing = moving ? Math.sin(stridePhase + sideIdx * Math.PI) * strideAmp : 0;

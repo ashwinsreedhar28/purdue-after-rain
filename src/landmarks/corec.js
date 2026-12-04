@@ -89,7 +89,7 @@ export function buildCorec(scene, world) {
     const n = edge(a, b, clockwise ? 1 : -1);
     if (n.length < .12) continue;
     const east = a[0] > -698 && b[0] > -698;
-    const atriumEdge = east && Math.min(a[1], b[1]) >= -18.1 && Math.max(a[1], b[1]) <= 18.6;
+    const atriumEdge = east && Math.min(a[1], b[1]) >= -18.1 && Math.max(a[1], b[1]) <= 18.6 && !(Math.abs(a[1] + 18) < .2 && Math.abs(b[1] + 18) < .2);
     const fitnessEdge = east && Math.min(a[1], b[1]) > 15 && Math.max(a[1], b[1]) < 60;
     const southPavilion = Math.min(a[1], b[1]) > 114.8;
     const westEntryEdge = a[0] < -775 && b[0] < -775 && Math.min(a[1], b[1]) < 4 && Math.max(a[1], b[1]) > 1;
@@ -252,6 +252,8 @@ export function buildCorec(scene, world) {
   }
   const westNorth = edge([-779.1, -12], [-777.55, -9.2], -1);
   westNorth.box(-.05, westNorth.length, -2.05, 15.67, .002, .28, brick);
+  const westSouthSeal = edge([-774.90, 4.68], [-776.10, 4.70], -1);
+  westSouthSeal.box(-.05, westSouthSeal.length + .05, -2.0, 15.66, -.10, .42, brick);
   curtain(west, 0, west.length, .20, 12.53, 9, [0, .23, .48, .77, 1]);
   west.box(-.08, west.length + .2, 3.45, 3.86, .56, 1.89, coping);
 

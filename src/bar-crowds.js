@@ -209,7 +209,7 @@ export function createBarNightlife(scene, world) {
     body: new T.CylinderGeometry(0.16, 0.175, 0.54, 6),
     head: new T.IcosahedronGeometry(0.13, 1),
     hair: new T.IcosahedronGeometry(1, 0),
-    leg: new T.CylinderGeometry(0.062, 0.054, 0.62, 5),
+    leg: new T.CylinderGeometry(0.072, 0.056, 0.86, 5),
     foot: new T.BoxGeometry(0.12, 0.078, 0.20),
     sleeve: new T.CylinderGeometry(0.054, 0.048, 0.34, 5),
     hand: new T.IcosahedronGeometry(0.052, 0),
@@ -299,8 +299,8 @@ export function createBarNightlife(scene, world) {
         ) + bob;
         const hz = T.MathUtils.lerp(armFold ? 0.20 : 0.15 + Math.abs(chatWave) * 0.08, 0.17, lift);
         if (myOut >= 0) {
-          put('leg', myOut * 2 + j, p, sway * 0.3 + 0.10 * sgn, 0.43, 0, yaw, 0, -tilt * 0.35);
-          put('foot', myOut * 2 + j, p, sway * 0.2 + 0.10 * sgn, 0.068, 0.02, yaw);
+          put('leg', myOut * 2 + j, p, sway * 0.3 + 0.10 * sgn, 0.49, 0, yaw, 0, -tilt * 0.35);
+          put('foot', myOut * 2 + j, p, sway * 0.2 + 0.10 * sgn, 0.042, 0.02, yaw);
         }
         put('sleeve', i * 2 + j, p, (sway + sgn * 0.22 + hx) * 0.5, hy - 0.075, hz - 0.06, yaw, -0.36 - lift * 0.45, sgn * (0.36 * (1 - lift * 0.7)));
         put('hand', i * 2 + j, p, hx, hy, hz, yaw);

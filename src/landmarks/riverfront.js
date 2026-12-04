@@ -539,17 +539,28 @@ function buildPurdueCrewBoathouse(scene, world, material, glowList) {
   }
   m.box(4.2, 0.42, 9.0, 1312.2, y + 3.9, cz, P.roofBronze, 2);
 
-  // Concrete boat launch apron + gangway ramp down to floating Wabash River rowing dock
-  const apronY = world.ground(1369.0, cz);
-  m.box(26.0, 0.65, 34.0, 1369.5, apronY - 0.15, cz, P.concrete, 4);
+  // Concrete boat launch apron + terrain-hugging gangway ramp down to floating Wabash River rowing dock
+  const apronY = Math.max(world.ground(1358.0, cz), world.ground(1369.0, cz), world.ground(1380.0, cz)) + 0.30;
+  m.box(26.0, 1.35, 34.0, 1369.5, apronY - 0.67, cz, P.concrete, 4);
 
   const waterY = world.ground(1408.0, cz) + 0.18;
-  const bankTopY = world.ground(1381.0, cz) + 0.12;
-  const gangLen = Math.hypot(11.5, bankTopY - waterY);
-  const gangPitch = Math.atan2(waterY - bankTopY, 11.5);
-  m.box(gangLen, 0.22, 3.2, 1386.8, (bankTopY + waterY) * 0.5 + 0.1, cz, P.concreteLight, 4, 0, 0, gangPitch);
-  for (const s of [-1.52, 1.52]) {
-    m.box(gangLen, 0.08, 0.08, 1386.8, (bankTopY + waterY) * 0.5 + 1.05, cz + s, P.steel, 0, 0, 0, gangPitch);
+  const bankTopY = Math.max(apronY - 0.04, world.ground(1381.0, cz) + 0.34);
+  const gangSegs = 4;
+  const gx0 = 1381.0, gx1 = 1392.5;
+  for (let i = 0; i < gangSegs; i++) {
+    const t0 = i / gangSegs, t1 = (i + 1) / gangSegs;
+    const ax = gx0 + (gx1 - gx0) * t0, bx = gx0 + (gx1 - gx0) * t1;
+    const linA = bankTopY + (waterY + 0.22 - bankTopY) * t0;
+    const linB = bankTopY + (waterY + 0.22 - bankTopY) * t1;
+    const ya = Math.max(linA, world.ground(ax, cz) + 0.34);
+    const yb = Math.max(linB, world.ground(bx, cz) + 0.34);
+    const segLen = Math.hypot(bx - ax, yb - ya) + 0.08;
+    const segPitch = Math.atan2(yb - ya, bx - ax);
+    const mx = (ax + bx) * 0.5, my = (ya + yb) * 0.5;
+    m.box(segLen, 0.36, 3.3, mx, my - 0.12, cz, P.concreteLight, 4, 0, 0, segPitch);
+    for (const s of [-1.52, 1.52]) {
+      m.box(segLen, 0.08, 0.08, mx, my + 0.96, cz + s, P.steel, 0, 0, 0, segPitch);
+    }
   }
 
   const dockX = 1395.2, dockL = 37.0, dockW = 5.4;

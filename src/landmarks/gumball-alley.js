@@ -877,17 +877,23 @@ export function buildGumballAlley(scene, world) {
     const len = Math.abs(z0 - z1);
     const xm = (westX + eastX(zm)) * 0.5;
     const wAlley = eastX(zm) - westX;
-    const y0 = groundAt(xm, z0) + 0.296;
-    const y1 = groundAt(xm, z1) + 0.296;
+    const yW0 = groundAt(westX, z0) + 0.298;
+    const yE0 = groundAt(eastX(z0), z0) + 0.298;
+    const yW1 = groundAt(westX, z1) + 0.298;
+    const yE1 = groundAt(eastX(z1), z1) + 0.298;
+    const y0 = (yW0 + yE0) * 0.5;
+    const y1 = (yW1 + yE1) * 0.5;
     const ym = (y0 + y1) * 0.5;
     const slope = Math.atan2(y1 - y0, len);
-    // Light brushed concrete floor slab (matches mural_2.jpg pale concrete)
-    col.box(wAlley - 0.02, 0.03, len + 0.04, xm, ym - 0.012, zm, i % 2 === 0 ? '#a8aba8' : '#a3a6a3', slope, 0, 0);
+    const roll = Math.atan2(((yE0 + yE1) - (yW0 + yW1)) * 0.5, wAlley);
+    const roll0 = Math.atan2(yE0 - yW0, wAlley);
+    // Light brushed concrete floor slab (conforms to terrain cross-slope so zero diagonal Z-fighting)
+    col.box(wAlley - 0.02, 0.04, len + 0.04, xm, ym - 0.016, zm, i % 2 === 0 ? '#a8aba8' : '#a3a6a3', slope, 0, roll);
     // Subtle transverse expansion seam
-    col.box(wAlley - 0.04, 0.008, 0.035, xm, y0 + 0.005, z0, '#787b78', 0, 0, 0);
+    col.box(wAlley - 0.04, 0.008, 0.035, xm, y0 + 0.006, z0, '#787b78', 0, 0, roll0);
     // Iconic narrow central slotted steel trench drain grating running full length of Gumball Alley!
-    col.box(0.18, 0.012, len + 0.02, xm, ym + 0.004, zm, '#42464a', slope, 0, 0);
-    col.box(0.11, 0.014, len + 0.02, xm, ym + 0.006, zm, '#272a2e', slope, 0, 0);
+    col.box(0.18, 0.012, len + 0.02, xm, ym + 0.006, zm, '#42464a', slope, 0, roll);
+    col.box(0.11, 0.014, len + 0.02, xm, ym + 0.008, zm, '#272a2e', slope, 0, roll);
   }
 
   // (b) Clean coping caps along both mural rooflines

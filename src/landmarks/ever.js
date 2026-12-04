@@ -791,7 +791,7 @@ export function buildEver(scene, world, material) {
     const dx = camera.position.x - EVER_CX;
     const dz = camera.position.z - EVER_CZ;
     const d2 = dx * dx + dz * dz;
-    const shellR = tier <= 0 ? 430 : tier === 1 ? 500 : 860;
+    const shellR = tier <= 0 ? 300 : tier === 1 ? 350 : 450;
     const detailR = tier <= 0 ? 165 : tier === 1 ? 215 : 340;
     const signR = tier <= 0 ? 200 : tier === 1 ? 260 : 420;
     const vs = d2 <= shellR * shellR;

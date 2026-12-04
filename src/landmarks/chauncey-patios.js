@@ -159,7 +159,7 @@ function makeChalkboardTexture() {
 }
 
 export function buildChaunceyPatios(scene, world) {
-  const groundAt = (x, z) => world.ground(x, z);
+  const groundAt = (x, z) => world.ground(x, z) + 0.288;
   const staticCol = makeCollector();
   const patronCol = makeCollector();
   const bulbCol = makeCollector();
@@ -342,10 +342,10 @@ export function buildChaunceyPatios(scene, world) {
   // =========================================================================
   {
     const baseY = groundAt(600.2, 509.8);
-    // Warm gray-terracotta concrete patio paving pad & low curb apron
-    staticCol.box(8.8, 0.06, 3.85, 600.1, baseY + 0.02, 509.75, '#b6aea2');
+    // Warm gray-terracotta concrete patio paving pad & low curb apron (skirted cleanly below sidewalk grade)
+    staticCol.box(8.8, 0.34, 3.85, 600.1, baseY - 0.14, 509.75, '#b6aea2');
     // East chamfered extension wedge matching aerial patio corner
-    staticCol.box(2.5, 0.06, 2.3, 605.0, baseY + 0.02, 509.3, '#b6aea2', 0, -Math.PI / 4);
+    staticCol.box(2.5, 0.34, 2.3, 605.0, baseY - 0.14, 509.3, '#b6aea2', 0, -Math.PI / 4);
 
     // Exact polygonal black ornamental steel perimeter railing (from 2025 aerial)
     staticCol.railSpan(595.75, 508.25, 595.75, 511.65, groundAt, 0.94, '#1f2328', true);
@@ -355,9 +355,9 @@ export function buildChaunceyPatios(scene, world) {
 
     // Ornamental grass & mulch bed framing the real SW corner tree (594.4, 510.7)
     const treeY = groundAt(594.4, 510.7);
-    staticCol.box(2.15, 0.14, 1.85, 594.45, treeY + 0.07, 510.75, '#594231');
-    staticCol.box(2.26, 0.16, 0.10, 594.45, treeY + 0.08, 511.68, '#b8b0a1');
-    staticCol.box(2.26, 0.16, 0.10, 594.45, treeY + 0.08, 509.82, '#b8b0a1');
+    staticCol.box(2.15, 0.42, 1.85, 594.45, treeY - 0.07, 510.75, '#594231');
+    staticCol.box(2.26, 0.44, 0.10, 594.45, treeY - 0.06, 511.68, '#b8b0a1');
+    staticCol.box(2.26, 0.44, 0.10, 594.45, treeY - 0.06, 509.82, '#b8b0a1');
     staticCol.sphere(0.32, 6, 5, 593.75, treeY + 0.28, 510.95, '#4e6f45');
     staticCol.sphere(0.28, 6, 5, 595.10, treeY + 0.25, 511.15, '#58784a');
     staticCol.sphere(0.24, 6, 5, 594.15, treeY + 0.24, 510.15, '#637f4b');
@@ -431,15 +431,15 @@ export function buildChaunceyPatios(scene, world) {
   {
     const vY = groundAt(529.5, 508.0);
     // Warm limestone-gray café sidewalk accent paving right in front of Vienna
-    staticCol.box(12.6, 0.05, 4.35, 529.8, vY + 0.015, 508.05, '#c2b9aa');
+    staticCol.box(12.6, 0.10, 4.35, 529.8, vY - 0.02, 508.05, '#c2b9aa');
 
-    // Sawtooth / zigzag South St concrete planter triangles visible in 2025 aerial (x 522..536, z ~511.4)
+    // Sawtooth / zigzag South St raised concrete planter boxes visible in 2025 aerial (x 522..536, z ~511.4)
     for (const zx of [523.6, 527.2, 530.8, 534.4]) {
       const zy = groundAt(zx, 511.55);
-      staticCol.box(1.75, 0.14, 1.15, zx, zy + 0.07, 511.55, '#685647', 0, Math.PI / 4);
-      staticCol.box(1.88, 0.16, 0.08, zx, zy + 0.08, 511.55, '#c8c0b2', 0, Math.PI / 4);
-      staticCol.sphere(0.28, 6, 5, zx, zy + 0.26, 511.55, '#4b6c44');
-      staticCol.sphere(0.18, 5, 4, zx + 0.34, zy + 0.21, 511.45, '#5b7a4c');
+      staticCol.box(1.88, 0.36, 1.28, zx, zy + 0.12, 511.55, '#c8c0b2', 0, Math.PI / 4);
+      staticCol.box(1.68, 0.06, 1.08, zx, zy + 0.29, 511.55, '#594638', 0, Math.PI / 4);
+      staticCol.sphere(0.28, 6, 5, zx, zy + 0.46, 511.55, '#4b6c44');
+      staticCol.sphere(0.18, 5, 4, zx + 0.34, zy + 0.41, 511.45, '#5b7a4c');
     }
 
     // Terracotta flower planters framing Vienna's brick doorway (~x = 528.5, z = 505.7)
@@ -509,7 +509,7 @@ export function buildChaunceyPatios(scene, world) {
     // Chauncey Hill Mall elevated concrete terrace & accessibility ramp with twin-bar steel pipe handrail
     // Visible immediately east of Vienna in 2025 aerial (x 536.6..546.2, z 506.0..508.1 — stops well west of AM:PM!)
     const rY = groundAt(541.4, 507.1);
-    staticCol.box(9.6, 0.18, 1.75, 541.4, rY + 0.09, 506.95, '#c5beb2');
+    staticCol.box(9.6, 0.32, 1.75, 541.4, rY + 0.02, 506.95, '#c5beb2');
     staticCol.box(9.6, 0.06, 0.14, 541.4, rY + 0.20, 507.82, '#aba497');
     staticCol.railSpan(536.65, 507.84, 546.15, 507.84, groundAt, 0.96, '#2f353b', false);
     staticCol.railSpan(536.65, 506.35, 536.65, 507.84, groundAt, 0.96, '#2f353b', false);

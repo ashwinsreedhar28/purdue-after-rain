@@ -73,10 +73,10 @@ function intersect2D(ax, az, bx, bz, cx, cz, dx, dz) {
   return { t, u, x: ax + t * rx, z: az + t * rz };
 }
 
-function mergeExclusions(intervals, length, out, minKeep = 0.35) {
+function mergeExclusions(intervals, length, out, minKeep = 0.35, edgeMinKeep = minKeep) {
   out.length = 0;
   if (!intervals.length) {
-    if (length > minKeep) out.push([0, length]);
+    if (length > edgeMinKeep) out.push([0, length]);
     return out;
   }
   intervals.sort((a, b) => a[0] - b[0]);
@@ -85,10 +85,11 @@ function mergeExclusions(intervals, length, out, minKeep = 0.35) {
     const a = Math.max(0, intervals[i][0]);
     const b = Math.min(length, intervals[i][1]);
     if (b <= cursor) continue;
-    if (a > cursor + minKeep) out.push([cursor, a]);
+    const req = cursor <= 0.05 ? edgeMinKeep : minKeep;
+    if (a > cursor + req) out.push([cursor, a]);
     if (b > cursor) cursor = b;
   }
-  if (length - cursor > minKeep) out.push([cursor, length]);
+  if (length - cursor > edgeMinKeep) out.push([cursor, length]);
   return out;
 }
 
@@ -659,8 +660,17 @@ export function buildRoadMarkings(scene, world) {
       const paintTrim = Math.max(6.5, n.maxWidth * 0.5 + 2.2);
       paintExcl.push([proj - paintTrim, proj + paintTrim]);
       const curbTrim = Math.max(4.0, n.maxWidth * 0.5 + 1.65);
-      curbExclL.push([proj - curbTrim, proj + curbTrim]);
-      curbExclR.push([proj - curbTrim, proj + curbTrim]);
+      // Only break each curb side if a non-collinear cross-street arm actually exits on that side (preserves unbroken through-curb at T-intersections).
+      let hasLeftArm = false, hasRightArm = false;
+      for (let a = 0; a < n.arms.length; a++) {
+        const arm = n.arms[a];
+        if (Math.abs(arm.tx * tx + arm.tz * tz) >= 0.85) continue;
+        const sideDot = arm.tx * rx + arm.tz * rz;
+        if (sideDot < -0.25) hasLeftArm = true;
+        if (sideDot > 0.25) hasRightArm = true;
+      }
+      if (hasLeftArm) curbExclL.push([proj - curbTrim, proj + curbTrim]);
+      if (hasRightArm) curbExclR.push([proj - curbTrim, proj + curbTrim]);
     }
 
     // Exclude crosswalks (paint trims 2.4m back; curbs open 1.9m for ADA curb-cut ramps).
@@ -725,9 +735,11 @@ export function buildRoadMarkings(scene, world) {
         if (o.id === s.id || o.roadIdx === s.roadIdx || seenBreakIds.has(o.id)) continue;
         seenBreakIds.add(o.id);
         const crossMag = Math.abs(tx * o.tz - tz * o.tx);
-        if (crossMag < (o.isWalk ? 0.16 : 0.25)) continue;
+        if (crossMag < (o.isWalk ? 0.45 : 0.25)) continue;
 
-        const gapHalf = o.isWalk ? Math.max(1.5, o.width * 0.5 + 0.55) : (o.width * 0.5 + 1.15);
+        const gapHalf = o.isWalk ? Math.max(1.2, o.width * 0.5 + 0.35) : (o.width * 0.5 + 1.15);
+        const p0 = (o.ax - ax) * rx + (o.az - az) * rz;
+        const p1 = (o.bx - ax) * rx + (o.bz - az) * rz;
         // Check both curb sides (-1 left, +1 right).
         for (let side = -1; side <= 1; side += 2) {
           const cx0 = ax + rx * (side * halfW), cz0 = az + rz * (side * halfW);
@@ -738,26 +750,31 @@ export function buildRoadMarkings(scene, world) {
             (side < 0 ? curbExclL : curbExclR).push([p - gapHalf, p + gapHalf]);
             continue;
           }
-          // Check endpoints of driveway/side-street/walkway touching the curb line.
-          const endTol = o.isWalk ? (o.width * 0.5 + 0.85) : (o.width * 0.5 + 1.4);
+          // Check endpoints of driveway/side-street/walkway touching this exact curb side (never blow through the opposite unbroken curb!).
+          const endTol = o.isWalk ? 0.35 : (o.width * 0.5 + 1.4);
           for (let end = 0; end < 2; end++) {
             const ex = end === 0 ? o.ax : o.bx;
             const ez = end === 0 ? o.az : o.bz;
             const proj = (ex - ax) * tx + (ez - az) * tz;
             if (proj < -gapHalf || proj > len + gapHalf) continue;
-            const perp = (ex - ax) * rx + (ez - az) * rz;
-            if (Math.abs(perp - side * halfW) < endTol || (!o.isWalk && Math.abs(perp) < halfW + 1.2)) {
+            const perp = end === 0 ? p0 : p1;
+            const perpOther = end === 0 ? p1 : p0;
+            if (o.isWalk) {
+              if (Math.abs(perp) <= halfW + endTol && perpOther * side > halfW * 0.5) {
+                (side < 0 ? curbExclL : curbExclR).push([proj - gapHalf, proj + gapHalf]);
+              }
+            } else if (perpOther * side > 0.5 && (Math.abs(perp - side * halfW) < endTol || Math.abs(perp) < halfW + 1.2)) {
               (side < 0 ? curbExclL : curbExclR).push([proj - gapHalf, proj + gapHalf]);
             }
           }
         }
       }
 
-      mergeExclusions(curbExclL, len, curbKeep, 2.6);
+      mergeExclusions(curbExclL, len, curbKeep, 2.4, 0.8);
       for (let k = 0; k < curbKeep.length; k++) {
         pushCurbRibbon(ax, az, tx, tz, rx, rz, curbKeep[k][0], curbKeep[k][1], halfW, -1);
       }
-      mergeExclusions(curbExclR, len, curbKeep, 2.6);
+      mergeExclusions(curbExclR, len, curbKeep, 2.4, 0.8);
       for (let k = 0; k < curbKeep.length; k++) {
         pushCurbRibbon(ax, az, tx, tz, rx, rz, curbKeep[k][0], curbKeep[k][1], halfW, 1);
       }

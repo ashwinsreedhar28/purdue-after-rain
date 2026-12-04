@@ -113,11 +113,12 @@ function classifyArea(type, ring, box, area, engineeringTerraces) {
       perim += Math.hypot(bx - ax, bz - az);
     }
     if ((2 * area) / (perim || 1) < 7.5) return null;
-    // Keep Fountain, Bell Tower immediate apron, and Clapping Circle center completely undisturbed.
+    // Keep Fountain, Bell Tower immediate apron, Clapping Circle, and VOSS Solar System Model lawn undisturbed.
     const nearBell = Math.hypot(cx + 22.7, cz - 146) < 26;
     const nearFountain = Math.hypot(cx - 0.8, cz + 4.7) < 28;
     const nearClapping = Math.hypot(cx - CLAPPING_CIRCLE.x, cz - CLAPPING_CIRCLE.z) < 28;
-    if (nearBell || nearFountain || nearClapping) return null;
+    const nearVoss = cx > -795 && cx < -685 && cz > 730 && cz < 805;
+    if (nearBell || nearFountain || nearClapping || nearVoss) return null;
     // Stronger hills near Horticulture / Slayter / Chauncey / Wabash bluffs, gentler crowns on central malls.
     const centralCampus = cx > -220 && cx < 260 && cz > -140 && cz < 440;
     const bluffOrNorth = cx > 420 || cz < -260 || cz > 640 || cx < -520;

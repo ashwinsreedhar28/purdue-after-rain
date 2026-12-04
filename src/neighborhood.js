@@ -32,7 +32,7 @@ function dance(scene,world){
   const shapes={
     body:new T.CapsuleGeometry(.185,.28,3,8),
     head:new T.SphereGeometry(.132,10,8), hair:new T.IcosahedronGeometry(1,1),
-    leg:new T.CapsuleGeometry(.065,.50,2,6), foot:new T.BoxGeometry(.125,.081,.22),
+    leg:new T.CapsuleGeometry(.068,.72,2,6), foot:new T.BoxGeometry(.125,.081,.22),
     sleeve:new T.CapsuleGeometry(.057,.25,2,6), hand:new T.SphereGeometry(.057,7,5),
     cup:new T.CylinderGeometry(.045,.034,.093,7),
   };
@@ -78,7 +78,7 @@ function dance(scene,world){
         const hx=side+T.MathUtils.lerp(reach+sgn*.10,.061,lift);
         const hy=T.MathUtils.lerp(1.10+wave*.38,1.50,lift)+bounce;
         const hz=T.MathUtils.lerp(.17+wave*.24,.16,lift);
-        put('leg',i*2+j,p,side*.47+.10*sgn,.43+lifted*.5,step*.42,yaw,-step*.65,-tilt*.58);
+        put('leg',i*2+j,p,side*.47+.10*sgn,.49+lifted*.5,step*.42,yaw,-step*.65,-tilt*.58);
         put('foot',i*2+j,p,side*.35+.10*sgn,.071+lifted,step,yaw);
         put('sleeve',i*2+j,p,(side+reach+hx)/2,hy-.081,hz-.069,yaw,-.42-wave-lift*.42,sgn*(.48+Math.abs(wave))*(1-lift*.75));
         put('hand',i*2+j,p,hx,hy,hz,yaw);
