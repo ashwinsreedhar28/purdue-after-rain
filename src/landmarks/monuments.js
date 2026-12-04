@@ -18,7 +18,7 @@ export const monuments = {
   john: { x: -72.1, z: 383.8, yaw: 1.54 },
   grave: { x: -81, z: 371.7, yaw: 1.1 },
   johnFountain: { x: -76.3, z: 367.5, yaw: 0 },
-  unfinishedP: { x: 56.9, z: 321.6, yaw: .28 },
+  unfinishedP: { x: 56.9, z: 321.6, yaw: -Math.PI / 2 },
   gateway: { x: -237.2, z: -294.2, yaw: .88 },
   loeb: { x: -173.0, z: 397.1, yaw: 0 },
   boilermaker: { x: -274.0, z: -660.0, yaw: -.95 },
@@ -29,7 +29,7 @@ export const monuments = {
 
 // Map/search destinations for newly added campus monuments (existing armstrong/john/grave stay in main.js)
 export const monumentLandmarks = [
-  ['Unfinished Block P', 'Unfinished Block P', monuments.unfinishedP.x, monuments.unfinishedP.z, [52.0, 329.0, -.06], 'Academy Park (north of Stewart Center)', [54.0, 327.0], [56.9, 321.6]],
+  ['Unfinished Block P', 'Unfinished Block P', monuments.unfinishedP.x, monuments.unfinishedP.z, [48.8, 321.6, -.05], 'Academy Park (north of Stewart Center)', [50.6, 321.6], [56.9, 321.6]],
   ['Gateway to the Future Arch', 'Gateway to the Future Arch', monuments.gateway.x, monuments.gateway.z, [-247.5, -303.5, .08], 'Stadium Mall & W. Stadium Ave.', [-244.5, -300.5], [-237.2, -294.2]],
   ['Loeb Fountain', 'Loeb Fountain', monuments.loeb.x, monuments.loeb.z, [-173.0, 409.5, -.05], 'Founders Park (south of Beering Hall)', [-173.0, 407.0], [-173.0, 397.1]],
   ['The Boilermaker Statue', 'The Boilermaker Statue', monuments.boilermaker.x, monuments.boilermaker.z, [-283.5, -654.0, .10], 'John R. Wooden Dr. (near Ross-Ade Stadium)', [-281.5, -655.5], [-274.0, -660.0]],
@@ -273,28 +273,37 @@ function buildUnfinishedBlockP(scene, world, material) {
   ]);
   pShape.holes.push(counter);
 
-  // Main bronze Block P body with beveled sculptural faces
+  // Main patinated-black bronze Block P body (scaled slightly larger while keeping the pedestal base untouched)
+  const pedTop = 1.24;
+  const pScale = 1.20;
+  const pShiftX = .12;
   const extrudeP = new T.ExtrudeGeometry(pShape, { depth: .44, bevelEnabled: true, bevelThickness: .035, bevelSize: .03, bevelSegments: 2 });
-  extrudeP.translate(0, 1.24, -.22);
-  b.add(extrudeP, bronze);
+  extrudeP.translate(0, 0, -.22).scale(pScale, pScale, pScale).translate(pShiftX, pedTop, 0);
+  b.add(extrudeP, '#1e1f22');
 
-  // Signature "unfinished" chiseled raw-stone / rough-cast bronze blocks emerging from top-right & lower-left
+  // Signature "unfinished" chiseled dark-charcoal/black bronze blocks emerging from top-right & lower-left
   const rawBlocks = [
     // Lower-left uncarved stone matrix around stem base
-    [.62, .44, .68, -.58, 1.45, .02, '#7d7569', 3, .04, .08, -.06],
-    [.44, .36, .58, -.82, 1.72, -.05, '#6e6558', 0, -.05, .12, .05],
-    [.38, .28, .54, -.26, 1.40, .14, '#8b8376', 3, .03, -.09, .04],
+    [.62, .44, .68, -.58, 1.45, .02, '#26282c', 3, .04, .08, -.06],
+    [.44, .36, .58, -.82, 1.72, -.05, '#1c1d20', 0, -.05, .12, .05],
+    [.38, .28, .54, -.26, 1.40, .14, '#2d3035', 3, .03, -.09, .04],
     // Upper-right "unfinished" rough-hewn cutout blocks breaking the bowl corner
-    [.58, .50, .64, .76, 3.36, .02, '#7f776a', 3, -.06, .14, -.09],
-    [.42, .42, .56, .96, 3.06, -.04, '#6b6154', 0, .08, -.10, .07],
-    [.34, .30, .52, .54, 3.54, .08, '#8d8578', 3, -.04, .06, .11],
-    [.28, .24, .50, .88, 2.74, .09, '#73685a', 0, .05, .09, -.05],
+    [.58, .50, .64, .76, 3.36, .02, '#25272b', 3, -.06, .14, -.09],
+    [.42, .42, .56, .96, 3.06, -.04, '#1b1c1f', 0, .08, -.10, .07],
+    [.34, .30, .52, .54, 3.54, .08, '#303338', 3, -.04, .06, .11],
+    [.28, .24, .50, .88, 2.74, .09, '#202226', 0, .05, .09, -.05],
     // Mid-bowl chiseled facets & chisel-mark steps
-    [.26, .22, .56, .16, 2.16, .03, '#74695c', 0, .02, -.08, .04],
-    [.24, .28, .54, -.78, 3.44, -.03, '#837b6e', 3, -.05, .07, .06],
+    [.26, .22, .56, .16, 2.16, .03, '#282a2f', 0, .02, -.08, .04],
+    [.24, .28, .54, -.78, 3.44, -.03, '#2b2d32', 3, -.05, .07, .06],
   ];
   for (const [w, h, d, bx, by, bz, col, fin, rx, ry, rz] of rawBlocks) {
-    b.add(new T.BoxGeometry(w, h, d).rotateX(rx).rotateY(ry).rotateZ(rz).translate(bx, by, bz), col, fin);
+    b.add(
+      new T.BoxGeometry(w * pScale, h * pScale, d * pScale)
+        .rotateX(rx).rotateY(ry).rotateZ(rz)
+        .translate(bx * pScale + pShiftX, pedTop + (by - pedTop) * pScale, bz * pScale),
+      col,
+      fin
+    );
   }
 
   // Front & rear bronze dedication plaques
