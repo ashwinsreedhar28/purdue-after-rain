@@ -38,6 +38,7 @@ import { buildHicksPit } from './landmarks/hicks-pit.js';
 import { buildStewartPmuHill } from './landmarks/stewart-pmu-hill.js';
 import { buildStewartPmuCourtyard } from './landmarks/stewart-pmu-courtyard.js';
 import { buildPmuEntrance } from './landmarks/pmu-entrance.js';
+import { buildCentennialMall } from './landmarks/centennial-mall.js';
 import { buildFences } from './fences.js';
 import { buildChaunceyPodiums, chaunceyPodiumArrivals } from './landmarks/chauncey-podiums.js';
 import { buildCornerEntrances } from './landmarks/corner-entrances.js';
@@ -207,6 +208,7 @@ async function boot(){
   const updateStewartPmuHill=buildStewartPmuHill(scene,world,finishMaterial);
   const updateStewartPmuCourtyard=buildStewartPmuCourtyard(scene,world,finishMaterial);
   const updatePmuEntrance=buildPmuEntrance(scene,world,finishMaterial);
+  const updateCentennialMall=buildCentennialMall(scene,world,finishMaterial);
   const updateFences=buildFences(scene,world);
   const updateChaunceyPodiums=buildChaunceyPodiums(scene,world,finishMaterial);
   const updateCornerEntrances=buildCornerEntrances(scene,world);
@@ -451,6 +453,7 @@ async function boot(){
     updateStewartPmuHill?.(camera.position,materials.tier.value);
     updateStewartPmuCourtyard?.(camera.position,materials.tier.value);
     updatePmuEntrance?.(camera.position,materials.tier.value);
+    updateCentennialMall?.(camera.position,materials.tier.value);
     updateFences(camera,materials.tier.value);
     updateChaunceyPodiums(camera.position.x,camera.position.z,true,materials.tier.value);
     updateCornerEntrances(camera.position.x,camera.position.z,materials.tier.value,true);
@@ -1377,7 +1380,7 @@ async function boot(){
     squirrels.update(runtime,position,playing&&!story?.active&&!indoors,reducedMotion);
     deliveries.update(dt,position,playing&&!indoors);
     traffic.update(runtime,evening);updateMall(dt);updateSinningerPond(dt);updateMonuments(dt);view(dt);neighborhood.update(clock,runtime,camera.position,position,ampmArrest===null?null:runtime-ampmArrest);
-    world.updateCulling(camera,tier);updateRoadMarkings(camera,tier);updateVegetation(camera,runtime);updateAthletics(camera,tier);updateSportsFields(camera,tier);updateGreekCoop(camera,tier);updateGolfCourse(camera,tier);updateRiverfront(camera,tier);updateDiningCourts(camera,tier);updateResidenceHalls(camera,tier);updateDiscoveryPark(dt,camera,tier);updateEver(camera,tier);updateChapters(camera,tier);updateUnionTerraces?.(camera.position,tier);updateUnionGateway(camera,tier);updatePmuPorteCochere?.(camera.position,tier);updateHicksPit?.(camera.position,tier);updateStewartPmuHill?.(camera.position,tier);updateStewartPmuCourtyard?.(camera.position,tier);updatePmuEntrance?.(camera.position,tier);updateFences(camera,tier);updateChaunceyPodiums(camera.position.x,camera.position.z,!indoors,tier);updateCornerEntrances(camera.position.x,camera.position.z,tier,!indoors);updateChaunceyPatios(camera.position.x,camera.position.z,tier,!indoors,clock,weather);updateGumballAlley(camera.position.x,camera.position.z,tier,!indoors,clock);updateUniversityChurch(camera,tier);updateNwChapters(camera,tier,clock);parkingLots.update(camera,tier,evening);sky(clock,camera,world,weather,position,runtime,playing&&!indoors?boundaryProximity(position.x,position.z):0);updateProps(camera,tier);
+    world.updateCulling(camera,tier);updateRoadMarkings(camera,tier);updateVegetation(camera,runtime);updateAthletics(camera,tier);updateSportsFields(camera,tier);updateGreekCoop(camera,tier);updateGolfCourse(camera,tier);updateRiverfront(camera,tier);updateDiningCourts(camera,tier);updateResidenceHalls(camera,tier);updateDiscoveryPark(dt,camera,tier);updateEver(camera,tier);updateChapters(camera,tier);updateUnionTerraces?.(camera.position,tier);updateUnionGateway(camera,tier);updatePmuPorteCochere?.(camera.position,tier);updateHicksPit?.(camera.position,tier);updateStewartPmuHill?.(camera.position,tier);updateStewartPmuCourtyard?.(camera.position,tier);updatePmuEntrance?.(camera.position,tier);updateCentennialMall?.(camera.position,tier);updateFences(camera,tier);updateChaunceyPodiums(camera.position.x,camera.position.z,!indoors,tier);updateCornerEntrances(camera.position.x,camera.position.z,tier,!indoors);updateChaunceyPatios(camera.position.x,camera.position.z,tier,!indoors,clock,weather);updateGumballAlley(camera.position.x,camera.position.z,tier,!indoors,clock);updateUniversityChurch(camera,tier);updateNwChapters(camera,tier,clock);parkingLots.update(camera,tier,evening);sky(clock,camera,world,weather,position,runtime,playing&&!indoors?boundaryProximity(position.x,position.z):0);updateProps(camera,tier);
     world.snowCover.value=weather.kind==='snow'?weather.strength:0;
     updatePrecipitation(indoors?{kind:'clear',strength:0}:weather,camera,runtime,1-world.evening.value,tier);
     aircraft.update(dt,runtime,camera.position,evening,weather,tier,indoors);

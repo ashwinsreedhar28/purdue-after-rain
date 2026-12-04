@@ -49,6 +49,8 @@ const chapters=[
   {walls:['#7b473b','#864e41'],roof:'#4b4e52',floors:3.30,bay:2.85,type:6,hip:false,roofRise:0},
   // 9: Flat-Roofed Modernist Deep Charcoal / Dark Brown Residential Wing (ZBT SE Wing 900, Alpha Epsilon Pi 1051)
   {walls:['#584840','#4f423c'],roof:'#d4d6d8',floors:3.30,bay:2.80,type:6,hip:false,roofRise:0},
+  // 10: Crisp White Painted-Brick Flat-Roofed Classical Colonial Mansion (Phi Kappa Sigma "Skulls", 234 Littleton St)
+  {walls:['#f2f0ea','#eceae3'],roof:'#e0ded6',floors:3.38,bay:2.52,type:8,hip:false,roofRise:0,seed:0.12},
 ];
 // Verified Purdue Greek Life (Fraternity / Sorority) & Cooperative House building IDs -> palette index
 const greekCoopStyleById=new Map([
@@ -82,7 +84,7 @@ const greekCoopStyleById=new Map([
   // East Campus & North Co-op (Northwestern / Grant / Wiggins / Fowler)
   [860826642,3],[860826643,0],[860903228,0],[558268041,3],[970736993,3],[1034040098,3],
   // Littleton / Salisbury / South Chauncey / Wabash Bluff Row
-  [955889851,3],[955889855,3],[955677970,3],[1497291150,2],[955677971,5],[955677968,1],[955677969,5],[955677973,3],[955677976,2],[970743900,0],[1093265928,3],[970455240,3],
+  [955889851,3],[955889855,3],[955677970,3],[1497291150,3],[955677971,5],[955677968,1],[955677969,5],[955677973,10],[955677976,2],[970743900,0],[1093265928,3],[970455240,3],
 ]);
 const neighborhoodHouses=[
   // Historic New Chauncey / Wood St bungalows (warm cream, sage, muted cedar, heritage tan)

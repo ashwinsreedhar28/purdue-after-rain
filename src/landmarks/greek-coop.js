@@ -14,6 +14,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // - 'modernist'      : Flat-roofed modernist entry canopy, slim steel columns & projecting vertical accent pylon
 // - 'modernist-deck' : Zeta Beta Tau raised red wooden front deck & overhanging flat fascia pavilion
 // - 'tri-delt'       : Delta Delta Delta curved 2-story white 4-column rotunda portico
+// - 'skulls'         : Phi Kappa Sigma ("Skulls", 234 Littleton St) white painted-brick flat-roofed mansion w/ 2-story pedimented pavilion, white balustraded parapet, north colonnade sunporch, "Phi Kappa Sigma / SKULLS" crest mural, cul-de-sac boulder & hoop
 // - 'zbt-wing'       : Clean dark-brown modernist residential wing (no front portico or lawn monument)
 
 // April 2026 Google Street View verified heights for all 20 Tower Acres buildings (consumed by src/world.js)
@@ -38,6 +39,8 @@ export const towerAcresHeights = {
   231217849: 11.2, // Crosswalk Commons, 3-story flat-roofed beige/brown (was 14.3m)
   301841601: 10.2, // Delta Zeta, 2.5-story buff brick steep twin-gable (was 14.8m!)
   301841333: 9.8,  // Delta Delta Delta, 2.5-story buff brick w/ curved rotunda portico (was 15.0m!)
+  955677973: 10.6, // Phi Kappa Sigma ("Skulls", 234 Littleton St), 3-story white painted-brick flat-roofed mansion (was 12.9m)
+  1497291150: 8.6, // 230 Littleton St (River Bluff House), 2-story brown-roofed house (was 12.0m)
 };
 
 const HOUSES = [
@@ -202,9 +205,9 @@ const HOUSES = [
   { id: 955677970, dist: 'littleton', kind: 'coop', arch: 'craftsman', face: [-1, 0], roofRise: 3.3,
     name: 'Devonshire Cooperative', letters: 'DEVONSHIRE', sub: 'COOPERATIVE HOUSE', addr: '171 LITTLETON ST',
     accent: '#59293e', brick: '#977459', trim: '#e5ddcc' },
-  { id: 1497291150, dist: 'littleton', kind: 'frat', arch: 'georgian', face: [-1, 0], roofRise: 3.5,
-    name: 'Phi Kappa Sigma', letters: 'ΦΚΣ', sub: 'PHI KAPPA SIGMA · SKULLS', addr: '234 LITTLETON ST',
-    accent: '#232529', brick: '#8d4c3e', trim: '#e5ddce' },
+  { id: 1497291150, dist: 'littleton', kind: 'frat', arch: 'craftsman', face: [-1, 0], roofRise: 3.2,
+    name: 'River Bluff House', letters: '230', sub: 'LITTLETON BLUFF HOUSE', addr: '230 LITTLETON ST',
+    accent: '#2b4437', brick: '#977459', trim: '#e5ddcc' },
   { id: 955677971, dist: 'littleton', kind: 'frat', arch: 'tudor', face: [-1, 0], roofRise: 3.9,
     name: 'Sigma Chi', letters: 'ΣΧ', sub: 'SIGMA CHI · DELTA DELTA', addr: '202 LITTLETON ST',
     accent: '#1b476e', brick: '#8c4d3e', trim: '#ece6da' },
@@ -214,9 +217,9 @@ const HOUSES = [
   { id: 955677969, dist: 'littleton', kind: 'frat', arch: 'tudor', face: [-1, 0], roofRise: 3.8,
     name: 'Littleton Bluff Manor', letters: '175', sub: 'LITTLETON BLUFF MANOR', addr: '175 LITTLETON ST',
     accent: '#3e2d25', brick: '#8e4f40', trim: '#e6ded0' },
-  { id: 955677973, dist: 'littleton', kind: 'frat', arch: 'craftsman', face: [-1, 0], roofRise: 3.4,
-    name: 'River Bluff Lodge', letters: 'BLUFF', sub: 'LITTLETON BLUFF HOUSE', addr: '230 LITTLETON ST',
-    accent: '#2b4437', brick: '#977459', trim: '#e5ddcc' },
+  { id: 955677973, dist: 'littleton', kind: 'frat', arch: 'skulls', face: [-0.94, -0.35], roofRise: 0,
+    name: 'Phi Kappa Sigma', letters: 'ΦΚΣ', sub: 'PHI KAPPA SIGMA · SKULLS', addr: '234 LITTLETON ST',
+    accent: '#1c1e22', brick: '#eceae3', trim: '#f2f0ea' },
   { id: 955677976, dist: 'littleton', kind: 'frat', arch: 'georgian', face: [1, 0], roofRise: 3.5,
     name: 'Sigma Nu', letters: 'ΣΝ', sub: 'SIGMA NU · BETA ZETA', addr: '268 LITTLETON ST',
     accent: '#232529', brick: '#8d5444', trim: '#e2dacb' },
@@ -255,7 +258,7 @@ export const greekCoopLandmarks = [
   ['Phi Gamma Delta (FIJI)', 'Phi Gamma Delta', -421.5, -276.2, [-450.0, -276.0, 0.05], '640 N. Russell St.', null, [-434.0, -276.0]],
   ['Sigma Chi', 'Sigma Chi', 888.0, 401.0, [834.0, 402.0, 0.06], '202 Littleton St.', null, [878.0, 401.0]],
   ['Beta Theta Pi', 'Beta Theta Pi', 819.0, 530.0, [790.0, 518.0, 0.06], '150 Littleton St.', null, [818.0, 530.0]],
-  ['Phi Kappa Sigma', 'Phi Kappa Sigma', 856.7, 335.7, [826.0, 336.0, 0.05], '234 Littleton St.', null, [850.0, 336.0]],
+  ['Phi Kappa Sigma', 'Phi Kappa Sigma', 903.7, 332.9, [856.2, 307.2, 0.05], '234 Littleton St.', null, [901.0, 326.5]],
   ['Sigma Alpha Epsilon', 'Sigma Alpha Epsilon', 1008.0, 58.0, [956.0, 74.0, 0.06], '406 Littleton St.', null, [1002.0, 58.0]],
 ];
 
@@ -935,6 +938,380 @@ function buildTriDeltRotunda(wf, h, eavesH, wallLen, signParts, uv) {
   addAtlasQuad(signParts, 2.55, 0.72, sx, sy, sz, angle, uv.frieze);
 }
 
+// 7b. Phi Kappa Sigma ("Skulls", 234 Littleton St — OSM 955677973)
+// Photo-calibrated against purdueskulls.com photography & 2025 aerials:
+// Crisp white painted-brick 3-story flat-roofed mansion with white balustraded parapet,
+// 2-story projecting pedimented front pavilion (black "2 3 4" door, 4 columns, ΦΚΣ frieze),
+// north-end white colonnade sunporch w/ X-lattice rooftop railing, massive "Phi Kappa Sigma / SKULLS"
+// heraldic crest mural on the south wing NNW wall, front cul-de-sac ΦΚΣ SKULLS boulder, and hoop.
+function createSkullsArtworkMaterial() {
+  if (typeof document === 'undefined') return null;
+  const W = 512, H = 1024;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+  if (!ctx) return null;
+
+  // --- TOP PANEL (y = 0..720): Massive "Phi Kappa Sigma / SKULLS" Crest Mural on white painted brick ---
+  ctx.fillStyle = '#eceae3';
+  ctx.fillRect(0, 0, W, 720);
+  // Subtle painted-brick mortar lines across the mural face
+  ctx.strokeStyle = 'rgba(135,132,124,0.18)';
+  ctx.lineWidth = 1;
+  for (let row = 0; row < 48; row++) {
+    const y = row * 15;
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    const off = (row % 2) * 22;
+    for (let x = off; x < W; x += 44) {
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 15); ctx.stroke();
+    }
+  }
+
+  // Top Gothic blackletter banner: "Phi Kappa Sigma" bounded by crisp black horizontal rules
+  ctx.fillStyle = '#181a1d';
+  ctx.fillRect(14, 24, W - 28, 10);
+  ctx.fillRect(14, 118, W - 28, 10);
+  ctx.font = '700 50px "Old English Text MT", "Blackletter", Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('Phi Kappa Sigma', W * 0.5, 76, W - 44);
+
+  // Main black-bordered crest mural frame (y = 128..696)
+  ctx.strokeStyle = '#181a1d';
+  ctx.lineWidth = 9;
+  ctx.strokeRect(56, 128, W - 112, 566);
+
+  // Arched gold-and-black "SKULLS" header inside the frame
+  ctx.save();
+  ctx.font = '900 54px Georgia, serif';
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = '#16181a';
+  ctx.fillStyle = '#d3a947';
+  const word = 'SKULLS';
+  const angles = [-0.26, -0.15, -0.05, 0.05, 0.15, 0.26];
+  for (let i = 0; i < word.length; i++) {
+    ctx.save();
+    ctx.translate(W * 0.5 + (i - 2.5) * 42, 200 + Math.abs(i - 2.5) * 6);
+    ctx.rotate(angles[i]);
+    ctx.strokeText(word[i], 0, 0);
+    ctx.fillText(word[i], 0, 0);
+    ctx.restore();
+  }
+  ctx.restore();
+
+  // Skull & crossed bones directly below "SKULLS"
+  const sx = W * 0.5, sy = 282;
+  ctx.strokeStyle = '#17191c';
+  ctx.fillStyle = '#f2f0ea';
+  ctx.lineWidth = 4;
+  // Crossed bones
+  for (const ang of [-0.34, 0.34]) {
+    ctx.save();
+    ctx.translate(sx, sy + 44);
+    ctx.rotate(ang);
+    ctx.fillRect(-58, -6, 116, 12);
+    ctx.strokeRect(-58, -6, 116, 12);
+    for (const ex of [-58, 58]) for (const ey of [-5, 5]) {
+      ctx.beginPath(); ctx.arc(ex, ey, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // Skull cranium + jaw
+  ctx.beginPath(); ctx.ellipse(sx, sy, 28, 25, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillRect(sx - 16, sy + 16, 32, 16);
+  ctx.strokeRect(sx - 16, sy + 16, 32, 16);
+  // Eye sockets, nose & teeth
+  ctx.fillStyle = '#17191c';
+  ctx.beginPath(); ctx.arc(sx - 10, sy + 2, 6, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(sx + 10, sy + 2, 6, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(sx, sy + 8); ctx.lineTo(sx - 4, sy + 16); ctx.lineTo(sx + 4, sy + 16); ctx.closePath(); ctx.fill();
+  for (const tx of [-9, -3, 3, 9]) {
+    ctx.beginPath(); ctx.moveTo(sx + tx, sy + 20); ctx.lineTo(sx + tx, sy + 32); ctx.stroke();
+  }
+
+  // Heraldic Coat-of-Arms Shield (4 quarters: gold, teal-slate, black, gold) + central Maltese cross
+  const shX = W * 0.5, shY = 356, shW = 196, shH = 224;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(shX - shW * 0.5, shY);
+  ctx.lineTo(shX + shW * 0.5, shY);
+  ctx.lineTo(shX + shW * 0.5, shY + shH * 0.62);
+  ctx.quadraticCurveTo(shX + shW * 0.44, shY + shH * 0.90, shX, shY + shH);
+  ctx.quadraticCurveTo(shX - shW * 0.44, shY + shH * 0.90, shX - shW * 0.5, shY + shH * 0.62);
+  ctx.closePath();
+  ctx.save();
+  ctx.clip();
+  // Top-left gold, top-right muted slate-teal, bottom-left black, bottom-right gold
+  ctx.fillStyle = '#c89b3c'; ctx.fillRect(shX - shW * 0.5, shY, shW * 0.5, shH * 0.52);
+  ctx.fillStyle = '#2f5d6b'; ctx.fillRect(shX, shY, shW * 0.5, shH * 0.52);
+  ctx.fillStyle = '#181a1d'; ctx.fillRect(shX - shW * 0.5, shY + shH * 0.52, shW * 0.5, shH * 0.48);
+  ctx.fillStyle = '#c89b3c'; ctx.fillRect(shX, shY + shH * 0.52, shW * 0.5, shH * 0.48);
+  // Subtle quarter dividers
+  ctx.strokeStyle = '#15171a'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(shX, shY); ctx.lineTo(shX, shY + shH); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(shX - shW * 0.5, shY + shH * 0.52); ctx.lineTo(shX + shW * 0.5, shY + shH * 0.52); ctx.stroke();
+  // Emblem silhouettes in quarters (scroll, stars, golden lamp, key)
+  ctx.fillStyle = '#e7cf8e';
+  ctx.beginPath(); ctx.arc(shX - 46, shY + 58, 22, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#17191c'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = '#e7cf8e';
+  ctx.beginPath(); ctx.ellipse(shX - 46, shY + 162, 26, 12, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#17191c';
+  ctx.fillRect(shX + 34, shY + 136, 16, 48);
+  ctx.fillRect(shX + 26, shY + 136, 32, 10);
+  ctx.fillRect(shX + 34, shY + 158, 24, 9);
+  ctx.fillStyle = '#e8c45e';
+  for (const [ox, oy] of [[28, 34], [62, 34], [45, 62], [28, 86], [62, 86]]) {
+    ctx.beginPath(); ctx.arc(shX + ox, shY + oy, 5, 0, Math.PI * 2); ctx.fill();
+  }
+  // Center Maltese Cross medallion
+  ctx.fillStyle = '#d3a947'; ctx.strokeStyle = '#15171a'; ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(shX - 24, shY + 88); ctx.lineTo(shX + 24, shY + 88);
+  ctx.lineTo(shX + 10, shY + 114); ctx.lineTo(shX + 24, shY + 140);
+  ctx.lineTo(shX - 24, shY + 140); ctx.lineTo(shX - 10, shY + 114);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.restore();
+  ctx.strokeStyle = '#17191c'; ctx.lineWidth = 7; ctx.stroke();
+  ctx.restore();
+
+  // Curved gold bottom motto scroll: "STELLIS AEQUUS DURANDO"
+  ctx.save();
+  ctx.fillStyle = '#d6b05c';
+  ctx.strokeStyle = '#17191c';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(92, 610);
+  ctx.quadraticCurveTo(W * 0.5, 658, W - 92, 610);
+  ctx.lineTo(W - 84, 650);
+  ctx.quadraticCurveTo(W * 0.5, 696, 84, 650);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#17191c';
+  ctx.font = '700 20px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('STELLIS AEQUUS DURANDO', W * 0.5, 648, 285);
+  ctx.restore();
+
+  // --- BOTTOM-LEFT PANEL (x = 0..256, y = 720..948): Matte black front door w/ diagonal gold "2 3 4" ---
+  ctx.fillStyle = '#1d1f23';
+  ctx.fillRect(0, 720, 256, 228);
+  ctx.strokeStyle = '#2d3036';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(24, 738, 208, 88);
+  ctx.strokeRect(24, 840, 208, 92);
+  ctx.fillStyle = '#d8b768';
+  ctx.font = '700 28px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('2', 102, 774);
+  ctx.fillText('3', 128, 800);
+  ctx.fillText('4', 154, 826);
+
+  // --- BOTTOM-LEFT STRIP (x = 0..256, y = 948..1024): Crisp white entablature frieze w/ black "ΦΚΣ" ---
+  ctx.fillStyle = '#f2f0ea';
+  ctx.fillRect(0, 948, 256, 76);
+  ctx.fillStyle = '#1b1d20';
+  ctx.font = '700 44px Georgia, serif';
+  ctx.fillText('ΦΚΣ', 128, 990);
+
+  // --- BOTTOM-RIGHT PANEL (x = 256..512, y = 720..1024): Weathered granite boulder w/ bold black "ΦΚΣ / SKULLS" ---
+  ctx.fillStyle = '#b9b4aa';
+  ctx.fillRect(256, 720, 256, 304);
+  for (let i = 0; i < 420; i++) {
+    const gx = 256 + ((i * 73) % 256);
+    const gy = 720 + ((i * 131) % 304);
+    ctx.fillStyle = i % 2 ? 'rgba(80,76,70,0.16)' : 'rgba(235,232,226,0.16)';
+    ctx.fillRect(gx, gy, 4 + (i % 5), 3 + (i % 4));
+  }
+  ctx.fillStyle = '#1a1c1f';
+  ctx.textAlign = 'center';
+  ctx.font = '700 84px Georgia, serif';
+  ctx.fillText('ΦΚΣ', 384, 845, 224);
+  ctx.font = '800 44px system-ui, -apple-system, sans-serif';
+  ctx.fillText('SKULLS', 384, 938, 220);
+
+  const tex = new T.CanvasTexture(c);
+  tex.colorSpace = T.SRGBColorSpace;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return new T.MeshLambertMaterial({ map: tex });
+}
+
+function buildSkullsHouse(batch, glow, wf, h, b, eavesH, wallTop, wallLen, signParts, uv, world, group) {
+  const whiteBrick = '#eceae3';
+  const whiteTrim = '#f2f0ea';
+  const whiteRail = '#e4e2da';
+  const stonePlinth = '#d5d1c7';
+  const darkSash = '#22262b';
+  const skullsArtParts = [];
+
+  // 1. Center 2-Story Projecting White Brick Pedimented Pavilion (v = 0..1.42m, u = -2.35..+2.35m)
+  const pavW = 4.65, pavD = 1.42, pavH = 7.05;
+  wf.box(pavW + 0.16, 1.05, pavD + 0.14, 0, -0.35, pavD * 0.5, stonePlinth, 3);
+  wf.box(pavW, pavH, pavD, 0, pavH * 0.5, pavD * 0.5, whiteBrick, 1);
+
+  // Classical 1st-floor entry surround (4 white columns/pilasters, matte black "2 3 4" door, sidelights, ΦΚΣ frieze)
+  const entabY = 3.45;
+  const colV = pavD + 0.16;
+  for (const cu of [-1.85, -0.92, 0.92, 1.85]) {
+    wf.box(0.42, 0.24, 0.42, cu, 0.14, colV, stonePlinth, 3);
+    wf.cyl(0.14, 0.16, entabY - 0.42, 8, cu, 0.26 + (entabY - 0.42) * 0.5, colV, whiteTrim, 3);
+    wf.box(0.40, 0.18, 0.40, cu, entabY - 0.08, colV, whiteTrim, 3);
+  }
+  // Molded 1st-floor white entablature & cornice shelf
+  wf.box(pavW + 0.34, 0.58, pavD + 0.56, 0, entabY + 0.29, pavD * 0.5 + 0.14, whiteTrim, 3);
+  wf.box(pavW + 0.52, 0.14, pavD + 0.72, 0, entabY + 0.62, pavD * 0.5 + 0.18, whiteRail, 3);
+  // Crisp black "ΦΚΣ" on matching white entablature frieze (matches purdueskulls.com photography)
+  const frontAngle = Math.atan2(wf.toWorld(0, 0, 1)[0] - wf.toWorld(0, 0, 0)[0], wf.toWorld(0, 0, 1)[2] - wf.toWorld(0, 0, 0)[2]);
+  const [fx, fy, fz] = wf.toWorld(0, entabY + 0.29, pavD + 0.44);
+  addAtlasQuad(skullsArtParts, 1.55, 0.46, fx, fy, fz, frontAngle, [0.02, 0.005, 0.48, 0.072]);
+
+  // Sidelights, white arch fanlight trim & matte black "2 3 4" door quad
+  wf.box(1.38, 2.38, 0.08, 0, 1.36, pavD + 0.03, whiteTrim, 3);
+  wf.box(1.12, 0.44, 0.06, 0, 2.74, pavD + 0.04, whiteTrim, 3);
+  for (const s of [-1, 1]) {
+    wf.box(0.36, 1.56, 0.06, s * 1.38, 1.62, pavD + 0.04, '#36434d', 0);
+    wf.box(0.44, 0.10, 0.10, s * 1.38, 0.80, pavD + 0.06, whiteTrim, 3);
+    wf.lantern(s * 2.15, 2.35, pavD + 0.18);
+  }
+  const [dx, dy, dz] = wf.toWorld(0, 1.34, pavD + 0.09);
+  addAtlasQuad(skullsArtParts, 1.12, 2.18, dx, dy, dz, frontAngle, [0.02, 0.080, 0.48, 0.29]);
+
+  // Low broad white concrete entry stoop + compact evergreen bushes flanking the pavilion
+  wf.box(4.8, 0.22, 1.05, 0, 0.08, pavD + 0.55, stonePlinth, 3);
+  for (const s of [-1, 1]) {
+    wf.box(1.75, 0.92, 0.85, s * 3.2, 0.26, 0.58, PALETTE.hedge, 0);
+    wf.box(1.60, 0.18, 0.72, s * 3.2, 0.78, 0.58, PALETTE.hedgeLit, 0);
+  }
+
+  // 2nd-floor pavilion sash windows (3-window grouping w/ crisp white muntins) + white triangular pediment
+  for (const [wu, ww] of [[-1.32, 0.74], [0, 0.96], [1.32, 0.74]]) {
+    wf.box(ww + 0.14, 1.48, 0.08, wu, 5.38, pavD + 0.02, whiteTrim, 3);
+    wf.box(ww, 1.34, 0.06, wu, 5.38, pavD + 0.05, darkSash, 0);
+    wf.box(ww - 0.10, 1.22, 0.05, wu, 5.38, pavD + 0.07, '#3c4954', 0);
+    wf.box(ww - 0.08, 0.05, 0.06, wu, 5.38, pavD + 0.08, whiteTrim, 3);
+    wf.box(0.05, 1.24, 0.06, wu, 5.38, pavD + 0.08, whiteTrim, 3);
+    wf.box(ww + 0.18, 0.09, 0.14, wu, 4.62, pavD + 0.06, whiteTrim, 3);
+  }
+  wf.box(pavW + 0.46, 0.24, pavD + 0.36, 0, pavH + 0.12, pavD * 0.5 + 0.06, whiteTrim, 3);
+  const pedH = 1.45;
+  wf.gable(pavW + 0.32, pedH, pavD + 0.24, 0, pavH + 0.24, pavD * 0.5 + 0.06, whiteBrick, 3);
+  const halfW = (pavW + 0.62) * 0.5;
+  const slopeLen = Math.hypot(halfW, pedH) + 0.14;
+  const tilt = Math.atan2(pedH, halfW);
+  for (const s of [-1, 1]) {
+    wf.box(slopeLen, 0.14, pavD + 0.42, s * halfW * 0.5, pavH + 0.28 + pedH * 0.5, pavD * 0.5 + 0.08, whiteTrim, 3, 0, -s * tilt);
+  }
+
+  // 2. White Classical Balustraded Rooftop Parapet crowning the 19.1m flat front roofline + white chimney
+  const paraBase = wallTop - wf.toWorld(0, 0, 0)[1];
+  wf.box(wallLen + 0.45, 0.24, 0.58, 0, paraBase + 0.04, 0.16, whiteTrim, 3);
+  wf.box(wallLen + 0.20, 0.14, 0.30, 0, paraBase + 0.96, 0.06, whiteTrim, 3);
+  const pierUs = [-9.35, -5.60, -1.85, 1.85, 5.60, 9.35];
+  for (const pu of pierUs) {
+    wf.box(0.68, 0.96, 0.38, pu, paraBase + 0.52, 0.06, whiteBrick, 3);
+    wf.box(0.78, 0.12, 0.46, pu, paraBase + 1.04, 0.06, whiteTrim, 3);
+  }
+  // Baluster rail bays between piers
+  for (let bi = 0; bi < pierUs.length - 1; bi++) {
+    const u0 = pierUs[bi] + 0.55, u1 = pierUs[bi + 1] - 0.55;
+    for (let u = u0; u <= u1 + 0.01; u += 0.48) {
+      wf.box(0.08, 0.72, 0.08, u, paraBase + 0.52, 0.06, whiteRail, 3);
+    }
+  }
+  // Narrow white painted-brick rooftop chimney matching pks_2.jpg
+  wf.box(0.85, 2.35, 0.65, -0.45, paraBase + 1.05, -2.4, whiteBrick, 1);
+  wf.box(0.98, 0.14, 0.78, -0.45, paraBase + 2.25, -2.4, whiteTrim, 3);
+
+  // 3. Left (North-End) 1-Story White Colonnade Sunporch w/ Glazed Bays & X-Lattice Rooftop Deck (pks_1.jpg & pks_2.jpg)
+  const spU = -11.15, spW = 3.60, spD = 6.2, spH = 3.65;
+  wf.box(spW + 0.15, 1.15, spD + 0.15, spU, -0.35, -2.6, stonePlinth, 3);
+  wf.box(spW - 0.55, spH, spD - 0.55, spU, spH * 0.5, -2.6, whiteBrick, 1);
+  // Tall square white porch columns + recessed sunroom windows along front face
+  for (const cu of [spU - 1.55, spU - 0.1, spU + 1.45]) {
+    wf.box(0.36, spH, 0.36, cu, spH * 0.5, 0.35, whiteTrim, 3);
+    wf.box(0.46, 0.16, 0.46, cu, spH - 0.10, 0.35, whiteTrim, 3);
+  }
+  for (const wu of [spU - 0.82, spU + 0.68]) {
+    wf.box(0.92, 1.85, 0.08, wu, 1.82, 0.22, '#3a4752', 0);
+    wf.box(0.96, 0.06, 0.10, wu, 1.82, 0.24, whiteTrim, 3);
+  }
+  // Sunporch white cornice + rooftop deck X-lattice white balustrade
+  wf.box(spW + 0.30, 0.34, spD + 0.30, spU, spH + 0.14, -2.6, whiteTrim, 3);
+  const deckY = spH + 0.32;
+  wf.box(spW + 0.12, 0.10, 0.10, spU, deckY + 0.88, 0.42, whiteTrim, 3);
+  wf.box(0.10, 0.10, spD + 0.12, spU - spW * 0.5, deckY + 0.88, -2.6, whiteTrim, 3);
+  for (const du of [spU - 1.65, spU - 0.55, spU + 0.55, spU + 1.65]) {
+    wf.box(0.14, 0.92, 0.14, du, deckY + 0.46, 0.42, whiteTrim, 3);
+  }
+  for (let i = 0; i < 3; i++) {
+    const mu = spU - 1.10 + i * 1.10;
+    wf.box(0.06, 1.18, 0.06, mu, deckY + 0.45, 0.42, whiteRail, 3, 0, 0.72);
+    wf.box(0.06, 1.18, 0.06, mu, deckY + 0.45, 0.42, whiteRail, 3, 0, -0.72);
+  }
+
+  // 4. Massive "Phi Kappa Sigma / SKULLS" Heraldic Crest Mural on South Wing NNW Wall (v20 -> v21: (894.2,333.2) -> (899.1,335.0))
+  const mAx = 894.2, mAz = 333.2, mBx = 899.1, mBz = 335.0;
+  const mDx = mBx - mAx, mDz = mBz - mAz;
+  const mLen = Math.hypot(mDx, mDz);
+  const mMx = (mAx + mBx) * 0.5, mMz = (mAz + mBz) * 0.5;
+  const mNx = mDz / mLen, mNz = -mDx / mLen; // outward normal (+0.345, -0.939) NNE into parking lot
+  const mAngle = Math.atan2(mNx, mNz);
+  const mGround = world.ground(mMx, mMz);
+  const mWallH = Math.max(8.5, wallTop - mGround);
+  // Crisp blank white painted-brick backing covering any procedural windows on the mural end wall + flush white parapet cap
+  batch.box(mLen + 0.12, mWallH + 0.3, 0.14, mMx + mNx * 0.04, mGround + mWallH * 0.5, mMz + mNz * 0.04, whiteBrick, 1, mAngle);
+  batch.box(mLen + 0.24, 0.20, 0.36, mMx + mNx * 0.06, wallTop + 0.10, mMz + mNz * 0.06, whiteTrim, 3, mAngle);
+  batch.box(mLen + 0.14, 0.58, 0.26, mMx + mNx * 0.02, wallTop + 0.44, mMz + mNz * 0.02, whiteBrick, 3, mAngle);
+  // High-DPI painted mural quad mounted cleanly proud of the white brick wall
+  const muralW = 4.90, muralH = 6.55;
+  const muralY = wallTop - muralH * 0.5 - 0.42;
+  addAtlasQuad(skullsArtParts, muralW, muralH, mMx + mNx * 0.14, muralY, mMz + mNz * 0.14, mAngle, [0.01, 0.305, 0.99, 0.995]);
+
+  // 5. Iconic Front Yard "ΦΚΣ / SKULLS" Boulder on Littleton Cul-de-Sac Grassy Island (pks_2.jpg foreground)
+  const bx = 862.5, bz = 305.5;
+  const by = world.ground(bx, bz);
+  const boulderGeo = new T.IcosahedronGeometry(0.95, 1);
+  boulderGeo.scale(1.18, 0.82, 0.92);
+  boulderGeo.rotateY(0.45);
+  boulderGeo.translate(bx, by + 0.62, bz);
+  batch.add(boulderGeo, '#bcb7ad', 3);
+  // River-cobble border ring around the boulder base
+  for (let i = 0; i < 12; i++) {
+    const ca = (i / 12) * Math.PI * 2;
+    const cx = bx + Math.cos(ca) * 1.28, cz = bz + Math.sin(ca) * 1.05;
+    batch.box(0.28, 0.16, 0.24, cx, world.ground(cx, cz) + 0.06, cz, i % 2 ? '#c4bfb5' : '#9f9a90', 3, ca);
+  }
+  // Bold black "ΦΚΣ / SKULLS" lettering quad angled cleanly on the front face of the boulder toward Littleton St
+  const bFaceAng = Math.atan2(-0.82, -0.57);
+  addAtlasQuad(skullsArtParts, 1.18, 0.92, bx - 0.72, by + 0.74, bz - 0.50, bFaceAng, [0.52, 0.01, 0.98, 0.29]);
+
+  // 6. Parking Lot Basketball Hoop in front of the white Skulls house (pks_2.jpg center)
+  const hx = 892.2, hz = 322.0;
+  const hy = world.ground(hx, hz);
+  batch.box(0.14, 3.35, 0.14, hx, hy + 1.67, hz, '#22262b', 0, frontAngle);
+  batch.box(0.10, 0.10, 0.85, hx - 0.38, hy + 3.22, hz - 0.14, '#22262b', 0, frontAngle);
+  batch.box(1.52, 1.02, 0.06, hx - 0.78, hy + 3.40, hz - 0.29, '#e7ecee', 3, frontAngle);
+  batch.box(1.58, 0.06, 0.08, hx - 0.78, hy + 3.92, hz - 0.29, '#22262b', 0, frontAngle);
+  batch.box(1.58, 0.06, 0.08, hx - 0.78, hy + 2.88, hz - 0.29, '#22262b', 0, frontAngle);
+  batch.box(0.46, 0.05, 0.46, hx - 1.02, hy + 3.05, hz - 0.38, '#d45a2a', 0, frontAngle);
+  batch.cyl(0.20, 0.13, 0.42, 7, hx - 1.02, hy + 2.82, hz - 0.38, '#eeece6', 0);
+
+  if (skullsArtParts.length) {
+    const artMat = createSkullsArtworkMaterial();
+    if (artMat) {
+      const mergedArt = mergeGeometries(skullsArtParts, false);
+      const artMesh = new T.Mesh(mergedArt, artMat);
+      artMesh.name = 'Phi Kappa Sigma (Skulls) Mural & Signage';
+      group.add(artMesh);
+    }
+    for (const p of skullsArtParts) p.dispose();
+  }
+}
+
 // 8. Signature Rooftop Cupola (Evans Scholars & ZBT Pavilion) + Corner Octagonal Gazebo (BYX Fairway House)
 function addSignatureExtras(batch, b, h, edge, world) {
   if (h.cupola) {
@@ -1067,10 +1444,11 @@ export function buildGreekCoop(scene, world, finishMaterial) {
       else if (h.arch === 'modernist') buildModernistEntry(wf, h, eavesH, edge.len, signParts, uv);
       else if (h.arch === 'modernist-deck') buildZbtDeckEntry(wf, h, eavesH, edge.len, signParts, uv);
       else if (h.arch === 'tri-delt') buildTriDeltRotunda(wf, h, eavesH, edge.len, signParts, uv);
+      else if (h.arch === 'skulls') buildSkullsHouse(batch, glow, wf, h, b, eavesH, wallTop, edge.len, signParts, uv, world, group);
       else if (h.arch === 'zbt-wing') { /* clean dark-brown wing — no front portico */ }
       else buildCraftsmanPorch(wf, h, eavesH, edge.len, signParts, uv);
 
-      if (h.arch !== 'zbt-wing') buildLawnMonument(batch, signParts, world, b, h, edge, uv);
+      if (h.arch !== 'zbt-wing' && h.arch !== 'skulls') buildLawnMonument(batch, signParts, world, b, h, edge, uv);
       if (h.roofRise > 0) addRooftopChimneys(batch, b, h, wallTop, b.top, edge);
       addSignatureExtras(batch, b, h, edge, world);
     }

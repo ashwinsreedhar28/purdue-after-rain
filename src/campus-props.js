@@ -479,6 +479,7 @@ export function buildProps(scene,world){
     if(Math.hypot(x+22.7,z-145.9)<6.0)return false;
     if(x>124&&x<172&&z>447&&z<488)return false; // PMU-to-Hicks renovated hillside & stepped limestone seating
     if(isStewartPmuCourtyardZone(x,z))return false; // 2025 Stewart Center & PMU Courtyard plaza
+    if(x>-3&&x<13&&z>74&&z<286)return false; // Centennial Mall REA planters & flowerpots
     if(nearEntrance(x,z,3.6))return false;
     const c=Math.cos(angle),s=Math.sin(angle);
     for(const [lx,lz] of planterSamples){
@@ -498,7 +499,6 @@ export function buildProps(scene,world){
   const heroPlanters=[
     // Bell Tower & Centennial Mall promenade framing (clear of the x=-3.8 bike path)
     [-22.6,125.0,0],
-    [9.8,92.5,Math.PI/2],[9.8,110.5,Math.PI/2],
     // Engineering Mall plaza edges
     [-14.5,-15.5,.35],
     // Memorial Mall / Stewart / PMU / State Street / Chauncey plazas
