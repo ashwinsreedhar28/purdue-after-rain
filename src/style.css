@@ -132,3 +132,9 @@ body.inside #minimap,body.inside #touch-web,body.inside #touch-bus,body.inside #
 #phi-entry label[for="phi-answer"]{margin:.65rem 0 .32rem}
 #phi-answer{width:100%;background:#202831;border:1px solid var(--edge);border-radius:5px;padding:.5rem .6rem;font:inherit;color:inherit}
 #phi-entry-feedback{color:#ffc2ae;font-size:.82rem;margin:.5rem 0;min-height:1.24em}
+
+#ampm-shop{width:min(92vw,440px)}
+#ampm-shop p{margin:.55rem 0;color:#f4eee4}
+#ampm-shop .ampm-actions,#ampm-arrest .ampm-actions{flex-wrap:wrap}
+#police-alert{position:absolute;left:50%;top:86px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);background:#28191ded;border:1px solid #e66a5f96;color:#ffc6b8;border-radius:6px;font-size:.81rem;padding:6px 12px;text-align:center}
+@media(max-width:620px){#police-alert{top:125px}}

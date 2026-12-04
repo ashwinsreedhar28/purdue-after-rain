@@ -166,13 +166,66 @@ function ampmCharacters(scene,world){
   scene.add(guest.model);
   for(const officer of officers){uniform(officer);scene.add(officer.model);}
   const starts=[ampmOfficerPoint,{x:566.0,z:512.1}];
-  return (visible,player,elapsed)=>{
+  let chase=null;
+  function beginChase(){
+    chase={age:0,agents:officers.map(officer=>({
+      point:officer.model.position.clone(),steps:0,route:[],planAt:0,
+    }))};
+  }
+  function resetChase(){chase=null;}
+  function pursue(dt,player,plan){
+    if(!chase)return null;
+    chase.age+=dt;
+    const active=chase.age>1.3;
+    let closest=Infinity;
+    const clear=(x,z,tx,tz)=>{
+      const steps=Math.ceil(Math.hypot(tx-x,tz-z)/1.2);
+      for(let i=1;i<=steps;i++){
+        if(world.buildingAt(T.MathUtils.lerp(x,tx,i/steps),T.MathUtils.lerp(z,tz,i/steps)))return false;
+      }
+      return true;
+    };
+    for(const [i,officer] of officers.entries()){
+      const actor=chase.agents[i], p=actor.point;
+      let moving=false;
+      if(active){
+        const distance=Math.hypot(player.x-p.x,player.z-p.z);
+        if(distance<1.16&&Math.abs(player.y-p.y)<2)return 'caught';
+        let target=[player.x,player.z];
+        if(!clear(p.x,p.z,...target)){
+          if(chase.age>=actor.planAt){
+            actor.route=plan(p,player).slice(1);actor.planAt=chase.age+.9;
+          }
+          while(actor.route.length&&Math.hypot(actor.route[0][0]-p.x,actor.route[0][1]-p.z)<1.25)actor.route.shift();
+          target=actor.route[0]??target;
+        }
+        const heading=Math.atan2(target[0]-p.x,target[1]-p.z);
+        const step=Math.min((6.55-i*.45)*dt,Math.hypot(target[0]-p.x,target[1]-p.z));
+        for(const offset of [0,-.60,.60,-1.14,1.14]){
+          const angle=heading+offset, x=p.x+Math.sin(angle)*step,z=p.z+Math.cos(angle)*step;
+          if(world.buildingAt(x,z))continue;
+          p.set(x,world.ground(x,z)+.3,z);
+          officer.model.rotation.y=angle;
+          actor.steps+=step;moving=step>0;
+          break;
+        }
+      }
+      officer.model.position.copy(p);
+      officer.model.visible=true;
+      officer.pose(actor.steps,moving);
+      closest=Math.min(closest,Math.hypot(player.x-p.x,player.z-p.z));
+    }
+    if(active&&(closest>21||chase.age>14))return 'escaped';
+    return null;
+  }
+  function update(visible,player,elapsed){
     guest.model.visible=visible;
     if(visible){
       guest.model.rotation.y=Math.atan2(player.x-ampmGuest.x,player.z-ampmGuest.z);
       guest.pose(0,false);
       if(elapsed!==null&&elapsed<1.30)guest.gesture(-.26,-1.16,.12,-.11);
     }
+    if(chase)return;
     for(let i=0;i<officers.length;i++){
       const officer=officers[i], delay=i*.29;
       officer.model.visible=elapsed!==null&&elapsed>.45+delay;
@@ -188,7 +241,8 @@ function ampmCharacters(scene,world){
       officer.pose(elapsed*3.5,march<.99);
       if(march>=.99&&i===0)officer.gesture(-.94,-.85,.12,-.15);
     }
-  };
+  }
+  return {update,beginChase,resetChase,pursue};
 }
 
 function policeScene(scene,world){
@@ -243,7 +297,7 @@ export function neighborhoodScenes(scene,world,material){
     crowd.visible=cookout;
     if(cookout)danceAt(t);
     grill(t,cookout);
-    ampm(distanceToAmpmGuest(camera)<60,player,ampmArrestElapsed);
+    ampm.update(distanceToAmpmGuest(camera)<60,player,ampmArrestElapsed);
     const atOne=hour>=1&&hour<1.28;
     if(!atOne||hour+.05<lastHour)start=-1;
     if(atOne&&start<0)start=t;
@@ -254,5 +308,5 @@ export function neighborhoodScenes(scene,world,material){
     police(arrest,elapsed);
     state={dancers:cookout?dancers:0,arrest,elapsed};
   }
-  return {update,nearby,state:()=>state};
+  return {update,nearby,state:()=>state,ampm};
 }

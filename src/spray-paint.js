@@ -97,7 +97,7 @@ export function sprayPaint(scene,exterior,interior){
     for(let object=hit.object;object;object=object.parent)if(!object.visible)return false;
     return !!hit.face&&hit.object.isMesh&&!hit.object.isInstancedMesh;
   };
-  const roots=inside=>inside?[interior]:exterior;
+  const roots=inside=>inside?interior:exterior;
   function aim(camera,position,inside){
     ray.setFromCamera({x:0,y:0},camera);
     ray.far=13;

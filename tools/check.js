@@ -403,6 +403,52 @@ try{
       await page.screenshot({path:'labs/ampm-officers.png'});
       await page.evaluate(()=>campusDebug.advance(1));
       await page.getByRole('dialog',{name:'Arrested outside AM:PM'}).waitFor({state:'visible'});
+      await page.getByRole('button',{name:'Run away',exact:true}).click();
+      await page.locator('#police-alert').waitFor();
+      await page.evaluate(()=>{
+        for(const code of ['KeyW','ShiftLeft'])window.dispatchEvent(new KeyboardEvent('keydown',{code}));
+        campusDebug.advance(3.3);
+        for(const code of ['KeyW','ShiftLeft'])window.dispatchEvent(new KeyboardEvent('keyup',{code}));
+      });
+      await page.getByText('You escaped the police.',{exact:true}).waitFor();
+      assert.ok(!await page.locator('#ampm-arrest').isVisible());
+
+      await approachAmpm();
+      await page.locator('#ampm-accept').click();
+      await page.evaluate(()=>campusDebug.advance(4.6));
+      await page.getByRole('button',{name:'Run away',exact:true}).click();
+      await page.evaluate(()=>campusDebug.advance(2.2));
+      await page.getByText('The officers caught up with you.',{exact:true}).waitFor();
+      assert.ok(!await page.locator('#ampm-run').isVisible());
+      await page.locator('#ampm-retry').click();
+
+      await approachAmpm();
+      await page.getByRole('button',{name:/Enter AM:PM/}).click();
+      await page.waitForFunction(()=>campusDebug.ampm().inside);
+      await page.screenshot({path:'labs/ampm-interior.png'});
+      await page.evaluate(()=>{
+        window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyD'}));
+        campusDebug.advance(.55);
+        window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyD'}));
+      });
+      const checkout=page.getByRole('button',{name:/Checkout/});
+      await checkout.click();
+      await page.getByRole('button',{name:'Buy a snack',exact:true}).click();
+      await page.getByText('Purchased a snack.',{exact:true}).waitFor();
+      await checkout.click();
+      await page.getByRole('button',{name:'Buy a beer',exact:true}).click();
+      await page.getByText('Can I see your ID for the beer?',{exact:true}).waitFor();
+      await page.getByRole('button',{name:'Present real ID',exact:true}).click();
+      await page.getByText('Purchased a beer.',{exact:true}).waitFor();
+      await checkout.click();
+      await page.getByText('Bag · 1 snack · 1 beer',{exact:true}).waitFor();
+
+      await page.getByRole('button',{name:'Buy a vape',exact:true}).click();
+      await page.getByText('Can I see your ID for the vape?',{exact:true}).waitFor();
+      await page.getByRole('button',{name:'Present fake ID',exact:true}).click();
+      await page.getByRole('dialog',{name:'Arrested inside AM:PM'}).waitFor();
+      assert.deepEqual(await page.evaluate(()=>campusDebug.ampm().purchases),{snack:1,beer:1,vape:0});
+      assert.ok(!await page.locator('#ampm-run').isVisible());
       await page.locator('#ampm-retry').click();
       await page.waitForFunction(()=>document.querySelector('#place').textContent==='Engineering Mall');
       await page.evaluate(()=>campusDebug.travel('VERVE West Lafayette'));

@@ -29,8 +29,11 @@
 <div id="world-tools">
   <button id="paint-button" type="button">Paint <kbd>P</kbd></button>
   <button id="ignite-button" type="button" hidden>Ignite <kbd>B</kbd></button>
+  <button id="ampm-door" type="button" hidden>Enter AM:PM <kbd>I</kbd></button>
+  <button id="ampm-checkout" type="button" hidden>Checkout <kbd>E</kbd></button>
   <button id="phi-door" type="button" hidden>Enter Phi Delta Theta <kbd>I</kbd></button>
 </div>
+<div id="police-alert" role="status" hidden></div>
 <div id="world-message" role="status"></div>
 <div id="health-status" hidden><span>Health</span><progress id="health-meter" max="100" value="100" aria-label="Player health"></progress></div>
 <button id="student-talk" type="button" hidden>Talk to <span id="student-name"></span> <kbd>C</kbd></button>
@@ -96,10 +99,33 @@
   <button id="chat-unmute" type="button" hidden>Unmute players</button>
 </dialog>
 <dialog id="pete-caught" aria-labelledby="pete-caught-title"><h2 id="pete-caught-title">Pete caught you</h2><button id="pete-retry" class="primary">Return to Engineering Mall</button></dialog>
+<dialog id="ampm-shop" aria-labelledby="ampm-shop-heading">
+  <div class="dialog-head"><h2 id="ampm-shop-heading">AM:PM checkout</h2><button data-close>Close</button></div>
+  <div id="ampm-products">
+    <p>What would you like to buy?</p>
+    <p id="ampm-bag" hidden></p>
+    <div class="ampm-actions">
+      <button type="button" data-product="snack">Buy a snack</button>
+      <button type="button" data-product="beer">Buy a beer</button>
+      <button type="button" data-product="vape">Buy a vape</button>
+    </div>
+  </div>
+  <div id="ampm-id" hidden>
+    <p id="ampm-id-prompt">Can I see your ID?</p>
+    <div class="ampm-actions">
+      <button id="ampm-real-id" type="button">Present real ID</button>
+      <button id="ampm-fake-id" type="button">Present fake ID</button>
+      <button id="ampm-back" type="button">Back</button>
+    </div>
+  </div>
+</dialog>
 <dialog id="ampm-arrest" aria-labelledby="ampm-arrest-title">
   <h2 id="ampm-arrest-title">Arrested outside AM:PM</h2>
-  <p>The officers arrived after you accepted the offer.</p>
+  <p id="ampm-arrest-message">The officers arrived after you accepted the offer.</p>
+  <div class="ampm-actions">
+  <button id="ampm-run" type="button" hidden>Run away</button>
   <button id="ampm-retry" class="primary" type="button" autofocus>Return to Engineering Mall</button>
+  </div>
 </dialog>
 <dialog id="map"><div class="dialog-head"><h2>Campus map</h2><button data-close>Close</button></div>
 <div class="map-body">
