@@ -25,12 +25,15 @@ if(textureBytes>1500000)throw Error('Material payload exceeds 1.5 MB.');
 const result=await build({
   entryPoints:['src/main.js','src/style.css'],
   format:'esm',bundle:true,minify:true,metafile:true,outdir:'dist/assets',entryNames:'[name]-[hash]',
-  define:{'import.meta.env.PROD':'true','import.meta.env.PACKS':JSON.stringify(packs),'import.meta.env.MATERIALS':JSON.stringify(materials)},legalComments:'linked',
+  define:{'import.meta.env.PROD':'true','import.meta.env.STORY':'false','import.meta.env.PACKS':JSON.stringify(packs),'import.meta.env.MATERIALS':JSON.stringify(materials)},legalComments:'linked',
 });
-let html=(await readFile('index.html','utf8')).replace(/<script type="importmap">.*?<\/script>/,'');
+let html=(await readFile('index.html','utf8'))
+  .replace(/<script type="importmap">.*?<\/script>/,'')
+  .replace(/<!-- story-dev -->[\s\S]*?<!-- \/story-dev -->/g,'');
 for(const [file,meta] of Object.entries(result.metafile.outputs)){
   if(meta.entryPoint)html=html.replace('./'+meta.entryPoint,'./'+file.replace('dist/',''));
-  if(Object.keys(meta.inputs).some(input=>/^(labs|tools)\//.test(input)))throw Error('Development files entered the build.');
+  if(Object.entries(meta.inputs).some(([input,{bytesInOutput}])=>bytesInOutput&&
+      /^(labs\/|tools\/|src\/(?:story[^/]*|lecture-room)\.)/.test(input)))throw Error('Development files entered the build.');
   if((await readFile(file,'utf8')).includes('campusDebug'))throw Error('Development controls entered the build.');
 }
 await writeFile('dist/index.html',html);

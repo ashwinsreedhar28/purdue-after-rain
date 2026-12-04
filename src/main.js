@@ -5,8 +5,6 @@ import { buildPhiInterior } from './landmarks/phi-interior.js';
 import { buildPhiGrounds } from './landmarks/phi-grounds.js';
 import { crouchFlag, punchFlag, waveFlag, emoteDuration } from './emotes.js';
 import { majors, majorById, undeclared } from './majors.js';
-import { campusStory } from './story-ui.js';
-import { lectureRoom } from './lecture-room.js';
 import { campusSquirrels, squirrelCount } from './squirrels.js';
 import { roomChat } from './chat.js';
 import { buildRiseSigns } from './landmarks/rise-sign.js';
@@ -363,7 +361,7 @@ async function boot(){
     $('#stick i').style.transform='';
   }
   function closeConversations(){
-    story.close();
+    story?.close();
     if(chatDialog.open)chatDialog.close();
     if(studentDialog.open)studentDialog.close();
     if(paintDialog.open)paintDialog.close();
@@ -438,7 +436,7 @@ async function boot(){
   playOnline.addEventListener('click',()=>start(true));
   onlineSetting.checked=false;
   onlineSetting.addEventListener('change',()=>{
-    if(playing&&!story.active)online.setEnabled(onlineSetting.checked);
+    if(playing&&!story?.active)online.setEnabled(onlineSetting.checked);
   });
   const peteToggle=$('#pete-toggle'), timeQuick=$('#time-quick'), timeReadout=$('#time-readout');
   const timePresetButtons=[...document.querySelectorAll('.time-presets [data-time]')];
@@ -463,7 +461,7 @@ async function boot(){
   const distanceTo=point=>Math.hypot(position.x-point[0],position.z-point[1]);
   const squirrelButton=$('#squirrel-collect'), squirrelScore=$('#squirrel-score');
   function squirrelNearby(){
-    return playing&&!story.active&&!indoors&&grounded&&!riding&&!bus&&!anchor&&!isCaught()&&
+    return playing&&!story?.active&&!indoors&&grounded&&!riding&&!bus&&!anchor&&!isCaught()&&
       !policeChase&&ampmArrest===null&&squirrels.nearby(position);
   }
   function meetSquirrel(){
@@ -614,7 +612,7 @@ async function boot(){
     online.setEnabled(true);
   });
   function studentNearby(){
-    if(!playing||indoors||paintDialog.open||story.modal||!grounded||riding||bus||anchor||isCaught()||ampmArrest!==null||
+    if(!playing||indoors||paintDialog.open||story?.modal||!grounded||riding||bus||anchor||isCaught()||ampmArrest!==null||
         dialogMap.open||settings.open||chatDialog.open||studentDialog.open||canAcceptAmpmOffer())return null;
     const walking=pedestrians.nearby(position);
     const range=walking?position.distanceToSquared(walking.position):4.5**2;
@@ -700,11 +698,11 @@ async function boot(){
   addEventListener('blur',clear);
   document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==canvas)clear();});
   addEventListener('keydown',event=>{
-    if(story.modal||dialogMap.open||settings.open||chatDialog.open||studentDialog.open||paintDialog.open||phiEntry.open||shopDialog.open||isCaught()||ampmArrest!==null)return;
+    if(story?.modal||dialogMap.open||settings.open||chatDialog.open||studentDialog.open||paintDialog.open||phiEntry.open||shopDialog.open||isCaught()||ampmArrest!==null)return;
     if(event.code==='KeyM'){event.preventDefault();open(dialogMap);return;}
     if(!playing)return;
-    if(event.code==='KeyL'&&story.active&&!event.repeat){event.preventDefault();story.show();return;}
-    if(event.code==='KeyT'&&!story.active&&!event.repeat){event.preventDefault();open(chatDialog);return;}
+    if(event.code==='KeyL'&&story?.active&&!event.repeat){event.preventDefault();story.show();return;}
+    if(event.code==='KeyT'&&!story?.active&&!event.repeat){event.preventDefault();open(chatDialog);return;}
     if(event.code==='KeyC'&&!event.repeat){talk();return;}
     if(event.code==='KeyK'&&!event.repeat){meetSquirrel();return;}
     if(event.code==='KeyP'&&!event.repeat){openPaint();return;}
@@ -1162,7 +1160,7 @@ async function boot(){
     healthMeter.value=percent;
     if(runtime>=nextWorldMessage)worldMessage.textContent='';
     squirrelButton.hidden=!squirrelNearby();
-    squirrelScore.hidden=story.active;
+    squirrelScore.hidden=story?.active;
     const squirrelText='Squirrels '+squirrels.found+'/'+squirrelCount;
     if(squirrelScore.textContent!==squirrelText)squirrelScore.textContent=squirrelText;
     const nearby=studentNearby();
@@ -1196,7 +1194,7 @@ async function boot(){
     position.set(spawn.x,world.ground(spawn.x,spawn.z)+.3,spawn.z);
   }
   function updatePlayer(dt){
-    if(!playing||story.modal||caught.open||ampmResult.open||paintDialog.open||phiEntry.open||shopDialog.open)return;
+    if(!playing||story?.modal||caught.open||ampmResult.open||paintDialog.open||phiEntry.open||shopDialog.open)return;
     if(ampmArrest!==null){
       const elapsed=runtime-ampmArrest;
       avatar.pose(0,false);
@@ -1222,13 +1220,12 @@ async function boot(){
     projectiles.update(dt);
     if(chaseSetting.checked&&!indoors)pete.update(dt,position,yaw,!!bus);
   }
-  let drawLecture;
+  let drawLecture,makeLectureRoom;
   function render(dt){
     if(contextLost)return;
-    const lesson=story.lesson;
-    if(lesson){
-      drawLecture??=lectureRoom();
-      drawLecture(renderer,lesson);
+    if(import.meta.env?.STORY!==false&&story.lesson){
+      drawLecture??=makeLectureRoom();
+      drawLecture(renderer,story.lesson);
       return;
     }
     runtime+=dt;climate();
@@ -1252,7 +1249,7 @@ async function boot(){
       health=Math.max(0,health-dt*29);lastHeat=runtime;
       if(health===0){travel(spawn);worldNotice('You passed out and returned to Engineering Mall.');}
     }else if(runtime-lastHeat>3)health=Math.min(100,health+dt*14);
-    squirrels.update(runtime,position,playing&&!story.active&&!indoors,reducedMotion);
+    squirrels.update(runtime,position,playing&&!story?.active&&!indoors,reducedMotion);
     traffic.update(runtime,evening);updateMall(dt);updateSinningerPond(dt);updateMonuments(dt);view(dt);neighborhood.update(clock,runtime,camera.position,position,ampmArrest===null?null:runtime-ampmArrest);
     world.updateCulling(camera,tier);updateRoadMarkings(camera,tier);updateVegetation(camera,runtime);updateAthletics(camera,tier);updateSportsFields(camera,tier);updateGreekCoop(camera,tier);sky(clock,camera,world,weather,position,runtime,playing&&!indoors?boundaryProximity(position.x,position.z):0);updateProps(camera,tier);
     world.snowCover.value=weather.kind==='snow'?weather.strength:0;
@@ -1281,42 +1278,48 @@ async function boot(){
     }
     requestAnimationFrame(loop);
   }
-  const storyPlaces=new Map(poi.map(place=>[place.name,place]));
-  const storyTargets=new Map();
-  const story=campusStory({
-    open,
-    start(dorm,major){
-      onlineSetting.checked=false;onlineSetting.disabled=true;online.setEnabled(false);
-      selectedMajor=majorById(major);settingsMajor.disabled=true;syncMajor();
-      start();
-      chatButton.hidden=true;
-      travel(storyPlaces.get(dorm));
-    },
-    near(name){
-      const place=storyPlaces.get(name);
-      const point=storyTargets.get(name);
-      if(!place||indoors||!grounded||riding||bus||anchor||isCaught()||policeChase||ampmArrest!==null)return false;
-      const arrival=place.arrival||exterior(place);
-      return (arrival&&distanceTo(arrival)<24)||(point&&distanceTo(point)<14)||
-        (place.approach&&distanceTo(place.approach)<19)||distanceTo([place.x,place.z])<25;
-    },
-    route(name){
-      if(indoors)return 'Go outside to start walking directions.';
-      const place=storyPlaces.get(name);
-      const target={...place,approach:place.approach||exterior(place)};
-      const endpoint=guide.plan(position,target).at(-1);
-      if(!endpoint||!guide.start(position,target))return 'Walking directions are unavailable here. Try fast travel.';
-      storyTargets.set(name,endpoint);
-      nextHud=0;
-      return '';
-    },
-    travel:name=>travel(storyPlaces.get(name)),
-    clearRoute(){guide.clear();nextHud=0;},
-  });
+  let story=null;
+  if(import.meta.env?.STORY!==false){
+    const [{campusStory},{lectureRoom}]=await Promise.all([import('./story-ui.js'),import('./lecture-room.js')]);
+    makeLectureRoom=lectureRoom;
+    const storyPlaces=new Map(poi.map(place=>[place.name,place]));
+    const storyTargets=new Map();
+    story=campusStory({
+      open,
+      start(dorm,major){
+        onlineSetting.checked=false;onlineSetting.disabled=true;online.setEnabled(false);
+        selectedMajor=majorById(major);settingsMajor.disabled=true;syncMajor();
+        start();
+        chatButton.hidden=true;
+        travel(storyPlaces.get(dorm));
+      },
+      near(name){
+        const place=storyPlaces.get(name);
+        const point=storyTargets.get(name);
+        if(!place||indoors||!grounded||riding||bus||anchor||isCaught()||policeChase||ampmArrest!==null)return false;
+        const arrival=place.arrival||exterior(place);
+        return (arrival&&distanceTo(arrival)<24)||(point&&distanceTo(point)<14)||
+          (place.approach&&distanceTo(place.approach)<19)||distanceTo([place.x,place.z])<25;
+      },
+      route(name){
+        if(indoors)return 'Go outside to start walking directions.';
+        const place=storyPlaces.get(name);
+        const target={...place,approach:place.approach||exterior(place)};
+        const endpoint=guide.plan(position,target).at(-1);
+        if(!endpoint||!guide.start(position,target))return 'Walking directions are unavailable here. Try fast travel.';
+        storyTargets.set(name,endpoint);
+        nextHud=0;
+        return '';
+      },
+      travel:name=>travel(storyPlaces.get(name)),
+      clearRoute(){guide.clear();nextHud=0;},
+    });
+  }
   render(0);
   await new Promise(requestAnimationFrame);
   world.detailsReady=new Promise(resolve=>requestAnimationFrame(()=>setTimeout(()=>{world.prepareGround(materials.maxTextureSize);resolve(materials.load().then(()=>{world.shadowNeedsRefresh=true;}));},0)));
-  progress.value=100;status.textContent='Campus ready';play.disabled=false;playOnline.disabled=false;$('#story-start').disabled=false;clearTimeout(timeout);
+  progress.value=100;status.textContent='Campus ready';play.disabled=false;playOnline.disabled=false;clearTimeout(timeout);
+  if(story)$('#story-start').disabled=false;
   canvas.addEventListener('webglcontextlost',event=>{
     event.preventDefault();
     contextLost=true;wasPlayingOnLoss=playing;
@@ -1338,7 +1341,7 @@ async function boot(){
     if(wasPlayingOnLoss){
       document.body.classList.add('playing');
       if(riding)document.body.classList.add('riding');
-      $('#title').hidden=true;$('#hud').hidden=false;chatButton.hidden=story.active;
+      $('#title').hidden=true;$('#hud').hidden=false;chatButton.hidden=story?.active;
     }
     render(0);
   });
