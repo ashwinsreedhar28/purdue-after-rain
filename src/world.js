@@ -152,6 +152,9 @@ export function buildWorld(scene, data, rawHeight, materials) {
       shade.copy(dark).lerp(light,value).toArray(colors,i*3);
     }
     terrain.setAttribute('color',new T.BufferAttribute(colors,3));
+    const tCount=position.count;
+    terrain.setAttribute('aSurface',new T.BufferAttribute(new Float32Array(tCount),1));
+    terrain.setAttribute('aPathUV',new T.BufferAttribute(new Float32Array(tCount*3),3));
     terrain.computeVertexNormals();
     const tile=new T.Mesh(terrain,terrainMaterial);
     tile.receiveShadow=true;tile.matrixAutoUpdate=false;tile.updateMatrix();
@@ -243,6 +246,14 @@ export function buildWorld(scene, data, rawHeight, materials) {
     return mesh;
   })();
   const disposeEarthworks=earthworks.buildStructures(scene);
+  function tagSurface(geo,surfId){
+    const count=geo.attributes.position.count;
+    const sArr=new Float32Array(count);
+    if(surfId)sArr.fill(surfId);
+    geo.setAttribute('aSurface',new T.BufferAttribute(sArr,1));
+    geo.setAttribute('aPathUV',new T.BufferAttribute(new Float32Array(count*3),3));
+    return geo;
+  }
   const surface=new Map();
   const cover={water:'#334753',wood:'#414b40',forest:'#414b40',park:'#525d4b',pitch:'#556552',parking:'#555961',garden:'#626951',grass:'#59634c',grassland:'#535f4f',wetland:'#455a50',meadow:'#566251',recreation_ground:'#586055'};
   for(const [type,ring] of areas){
@@ -284,64 +295,214 @@ export function buildWorld(scene, data, rawHeight, materials) {
     const mesh=new T.BufferGeometry();
     mesh.setAttribute('position',new T.Float32BufferAttribute(coords,3));
     mesh.computeVertexNormals();
+    const areaSurf=type==='water'?7:type==='parking'?1:0;
     if(isTerrace||isSculpted){
       mesh.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-      addTo(surface,cell(p.getX(0),p.getZ(0),250),mesh);
-    }else addTo(surface,cell(p.getX(0),p.getZ(0),250),paint(mesh,cover[type]||cover.grass));
+      addTo(surface,cell(p.getX(0),p.getZ(0),250),tagSurface(mesh,areaSurf));
+    }else addTo(surface,cell(p.getX(0),p.getZ(0),250),tagSurface(paint(mesh,cover[type]||cover.grass),areaSurf));
     flat.dispose();geo.dispose();
   }
   const roads=data.roads.map(([type,name,width,r,walk])=>[type,name,width,r.map(meters),walk]);
   const walkTypes=new Set(['footway','pedestrian','path','steps','cycleway']);
-  const asphalt=new T.Color('#454a51'), concrete=new T.Color('#777b7c');
+  const cAsphalt=new T.Color('#454a51'), cConcrete=new T.Color('#8c908e'), cBrick=new T.Color('#9c6b5c');
+  const cBike=new T.Color('#3d4248'), cPaver=new T.Color('#8e8980'), cTrail=new T.Color('#7c7464'), cStep=new T.Color('#b0aba0');
+  const surfPalette=[cConcrete,cAsphalt,cConcrete,cBrick,cBike,cPaver,cTrail,cConcrete,cStep];
   const streetSegments=new Map(), walkSegments=new Map();
-  for(const [type,name,width,points] of roads){
+
+  function classifySegment(type,name,mx,mz){
+    if(type==='steps')return {surf:8,yOff:.289};
+    if(type==='path'||type==='track')return {surf:6,yOff:.284};
+    if(type==='cycleway'){
+      // State Street Redevelopment red-clay paver cycle tracks along Mitch Daniels Blvd / State St & Grant St
+      const stateTrack=(mz>=455&&mz<=565&&mx>=-1020&&mx<=760)||(mx>=255&&mx<=320&&mz>=450&&mz<=580);
+      return {surf:stateTrack?3:4,yOff:.292};
+    }
+    if(type==='pedestrian'){
+      if(/3rd street/i.test(name))return {surf:2,yOff:.286};
+      if(mx>-145&&mx<45&&mz>325&&mz<505)return {surf:3,yOff:.286};
+      return {surf:5,yOff:.286};
+    }
+    if(type==='footway'){
+      // Iconic Purdue red-clay brick zones: Bell Tower core, Memorial Mall / Hello Walk, Founders Park / Loeb Fountain
+      const bellCore=Math.hypot(mx+22.7,mz-146)<30;
+      const memorialMall=/hello walk/i.test(name)||(mx>-142&&mx<42&&mz>325&&mz<495);
+      const foundersPark=Math.hypot(mx+173,mz-397.1)<24;
+      if(bellCore||memorialMall||foundersPark)return {surf:3,yOff:.286};
+      // Architectural unit pavers: Centennial Mall / WALC corridor & Engineering Fountain immediate plaza
+      const centennial=mx>-34&&mx<42&&mz>62&&mz<296;
+      const fountainCore=Math.hypot(mx-.8,mz+4.7)<18;
+      if(centennial||fountainCore)return {surf:5,yOff:.286};
+      // Authentic brushed light-gray concrete: Engineering Mall walkways, State St, Third St, Stadium Mall & campus sidewalks
+      return {surf:2,yOff:.286};
+    }
+    return {surf:1,yOff:.302};
+  }
+
+  function addFilledPlaza(rawRing,surfId,yOff=.281,maxEdge=10){
+    const ring=rawRing.slice();
+    while(ring.length>3&&Math.hypot(ring[0][0]-ring[ring.length-1][0],ring[0][1]-ring[ring.length-1][1])<.4)ring.pop();
+    if(ring.length<3)return;
+    const geo=new T.ShapeGeometry(shapeOf(ring)).rotateX(-Math.PI/2);
+    const flat=geo.toNonIndexed();
+    const f=flat.attributes.position;
+    const coords=[];
+    const maxSq=maxEdge*maxEdge;
+    function tri(a,b,c,depth=0){
+      const d=(u,v)=>(u[0]-v[0])**2+(u[1]-v[1])**2;
+      if(depth<4&&Math.max(d(a,b),d(b,c),d(c,a))>maxSq){
+        const mid=(u,v)=>[(u[0]+v[0])/2,(u[1]+v[1])/2];
+        const ab=mid(a,b),bc=mid(b,c),ca=mid(c,a);
+        tri(a,ab,ca,depth+1);tri(ab,b,bc,depth+1);tri(ca,bc,c,depth+1);tri(ab,bc,ca,depth+1);
+      }else for(const [x,z] of [a,b,c])coords.push(x,baseGround(x,z)+yOff,z);
+    }
+    const xy=i=>[f.getX(i),f.getZ(i)];
+    for(let i=0;i<f.count;i+=3)tri(xy(i),xy(i+1),xy(i+2));
+    const mesh=new T.BufferGeometry();
+    mesh.setAttribute('position',new T.Float32BufferAttribute(coords,3));
+    mesh.computeVertexNormals();
+    addTo(surface,cell(ring[0][0],ring[0][1],250),tagSurface(paint(mesh,surfPalette[surfId]),surfId));
+    flat.dispose();geo.dispose();
+  }
+
+  // Verified circular campus plaza rings (eliminates grass moats around fountains, Bell Tower & gravesite)
+  const landmarkPlazaCenters=[
+    [1.1,-4.7,16,5],      // Engineering Fountain Plaza (architectural unit pavers)
+    [-22.6,146.0,10,3],   // Purdue Bell Tower Plaza (red clay brick)
+    [-172.8,397.5,14,3],  // Founders Park / Loeb Fountain Plaza (red clay brick)
+    [-65.3,367.5,7,3],    // John Purdue Gravesite Plaza (red clay brick)
+    [-76.3,367.5,7,3],    // John Purdue Memorial Fountain Plaza (red clay brick)
+    [-960.6,339.6,5,5],   // Earhart Courtyard Circle
+  ];
+
+  for(const [type,name,rawWidth,points] of roads){
+    // Skip elevated indoor skybridge corridors (Honors & Rawls-Daniels) and underground MSEE tunnel
+    if(type==='corridor'||/tunnel/i.test(name))continue;
+    if(points.length<2)continue;
     const narrow=walkTypes.has(type);
-    const roadColor=narrow?concrete:asphalt;
-    for(let j=1;j<points.length;j++){
-      const [ax,az]=points[j-1], [bx,bz]=points[j];
-      const length=Math.hypot(bx-ax,bz-az);
-      if(length<.05)continue;
-      const segTarget=narrow?walkSegments:streetSegments;
-      for(let k=0;k<=length;k+=14)addTo(segTarget,cell(ax+(bx-ax)*k/length,az+(bz-az)*k/length,16),[ax,az,bx,bz,width]);
-      const n=Math.ceil(length/5), ox=(bz-az)*width/(2*length), oz=-(bx-ax)*width/(2*length);
-      const coords=[], tint=[];
-      const push=(x,z,c)=>{coords.push(x,baseGround(x,z)+.29,z);tint.push(c.r,c.g,c.b);};
-      for(let i=0;i<n;i++){
-        const x=ax+(bx-ax)*i/n,z=az+(bz-az)*i/n,xx=ax+(bx-ax)*(i+1)/n,zz=az+(bz-az)*(i+1)/n;
-        push(x-ox,z-oz,roadColor);push(x+ox,z+oz,roadColor);push(xx+ox,zz+oz,roadColor);
-        push(x-ox,z-oz,roadColor);push(xx+ox,zz+oz,roadColor);push(xx-ox,zz-oz,roadColor);
+    const closed=points.length>=4&&Math.hypot(points[0][0]-points[points.length-1][0],points[0][1]-points[points.length-1][1])<.8;
+
+    // Fill closed pedestrian area polygons solidly instead of hollow 5m perimeter rings
+    if(type==='pedestrian'&&closed){
+      let sx=0,sz=0;
+      for(const [px,pz] of points){sx+=px;sz+=pz;}
+      const cx=sx/points.length, cz=sz/points.length;
+      const {surf}=classifySegment(type,name,cx,cz);
+      addFilledPlaza(points,surf,.281,14);
+      for(let j=1;j<points.length;j++){
+        const [ax,az]=points[j-1],[bx,bz]=points[j],len=Math.hypot(bx-ax,bz-az);
+        if(len<.05)continue;
+        for(let k=0;k<=len;k+=14)addTo(walkSegments,cell(ax+(bx-ax)*k/len,az+(bz-az)*k/len,16),[ax,az,bx,bz,Math.max(rawWidth,6)]);
       }
-      // Bridge outer corner notches where road/walkway segments bend (e.g. fountain ring & intersections).
-      if(j+1<points.length){
-        const [cx,cz]=points[j+1];
+      continue;
+    }
+
+    // Fill verified circular monument/fountain footway plaza loops to eliminate interior grass moats
+    if(type==='footway'&&closed){
+      let sx=0,sz=0;
+      for(const [px,pz] of points){sx+=px;sz+=pz;}
+      const cx=sx/points.length, cz=sz/points.length;
+      const match=landmarkPlazaCenters.find(([lx,lz,rad])=>Math.hypot(cx-lx,cz-lz)<rad);
+      if(match)addFilledPlaza(points,match[3],.281,10);
+    }
+
+    // Match real Purdue promenade widths for Centennial Mall spine & 3rd Street Mall
+    let width=rawWidth;
+    if(type==='pedestrian'){
+      const mid=points[points.length>>1];
+      if(/3rd street/i.test(name))width=Math.max(width,5.6);
+      else if(mid[0]>-20&&mid[0]<28&&mid[1]>50&&mid[1]<305)width=Math.max(width,8.4);
+    }
+
+    let along=0;
+    const halfW=width*.5;
+    for(let j=1;j<points.length;j++){
+      let [ax,az]=points[j-1], [bx,bz]=points[j];
+      const rawLen=Math.hypot(bx-ax,bz-az);
+      if(rawLen<.05)continue;
+      const dx=bx-ax, dz=bz-az;
+      const segTarget=narrow?walkSegments:streetSegments;
+      for(let k=0;k<=rawLen;k+=14)addTo(segTarget,cell(ax+dx*k/rawLen,az+dz*k/rawLen,16),[ax,az,bx,bz,width]);
+
+      // Subtle end-cap overlap at open walkway endpoints so T-junctions never show triangular notches
+      let e0=0, e1=0;
+      if(narrow&&!closed){
+        if(j===1)e0=Math.min(.55,halfW*.35);
+        if(j===points.length-1)e1=Math.min(.55,halfW*.35);
+      }
+      const tx=dx/rawLen, tz=dz/rawLen;
+      const sax=ax-tx*e0, saz=az-tz*e0, sbx=bx+tx*e1, sbz=bz+tz*e1;
+      const segLen=rawLen+e0+e1;
+      const mx=(ax+bx)*.5, mz=(az+bz)*.5;
+      const {surf,yOff}=classifySegment(type,name,mx,mz);
+      const roadColor=surfPalette[surf];
+
+      const n=Math.ceil(segLen/5), ox=tz*halfW, oz=-tx*halfW;
+      const coords=[], tint=[], surfs=[], puvs=[];
+      const push=(x,z,c,uAlong,uCross)=>{
+        coords.push(x,baseGround(x,z)+yOff,z);
+        tint.push(c.r,c.g,c.b);
+        surfs.push(surf);
+        puvs.push(uAlong,uCross,halfW);
+      };
+      for(let i=0;i<n;i++){
+        const f0=i/n, f1=(i+1)/n;
+        const x=sax+(sbx-sax)*f0, z=saz+(sbz-saz)*f0;
+        const xx=sax+(sbx-sax)*f1, zz=saz+(sbz-saz)*f1;
+        const a0=along-e0+segLen*f0, a1=along-e0+segLen*f1;
+        push(x-ox,z-oz,roadColor,a0,-1);push(x+ox,z+oz,roadColor,a0,1);push(xx+ox,zz+oz,roadColor,a1,1);
+        push(x-ox,z-oz,roadColor,a0,-1);push(xx+ox,zz+oz,roadColor,a1,1);push(xx-ox,zz-oz,roadColor,a1,-1);
+      }
+      // Bridge outer corner notches where road/walkway segments bend (including closing corner on loops).
+      const nextPt=j+1<points.length?points[j+1]:closed?points[1]:null;
+      if(nextPt){
+        const [cx,cz]=nextPt;
         const nextLen=Math.hypot(cx-bx,cz-bz);
         if(nextLen>=.05){
-          const t0x=(bx-ax)/length, t0z=(bz-az)/length;
           const t1x=(cx-bx)/nextLen, t1z=(cz-bz)/nextLen;
-          const cross=t0x*t1z-t0z*t1x;
-          const dot=t0x*t1x+t0z*t1z;
+          const cross=tx*t1z-tz*t1x;
+          const dot=tx*t1x+tz*t1z;
           if(Math.abs(cross)>.04&&dot>-.85){
-            const s=cross>0?-1:1;
+            const s=cross>0?1:-1;
             const nx0=s*ox, nz0=s*oz;
-            const nx1=s*(cz-bz)*width/(2*nextLen), nz1=-s*(cx-bx)*width/(2*nextLen);
+            const nx1=s*(cz-bz)*halfW/nextLen, nz1=-s*(cx-bx)*halfW/nextLen;
+            const endA=along+rawLen;
             if(dot<.75){
-              let mx=nx0+nx1, mz=nz0+nz1;
-              const ml=Math.hypot(mx,mz)||1;
-              mx=mx/ml*(width/2); mz=mz/ml*(width/2);
-              push(bx,bz,roadColor);push(bx+nx0,bz+nz0,roadColor);push(bx+mx,bz+mz,roadColor);
-              push(bx,bz,roadColor);push(bx+mx,bz+mz,roadColor);push(bx+nx1,bz+nz1,roadColor);
+              let mx2=nx0+nx1, mz2=nz0+nz1;
+              const ml=Math.hypot(mx2,mz2)||1;
+              mx2=mx2/ml*halfW; mz2=mz2/ml*halfW;
+              push(bx,bz,roadColor,endA,0);push(bx+nx0,bz+nz0,roadColor,endA,s);push(bx+mx2,bz+mz2,roadColor,endA,s);
+              push(bx,bz,roadColor,endA,0);push(bx+mx2,bz+mz2,roadColor,endA,s);push(bx+nx1,bz+nz1,roadColor,endA,s);
             }else{
-              push(bx,bz,roadColor);push(bx+nx0,bz+nz0,roadColor);push(bx+nx1,bz+nz1,roadColor);
+              push(bx,bz,roadColor,endA,0);push(bx+nx0,bz+nz0,roadColor,endA,s);push(bx+nx1,bz+nz1,roadColor,endA,s);
             }
           }
         }
       }
+      along+=rawLen;
       const g=new T.BufferGeometry();
       g.setAttribute('position',new T.Float32BufferAttribute(coords,3));
       g.setAttribute('color',new T.Float32BufferAttribute(tint,3));
+      g.setAttribute('aSurface',new T.Float32BufferAttribute(surfs,1));
+      g.setAttribute('aPathUV',new T.Float32BufferAttribute(puvs,3));
       g.computeVertexNormals();
       addTo(surface,cell(ax,az,250),g);
     }
+  }
+
+  // Iconic Purdue campus plaza aprons missing from OSM polygon data:
+  // 1. Purdue Bell Tower expanded octagonal red-brick plaza apron (radius 8.8m)
+  const bellApron=[];
+  for(let i=0;i<16;i++){const a=i*Math.PI/8;bellApron.push([-22.7+Math.cos(a)*8.8,146.0+Math.sin(a)*8.8]);}
+  addFilledPlaza(bellApron,3,.281,12);
+  // 2. WALC West Entry architectural unit-paver plaza apron linking Centennial Mall spine to WALC doors
+  addFilledPlaza([[1.5,112],[20.5,112],[20.5,158],[1.5,158]],5,.281,14);
+  // 3. Gateway to the Future Arch / Stadium Mall grand paved entry plaza (aligned along Stadium Mall heading)
+  {
+    const gx=-237.2, gz=-294.2, ux=.640, uz=.768, vx=-.768, vz=.640, hl=8.2, hw=6.6;
+    addFilledPlaza([
+      [gx-ux*hl-vx*hw,gz-uz*hl-vz*hw],[gx+ux*hl-vx*hw,gz+uz*hl-vz*hw],
+      [gx+ux*hl+vx*hw,gz+uz*hl+vz*hw],[gx-ux*hl+vx*hw,gz-uz*hl+vz*hw],
+    ],5,.281,12);
   }
   const surfaceMaterial=groundDetail(materials,T.DoubleSide,snowCover,groundFX);
   batches(scene,surface,surfaceMaterial,false,surfaceChunks,250);
@@ -416,7 +577,7 @@ export function buildWorld(scene, data, rawHeight, materials) {
     const walcPlaza=x>-9&&x<24&&z>105&&z<160;
     const bellBase=Math.hypot(x+22.7,z-146)<10.5;
     const bellCamera=Math.hypot(x-3,z-174)<7.5;
-    if(walcPlaza||bellBase||bellCamera||Math.hypot(x-.8,z+4.7)<18||Math.hypot(x+10,z-22)<9)return false;
+    if(walcPlaza||bellBase||bellCamera||Math.hypot(x-.8,z+4.7)<18||Math.hypot(x+10,z-22)<9||Math.hypot(x+173,z-397.1)<12||Math.hypot(x+237.2,z+294.2)<9.5)return false;
     if(buildingAt(x,z)||nearPath(streetSegments,x,z,2.3)||nearPath(walkSegments,x,z,1.75))return false;
     treeOccupied.add(key);
     treePoints.push([x,z]);

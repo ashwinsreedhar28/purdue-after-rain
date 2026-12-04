@@ -174,12 +174,18 @@ function evaluateLift(x, z, entry) {
   if (kind === 'campus-hill') {
     const edgeSpan = Math.min(18, Math.max(5.5, Math.min(box[2] - box[0], box[3] - box[1]) * 0.28));
     const envelope = smooth(0.35, edgeSpan, dEdge);
+    // Keep historic brick monument plazas (John Purdue Fountain/Gravesite, Loeb Fountain, Memorial Mall East) flush and unclipped.
+    const plazaClear =
+      smooth(6.2, 11.5, Math.hypot(x + 76.3, z - 367.5)) *
+      smooth(5.5, 10.5, Math.hypot(x + 65.3, z - 367.5)) *
+      smooth(11.5, 16.5, Math.hypot(x + 173.0, z - 397.1)) *
+      smooth(12.5, 17.5, Math.hypot(x + 4.8, z - 395.5));
     // Smooth organic multi-octave Indiana glacial-moraine undulation.
     const wave =
       0.52 +
       0.28 * Math.sin(x * 0.029 + z * 0.023 + 0.7) +
       0.20 * Math.cos(x * 0.053 - z * 0.047 + 1.9);
-    return maxLift * envelope * T.MathUtils.clamp(wave, 0.15, 1);
+    return maxLift * envelope * plazaClear * T.MathUtils.clamp(wave, 0.15, 1);
   }
 
   return 0;

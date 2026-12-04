@@ -8,11 +8,12 @@ const VEHICLE_STREET_TYPES = new Set([
 ]);
 const WALK_CROSSING_TYPES = new Set(['footway', 'pedestrian', 'cycleway']);
 const CURB_BREAK_TYPES = new Set([...VEHICLE_STREET_TYPES, 'service']);
+const WALK_CURB_BREAK_TYPES = new Set(['footway', 'cycleway', 'pedestrian', 'steps']);
 const BRICK_CROSSWALK_STREETS = /mitch daniels|state st|grant st|university st|northwestern|pierce|chauncey/i;
 const PRIORITY_CAMPUS_STREETS = /mitch daniels|state st|northwestern|grant st|stadium ave|jischke|university st|oval dr|wood st|pierce|chauncey|russell st|waldron|marsteller|harrison st|williams st|3rd st|fowler/i;
 
-const PAINT_Y_OFFSET = 0.308;
-const BRICK_Y_OFFSET = 0.303;
+const PAINT_Y_OFFSET = 0.313;
+const BRICK_Y_OFFSET = 0.308;
 const CURB_INNER_INSET = 0.04;
 const CURB_BEVEL_W = 0.04;
 const CURB_TOTAL_W = 0.22;
@@ -276,8 +277,10 @@ export function buildRoadMarkings(scene, world) {
   let segIdCounter = 0;
   for (let rIdx = 0; rIdx < roads.length; rIdx++) {
     const [type, name, width, points] = roads[rIdx];
+    if (type === 'corridor' || /tunnel/i.test(name || '')) continue;
     const isVehicleStreet = VEHICLE_STREET_TYPES.has(type) && width >= 5.0;
-    const isCurbBreaker = CURB_BREAK_TYPES.has(type) && width >= 4.0;
+    const isWalkBreak = WALK_CURB_BREAK_TYPES.has(type) && width >= 1.5;
+    const isCurbBreaker = (CURB_BREAK_TYPES.has(type) && width >= 4.0) || isWalkBreak;
     if (!isVehicleStreet && !isCurbBreaker) continue;
 
     for (let j = 1; j < points.length; j++) {
@@ -292,6 +295,7 @@ export function buildRoadMarkings(scene, world) {
         type,
         name: name || '',
         width,
+        isWalk: isWalkBreak,
         ax, az, bx, bz,
         tx: dx / len,
         tz: dz / len,
@@ -719,9 +723,9 @@ export function buildRoadMarkings(scene, world) {
         if (o.id === s.id || o.roadIdx === s.roadIdx || seenBreakIds.has(o.id)) continue;
         seenBreakIds.add(o.id);
         const crossMag = Math.abs(tx * o.tz - tz * o.tx);
-        if (crossMag < 0.25) continue;
+        if (crossMag < (o.isWalk ? 0.16 : 0.25)) continue;
 
-        const gapHalf = o.width * 0.5 + 1.15;
+        const gapHalf = o.isWalk ? Math.max(1.5, o.width * 0.5 + 0.55) : (o.width * 0.5 + 1.15);
         // Check both curb sides (-1 left, +1 right).
         for (let side = -1; side <= 1; side += 2) {
           const cx0 = ax + rx * (side * halfW), cz0 = az + rz * (side * halfW);
@@ -732,14 +736,15 @@ export function buildRoadMarkings(scene, world) {
             (side < 0 ? curbExclL : curbExclR).push([p - gapHalf, p + gapHalf]);
             continue;
           }
-          // Check endpoints of driveway/side-street touching the curb line.
+          // Check endpoints of driveway/side-street/walkway touching the curb line.
+          const endTol = o.isWalk ? (o.width * 0.5 + 0.85) : (o.width * 0.5 + 1.4);
           for (let end = 0; end < 2; end++) {
             const ex = end === 0 ? o.ax : o.bx;
             const ez = end === 0 ? o.az : o.bz;
             const proj = (ex - ax) * tx + (ez - az) * tz;
             if (proj < -gapHalf || proj > len + gapHalf) continue;
             const perp = (ex - ax) * rx + (ez - az) * rz;
-            if (Math.abs(perp - side * halfW) < o.width * 0.5 + 1.4 || Math.abs(perp) < halfW + 1.2) {
+            if (Math.abs(perp - side * halfW) < endTol || (!o.isWalk && Math.abs(perp) < halfW + 1.2)) {
               (side < 0 ? curbExclL : curbExclR).push([proj - gapHalf, proj + gapHalf]);
             }
           }

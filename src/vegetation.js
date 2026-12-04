@@ -416,7 +416,14 @@ export function vegetation(scene,world,library){
     return false;
   }
   const roadGrid=new Map();
-  for(const [type,,width,line] of world.roads){
+  for(const [type,name,rawWidth,line] of world.roads){
+    if(type==='corridor'||/tunnel/i.test(name||''))continue;
+    let width=rawWidth;
+    if(type==='pedestrian'&&line.length){
+      const mid=line[line.length>>1];
+      if(/3rd street/i.test(name||''))width=Math.max(width,5.6);
+      else if(mid[0]>-20&&mid[0]<28&&mid[1]>50&&mid[1]<305)width=Math.max(width,8.4);
+    }
     const pad=width*.5+.55;
     for(let i=1;i<line.length;i++){
       const [ax,az]=line[i-1],[bx,bz]=line[i],len=Math.hypot(bx-ax,bz-az);
@@ -507,16 +514,32 @@ export function vegetation(scene,world,library){
     hedges.push({...chunk,mesh});
   }
 
-  // Stylized grass tufts along campus footpaths
+  // Stylized grass tufts along campus footpaths (strictly kept off roads, sidewalks, plazas, stairs & hardscapes)
+  function onPlazaOrHardscape(x,z){
+    if(Math.hypot(x-.8,z+4.7)<16.5)return true;          // Engineering Fountain Plaza
+    if(Math.hypot(x+22.7,z-146)<11.2)return true;        // Bell Tower Plaza
+    if(x>-2&&x<22&&z>108&&z<162)return true;             // WALC West Entry Plaza
+    if(Math.hypot(x-162.8,z-310.7)<12.0)return true;     // Clapping Circle stone patio
+    if(Math.hypot(x+173,z-397.1)<12.5)return true;       // Loeb Fountain / Founders Park Plaza
+    if(Math.hypot(x+76.3,z-367.5)<6.8||Math.hypot(x+65.3,z-367.5)<5.8)return true; // John Purdue Fountain & Gravesite
+    if(Math.hypot(x+237.2,z+294.2)<10.5)return true;     // Gateway to the Future Arch Plaza
+    if(Math.hypot(x+4.8,z-395.5)<13.5)return true;       // Memorial Mall East / Stewart Plaza
+    if(Math.hypot(x+224.2,z-126)<7.5)return true;        // Freedom Square
+    if(x>65&&x<112&&z>-80&&z<-46)return true;            // MSEE SW atrium landing & stairs
+    if(x>175&&x<288&&z>430&&z<468)return true;           // PMU South Terraces
+    return false;
+  }
   const grassSpots=new Map();
-  for(const [type,,width,line] of world.roads){
+  for(const [type,name,width,line] of world.roads){
     if(!['footway','path','pedestrian'].includes(type))continue;
+    if(/tunnel/i.test(name||''))continue;
     for(let i=1;i<line.length;i++){
       const [x,z]=line[i-1],[ex,ez]=line[i],dx=ex-x,dz=ez-z,length=Math.hypot(dx,dz);
+      if(length<.2)continue;
       for(let distance=2;distance<length;distance+=3.4){
-        const sign=hash(x+distance,z,44)>.5?1:-1, off=sign*(width*.5+.39);
+        const sign=hash(x+distance,z,44)>.5?1:-1, off=sign*(width*.5+.68);
         const px=x+(dx*distance-dz*off)/length,pz=z+(dz*distance+dx*off)/length;
-        if(!world.buildingAt(px,pz))collect(grassSpots,px,pz,140,[px,pz]);
+        if(!world.buildingAt(px,pz)&&!onRoad(px,pz)&&!onPlazaOrHardscape(px,pz))collect(grassSpots,px,pz,140,[px,pz]);
       }
     }
   }
