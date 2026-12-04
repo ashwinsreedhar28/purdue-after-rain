@@ -295,7 +295,7 @@ export function buildProps(scene,world){
     return mesh;
   }
 
-  // Spatial guards to keep props clear of doorways & vehicular lanes
+  // Spatial guards to keep props & streetlamps strictly clear of doorways, roads, bike paths, and walkways
   const entranceCells=new Map();
   if(world.entrances){
     for(const e of world.entrances){
@@ -313,68 +313,96 @@ export function buildProps(scene,world){
     }
     return false;
   }
-  const driveCells=new Map();
+
   const walkTypes=new Set(['footway','path','pedestrian','steps','cycleway']);
-  for(const [type,,width,points] of world.roads){
-    if(walkTypes.has(type))continue;
-    const pad=width*.5+.9;
-    for(let i=1;i<points.length;i++){
-      const [ax,az]=points[i-1],[bx,bz]=points[i],len=Math.hypot(bx-ax,bz-az);
-      if(len<.2)continue;
-      const seg=[ax,az,bx,bz,pad];
-      for(let d=0;d<=len;d+=14){
-        const px=ax+(bx-ax)*d/len,pz=az+(bz-az)*d/len;
-        const key=Math.floor(px/20)+','+Math.floor(pz/20);
-        if(!driveCells.has(key))driveCells.set(key,[]);
-        driveCells.get(key).push(seg);
-      }
+  const driveCells=new Map(), cycleCells=new Map(), walkCells=new Map();
+  function indexSegment(map,ax,az,bx,bz,hw){
+    const len=Math.hypot(bx-ax,bz-az);
+    if(len<.2)return;
+    const seg=[ax,az,bx,bz,hw];
+    for(let d=0;d<=len;d+=14){
+      const px=ax+(bx-ax)*d/len,pz=az+(bz-az)*d/len;
+      const key=Math.floor(px/20)+','+Math.floor(pz/20);
+      if(!map.has(key))map.set(key,[]);
+      map.get(key).push(seg);
     }
   }
-  function onDriveway(x,z){
+  for(const [type,name,width,points] of world.roads){
+    if(type==='corridor'||/tunnel/i.test(name))continue;
+    for(let i=1;i<points.length;i++){
+      const [ax,az]=points[i-1],[bx,bz]=points[i];
+      if(type==='cycleway')indexSegment(cycleCells,ax,az,bx,bz,width*.5);
+      else if(type==='footway'||type==='path'||type==='steps')indexSegment(walkCells,ax,az,bx,bz,width*.5);
+      else if(!walkTypes.has(type))indexSegment(driveCells,ax,az,bx,bz,width*.5);
+    }
+  }
+  function nearestSeg(map,x,z){
     const cx=Math.floor(x/20),cz=Math.floor(z/20);
+    let margin=Infinity,seg=null,px=0,pz=0;
     for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){
-      const list=driveCells.get((cx+dx)+','+(cz+dz));
+      const list=map.get((cx+dx)+','+(cz+dz));
       if(!list)continue;
-      for(const [ax,az,bx,bz,pad] of list){
+      for(const s of list){
+        const [ax,az,bx,bz,hw]=s;
         const vx=bx-ax,vz=bz-az,l2=vx*vx+vz*vz||1;
         const t=T.MathUtils.clamp(((x-ax)*vx+(z-az)*vz)/l2,0,1);
-        if(Math.hypot(x-(ax+vx*t),z-(az+vz*t))<pad)return true;
+        const qx=ax+vx*t,qz=az+vz*t;
+        const m=Math.hypot(x-qx,z-qz)-hw;
+        if(m<margin){margin=m;seg=s;px=qx;pz=qz;}
       }
     }
-    return false;
+    return {margin,seg,px,pz};
   }
+  const marginOf=(map,x,z)=>nearestSeg(map,x,z).margin;
 
-  function clearSpot(x,z){
+  function clearSpot(x,z,walkPad=.55,cyclePad=.95,drivePad=.90){
     if(world.buildingAt(x,z))return false;
     if(Math.hypot(x+10,z-20)<9.5)return false;           // Spawn plaza clear
     if(Math.hypot(x-.8,z+4.7)<13.0)return false;          // Engineering Fountain basin clear
     if(Math.hypot(x+22.7,z-145.9)<5.4)return false;       // Bell Tower archway base clear
     if(nearEntrance(x,z))return false;
-    if(onDriveway(x,z))return false;
+    if(marginOf(driveCells,x,z)<drivePad)return false;
+    if(marginOf(cycleCells,x,z)<cyclePad)return false;
+    if(marginOf(walkCells,x,z)<walkPad)return false;
+    return true;
+  }
+
+  // Footprint-aware check for 3.40m x 1.32m limestone planters so corners never protrude into bike paths or walkways
+  const planterSamples=[[0,0],[1.65,.64],[1.65,-.64],[-1.65,.64],[-1.65,-.64],[0,.64],[0,-.64]];
+  function clearPlanter(x,z,angle){
+    if(Math.hypot(x+10,z-20)<9.5)return false;
+    if(Math.hypot(x-.8,z+4.7)<13.2)return false;
+    if(Math.hypot(x+22.7,z-145.9)<6.0)return false;
+    if(nearEntrance(x,z,3.6))return false;
+    const c=Math.cos(angle),s=Math.sin(angle);
+    for(const [lx,lz] of planterSamples){
+      const px=x+lx*c+lz*s,pz=z-lx*s+lz*c;
+      if(world.buildingAt(px,pz))return false;
+      if(marginOf(driveCells,px,pz)<.55)return false;
+      if(marginOf(cycleCells,px,pz)<.45)return false;
+      if(marginOf(walkCells,px,pz)<.20)return false;
+    }
     return true;
   }
 
   const placements=[[],[],[],[]], planters=[], occupied=new Set(), planterCells=new Set();
   const caps=[145,115,115,130];
 
-  // Curated limestone seat-wall planters & benches in hero Purdue plazas (Bell Tower, WALC, Centennial Mall, Eng Mall, State St)
+  // Curated limestone seat-wall planters in hero Purdue plazas (verified clear of bike paths, roads & footways)
   const heroPlanters=[
-    // WALC west forecourt facing Bell Tower & Centennial Mall
-    [14.4,126.2,Math.PI/2],[14.4,132.4,Math.PI/2],[14.4,139.2,Math.PI/2],[14.4,145.4,Math.PI/2],
-    // Bell Tower & Centennial Mall walkway framing
-    [-11.8,136.5,Math.PI/2],[-11.8,155.8,Math.PI/2],[-33.2,137.0,Math.PI/2],[-33.2,155.2,Math.PI/2],
-    [-22.6,125.0,0],[-22.6,166.5,0],
-    [-4.2,92.5,Math.PI/2],[-4.2,110.5,Math.PI/2],[8.8,176.5,Math.PI/2],[8.8,198.0,Math.PI/2],
+    // Bell Tower & Centennial Mall promenade framing (clear of the x=-3.8 bike path)
+    [-22.6,125.0,0],
+    [9.8,92.5,Math.PI/2],[9.8,110.5,Math.PI/2],
     // Engineering Mall plaza edges
-    [-14.5,-15.5,.35],[16.0,-15.0,-.35],[-16.5,24.0,Math.PI/2],[16.8,24.5,Math.PI/2],
+    [-14.5,-15.5,.35],
     // Memorial Mall / Stewart / PMU / State Street plazas
-    [4.2,354,Math.PI/2],[4.2,390,Math.PI/2],[4.2,424,Math.PI/2],
-    [164,458,0],[208,458,0],[248,458,0],
-    [338,522,0],[382,522,0],[436,522,0],[490,522,0],
+    [4.2,390,Math.PI/2],
+    [164,458,0],[208,458,0],
+    [338,522,0],[436,522,0],
   ];
   for(const [x,z,angle] of heroPlanters){
     const pid=Math.round(x/10)+','+Math.round(z/10);
-    if(!clearSpot(x,z)||planterCells.has(pid))continue;
+    if(!clearPlanter(x,z,angle)||planterCells.has(pid))continue;
     planterCells.add(pid);
     occupied.add(Math.round(x/8)+','+Math.round(z/8));
     planters.push([x,z,angle]);
@@ -397,8 +425,8 @@ export function buildProps(scene,world){
           const x=ax+(dx*length-dz*off)/len,z=az+(dz*length+dx*off)/len;
           const id=Math.round(x/8)+','+Math.round(z/8);
           if(occupied.has(id)||!clearSpot(x,z))continue;
-          // Add extra limestone seat-wall planters along core pedestrian plazas when space allows
-          if(coreOnly&&planters.length<46&&hash(x,z,613)>.80){
+          // Add extra limestone seat-wall planters along core pedestrian plazas when footprint is fully clear
+          if(coreOnly&&planters.length<46&&hash(x,z,613)>.80&&clearPlanter(x,z,angle)){
             const pid=Math.round(x/18)+','+Math.round(z/18);
             if(!planterCells.has(pid)){
               planterCells.add(pid);
@@ -429,8 +457,37 @@ export function buildProps(scene,world){
     planterMesh.receiveShadow=true;
   }
 
-  // Ornamental Purdue streetlamps, frosted glass lenses & dusk/night light halos
-  const lampPoints=world.lamps.map(([x,z])=>[x,z,hash(x,z,11)*Math.PI*2]);
+  // Ornamental Purdue streetlamps — nudge any lamp colliding with bike lanes, roads, or stairs outside the curb
+  function lampClear(x,z){
+    if(world.buildingAt(x,z))return false;
+    return marginOf(driveCells,x,z)>=.55&&marginOf(cycleCells,x,z)>=.55&&marginOf(walkCells,x,z)>=.25;
+  }
+  const lampPoints=[];
+  for(const [lx,lz] of world.lamps){
+    let x=lx,z=lz,ok=lampClear(x,z);
+    if(!ok){
+      const checks=[
+        {...nearestSeg(driveCells,x,z),need:.72},
+        {...nearestSeg(cycleCells,x,z),need:.72},
+        {...nearestSeg(walkCells,x,z),need:.45},
+      ].sort((a,b)=>(a.margin-a.need)-(b.margin-b.need));
+      const worst=checks[0];
+      if(worst.seg){
+        const [ax,az,bx,bz,hw]=worst.seg;
+        const len=Math.hypot(bx-ax,bz-az)||1;
+        const nx=-(bz-az)/len,nz=(bx-ax)/len;
+        const side=((x-worst.px)*nx+(z-worst.pz)*nz)>=0?1:-1;
+        for(const s of [side,-side]){
+          for(const extra of [worst.need,worst.need+.6]){
+            const cx=worst.px+nx*(hw+extra)*s,cz=worst.pz+nz*(hw+extra)*s;
+            if(lampClear(cx,cz)){x=cx;z=cz;ok=true;break;}
+          }
+          if(ok)break;
+        }
+      }
+    }
+    if(ok)lampPoints.push([x,z,hash(x,z,11)*Math.PI*2]);
+  }
   instance(lamp(),material,lampPoints);
   const glow=new T.MeshBasicMaterial({color:'#f8d09c'});
   glow.color.setRGB(1.06,.63,.32);
