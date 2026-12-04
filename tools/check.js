@@ -507,13 +507,13 @@ try{
       await page.locator('#phi-door').waitFor();
       await page.keyboard.press('KeyI');
       await page.locator('#phi-entry').waitFor();
-      assert.ok(await page.locator('#phi-submit').isDisabled());
-      await page.getByRole('radio',{name:"What's the password",exact:true}).check();
-      await page.getByLabel('Your answer',{exact:true}).fill('incorrect');
+      await page.getByText('Who is the 7th immortal phi?',{exact:true}).waitFor();
+      assert.equal(await page.locator('#phi-entry input[type=radio]').count(),0);
+      await page.getByLabel('Your answer',{exact:true}).fill('mOrRiSoN');
       await page.getByRole('button',{name:'Enter',exact:true}).click();
       await page.locator('#phi-entry-feedback').getByText(/incorrect/).waitFor();
       assert.equal(await page.evaluate(()=>campusDebug.worldEffects().indoors),false);
-      await page.getByLabel('Your answer',{exact:true}).fill('mOrRiSoN');
+      await page.getByLabel('Your answer',{exact:true}).fill('VaRuN   RaO');
       await page.getByLabel('Your answer',{exact:true}).press('Enter');
       await page.waitForFunction(()=>campusDebug.worldEffects().indoors);
       await page.screenshot({path:'labs/phi-interior.png'});
@@ -523,7 +523,6 @@ try{
       await page.keyboard.press('KeyI');
       await page.waitForFunction(()=>!campusDebug.worldEffects().indoors&&campusDebug.worldEffects().paintRendered===0);
       await page.keyboard.press('KeyI');
-      await page.getByRole('radio',{name:'Who is the 7th immortal phi',exact:true}).check();
       await page.getByLabel('Your answer',{exact:true}).fill('VaRuN   RaO');
       await page.getByRole('button',{name:'Enter',exact:true}).click();
       await page.waitForFunction(()=>campusDebug.worldEffects().indoors);

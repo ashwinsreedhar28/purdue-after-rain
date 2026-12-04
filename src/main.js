@@ -195,7 +195,7 @@ async function boot(){
   const phiDoor=$('#phi-door'), phiEntry=$('#phi-entry'), phiForm=$('#phi-entry-form');
   const storeDoor=$('#ampm-door'), checkoutButton=$('#ampm-checkout'), shopDialog=$('#ampm-shop');
   const policeAlert=$('#police-alert'), ampmRun=$('#ampm-run');
-  const phiAnswer=$('#phi-answer'), phiSubmit=$('#phi-submit'), phiFeedback=$('#phi-entry-feedback');
+  const phiAnswer=$('#phi-answer'), phiFeedback=$('#phi-entry-feedback');
   const paintDialog=$('#paint-dialog'), igniteButton=$('#ignite-button');
   const paintSetting=$('#show-player-paint'), worldMessage=$('#world-message');
   const healthStatus=$('#health-status'), healthMeter=$('#health-meter');
@@ -484,27 +484,17 @@ async function boot(){
     if(indoors){crossDoor(phi,false);return;}
     if(phiEntry.open)return;
     phiForm.reset();
-    phiAnswer.disabled=phiSubmit.disabled=true;
     phiFeedback.textContent='';
     velocity.set(0,0,0);
     open(phiEntry);
   }
-  phiForm.addEventListener('change',event=>{
-    if(event.target.name!=='question')return;
-    phiAnswer.value='';
-    phiAnswer.disabled=phiSubmit.disabled=false;
-    phiFeedback.textContent='';
-    phiAnswer.focus();
-  });
   phiAnswer.addEventListener('input',()=>{phiFeedback.textContent='';});
   phiForm.addEventListener('submit',event=>{
     event.preventDefault();
     if(!phiEntry.open||indoors||!nearDoor())return;
-    const question=new FormData(phiForm).get('question');
-    const answers={password:'morrison',immortal:'varun rao'};
     const answer=phiAnswer.value.trim().replace(/\s+/g,' ').toLowerCase();
-    if(!Object.hasOwn(answers,question)||answer!==answers[question]){
-      phiFeedback.textContent='That answer is incorrect. Try again or choose the other question.';
+    if(answer!=='varun rao'){
+      phiFeedback.textContent='That answer is incorrect. Try again.';
       phiAnswer.focus();phiAnswer.select();
       return;
     }
