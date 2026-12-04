@@ -74,9 +74,9 @@ export class CampusRoom extends DurableObject {
     } else socket.serializeAttachment(player);
   }
 
-  webSocketClose(socket, code, reason) {
+  webSocketClose(socket) {
     const player = socket.deserializeAttachment();
     if (player) this.broadcast(socket,['leave',player.id]);
-    socket.close(code === 1006 ? 1000 : code, reason);
+    if(socket.readyState===WebSocket.CLOSING)socket.close(1000);
   }
 }
