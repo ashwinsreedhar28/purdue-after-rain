@@ -516,7 +516,7 @@ export function vegetation(scene,world,library){
 
   // Stylized grass tufts along campus footpaths (strictly kept off roads, sidewalks, plazas, stairs & hardscapes)
   function onPlazaOrHardscape(x,z){
-    if(Math.hypot(x-.8,z+4.7)<16.5)return true;          // Engineering Fountain Plaza
+    if(Math.hypot(x-.8,z+4.7)<19.2)return true;          // Engineering Fountain Plaza
     if(Math.hypot(x+22.7,z-146)<11.2)return true;        // Bell Tower Plaza
     if(x>-2&&x<22&&z>108&&z<162)return true;             // WALC West Entry Plaza
     if(Math.hypot(x-162.8,z-310.7)<12.0)return true;     // Clapping Circle stone patio
@@ -527,6 +527,7 @@ export function vegetation(scene,world,library){
     if(Math.hypot(x+224.2,z-126)<7.5)return true;        // Freedom Square
     if(x>65&&x<112&&z>-80&&z<-46)return true;            // MSEE SW atrium landing & stairs
     if(x>175&&x<288&&z>430&&z<468)return true;           // PMU South Terraces
+    if(x>295&&x<720&&z>315&&z<675)return true;           // Chauncey Village urban sidewalks & plazas
     return false;
   }
   const grassSpots=new Map();
@@ -578,12 +579,12 @@ export function vegetation(scene,world,library){
     grass.push({...chunk,mesh});
   }
 
-  let lastX=Infinity,lastZ=Infinity,lastTier=-1;
+  let lastX=Infinity,lastZ=Infinity,lastTier=-1,lastSnow=-1;
   return (camera,runtime)=>{
     windTime.value=typeof runtime==='number'?runtime:performance.now()*.001;
-    const {x,z}=camera.position,tier=library.tier.value;
-    if(tier===lastTier&&Math.abs(x-lastX)+Math.abs(z-lastZ)<8)return;
-    lastX=x;lastZ=z;lastTier=tier;
+    const {x,z}=camera.position,tier=library.tier.value,snowy=world.snowCover.value>.35?1:0;
+    if(tier===lastTier&&snowy===lastSnow&&Math.abs(x-lastX)+Math.abs(z-lastZ)<8)return;
+    lastX=x;lastZ=z;lastTier=tier;lastSnow=snowy;
     const nearDist=tier===2?160:135;
     const farDist=tier===2?560:tier===1?460:360;
     const hedgeDist=tier===2?215:175;
@@ -599,7 +600,7 @@ export function vegetation(scene,world,library){
       chunk.mesh.visible=tier>0&&Math.hypot(x-chunk.x,z-chunk.z)<hedgeDist;
     }
     for(const chunk of grass){
-      const visible=tier>0&&Math.hypot(x-chunk.x,z-chunk.z)<grassDist;
+      const visible=tier>0&&!snowy&&Math.hypot(x-chunk.x,z-chunk.z)<grassDist;
       chunk.mesh.visible=visible;
       if(visible){
         chunk.mesh.count=Math.ceil(chunk.list.length*(tier===2?.85:.40));

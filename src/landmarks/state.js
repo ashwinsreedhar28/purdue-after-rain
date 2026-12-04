@@ -204,12 +204,22 @@ function buildTarget(scene,b,surfaces) {
   m.slab(b.ring,y+18.26,.62,'#e4d6bf');
   const front=wall(m,474,y,504.1,-.098);
   const avenue=wall(m,488.86,y,482.4,Math.PI/2);
+  const north=wall(m,476.0,y,462.3,Math.PI-.03);
   const corner=wall(m,487.21,y,503.04,.61);
   // Ground-floor podium limestone belt course & dark retail kickplate plinth
   front.box(-2,3.58,.15,19.4,.28,.24,cream);
   front.box(-2,.20,.14,19.4,.42,.20,black);
   avenue.box(1.5,3.58,.15,40.4,.28,.24,cream);
   avenue.box(1.5,.20,.14,40.4,.42,.20,black);
+  north.box(0,3.58,.15,25.6,.28,.22,cream);
+  north.box(0,.20,.14,25.6,.42,.18,black);
+  for (const u of [-9.5,-5,-0.5,4,8.5]) {
+    for (let level=0;level<4;level++) {
+      const height=5.3+level*3.15;
+      const lit=((Math.abs(Math.round(u))*3+level*5)%9)===0;
+      window(north,u,height,1.72,1.82,lit ? warmGlassDeep : '#627984');
+    }
+  }
   for (const [face,slots] of [[front,[-9,-5,0,5]],[avenue,[-16,-11,-6,-1,4,9,14,19]]]) {
     for (const u of slots) {
       window(face,u,1.68,2.52,2.84,u % 2 === 0 ? warmGlass : '#537374');
@@ -251,6 +261,19 @@ function buildTarget(scene,b,surfaces) {
   window(corner,0,1.58,5.2,2.67,warmGlass);
   front.box(-6,3.74,.38,5.4,1.22,.10,'#36241e');
   front.sign(-6,3.74,.46,5.2,1.15,ctx=>label(ctx,'BROTHERS',384,82,96,'#f0cfa0','Georgia'));
+  // Iconic red square Target wall plaque along W State St (aspect-compensated for 768x160 sign atlas row)
+  front.box(4.8,3.62,.28,1.54,1.54,.14,red);
+  front.sign(4.8,3.62,.37,1.44,1.44,ctx=>{
+    ctx.fillStyle=red;ctx.fillRect(0,0,768,160);
+    ctx.save();ctx.translate(384,64);ctx.scale(4.8,1);
+    for(const [size,color] of [[50,'#fff8ee'],[33,red],[18,'#fff8ee']]){
+      ctx.fillStyle=color;ctx.beginPath();ctx.arc(0,0,size,0,Math.PI*2);ctx.fill();
+    }
+    ctx.restore();
+    ctx.save();ctx.translate(384,136);ctx.scale(3.6,1);
+    label(ctx,'target',0,0,34,'#fff8ee');
+    ctx.restore();
+  });
   m.finish();
 }
 
@@ -291,10 +314,71 @@ function buildNeon(scene,b,surfaces) {
   m.finish();
 }
 
+function buildChaunceyRoofs(scene, world, surfaces) {
+  // Photo-referenced 1-story mansard roof caps for 117 Northwestern Ave (Hyderabad House / Potbelly)
+  // and 360 W State St (University Book Store), merged into one lightweight mesh.
+  const m = kit(scene, 'Chauncey Streetscape Mansards', surfaces);
+  const potbelly = world.buildings.find(b => b.id === 107141384);
+  if (potbelly) {
+    const y = potbelly.y;
+    const cx = 467.3, cz = 446.9, w = 31.6, d = 11.4;
+    const greenFascia = '#285b42';
+    const mansardBrown = '#6c5547';
+    const darkMetal = '#32383b';
+    // Continuous dark-green vertical metal fascia wrapping the 1-story strip perimeter
+    m.box(cx, y + 3.68, cz + d / 2 + 0.14, w + 0.45, 0.56, 0.24, greenFascia);
+    m.box(cx + w / 2 + 0.14, y + 3.68, cz, 0.24, 0.56, d + 0.45, greenFascia);
+    m.box(cx - w / 2 - 0.12, y + 3.68, cz, 0.20, 0.56, d + 0.35, '#d6cfc2');
+    m.box(cx, y + 3.68, cz - d / 2 - 0.12, w + 0.35, 0.56, 0.20, '#d6cfc2');
+    // Subtle dark drip-edge trim under fascia
+    m.box(cx, y + 3.38, cz + d / 2 + 0.18, w + 0.5, 0.08, 0.30, darkMetal);
+    m.box(cx + w / 2 + 0.18, y + 3.38, cz, 0.30, 0.08, d + 0.5, darkMetal);
+    // Sloped brown asphalt-shingle mansard roof panels (4 inward-leaning faces + flat deck)
+    const tilt = 0.52;
+    m.box(cx, y + 4.46, cz + d / 2 - 0.46, w + 0.15, 0.16, 1.85, mansardBrown, 0, tilt);
+    m.box(cx, y + 4.46, cz - d / 2 + 0.46, w + 0.15, 0.16, 1.85, mansardBrown, 0, -tilt);
+    m.box(cx + w / 2 - 0.46, y + 4.46, cz, d + 0.15, 0.16, 1.85, mansardBrown, Math.PI / 2, tilt);
+    m.box(cx - w / 2 + 0.46, y + 4.46, cz, d + 0.15, 0.16, 1.85, mansardBrown, Math.PI / 2, -tilt);
+    m.box(cx, y + 4.92, cz, w - 2.6, 0.18, d - 2.6, '#584a42');
+    // Signature open steel wire-frame pyramid cupola above Potbelly's east roof bay
+    const ux = 478.2, uz = 446.6, uy = y + 5.02, cr = 2.05, ch = 1.48;
+    for (const s of [-1, 1]) {
+      m.box(ux, uy + 0.06, uz + s * cr, cr * 2 + 0.12, 0.09, 0.09, darkMetal);
+      m.box(ux + s * cr, uy + 0.06, uz, 0.09, 0.09, cr * 2 + 0.12, darkMetal);
+      m.box(ux, uy + 0.62, uz + s * (cr * 0.64), cr * 1.32, 0.07, 0.07, darkMetal);
+      m.box(ux + s * (cr * 0.64), uy + 0.62, uz, 0.07, 0.07, cr * 1.32, darkMetal);
+    }
+    for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      const len = Math.hypot(cr, cr, ch);
+      const rib = new T.BoxGeometry(0.08, len, 0.08);
+      const dir = new T.Vector3(-sx * cr, ch, -sz * cr).normalize();
+      rib.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), dir));
+      rib.translate(ux + sx * cr * 0.5, uy + ch * 0.5, uz + sz * cr * 0.5);
+      m.add(rib, darkMetal);
+    }
+    m.box(ux, uy + ch + 0.18, uz, 0.08, 0.42, 0.08, darkMetal);
+  }
+  const ubs = world.buildings.find(b => b.id === 117396621);
+  if (ubs) {
+    const y = ubs.y;
+    const tanMetal = '#b8a58c';
+    const tanTrim = '#8f7d67';
+    // Signature sloped tan standing-seam metal mansard canopy along W State St & Grant St corner
+    m.box(318.8, y + 4.42, 499.6, 31.2, 0.16, 2.35, tanMetal, 0, 0.66);
+    m.box(318.8, y + 3.55, 500.45, 31.4, 0.22, 0.18, tanTrim);
+    m.box(300.6, y + 4.42, 479.0, 35.2, 0.16, 2.25, tanMetal, Math.PI / 2, -0.66);
+    m.box(299.75, y + 3.55, 479.0, 0.18, 0.22, 35.4, tanTrim);
+    // Low-pitched corner parapet cap at Grant & State
+    m.box(309.5, y + 6.42, 490.2, 18.4, 0.52, 17.6, '#c7b8a3');
+  }
+  m.finish();
+}
+
 export function buildState(scene, world) {
   const surfaces = landmarkMaterial(world.evening);
   for (const [id, builder] of [[harrysId,buildHarrys],[targetId,buildTarget],[neonId,buildNeon]]) {
     const record=world.buildings.find(b=>b.id===id);
     if (record) builder(scene,record,surfaces);
   }
+  buildChaunceyRoofs(scene, world, surfaces);
 }

@@ -29,10 +29,28 @@ const academicStyles={
   520127811:{...campusStyles.research,walls:['#986052'],bay:4.35},
 };
 
+const chaunceyStyles={
+  107141384:{...styles.brick,walls:['#b59e86'],roof:'#5c4b41',floors:3.6,bay:2.6},   // 117 NW Ave (Hyderabad House / Potbelly, 1-story tan brick)
+  116427257:{...styles.house,walls:['#dfd1bc'],roof:'#484a4d',floors:3.3,bay:2.3},   // 121 NW Ave (Henni's Hairshop, 2-story cream clapboard)
+  71497496:{...styles.brick,walls:['#77463c'],roof:'#524a46',floors:3.6,bay:2.5},    // 112 NW Ave (Indian & Intl Grocery, 1-story dark brick)
+  71497486:{...styles.brick,walls:['#77463c'],roof:'#524a46',floors:3.6,bay:2.5},    // 114 NW Ave (Rolling Bowl, 1-story dark brick)
+  71497514:{...styles.brick,walls:['#804b40'],roof:'#564d49',floors:3.6,bay:2.55},   // 100 NW Ave (Greyhouse / 1893 Miller Bldg, 3-story red brick)
+  117396621:{...styles.brick,walls:['#a3876f'],roof:'#655a50',floors:3.8,bay:2.75},  // 360 W State (University Book Store, 1-story tan brick)
+  116427224:{...styles.brick,walls:['#8e5648'],roof:'#5a4e48',floors:3.4,bay:2.5},   // 320 W State (Mad Mushroom, 4-story red brick)
+  116427226:{...styles.brick,walls:['#986452'],roof:'#5c524c',floors:3.45,bay:2.5},  // 310-316 W State (3-story brick retail)
+  116427249:{...styles.brick,walls:['#8c5446'],roof:'#584c47',floors:3.55,bay:2.5},  // 306 W State (Brothers Bar & Grill, 3-story red brick)
+  116427263:{...styles.brick,walls:['#7b483d'],roof:'#544c48',floors:3.6,bay:2.7},   // 210 W State (Chase Bank, 1-story dark red brick)
+  116427239:{...styles.brick,walls:['#9c745d'],roof:'#4e4d4e',floors:3.6,bay:2.75},  // 208 South St (Chauncey Hill / Towne Centre, 3-story brick/tan)
+  71497515:{...styles.modern,walls:['#966b5c'],roof:'#5a5d60',floors:4.4,bay:2.45},  // 208 W Columbia (West Lafayette Public Library, 2-story glass/brick)
+  671108497:{...styles.brick,walls:['#824a3e'],roof:'#4c4948',floors:3.6,bay:2.7,hip:true,roofRise:1.8}, // WL Fire Station No. 1 (2-story hipped brick)
+  860916353:{...styles.brick,walls:['#8d5c4e'],roof:'#564f4b',floors:3.6,bay:2.6},   // Eclectic Hair Salon (1-story brick strip)
+};
+
 export function facadeStyle(id,name,type,box){
   const width=box[2]-box[0],depth=box[3]-box[1],span=Math.max(width,depth);
   const lower=(name||'').toLowerCase();
   if(id===604071163)return styles.rise;
+  if(chaunceyStyles[id])return chaunceyStyles[id];
   if(academicStyles[id])return academicStyles[id];
   if(type==='parking'||/parking/.test(lower)||(/garage/.test(lower)&&span>=16))return styles.parking;
   if(/^(house|detached|semidetached_house|bungalow)$/.test(type)||(type==='terrace'&&span<18)||(type==='yes'&&span<16))return styles.house;
@@ -44,7 +62,7 @@ export function facadeStyle(id,name,type,box){
     if(/agricultur|engineering|technology/.test(lower))return campusStyles.institutional;
     return campusStyles.historic;
   }
-  if(/innovation|research|engineering|laborator|center/.test(lower)||id%11<2)return styles.modern;
+  if(/innovation|research|engineering|laborator|center/.test(lower)||(type!=='retail'&&type!=='commercial'&&span>34&&id%11<2))return styles.modern;
   return styles.brick;
 }
 

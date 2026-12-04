@@ -402,7 +402,7 @@ export function buildWorld(scene, data, rawHeight, materials) {
       for(const [px,pz] of points){sx+=px;sz+=pz;}
       const cx=sx/points.length, cz=sz/points.length;
       const match=landmarkPlazaCenters.find(([lx,lz,rad])=>Math.hypot(cx-lx,cz-lz)<rad);
-      if(match)addFilledPlaza(points,match[3],.281,10);
+      if(match)addFilledPlaza(points,match[3],match[0]===1.1?.287:.281,10);
     }
 
     // Match real Purdue promenade widths for Centennial Mall spine & 3rd Street Mall
@@ -521,7 +521,7 @@ export function buildWorld(scene, data, rawHeight, materials) {
     const x=(box[0]+box[2])/2,z=(box[1]+box[3])/2;
     const levels=ring.map(([px,pz])=>ground(px,pz)).sort((a,b)=>a-b);
     const y=levels[Math.floor(levels.length/2)];
-    const top=y+(dinerIds.has(id)?4.25:laboratoryHeights[id]??academicHeights[id]??{[parkShelterId]:parkShelterHeight,[saintTomsId]:saintTomsHeight,[COREC_ID]:COREC_HEIGHT,[HICKS_ID]:HICKS_HEIGHT,[STEWART_ID]:STEWART_HEIGHT,[WALC_ID]:WALC_HEIGHT,[EDGE_ID]:EDGE_HEIGHT,[VERVE_ID]:VERVE_HEIGHT,128488704:22.8,74144839:19.2,195521218:6,117396592:13.65,1558636642:27,71497486:5.0,116427250:6.3}[id]??height);
+    const top=y+(dinerIds.has(id)?4.25:laboratoryHeights[id]??academicHeights[id]??{[parkShelterId]:parkShelterHeight,[saintTomsId]:saintTomsHeight,[COREC_ID]:COREC_HEIGHT,[HICKS_ID]:HICKS_HEIGHT,[STEWART_ID]:STEWART_HEIGHT,[WALC_ID]:WALC_HEIGHT,[EDGE_ID]:EDGE_HEIGHT,[VERVE_ID]:VERVE_HEIGHT,128488704:22.8,74144839:19.2,195521218:6,117396592:13.65,1558636642:27,71497486:5.0,116427250:6.3,107141384:3.85,116427257:9.2,71497496:5.0,71497514:11.8,117396621:6.2,117396625:11.4,116427224:13.6,116427226:10.4,116427249:11.0,116427263:5.0,116427239:11.2,71497515:9.8,301838019:17.2,671108497:8.6,860916353:5.2}[id]??height);
     if(!custom.has(id)){
       const style=residenceStyle(id,id===1558636642?'South Hall':name,type,box)??facadeStyle(id,name,type,box);
       const explicitlyPitched=roofShape==='gabled';
@@ -568,7 +568,9 @@ export function buildWorld(scene, data, rawHeight, materials) {
     }
     return false;
   }
-  const treePoints=data.trees.map(meters).filter(([x,z])=>Math.hypot(x+10,z-22)>7);
+  const treePoints=data.trees.map(meters)
+    .filter(([x,z])=>Math.hypot(x+10,z-22)>7)
+    .map(([x,z])=>Math.hypot(x-401.9,z-505.4)<1.5?[399.8,505.9]:[x,z]);
   const treeOccupied=new Set(treePoints.map(([x,z])=>Math.round(x/6.5)+','+Math.round(z/6.5)));
   function tryPlantTree(x,z,minSpacing=6.5){
     const gx=Math.round(x/minSpacing), gz=Math.round(z/minSpacing);
