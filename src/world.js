@@ -605,6 +605,14 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
       toW(16.0,22.4),toW(-16.0,21.8),toW(-26.5,23.6),toW(-35.2,23.6),
     ],5,.281,12);
   }
+  // 4b. Renovated 2025 Stewart Center <-> Purdue Memorial Union wide architectural concrete courtyard apron
+  //     (wall-to-wall between Stewart's raised NE/SE lawns + East steps/ADA ramp and PMU's west entrances;
+  //      stops cleanly at z=445.0 north of PMU West Sunken Terrace and meets the south walk at z=449.2)
+  addFilledPlaza([
+    [163.2,341.0],[178.4,341.0],[178.4,378.5],[177.2,378.5],[177.2,390.0],[179.0,390.0],
+    [179.0,445.0],[172.1,445.0],[172.1,449.2],[164.4,449.2],[164.4,421.1],
+    [159.1,421.1],[159.1,394.4],[163.2,394.4],
+  ],2,.281,14);
   // 5. Chauncey Village, Target, Northwestern Ave & Grant St wall-to-curb concrete urban sidewalk aprons
   //    (eliminating green grass triangles between storefronts, sidewalks, cycle tracks & curbs; y=0.281 sits cleanly below footways/cycleways/streets)
   for(const poly of [
@@ -687,7 +695,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     return false;
   }
   const treePoints=data.trees.map(meters)
-    .filter(([x,z])=>Math.hypot(x+10,z-22)>7&&Math.hypot(x-585.9,z-779.8)>1.5&&Math.hypot(x+155.1,z+195.1)>2)
+    .filter(([x,z])=>Math.hypot(x+10,z-22)>7&&Math.hypot(x-585.9,z-779.8)>1.5&&Math.hypot(x+155.1,z+195.1)>2&&!isStewartPmuHardscape(x,z))
     .map(([x,z])=>{
       if(Math.hypot(x-401.9,z-505.4)<1.5)return [399.8,505.9];
       if(Math.hypot(x+20.9,z-159.3)<1.2)return [-30.2,155.8];

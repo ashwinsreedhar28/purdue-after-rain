@@ -373,16 +373,20 @@ export function buildStewartPmuCourtyard(scene, world, material) {
   // =========================================================================
   const bikeCenterline = [
     [165.4, 341.2],
-    [165.4, 389.5],
-    [167.4, 396.5],
+    [165.4, 384.5],
+    [166.1, 389.5],
+    [167.1, 395.0],
+    [167.8, 401.0],
     [168.0, 414.0],
     [168.1, 429.0],
     [168.1, 448.6],
   ];
   const bikeXAt = z => {
-    if (z <= 389.5) return 165.4;
-    if (z <= 396.5) return 165.4 + 2.0 * ((z - 389.5) / 7.0);
-    if (z <= 414.0) return 167.4 + 0.6 * ((z - 396.5) / 17.5);
+    if (z <= 384.5) return 165.4;
+    if (z <= 389.5) return 165.4 + 0.7 * ((z - 384.5) / 5.0);
+    if (z <= 395.0) return 166.1 + 1.0 * ((z - 389.5) / 5.5);
+    if (z <= 401.0) return 167.1 + 0.7 * ((z - 395.0) / 6.0);
+    if (z <= 414.0) return 167.8 + 0.2 * ((z - 401.0) / 13.0);
     return 168.0 + 0.1 * clamp01((z - 414.0) / 15.0);
   };
   // Charcoal slate soldier-course borders flanking the red-clay bicycle track

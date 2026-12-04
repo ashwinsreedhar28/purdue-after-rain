@@ -152,7 +152,9 @@ export function buildStewart(scene, world, material) {
         const x = w * (i + .5) / bays;
         const width = Math.min(2.78, w / bays - 1.17);
         const externalDoor = px > 155 && ax > 155 && Math.abs((az + pz) / 2 - 414.1) < 8 && i === 2;
-        opening(x, externalDoor ? .6 : 2.10, width, externalDoor ? 4.45 : 2.56, { door: externalDoor, framed: externalDoor });
+        const eastY = externalDoor ? world.ground(161.2, 417.7) - b.y + .29 : 2.10;
+        const eastH = externalDoor ? Math.min(3.48, 5.82 - eastY) : 2.56;
+        opening(x, eastY, width, eastH, { door: externalDoor, framed: externalDoor });
         opening(x, 6.54, width, 2.65);
         if (h > 14) opening(x, 11.62, width, 2.23);
       }

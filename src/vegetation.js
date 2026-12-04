@@ -465,7 +465,7 @@ export function vegetation(scene,world,library){
   const greenery=new Map(), shrubOccupied=new Set();
   function addShrub(x,z,yaw,sx,sy,sz){
     const key=Math.round(x/2.2)+','+Math.round(z/2.2);
-    if(shrubOccupied.has(key)||world.buildingAt(x,z)||nearEntrance(x,z)||onRoad(x,z))return;
+    if(shrubOccupied.has(key)||world.buildingAt(x,z)||nearEntrance(x,z)||onRoad(x,z)||isStewartPmuHardscape(x,z))return;
     shrubOccupied.add(key);
     const col=shrubColors[Math.floor(hash(x,z,409)*(shrubColors.length-.001))];
     collect(greenery,x,z,180,[x,z,yaw,sx,sy,sz,col]);
