@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { isChaunceyPodiumZone } from './landmarks/chauncey-podiums.js';
 
 const tau=Math.PI*2;
 // Rich Purdue Indiana campus palette: lush summer/early-autumn greens, golden honey-locust, amber-gold maples, russet oak accents.
@@ -539,6 +540,7 @@ export function vegetation(scene,world,library){
     if(x>175&&x<288&&z>430&&z<468)return true;           // PMU South Terraces
     if(x>295&&x<720&&z>315&&z<675)return true;           // Chauncey Village urban sidewalks & plazas
     if(x>304&&x<319.4&&z>32.5&&z<45.5)return true;       // Delta Tau Delta purple/gold basketball court
+    if(isChaunceyPodiumZone(x,z))return true;            // Rise on Chauncey & Hub on Campus retail terraces/colonnade
     {
       const ox=x+54.30, oz=z-40.05, hu=ox*.64475+oz*.76439, hv=-ox*.76439+oz*.64475;
       if(hu>-36&&hu<35&&hv>9&&hv<24.5)return true;       // Hovde-Elliott paved breezeway courtyard

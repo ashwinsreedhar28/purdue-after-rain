@@ -73,10 +73,10 @@ function intersect2D(ax, az, bx, bz, cx, cz, dx, dz) {
   return { t, u, x: ax + t * rx, z: az + t * rz };
 }
 
-function mergeExclusions(intervals, length, out) {
+function mergeExclusions(intervals, length, out, minKeep = 0.35) {
   out.length = 0;
   if (!intervals.length) {
-    if (length > 0.25) out.push([0, length]);
+    if (length > minKeep) out.push([0, length]);
     return out;
   }
   intervals.sort((a, b) => a[0] - b[0]);
@@ -85,10 +85,10 @@ function mergeExclusions(intervals, length, out) {
     const a = Math.max(0, intervals[i][0]);
     const b = Math.min(length, intervals[i][1]);
     if (b <= cursor) continue;
-    if (a > cursor + 0.35) out.push([cursor, a]);
+    if (a > cursor + minKeep) out.push([cursor, a]);
     if (b > cursor) cursor = b;
   }
-  if (length - cursor > 0.35) out.push([cursor, length]);
+  if (length - cursor > minKeep) out.push([cursor, length]);
   return out;
 }
 
@@ -682,7 +682,7 @@ export function buildRoadMarkings(scene, world) {
     const wantDashedLanes = width >= 9.8; // Primary arterials (State St / Mitch Daniels Blvd / Northwestern Ave / Fowler Ave)
 
     if (wantDoubleYellow || wantEdgeLines || wantDashedLanes) {
-      mergeExclusions(paintExcl, len, paintKeep);
+      mergeExclusions(paintExcl, len, paintKeep, 1.6);
       for (let k = 0; k < paintKeep.length; k++) {
         const [d0, d1] = paintKeep[k];
         if (wantDoubleYellow) {
@@ -753,11 +753,11 @@ export function buildRoadMarkings(scene, world) {
         }
       }
 
-      mergeExclusions(curbExclL, len, curbKeep);
+      mergeExclusions(curbExclL, len, curbKeep, 2.6);
       for (let k = 0; k < curbKeep.length; k++) {
         pushCurbRibbon(ax, az, tx, tz, rx, rz, curbKeep[k][0], curbKeep[k][1], halfW, -1);
       }
-      mergeExclusions(curbExclR, len, curbKeep);
+      mergeExclusions(curbExclR, len, curbKeep, 2.6);
       for (let k = 0; k < curbKeep.length; k++) {
         pushCurbRibbon(ax, az, tx, tz, rx, rz, curbKeep[k][0], curbKeep[k][1], halfW, 1);
       }

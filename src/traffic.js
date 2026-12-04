@@ -104,17 +104,23 @@ export function buildTraffic(scene, world) {
     stats[countName[control.kind]]++;
     const { x, z } = control, signal = control.kind === 'traffic_signals';
     const list = approaches(control, nodes);
-    let junction = [x, z], near = 19;
+    let junction = [x, z], junctionNode = null, near = 19;
     if (signal) for (const n of junctions) {
       const d = Math.hypot(n.point[0] - x, n.point[1] - z);
-      if (d < near) { near = d; junction = n.point; }
+      if (d < near) { near = d; junction = n.point; junctionNode = n; }
     }
     for (const approach of list) {
       const { x: dx, z: dz, width } = approach;
       const shared = list.length > 2 || control.all;
       const rx = dz, rz = -dx;
-      const offset = width ? width / 2 + .65 : 0;
-      const back = shared ? (signal ? 4.4 : 2.05) : .15;
+      let crossWidth = 0;
+      if (signal && shared && junctionNode) {
+        for (const arm of junctionNode.arms) {
+          if (Math.abs(arm.x * dx + arm.z * dz) < 0.55) crossWidth = Math.max(crossWidth, arm.width || 0);
+        }
+      }
+      const offset = width ? width / 2 + (signal && shared ? 1.15 : .65) : 0;
+      const back = shared ? (signal ? Math.max(crossWidth * 0.5 + 3.4, 7.2) : 2.05) : .15;
       const anchorX = x + dx * back, anchorZ = z + dz * back;
       const poleX = anchorX + rx * offset, poleZ = anchorZ + rz * offset;
       const g = world.ground(poleX, poleZ);

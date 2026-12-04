@@ -1,16 +1,21 @@
 import { studentProfile } from './majors.js';
 import * as T from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { landmarkBuilder } from './landmark-builder.js';
 import { person } from './people.js';
 import { policeCarModel } from './street-life.js';
 import { buildJohnstonPark } from './landmarks/johnston-park.js';
+import { createBarNightlife } from './bar-crowds.js';
 
 export const parkCenter={x:491,z:750};
+export const rawlsLawnCenter={x:359.7,z:555.8};
+export const chillerImSpot={x:-1036.8,z:-67.5};
 const verve={x:542,z:729};
 const dancers=48;
 const ampmGuest={x:554.9,z:509.0};
 export const ampmOfficerPoint={x:566.3,z:510.5};
 const isCookoutHour=hour=>hour>=10&&hour<21;
+const isChillerNightHour=hour=>hour>=20.5||hour<5.0;
 export const ampmOfferDistance=3.7;
 export const distanceToAmpmGuest=position=>Math.hypot(position.x-ampmGuest.x,position.z-ampmGuest.z);
 const palette=['#c07b55','#e5c482','#638f89','#9e666d','#6b7d99','#c1a89b','#8e9c63','#966b57'];
@@ -284,13 +289,396 @@ function policeScene(scene,world){
   return update;
 }
 
+function colorCigPart(geo, hex, z) {
+  const g = geo.index ? geo.toNonIndexed() : geo;
+  if (g !== geo) geo.dispose();
+  if (g.attributes.uv) g.deleteAttribute('uv');
+  g.rotateX(Math.PI / 2);
+  g.translate(0, 0, z);
+  const c = new T.Color(hex);
+  const arr = new Float32Array(g.attributes.position.count * 3);
+  for (let i = 0; i < arr.length; i += 3) c.toArray(arr, i);
+  g.setAttribute('color', new T.BufferAttribute(arr, 3));
+  return g;
+}
+
+function rawlsSmokers(scene, world) {
+  const group = new T.Group();
+  group.name = 'Rawls Hall rear lawn smokers';
+  group.visible = false;
+  scene.add(group);
+
+  // Shared merged cigarette geometry (tan filter + crisp white paper + charcoal ash ring)
+  const cigParts = [
+    colorCigPart(new T.CylinderGeometry(0.0085, 0.0085, 0.028, 6), '#cfa066', 0.004),
+    colorCigPart(new T.CylinderGeometry(0.0082, 0.0082, 0.072, 6), '#f2efe7', 0.054),
+    colorCigPart(new T.CylinderGeometry(0.0084, 0.0080, 0.014, 6), '#52575c', 0.097),
+  ];
+  const cigGeo = mergeGeometries(cigParts);
+  for (const g of cigParts) g.dispose();
+  const cigMat = new T.MeshLambertMaterial({ vertexColors: true });
+  const emberGeo = new T.IcosahedronGeometry(0.0105, 0);
+
+  // Check nearby trees from world.trees so no smoker ever clips a tree trunk
+  function clearOfTrees(x, z) {
+    let px = x, pz = z;
+    if (!world.trees) return [px, pz];
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < world.trees.length; i++) {
+        const tx = world.trees[i][0], tz = world.trees[i][1];
+        const dx = px - tx, dz = pz - tz;
+        const d = Math.hypot(dx, dz);
+        if (d < 1.8 && d > 0.001) {
+          const push = (1.85 - d) / d;
+          px += dx * push;
+          pz += dz * push;
+        }
+      }
+    }
+    return [px, pz];
+  }
+
+  // 4 stylized Purdue students hanging out in a casual circle on the grass directly behind Rawls Hall
+  const specs = [
+    { x: 357.8, z: 555.5, yaw: 0.96, jacket: '#4b584d', skin: '#b48367', style: 11, scale: 1.00, period: 8.6, offset: 0.6 },
+    { x: 360.2, z: 554.9, yaw: -0.74, jacket: '#7f4f58', skin: '#c99a7d', style: 14, scale: 0.97, period: 9.8, offset: 3.1 },
+    { x: 359.4, z: 557.1, yaw: 3.02, jacket: '#c4a262', skin: '#8d5d46', style: 15, scale: 1.02, period: 7.9, offset: 5.4 },
+    { x: 361.4, z: 555.9, yaw: -1.82, jacket: '#495b6a', skin: '#a6755b', style: 10, scale: 0.99, period: 10.4, offset: 7.2 },
+  ];
+
+  const smokers = specs.map((s, idx) => {
+    const [sx, sz] = clearOfTrees(s.x, s.z);
+    const sy = world.ground(sx, sz) + 0.30;
+    const avatar = person(s.jacket, s.skin, s.style);
+    avatar.model.position.set(sx, sy, sz);
+    avatar.model.rotation.y = s.yaw;
+    avatar.model.scale.setScalar(s.scale);
+    group.add(avatar.model);
+
+    // Attach cigarette + glowing ember directly to the right shoulder group so it tracks hand gestures
+    const torso = avatar.model.children[0];
+    const rightShoulder = torso?.children?.[5];
+    const emberMat = new T.MeshBasicMaterial({ color: '#d85424' });
+    const cigRig = new T.Group();
+    cigRig.position.set(-0.012, -0.472, 0.024);
+    cigRig.rotation.set(1.62, 0.18, 0.10);
+    const cigMesh = new T.Mesh(cigGeo, cigMat);
+    const emberMesh = new T.Mesh(emberGeo, emberMat);
+    emberMesh.position.set(0, 0, 0.108);
+    cigRig.add(cigMesh, emberMesh);
+    if (rightShoulder) rightShoulder.add(cigRig);
+
+    return {
+      ...s,
+      x: sx,
+      y: sy,
+      z: sz,
+      avatar,
+      emberMesh,
+      emberMat,
+      profile: studentProfile(160 + idx),
+      position: avatar.model.position,
+      dirX: Math.sin(s.yaw),
+      dirZ: Math.cos(s.yaw),
+    };
+  });
+
+  // Single InstancedMesh for ALL rising smoke wisps & exhaled plumes (1 draw call, zero per-frame allocs)
+  const puffsPerSmoker = 7;
+  const totalPuffs = smokers.length * puffsPerSmoker;
+  const smokeGeo = new T.IcosahedronGeometry(1, 1);
+  const smokeMat = new T.MeshBasicMaterial({
+    color: '#d8dfe4',
+    transparent: true,
+    opacity: 0.24,
+    depthWrite: false,
+  });
+  const smokeMesh = new T.InstancedMesh(smokeGeo, smokeMat, totalPuffs);
+  smokeMesh.frustumCulled = false;
+  smokeMesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  group.add(smokeMesh);
+
+  const dummy = new T.Object3D();
+  const tipPos = new T.Vector3();
+  const emberIdle = new T.Color('#b8441e');
+  const emberGlow = new T.Color('#ff9d3b');
+
+  function update(t, visible) {
+    group.visible = visible;
+    if (!visible) return;
+    let inst = 0;
+    for (let i = 0; i < smokers.length; i++) {
+      const s = smokers[i];
+      // Staggered natural smoking cycle: idle -> raise -> drag (ember brightens) -> lower -> exhale
+      const cycle = (t + s.offset) % s.period;
+      const lift =
+        T.MathUtils.smoothstep(cycle, 0.6, 1.35) *
+        (1 - T.MathUtils.smoothstep(cycle, 2.25, 3.05));
+      const drag =
+        T.MathUtils.smoothstep(cycle, 1.25, 1.65) *
+        (1 - T.MathUtils.smoothstep(cycle, 2.05, 2.45));
+
+      s.avatar.pose(0, false, false, 0, 0, t + s.offset);
+      // Subtle conversational sway & head turn toward the circle
+      s.avatar.model.rotation.y = s.yaw + Math.sin(t * 0.48 + s.offset) * 0.14;
+      const leftX = -0.22 + Math.sin(t * 1.15 + s.offset) * 0.12;
+      const rightX = T.MathUtils.lerp(-0.62 + Math.sin(t * 0.72 + s.offset) * 0.06, -2.02, lift);
+      const rightZ = T.MathUtils.lerp(-0.08, -0.42, lift);
+      s.avatar.gesture(leftX, rightX, 0.06, rightZ);
+
+      // Pulse glowing cigarette ember during inhale
+      s.emberMat.color.lerpColors(emberIdle, emberGlow, drag);
+      s.emberMesh.scale.setScalar(0.95 + drag * 0.42);
+
+      // Compute world-space ember tip once per smoker (zero allocations)
+      s.avatar.model.updateMatrixWorld(true);
+      s.emberMesh.getWorldPosition(tipPos);
+
+      // 4 continuous thin curling wisps rising from the cigarette tip
+      for (let p = 0; p < 4; p++) {
+        const age = (t * 0.36 + p * 0.25 + i * 0.17) % 1;
+        const driftX = Math.sin(t * 1.25 + p * 2.1 + i) * (0.04 + age * 0.14) + age * 0.26;
+        const driftZ = Math.cos(t * 1.05 + p * 1.7 + i) * (0.04 + age * 0.11) + age * 0.14;
+        const fade = Math.sin(age * Math.PI);
+        const r = (0.022 + age * 0.095) * (0.45 + 0.55 * fade);
+        dummy.position.set(tipPos.x + driftX, tipPos.y + 0.03 + age * 0.92, tipPos.z + driftZ);
+        dummy.rotation.set(age * 1.2, t * 0.4 + p, 0);
+        dummy.scale.set(r, r * 1.25, r);
+        dummy.updateMatrix();
+        smokeMesh.setMatrixAt(inst++, dummy.matrix);
+      }
+
+      // 3 exhaled smoke plume wisps drifting out from the mouth right after a drag (cycle 2.55..5.6)
+      for (let p = 0; p < 3; p++) {
+        const exTime = cycle - (2.55 + p * 0.28);
+        const exAge = exTime / 2.6;
+        if (exAge > 0 && exAge < 1) {
+          const fade = Math.sin(exAge * Math.PI);
+          const mouthY = s.y + 1.56 * s.scale;
+          const forward = 0.22 + exAge * 0.72;
+          const r = (0.045 + exAge * 0.16) * (0.35 + 0.65 * fade);
+          dummy.position.set(
+            s.x + s.dirX * forward + Math.sin(t * 0.9 + p + i) * 0.08 + exAge * 0.28,
+            mouthY + exAge * 1.18,
+            s.z + s.dirZ * forward + Math.cos(t * 0.8 + p + i) * 0.07 + exAge * 0.14,
+          );
+          dummy.rotation.set(exAge * 1.5, p * 1.4, exAge * 0.8);
+          dummy.scale.set(r * 1.15, r * 0.95, r * 1.15);
+        } else {
+          dummy.position.set(s.x, -100, s.z);
+          dummy.scale.setScalar(0.0001);
+        }
+        dummy.updateMatrix();
+        smokeMesh.setMatrixAt(inst++, dummy.matrix);
+      }
+    }
+    smokeMesh.instanceMatrix.needsUpdate = true;
+  }
+
+  function nearby(player, range) {
+    if (!group.visible) return null;
+    let closest = null;
+    for (let i = 0; i < smokers.length; i++) {
+      const s = smokers[i];
+      const distance = player.distanceToSquared(s.position);
+      if (distance >= range) continue;
+      closest = { profile: s.profile, position: s.position };
+      range = distance;
+    }
+    return closest;
+  }
+
+  return { update, nearby, count: smokers.length };
+}
+
+function chillerImSmoker(scene, world) {
+  const group = new T.Group();
+  group.name = 'Northwest Chiller Plant IM Fields night smoker';
+  group.visible = false;
+  scene.add(group);
+
+  // Merged tapered cone joint geometry (unbleached crutch + slightly tapered rolling paper + ash ring)
+  const jointParts = [
+    colorCigPart(new T.CylinderGeometry(0.0084, 0.0076, 0.026, 6), '#c49d69', 0.005),
+    colorCigPart(new T.CylinderGeometry(0.0114, 0.0084, 0.086, 6), '#ece6d8', 0.061),
+    colorCigPart(new T.CylinderGeometry(0.0112, 0.0102, 0.015, 6), '#484d52', 0.111),
+  ];
+  const jointGeo = mergeGeometries(jointParts);
+  for (const g of jointParts) g.dispose();
+  const jointMat = new T.MeshLambertMaterial({ vertexColors: true });
+
+  // Runtime tree-clearance guard so he never clips into any procedural or OSM tree
+  let sx = chillerImSpot.x;
+  let sz = chillerImSpot.z;
+  if (world.trees) {
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < world.trees.length; i++) {
+        const tx = world.trees[i][0];
+        const tz = world.trees[i][1];
+        const dx = sx - tx;
+        const dz = sz - tz;
+        const d = Math.hypot(dx, dz);
+        if (d < 2.0 && d > 0.001) {
+          const push = (2.05 - d) / d;
+          sx += dx * push;
+          sz += dz * push;
+        }
+      }
+    }
+  }
+  const sy = world.ground(sx, sz) + 0.30;
+  const baseYaw = -1.95; // Facing out over the dark open IM fields with NW Chiller Plant behind him
+
+  // Lone chill student in forest-green hoodie + charcoal/gold beanie
+  const avatar = person('#3a4f40', '#b88669', 2);
+  avatar.model.position.set(sx, sy, sz);
+  avatar.model.rotation.y = baseYaw;
+  avatar.model.scale.setScalar(1.01);
+  group.add(avatar.model);
+
+  const torso = avatar.model.children[0];
+  const rightShoulder = torso?.children?.[5];
+  const emberMat = new T.MeshBasicMaterial({ color: '#d44c1c' });
+  const haloMat = new T.MeshBasicMaterial({
+    color: '#ff7d26',
+    transparent: true,
+    opacity: 0.22,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+  });
+  const jointRig = new T.Group();
+  jointRig.position.set(-0.012, -0.472, 0.025);
+  jointRig.rotation.set(1.60, 0.16, 0.08);
+  const jointMesh = new T.Mesh(jointGeo, jointMat);
+  const emberMesh = new T.Mesh(new T.IcosahedronGeometry(0.0122, 0), emberMat);
+  emberMesh.position.set(0, 0, 0.123);
+  const haloMesh = new T.Mesh(new T.IcosahedronGeometry(0.036, 1), haloMat);
+  haloMesh.position.set(0, 0, 0.123);
+  jointRig.add(jointMesh, emberMesh, haloMesh);
+  if (rightShoulder) rightShoulder.add(jointRig);
+
+  // Single InstancedMesh for rising tip wisps (4) + lazy exhaled night cloud (6) = 1 draw call
+  const smokeGeo = new T.IcosahedronGeometry(1, 1);
+  const smokeMat = new T.MeshBasicMaterial({
+    color: '#cfd8df',
+    transparent: true,
+    opacity: 0.22,
+    depthWrite: false,
+  });
+  const smokeMesh = new T.InstancedMesh(smokeGeo, smokeMat, 10);
+  smokeMesh.frustumCulled = false;
+  smokeMesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  group.add(smokeMesh);
+
+  const dummy = new T.Object3D();
+  const tipPos = new T.Vector3();
+  const emberIdle = new T.Color('#b63c18');
+  const emberGlow = new T.Color('#ff952e');
+  const profile = studentProfile(175);
+  const period = 11.4;
+
+  function update(t, visible) {
+    group.visible = visible;
+    if (!visible) return;
+
+    const cycle = (t + 2.3) % period;
+    // Slow chill solo sesh: raise -> deep slow drag -> brief hold -> lean back & exhale lazy cloud
+    const lift =
+      T.MathUtils.smoothstep(cycle, 0.7, 1.55) *
+      (1 - T.MathUtils.smoothstep(cycle, 2.55, 3.45));
+    const drag =
+      T.MathUtils.smoothstep(cycle, 1.35, 1.85) *
+      (1 - T.MathUtils.smoothstep(cycle, 2.35, 2.85));
+    const exhaleTilt =
+      T.MathUtils.smoothstep(cycle, 3.3, 4.0) *
+      (1 - T.MathUtils.smoothstep(cycle, 5.2, 6.4));
+
+    avatar.pose(0, false, false, 0, 0, t * 0.85);
+    const yaw = baseYaw + Math.sin(t * 0.34) * 0.18;
+    avatar.model.rotation.y = yaw;
+    if (torso) {
+      torso.rotation.x = -exhaleTilt * 0.11 + Math.sin(t * 1.45) * 0.018;
+      torso.rotation.z = Math.sin(t * 0.55) * 0.025;
+    }
+
+    const leftX = -0.16 + Math.sin(t * 0.72) * 0.07;
+    const rightX = T.MathUtils.lerp(-0.56 + Math.sin(t * 0.58) * 0.05, -2.04, lift);
+    const rightZ = T.MathUtils.lerp(-0.08, -0.44, lift);
+    avatar.gesture(leftX, rightX, 0.05, rightZ);
+
+    // Cherry ember & soft additive halo flare brightly in the dark on inhale
+    emberMat.color.lerpColors(emberIdle, emberGlow, drag);
+    emberMesh.scale.setScalar(0.95 + drag * 0.45);
+    haloMesh.scale.setScalar(0.85 + drag * 0.95 + Math.sin(t * 6.5) * 0.06);
+    haloMat.opacity = 0.16 + drag * 0.28;
+
+    avatar.model.updateMatrixWorld(true);
+    emberMesh.getWorldPosition(tipPos);
+
+    let inst = 0;
+    // 4 continuous thin curling wisps off the burning joint tip
+    for (let p = 0; p < 4; p++) {
+      const age = (t * 0.31 + p * 0.25) % 1;
+      const driftX = Math.sin(t * 1.05 + p * 2.1) * (0.04 + age * 0.16) + age * 0.28;
+      const driftZ = Math.cos(t * 0.92 + p * 1.7) * (0.04 + age * 0.13) + age * 0.16;
+      const fade = Math.sin(age * Math.PI);
+      const r = (0.026 + age * 0.11) * (0.45 + 0.55 * fade);
+      dummy.position.set(tipPos.x + driftX, tipPos.y + 0.03 + age * 1.05, tipPos.z + driftZ);
+      dummy.rotation.set(age * 1.1, t * 0.35 + p, 0);
+      dummy.scale.set(r, r * 1.25, r);
+      dummy.updateMatrix();
+      smokeMesh.setMatrixAt(inst++, dummy.matrix);
+    }
+
+    // 6 fuller, lazy exhaled plumes drifting upward into the night sky (cycle 3.35..7.55)
+    const dirX = Math.sin(yaw);
+    const dirZ = Math.cos(yaw);
+    for (let p = 0; p < 6; p++) {
+      const exTime = cycle - (3.35 + p * 0.26);
+      const exAge = exTime / 3.4;
+      if (exAge > 0 && exAge < 1) {
+        const fade = Math.sin(exAge * Math.PI);
+        const mouthY = sy + 1.58 * 1.01;
+        const forward = 0.24 + exAge * 0.96;
+        const r = (0.06 + exAge * 0.24) * (0.35 + 0.65 * fade);
+        dummy.position.set(
+          sx + dirX * forward + Math.sin(t * 0.78 + p * 1.3) * 0.12 + exAge * 0.36,
+          mouthY + exAge * 1.55,
+          sz + dirZ * forward + Math.cos(t * 0.71 + p * 1.1) * 0.10 + exAge * 0.20,
+        );
+        dummy.rotation.set(exAge * 1.4, p * 1.1, exAge * 0.7);
+        dummy.scale.set(r * 1.22, r * 0.95, r * 1.18);
+      } else {
+        dummy.position.set(sx, -100, sz);
+        dummy.scale.setScalar(0.0001);
+      }
+      dummy.updateMatrix();
+      smokeMesh.setMatrixAt(inst++, dummy.matrix);
+    }
+    smokeMesh.instanceMatrix.needsUpdate = true;
+  }
+
+  function nearby(player, range) {
+    if (!group.visible) return null;
+    const distance = player.distanceToSquared(avatar.model.position);
+    return distance < range ? { profile, position: avatar.model.position } : null;
+  }
+
+  return { update, nearby };
+}
+
 export function neighborhoodScenes(scene,world,material){
   buildJohnstonPark(scene,world,material);
-  const {crowd,update:danceAt,nearby}=dance(scene,world);
+  const {crowd,update:danceAt,nearby:danceNearby}=dance(scene,world);
   const grill=barbecue(scene,world,material);
   const police=policeScene(scene,world);
   const ampm=ampmCharacters(scene,world);
-  let start=-1,lastHour=-1,state={dancers:0,arrest:false};
+  const rawls=rawlsSmokers(scene,world);
+  const chiller=chillerImSmoker(scene,world);
+  const bars=createBarNightlife(scene,world);
+  const nearbySources=[danceNearby,rawls.nearby,chiller.nearby,bars.nearby];
+  let start=-1,lastHour=-1;
+  const state={dancers:0,arrest:false,elapsed:0,rawlsSmokers:0,chillerSmoker:false,barCrowds:0};
   function update(hour,t,camera,player,ampmArrestElapsed){
     const nearPark=Math.hypot(camera.x-parkCenter.x,camera.z-parkCenter.z)<100;
     const cookout=nearPark&&isCookoutHour(hour);
@@ -306,7 +694,28 @@ export function neighborhoodScenes(scene,world,material){
     const arrest=atOne&&nearVerve;
     const elapsed=arrest?Math.min(t-start,23.4):0;
     police(arrest,elapsed);
-    state={dancers:cookout?dancers:0,arrest,elapsed};
+    const nearRawls=Math.hypot(camera.x-rawlsLawnCenter.x,camera.z-rawlsLawnCenter.z)<115;
+    rawls.update(t,nearRawls);
+    const nearChiller=Math.hypot(camera.x-chillerImSpot.x,camera.z-chillerImSpot.z)<115;
+    const chillerActive=nearChiller&&isChillerNightHour(hour);
+    chiller.update(t,chillerActive);
+    const barCount=bars.update(hour,t,camera);
+    state.dancers=cookout?dancers:0;
+    state.arrest=arrest;
+    state.elapsed=elapsed;
+    state.rawlsSmokers=nearRawls?rawls.count:0;
+    state.chillerSmoker=chillerActive;
+    state.barCrowds=barCount;
+  }
+  function nearby(player,range){
+    let closest=null,best=range;
+    for(let i=0;i<nearbySources.length;i++){
+      const candidate=nearbySources[i](player,best);
+      if(!candidate)continue;
+      const distance=player.distanceToSquared(candidate.position);
+      if(distance<best){best=distance;closest=candidate;}
+    }
+    return closest;
   }
   return {update,nearby,state:()=>state,ampm};
 }

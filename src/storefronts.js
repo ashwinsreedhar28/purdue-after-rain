@@ -1,6 +1,8 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { standaloneRestaurantIds, standaloneRestaurantFronts } from './landmarks/dining.js';
+import { chaunceyPodiumIds } from './landmarks/chauncey-podiums.js';
+import { cornerModeledShopNames } from './landmarks/corner-entrances.js';
 
 // Original sign artwork for the simulator. Colors describe the store identity;
 // a name without a profile uses a storefront appropriate to its business type.
@@ -52,6 +54,7 @@ const brands={
   'Rolling Bowl':['#59241e','#ffd84d','ROLLING BOWL','CHINESE KITCHEN',null,'RB'],
 
   'Red Wok':['#852528','#fff1d5','RED WOK','128 PIERCE STREET',null,'RW'],
+  'Where Else':['#16171d','#f3c654','WHERE ELSE?','BAR · 308 W STATE','serif','?'],
   'VERVE West Lafayette':['#292b2b','#f7eee5','verve','WEST LAFAYETTE'],
   'Campus Edge on Pierce':['#282e36','#eee6d9','CAMPUS EDGE','ON PIERCE'],
   'RISE on Chauncey':['#3a342a','#ffe897','RISE','ON CHAUNCEY','serif'],
@@ -134,7 +137,7 @@ const eateryTypes=new Set(['restaurant','fast_food','cafe','bar','ice_cream','co
 function archetype(shop){
   const n=shop.name||'';
   if(/Coffee|Bakery|Bagels|Panera|Starbucks|Greyhouse|Vienna|Leaps|Au Bon Pain|Java|Tea|Latea|Tsaocaa|Mango Mango/i.test(n)||shop.type==='cafe')return 'cafe';
-  if(shop.type==='bar'||/Pint|Tap|Irish|Brothers|Harry|Cactus|Bottle|Walk On|RedSeven/i.test(n))return 'pub';
+  if(shop.type==='bar'||/Pint|Tap|Irish|Brothers|Harry|Cactus|Bottle|Walk On|RedSeven|Where Else/i.test(n))return 'pub';
   if(/Pizza|Domino|HotBox|Mad Mushroom|Bruno/i.test(n))return 'pizza';
   if(shop.type==='ice_cream'||shop.type==='confectionery'||/Dipper|Red Mango|Scoops|Everbowl|Dairy Queen|Sugar/i.test(n))return 'ice_cream';
   if(/Wok|Panda|Noodles|Strings|Sushi|Sakanaya|Maru|Malatang|Bao|China|O-ishi|Dakshin|India|Hyderabad|Rolling Bowl|Yori|Bibibop|Peppercorns|Hotpot|Poke|Shen Ye|Aatish/i.test(n))return 'asian';
@@ -570,31 +573,71 @@ function brandedBlade(scene,shop,front){
   if(typeof document==='undefined')return [];
   const {x,z,nx,nz,y}=front;
   const redWok=shop.name==='Red Wok';
+  const whereElse=shop.name==='Where Else';
+  const shift=whereElse?(front.width||5.7)*.44:0;
+  const ax=x+nz*shift, az=z-nx*shift;
   const [bg,ink,title]=identity(shop);
-  const canvas=document.createElement('canvas');canvas.width=256;canvas.height=redWok?640:170;
+  const canvas=document.createElement('canvas');
+  canvas.width=256;
+  canvas.height=redWok?640:whereElse?384:170;
   const c=canvas.getContext('2d');
-  c.fillStyle=redWok?'#d7a85c':bg;c.fillRect(0,0,canvas.width,canvas.height);
-  c.strokeStyle=redWok?'#3c5749':ink;c.lineWidth=8;c.strokeRect(11,11,234,canvas.height-22);
-  c.fillStyle=redWok?'#762529':ink;c.textAlign='center';c.textBaseline='middle';
-  if(redWok){
-    c.font='bold 63px Georgia, serif';
-    [...'REDWOK'].forEach((letter,i)=>c.fillText(letter,128,74+i*96+(i>=3?18:0)));
-    c.fillStyle='#ffeab0';
-    for(let i=38;i<615;i+=47){c.beginPath();c.arc(18,i,5,0,Math.PI*2);c.arc(237,i,5,0,Math.PI*2);c.fill();}
+  c.fillStyle=redWok?'#d7a85c':whereElse?'#121318':bg;
+  c.fillRect(0,0,canvas.width,canvas.height);
+  if(whereElse){
+    c.save();
+    c.shadowColor='#ffbf3f';c.shadowBlur=14;
+    c.strokeStyle='#ffd86b';c.lineWidth=7;
+    c.strokeRect(12,12,232,360);
+    c.shadowColor='#ff5e3a';c.shadowBlur=8;
+    c.strokeStyle='#ff7c52';c.lineWidth=2.5;
+    c.strokeRect(22,22,212,340);
+    c.fillStyle='#ffe89c';
+    for(const [bx,by] of [[24,24],[232,24],[24,360],[232,360]]){
+      c.beginPath();c.arc(bx,by,5,0,Math.PI*2);c.fill();
+    }
+    c.textAlign='center';c.textBaseline='middle';
+    c.shadowColor='#ffbe3b';c.shadowBlur=12;
+    c.fillStyle='#f9d164';
+    c.font='bold 54px Georgia, serif';
+    c.fillText('WHERE',128,128,200);
+    c.font='bold 58px Georgia, serif';
+    c.fillText('ELSE?',128,208,200);
+    c.shadowBlur=6;
+    c.fillStyle='#ff9a62';
+    c.font='700 22px system-ui';
+    c.fillText('BAR · 308',128,298,196);
+    c.restore();
   }else{
-    c.font='bold 36px system-ui';
-    const split=title.lastIndexOf(' ',Math.ceil(title.length/2)+3);
-    const words=title.length>11&&split>2?[title.slice(0,split),title.slice(split+1)]:[title];
-    words.forEach((line,i)=>c.fillText(line,128,85+(i-(words.length-1)/2)*42,223));
+    c.strokeStyle=redWok?'#3c5749':ink;c.lineWidth=8;c.strokeRect(11,11,234,canvas.height-22);
+    c.fillStyle=redWok?'#762529':ink;c.textAlign='center';c.textBaseline='middle';
+    if(redWok){
+      c.font='bold 63px Georgia, serif';
+      [...'REDWOK'].forEach((letter,i)=>c.fillText(letter,128,74+i*96+(i>=3?18:0)));
+      c.fillStyle='#ffeab0';
+      for(let i=38;i<615;i+=47){c.beginPath();c.arc(18,i,5,0,Math.PI*2);c.arc(237,i,5,0,Math.PI*2);c.fill();}
+    }else{
+      c.font='bold 36px system-ui';
+      const split=title.lastIndexOf(' ',Math.ceil(title.length/2)+3);
+      const words=title.length>11&&split>2?[title.slice(0,split),title.slice(split+1)]:[title];
+      words.forEach((line,i)=>c.fillText(line,128,85+(i-(words.length-1)/2)*42,223));
+    }
   }
   const material=signMaterial(canvas),yaw=Math.atan2(nx,nz)+Math.PI/2;
-  const width=redWok?.95:1.42,height=redWok?2.66:.86,out=redWok?.87:1.01;
-  const dx=x+nx*out,dz=z+nz*out,centerY=y+(redWok?3.55:3.39);
-  const mount=new T.Mesh(new T.BoxGeometry(.085,.09,out+.08),new T.MeshLambertMaterial({color:'#433b33'}));
-  mount.position.set(x+nx*out*.48,centerY+height*.39,z+nz*out*.48);
-  mount.rotation.y=Math.atan2(nx,nz);mount.matrixAutoUpdate=false;mount.updateMatrix();scene.add(mount);
-  return [1,-1].map(side=>signPanel(scene,material,width,height,
+  const width=redWok?.95:whereElse?.90:1.42;
+  const height=redWok?2.66:whereElse?1.26:.86;
+  const out=redWok?.87:whereElse?.86:1.01;
+  const dx=ax+nx*out,dz=az+nz*out,centerY=y+(redWok?3.55:whereElse?3.18:3.39);
+  const panels=[1,-1].map(side=>signPanel(scene,material,width,height,
     dx+nz*side*.025,centerY,dz-nx*side*.025,yaw+(side===1?0:Math.PI),shop.name+' blade sign'));
+  // Attach iron mounting bracket(s) to the primary blade panel so they distance-cull cleanly outside 155m
+  const mountMat=new T.MeshLambertMaterial({color:whereElse?'#262426':'#433b33'});
+  for(const my of (whereElse?[height*.42,-height*.42]:[height*.39])){
+    const mount=new T.Mesh(new T.BoxGeometry(out+.08,.085,.085),mountMat);
+    mount.position.set(out*.52,my,-.025);
+    mount.matrixAutoUpdate=false;mount.updateMatrix();
+    panels[0].add(mount);
+  }
+  return panels;
 }
 function directory(scene,world,group,shops){
   if(!shops.length||typeof document==='undefined')return;
@@ -763,10 +806,10 @@ export function buildStorefronts(scene,world,shops){
     if(front){
       const {x,z,nx,nz,y,width,building}=front;
       const yaw=Math.atan2(nx,nz);
-      // Standalone restaurants & custom-modeled landmark buildings (Harry's/Von's, Target, etc.) skip generic storefront panels
-      // while preserving exact street-facing arrival coordinates for fast travel.
-      if(building&&(standaloneRestaurantIds.has(building.id)||modeledBuildingIds.has(building.id))){
-        exteriorArrival(world,shop,front.door?.x??x,front.door?.z??z,nx,nz);
+      // Standalone restaurants, Chauncey Rise/Hub podiums, corner-modeled shops & custom landmark buildings
+      // skip generic flat storefront panels while preserving street-facing arrival coordinates for fast travel.
+      if((building&&(standaloneRestaurantIds.has(building.id)||modeledBuildingIds.has(building.id)||chaunceyPodiumIds.has(building.id)))||cornerModeledShopNames.has(shop.name)){
+        if(!shop.arrival)exteriorArrival(world,shop,front.door?.x??x,front.door?.z??z,nx,nz);
         occupied.push([x,z,width]);
         continue;
       }
@@ -817,18 +860,18 @@ export function buildStorefronts(scene,world,shops){
       }
       exteriorArrival(world,shop,front.door?.x??x,front.door?.z??z,nx,nz);
       signs.push(face);
-      if(shop.name==='Red Wok')signs.push(...brandedBlade(scene,shop,front));
+      if(shop.name==='Red Wok'||shop.name==='Where Else')signs.push(...brandedBlade(scene,shop,front));
     }else{
       // A narrow blade remains visible when adjacent tenants share the same building face.
       const wall=findFront(world,shop,segments,[]);
       if(wall){
-        if(wall.building&&(standaloneRestaurantIds.has(wall.building.id)||modeledBuildingIds.has(wall.building.id))){
-          exteriorArrival(world,shop,wall.x,wall.z,wall.nx,wall.nz,true);
+        if((wall.building&&(standaloneRestaurantIds.has(wall.building.id)||modeledBuildingIds.has(wall.building.id)||chaunceyPodiumIds.has(wall.building.id)))||cornerModeledShopNames.has(shop.name)){
+          if(!shop.arrival)exteriorArrival(world,shop,wall.x,wall.z,wall.nx,wall.nz,true);
         }else{
           signs.push(...brandedBlade(scene,shop,wall));
           exteriorArrival(world,shop,wall.x,wall.z,wall.nx,wall.nz,true);
         }
-      }else{
+      }else if(!cornerModeledShopNames.has(shop.name)&&!shop.arrival){
         const offsets=[0,3,6,10,15,22,32];
         const point=offsets.flatMap(radius=>Array.from({length:12},(_,i)=>{
           const a=i*Math.PI/6;

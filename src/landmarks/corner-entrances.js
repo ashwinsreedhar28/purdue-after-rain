@@ -1,0 +1,575 @@
+import * as T from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { landmarkMaterial } from '../facades.js';
+
+// Shop names whose generic flat storefront panels in storefronts.js are superseded
+// by full 3D architectural corner entrances (preserving fast-travel arrival coordinates).
+export const cornerModeledShopNames = new Set([
+  'University Book Store',
+  'Strings',
+  'Noodles & Company',
+]);
+
+// Helper: merge vertex-colored geometry cleanly with zero stray UVs/indices
+function makeKit(evening) {
+  const parts = [];
+  const glowParts = [];
+  const signs = [];
+
+  function pushColored(target, shape, color) {
+    const geo = shape.index ? shape.toNonIndexed() : shape;
+    if (geo !== shape) shape.dispose();
+    geo.deleteAttribute('uv');
+    const c = new T.Color(color);
+    const attr = new Float32Array(geo.attributes.position.count * 3);
+    for (let i = 0; i < attr.length; i += 3) c.toArray(attr, i);
+    geo.setAttribute('color', new T.BufferAttribute(attr, 3));
+    target.push(geo);
+  }
+
+  function add(shape, color) {
+    pushColored(parts, shape, color);
+  }
+
+  function addGlow(shape, color) {
+    pushColored(glowParts, shape, color);
+  }
+
+  function box(x, y, z, w, h, d, color, yaw = 0, tilt = 0) {
+    add(new T.BoxGeometry(w, h, d).rotateX(tilt).rotateY(yaw).translate(x, y, z), color);
+  }
+
+  function glowBox(x, y, z, w, h, d, color, yaw = 0) {
+    addGlow(new T.BoxGeometry(w, h, d).rotateY(yaw).translate(x, y, z), color);
+  }
+
+  function sign(x, y, z, w, h, yaw, paint) {
+    signs.push([x, y, z, w, h, yaw, paint]);
+  }
+
+  function wall(x, y, z, yaw) {
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    const pt = (u, v, d) => [x + c * u + s * d, y + v, z - s * u + c * d];
+    return {
+      pt,
+      box(u, v, d, w, h, depth, color, tilt = 0) {
+        box(...pt(u, v, d), w, h, depth, color, yaw, tilt);
+      },
+      glow(u, v, d, w, h, depth, color) {
+        glowBox(...pt(u, v, d), w, h, depth, color, yaw);
+      },
+      sign(u, v, d, w, h, paint) {
+        sign(...pt(u, v, d), w, h, yaw, paint);
+      },
+    };
+  }
+
+  // Reusable architectural recessed double-door portal with transom, mullions, pull handles,
+  // threshold mat, warm interior backing, and optional side sidelights.
+  function portal(w, width, height, opts = {}) {
+    const {
+      frame = '#23262a',
+      kick = '#1a1d21',
+      glass = '#495b65',
+      interior = '#df9e4d',
+      handle = '#d9c6a0',
+      recess = 0.34,
+      sidelights = false,
+      doubleDoor = true,
+      stripe = null,
+    } = opts;
+    const doorH = Math.min(2.38, height - 0.62);
+    const transomH = Math.max(0.42, height - doorH - 0.14);
+    const doorW = sidelights ? Math.min(2.15, width * 0.56) : Math.min(2.25, width - 0.34);
+
+    // Outer recessed surround jambs, header & grounded dark sill threshold
+    w.box(-width * 0.5 + 0.08, height * 0.5, recess * 0.45, 0.16, height, recess + 0.12, frame);
+    w.box(width * 0.5 - 0.08, height * 0.5, recess * 0.45, 0.16, height, recess + 0.12, frame);
+    w.box(0, height - 0.08, recess * 0.45, width, 0.16, recess + 0.14, frame);
+    w.box(0, 0.03, recess * 0.65, width + 0.12, 0.06, recess + 0.56, '#393734'); // concrete threshold
+    w.box(0, 0.045, recess + 0.16, doorW + 0.25, 0.03, 0.68, '#232528');        // walk-off entry mat
+
+    // Recessed warm backlit interior backing behind the glazing
+    w.glow(0, height * 0.5, 0.04, width - 0.22, height - 0.18, 0.06, interior);
+
+    // Door frame + glass leaves + horizontal push rails + vertical handles
+    w.box(0, doorH + 0.04, recess * 0.28, width - 0.18, 0.09, 0.10, frame); // transom bar
+    if (doubleDoor) {
+      w.box(0, doorH * 0.5, recess * 0.32, 0.06, doorH, 0.07, frame); // center meeting stile
+      for (const s of [-1, 1]) {
+        const cx = s * doorW * 0.25;
+        const leafW = doorW * 0.48;
+        w.box(cx, 0.14, recess * 0.30, leafW, 0.28, 0.06, kick);
+        w.box(cx, doorH * 0.54, recess * 0.26, leafW - 0.06, doorH - 0.36, 0.04, glass);
+        w.box(cx, 1.06, recess * 0.34, leafW - 0.08, 0.055, 0.04, handle); // push bar
+        w.box(s * 0.11, 1.08, recess * 0.38, 0.036, 0.34, 0.045, handle);  // pull handle
+        if (stripe) w.box(cx, 1.24, recess * 0.31, leafW - 0.08, 0.07, 0.025, stripe);
+      }
+    } else {
+      w.box(0, 0.14, recess * 0.30, doorW, 0.28, 0.06, kick);
+      w.box(0, doorH * 0.54, recess * 0.26, doorW - 0.08, doorH - 0.36, 0.04, glass);
+      w.box(doorW * 0.36, 1.06, recess * 0.36, 0.04, 0.32, 0.05, handle);
+      if (stripe) w.box(0, 1.24, recess * 0.31, doorW - 0.10, 0.07, 0.025, stripe);
+    }
+
+    // Sidelights flanking the doors when the corner face is wide (>= 3.4m)
+    if (sidelights && width - doorW > 0.7) {
+      const sideW = (width - doorW - 0.36) * 0.5;
+      for (const s of [-1, 1]) {
+        const sx = s * (doorW * 0.5 + sideW * 0.5 + 0.06);
+        w.box(s * (doorW * 0.5 + 0.03), doorH * 0.5, recess * 0.32, 0.07, doorH, 0.08, frame);
+        w.box(sx, 0.26, recess * 0.28, sideW, 0.52, 0.08, kick);
+        w.box(sx, 0.52 + (doorH - 0.52) * 0.5, recess * 0.24, sideW - 0.04, doorH - 0.56, 0.04, glass);
+      }
+    }
+
+    // Transom glass & mullions above doors
+    const transY = doorH + 0.08 + transomH * 0.5;
+    w.box(0, transY, recess * 0.26, width - 0.24, transomH - 0.06, 0.04, glass);
+    if (width > 2.6) {
+      for (const s of [-1, 1]) {
+        w.box(s * width * 0.22, transY, recess * 0.30, 0.05, transomH, 0.06, frame);
+      }
+    }
+  }
+
+  // Reusable cantilevered architectural corner marquee canopy with soffit downlights
+  function canopy(w, width, yBottom, depth, thickness, color, trimColor, downlights = 2) {
+    const cy = yBottom + thickness * 0.5;
+    w.box(0, cy, depth * 0.5 + 0.10, width, thickness, depth, color);
+    w.box(0, yBottom + thickness + 0.035, depth * 0.5 + 0.12, width + 0.08, 0.07, depth + 0.06, trimColor);
+    w.box(0, yBottom + 0.025, depth * 0.5 + 0.08, width - 0.10, 0.05, depth - 0.10, '#2a2826'); // dark under-soffit
+    // Tension tie-rods anchoring the cantilevered canopy back into the facade
+    for (const s of [-1, 1]) {
+      const rx = s * Math.max(0.65, width * 0.36);
+      w.box(rx, yBottom + thickness + 0.36, depth * 0.48, 0.045, 0.045, depth * 0.92, '#24272b', -0.46);
+    }
+    // Recessed warm soffit downlights
+    for (let i = 0; i < downlights; i++) {
+      const lx = downlights === 1 ? 0 : ((i / (downlights - 1)) - 0.5) * (width * 0.56);
+      w.glow(lx, yBottom - 0.005, depth * 0.54, 0.24, 0.03, 0.24, '#ffe0a3');
+    }
+  }
+
+  // Tall display window bay wrapping the flanking street walls of a corner building
+  function cornerBayWindow(w, u, width, yBase, height, frame = '#24272b', kick = '#2f2b28', interior = '#d6994c') {
+    const cy = yBase + height * 0.5;
+    w.box(u, cy, 0.08, width + 0.16, height + 0.14, 0.12, frame);
+    w.box(u, 0.28, 0.11, width + 0.16, 0.56, 0.14, kick);
+    w.glow(u, cy + 0.16, 0.06, width - 0.06, height - 0.42, 0.04, interior);
+    w.box(u, cy + 0.16, 0.13, width - 0.06, height - 0.42, 0.03, '#4c606a');
+    w.box(u, cy + height * 0.22, 0.16, width, 0.055, 0.04, frame);
+    if (width > 2.2) w.box(u, cy + 0.16, 0.16, 0.055, height - 0.40, 0.04, frame);
+  }
+
+  function finish(group, name) {
+    const bodyMat = landmarkMaterial(evening);
+    const body = new T.Mesh(mergeGeometries(parts, false), bodyMat);
+    body.name = name + ' architecture';
+    body.castShadow = true;
+    body.receiveShadow = true;
+    body.matrixAutoUpdate = false;
+    body.updateMatrix();
+    group.add(body);
+    for (const g of parts) g.dispose();
+
+    let glowMat = null;
+    if (glowParts.length) {
+      glowMat = new T.MeshBasicMaterial({ vertexColors: true, color: '#ffffff' });
+      const glow = new T.Mesh(mergeGeometries(glowParts, false), glowMat);
+      glow.name = name + ' warm glow';
+      glow.matrixAutoUpdate = false;
+      glow.updateMatrix();
+      group.add(glow);
+      for (const g of glowParts) g.dispose();
+    }
+
+    let signMat = null;
+    if (signs.length) {
+      const row = 128;
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = row * signs.length;
+      const ctx = canvas.getContext('2d');
+      const geos = signs.map(([x, y, z, w, h, yaw, paint], i) => {
+        ctx.save();
+        ctx.translate(0, i * row);
+        paint(ctx, 512, row);
+        ctx.restore();
+        const plane = new T.PlaneGeometry(w, h).rotateY(yaw).translate(x, y, z);
+        const uv = plane.attributes.uv;
+        for (let v = 0; v < uv.count; v++) {
+          uv.setY(v, 1 - (i + (1 - uv.getY(v))) / signs.length);
+        }
+        return plane;
+      });
+      const tex = new T.CanvasTexture(canvas);
+      tex.colorSpace = T.SRGBColorSpace;
+      tex.anisotropy = 4;
+      signMat = new T.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.12 });
+      const signMesh = new T.Mesh(mergeGeometries(geos, false), signMat);
+      signMesh.name = name + ' signage';
+      signMesh.matrixAutoUpdate = false;
+      signMesh.updateMatrix();
+      group.add(signMesh);
+      for (const g of geos) g.dispose();
+    }
+
+    return { glowMat, signMat };
+  }
+
+  return { add, addGlow, box, glowBox, sign, wall, portal, canopy, cornerBayWindow, finish };
+}
+
+function paintText(ctx, text, x, y, size, color, family = 'system-ui', weight = 'bold') {
+  ctx.fillStyle = color;
+  ctx.font = `${weight} ${size}px ${family}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x, y, 476);
+}
+
+// Build all architectural street-corner entrances across Chauncey Village, W State St,
+// Northwestern Ave, Grant St & Pierce St (cleanly skipping Harry's, Rise/Hub/The Tap,
+// Where Else, Panda Express, Jimmy John's, Chipotle, and AM:PM's interactive doorway).
+export function buildCornerEntrances(scene, world) {
+  const groundAt = (x, z) => world.ground(x, z) + 0.28;
+  const clusters = [];
+
+  // ---------------------------------------------------------------------------
+  // CLUSTER 1: Chauncey Core (Greyhouse/100 Northwestern, Mad Mushroom,
+  // Chauncey Hill/Strings SE, Chauncey Square/Noodles SW & NW lobby, Chase prow,
+  // Potbelly SE corner, Granite SE corner, Campus Edge NW corner)
+  // ---------------------------------------------------------------------------
+  const chaunceyGroup = new T.Group();
+  chaunceyGroup.name = 'Chauncey Corner Entrances';
+  const k = makeKit(world.evening);
+
+  // 1. GREYHOUSE COFFEE / RAMBLER (100 Northwestern Ave, ID 71497514 — NE corner of State & Northwestern)
+  // Exact OSM chamfered SW corner: [500.8, 504.4] -> [500.0, 503.8], main entrance at [500.3, 504.0].
+  {
+    const cx = 500.40, cz = 504.10, yaw = -0.644;
+    const y = groundAt(cx - 0.6, cz + 0.8);
+    const w = k.wall(cx, y, cz, yaw);
+    // Historic dark-charcoal timber & brick corner surround wrapping past the 1m bevel
+    w.box(0, 1.98, 0.08, 3.15, 3.96, 0.42, '#222428');
+    w.box(-1.54, 1.98, 0.18, 0.28, 3.96, 0.36, '#7a493c'); // flanking brick piers
+    w.box(1.54, 1.98, 0.18, 0.28, 3.96, 0.36, '#7a493c');
+    w.box(0, 3.96, 0.22, 3.45, 0.20, 0.48, '#cfc2ae');     // limestone cornice lintel
+    k.portal(w, 2.74, 3.32, {
+      frame: '#1d1f23',
+      kick: '#25272b',
+      glass: '#4b585f',
+      interior: '#e3a252',
+      handle: '#dfb973',
+      recess: 0.36,
+      doubleDoor: true,
+    });
+    // Cantilevered matte-black steel & brass-accented corner marquee awning
+    k.canopy(w, 3.45, 3.36, 1.48, 0.42, '#1d1f23', '#cbb68e', 2);
+    w.sign(0, 3.57, 1.62, 3.24, 0.38, (ctx, W, H) => {
+      ctx.fillStyle = '#1d1f23';
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = '#d6be90';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(8, 8, W - 16, H - 16);
+      paintText(ctx, 'GREYHOUSE  ·  100 NORTHWESTERN', W / 2, H * 0.52, 28, '#f5ebd6', 'Georgia', 'bold');
+    });
+    // Wrap-around dark-framed coffeehouse display bays on Northwestern Ave (west) & W State St (south)
+    const westFace = k.wall(500.08, y, 501.4, -1.608);
+    k.cornerBayWindow(westFace, 0, 2.75, 0.42, 2.86, '#1f2226', '#2b2420', '#dfa054');
+    westFace.box(0, 3.46, 0.56, 3.05, 0.14, 1.12, '#1f2226', 0.24);
+    const southFace = k.wall(503.4, y, 504.46, -0.019);
+    k.cornerBayWindow(southFace, 0, 2.95, 0.42, 2.86, '#1f2226', '#2b2420', '#dfa054');
+    southFace.box(0, 3.46, 0.56, 3.25, 0.14, 1.12, '#1f2226', 0.24);
+  }
+
+  // 2. MAD MUSHROOM PIZZA (320 W State St, ID 116427224 — NE corner of Pierce St & W State St)
+  // Exact OSM chamfered SW corner: [402.3, 499.2] -> [403.1, 500.7], mid = (402.70, 499.95), yaw = -1.081.
+  {
+    const cx = 402.70, cz = 499.95, yaw = -1.081;
+    const y = groundAt(cx - 0.9, cz + 0.5);
+    const w = k.wall(cx, y, cz, yaw);
+    w.box(0, 1.92, 0.08, 2.55, 3.84, 0.38, '#2b212a');
+    w.box(0, 3.86, 0.18, 2.85, 0.18, 0.42, '#c8b8a2');
+    k.portal(w, 2.24, 3.24, {
+      frame: '#261e26',
+      kick: '#332234',
+      glass: '#4c575f',
+      interior: '#e39a48',
+      handle: '#f0cf7b',
+      recess: 0.32,
+      doubleDoor: false,
+      stripe: '#e8c45a',
+    });
+    k.canopy(w, 2.82, 3.28, 1.32, 0.46, '#5f2952', '#f0cf7b', 2);
+    w.sign(0, 3.51, 1.46, 2.66, 0.40, (ctx, W, H) => {
+      ctx.fillStyle = '#5f2952';
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = '#ffdf78';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(8, 8, W - 16, H - 16);
+      paintText(ctx, 'MAD MUSHROOM PIZZA', W / 2, H * 0.52, 36, '#ffee95', 'system-ui', '900');
+    });
+    // Flanking Pierce St west display window return (clear of State St storefront at x=403.15+)
+    const pierceFace = k.wall(402.28, y, 496.8, -1.567);
+    k.cornerBayWindow(pierceFace, 0, 2.55, 0.40, 2.75, '#261e26', '#3c2938', '#dd9344');
+  }
+
+  // 3. CHAUNCEY HILL MALL / STRINGS RAMEN SE CORNER (135 S Chauncey Ave, ID 116427239)
+  // Exact OSM 3.54m chamfered SE corner: [570.7, 504.0] -> [568.3, 506.6], mid = (569.50, 505.30), yaw = 0.825.
+  // Located 14+ meters east of AM:PM (x = 554.9) — leaves AM:PM completely untouched!
+  {
+    const cx = 569.50, cz = 505.30, yaw = 0.825;
+    const y = groundAt(cx + 0.8, cz + 0.7);
+    const w = k.wall(cx, y, cz, yaw);
+    w.box(0, 1.98, 0.08, 3.68, 3.96, 0.34, '#292625');
+    w.box(-1.82, 1.98, 0.16, 0.30, 3.96, 0.32, '#c8bba7');
+    w.box(1.82, 1.98, 0.16, 0.30, 3.96, 0.32, '#c8bba7');
+    k.portal(w, 3.34, 3.30, {
+      frame: '#232020',
+      kick: '#2d2420',
+      glass: '#495459',
+      interior: '#e69848',
+      handle: '#d9b882',
+      recess: 0.34,
+      sidelights: true,
+      doubleDoor: true,
+    });
+    k.canopy(w, 3.92, 3.34, 1.44, 0.48, '#282322', '#c88f4c', 2);
+    w.sign(0, 3.58, 1.58, 3.66, 0.42, (ctx, W, H) => {
+      ctx.fillStyle = '#241f1e';
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = '#d9a45b';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(8, 8, W - 16, H - 16);
+      paintText(ctx, 'STRINGS RAMEN', W / 2, H * 0.52, 42, '#f5e4cb', 'system-ui', '800');
+    });
+  }
+
+  // 4. CHAUNCEY SQUARE / NOODLES & COMPANY SW CORNER (102 N Chauncey Ave, ID 302408404)
+  // Exact OSM 7.29m grand chamfered SW corner: [590.6, 502.1] -> [595.5, 507.5], mid = (593.05, 504.80), yaw = -0.834.
+  {
+    const cx = 593.05, cz = 504.80, yaw = -0.834;
+    const y = groundAt(cx - 0.8, cz + 0.8);
+    const w = k.wall(cx, y, cz, yaw);
+    w.box(0, 2.08, 0.08, 7.18, 4.16, 0.36, '#3b2b20');
+    for (const px of [-3.46, -1.78, 1.78, 3.46]) {
+      w.box(px, 2.08, 0.16, 0.32, 4.16, 0.34, '#c7b8a2');
+    }
+    w.box(0, 4.18, 0.22, 7.42, 0.22, 0.46, '#d1c3ae');
+    // Central recessed double-door portal + flanking illuminated display bays
+    k.portal(w, 3.24, 3.38, {
+      frame: '#2b201a',
+      kick: '#3c2618',
+      glass: '#4c5b63',
+      interior: '#e3a24c',
+      handle: '#e5c17a',
+      recess: 0.38,
+      sidelights: true,
+      doubleDoor: true,
+    });
+    k.cornerBayWindow(w, -2.62, 1.38, 0.42, 2.84, '#2b201a', '#3a2519', '#df9b47');
+    k.cornerBayWindow(w, 2.62, 1.38, 0.42, 2.84, '#2b201a', '#3a2519', '#df9b47');
+    k.canopy(w, 7.26, 3.44, 1.56, 0.56, '#4c2e1c', '#e8be59', 3);
+    w.sign(0, 3.72, 1.70, 6.60, 0.48, (ctx, W, H) => {
+      ctx.fillStyle = '#4c2e1c';
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = '#edc45f';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(8, 8, W - 16, H - 16);
+      paintText(ctx, 'NOODLES & COMPANY', W / 2, H * 0.52, 42, '#f5cf6e', 'system-ui', '900');
+    });
+
+    // 4b. Chauncey Square NW Residential Lobby Corner (Columbia St & N Chauncey Ave)
+    // Exact OSM 5.09m chamfered NW corner: [595.5, 426.4] -> [591.9, 430.0], mid = (593.70, 428.20), yaw = -2.356.
+    const lcx = 593.70, lcz = 428.20, lyaw = -2.356;
+    const ly = groundAt(lcx - 0.8, lcz - 0.8);
+    const lw = k.wall(lcx, ly, lcz, lyaw);
+    lw.box(0, 1.98, 0.08, 4.90, 3.96, 0.32, '#282c31');
+    k.portal(lw, 4.30, 3.28, {
+      frame: '#23272c',
+      kick: '#2c3138',
+      glass: '#536874',
+      interior: '#dfad64',
+      handle: '#d8d2c6',
+      recess: 0.34,
+      sidelights: true,
+      doubleDoor: true,
+    });
+    k.canopy(lw, 4.96, 3.34, 1.38, 0.38, '#262b30', '#c7baa5', 2);
+    lw.sign(0, 3.53, 1.50, 4.20, 0.32, (ctx, W, H) => {
+      ctx.fillStyle = '#262b30';
+      ctx.fillRect(0, 0, W, H);
+      paintText(ctx, 'CHAUNCEY SQUARE  ·  102 N CHAUNCEY', W / 2, H * 0.52, 24, '#ede2cc', 'Georgia', 'bold');
+    });
+  }
+
+  // 5. CHASE BANK FLATIRON PROW (100 S Chauncey Ave, ID 116427263 — SE island facing Chauncey Plaza)
+  // Exact OSM west prow: [508.3, 523.7] -> [508.2, 526.4], mid = (508.25, 525.05), yaw = -1.608.
+  {
+    const cx = 508.25, cz = 525.05, yaw = -1.608;
+    const y = groundAt(cx - 1.0, cz);
+    const w = k.wall(cx, y, cz, yaw);
+    w.box(0, 2.02, 0.08, 2.95, 4.04, 0.36, '#d3cec4'); // limestone corner vestibule frame
+    k.portal(w, 2.52, 3.24, {
+      frame: '#2a3440',
+      kick: '#1b2b3d',
+      glass: '#597485',
+      interior: '#d8e4ed',
+      handle: '#cfd8e0',
+      recess: 0.32,
+      doubleDoor: true,
+      stripe: '#18549c',
+    });
+    k.canopy(w, 3.16, 3.30, 1.38, 0.44, '#144c8f', '#dce8f5', 2);
+    w.sign(0, 3.52, 1.50, 2.84, 0.38, (ctx, W, H) => {
+      ctx.fillStyle = '#144c8f';
+      ctx.fillRect(0, 0, W, H);
+      paintText(ctx, 'CHASE  ·  ATM', W / 2, H * 0.52, 42, '#f5faff', 'system-ui', '900');
+    });
+  }
+
+  // 6. POTBELLY SANDWICH SHOP SE CORNER (117 Northwestern Ave, ID 107141384 — east Northwestern Ave entry)
+  // Building SE corner at [482.9, 452.8] under green fascia & brown mansard roof.
+  {
+    const cx = 482.96, cz = 448.8, yaw = 1.562;
+    const y = groundAt(cx + 0.9, cz);
+    const w = k.wall(cx, y, cz, yaw);
+    k.portal(w, 2.86, 3.12, {
+      frame: '#2f241b',
+      kick: '#3b2a1e',
+      glass: '#4b5a5f',
+      interior: '#e39e4c',
+      handle: '#deb97a',
+      recess: 0.30,
+      sidelights: true,
+      doubleDoor: false,
+    });
+    k.canopy(w, 3.26, 3.16, 1.15, 0.28, '#285b42', '#e8c19a', 2);
+  }
+
+  // 7. GRANITE STUDENT LIVING SE CORNER LOBBY (Northwestern Ave & Fowler Ave, ID 301838019)
+  {
+    const cx = 481.25, cz = 367.85, yaw = 0.78;
+    const y = groundAt(cx + 0.9, cz + 0.9);
+    const w = k.wall(cx, y, cz, yaw);
+    w.box(0, 1.98, 0.06, 3.20, 3.96, 0.42, '#262b30');
+    k.portal(w, 2.74, 3.24, {
+      frame: '#21262b',
+      kick: '#2a3036',
+      glass: '#536874',
+      interior: '#dfad62',
+      handle: '#d4ccc0',
+      recess: 0.32,
+      doubleDoor: true,
+    });
+    k.canopy(w, 3.36, 3.30, 1.32, 0.36, '#23282e', '#d6c8b2', 2);
+    w.sign(0, 3.48, 1.44, 2.90, 0.30, (ctx, W, H) => {
+      ctx.fillStyle = '#23282e';
+      ctx.fillRect(0, 0, W, H);
+      paintText(ctx, 'GRANITE STUDENT LIVING', W / 2, H * 0.52, 30, '#f2e8d6', 'system-ui', '800');
+    });
+  }
+
+  // 8. CAMPUS EDGE ON PIERCE NW CORNER LOBBY (130 Pierce St & Wood St, ID 886359911)
+  {
+    const cx = 400.4, cz = 620.8, yaw = -2.38;
+    const y = groundAt(cx - 1.0, cz - 1.0);
+    const w = k.wall(cx, y, cz, yaw);
+    w.box(0, 2.04, 0.06, 3.45, 4.08, 0.46, '#252b33');
+    k.portal(w, 2.96, 3.32, {
+      frame: '#1f252c',
+      kick: '#293038',
+      glass: '#546b78',
+      interior: '#e0ae64',
+      handle: '#d7d1c6',
+      recess: 0.34,
+      doubleDoor: true,
+    });
+    k.canopy(w, 3.68, 3.38, 1.42, 0.38, '#232a32', '#d7c9b0', 2);
+    w.sign(0, 3.57, 1.54, 3.20, 0.32, (ctx, W, H) => {
+      ctx.fillStyle = '#232a32';
+      ctx.fillRect(0, 0, W, H);
+      paintText(ctx, 'CAMPUS EDGE ON PIERCE', W / 2, H * 0.52, 30, '#f0e7d8', 'system-ui', '800');
+    });
+  }
+
+  const chaunceyMats = k.finish(chaunceyGroup, 'Chauncey Corner Entrances');
+  scene.add(chaunceyGroup);
+  clusters.push({ group: chaunceyGroup, x: 505, z: 495, ...chaunceyMats });
+
+  // ---------------------------------------------------------------------------
+  // CLUSTER 2: Grant & State St Corner — UNIVERSITY BOOK STORE (360 W State St, ID 117396621)
+  // Exact OSM 3.61m 45° chamfered SW corner: [300.9, 496.6] -> [303.5, 499.1],
+  // mid = (302.20, 497.85), n = (-0.69, 0.72), yaw = -0.766, right across from PMU & Rawls Hall!
+  // ---------------------------------------------------------------------------
+  const ubsGroup = new T.Group();
+  ubsGroup.name = 'University Book Store Corner Entrance';
+  const ku = makeKit(world.evening);
+  {
+    const cx = 302.20, cz = 497.85, yaw = -0.766;
+    const y = groundAt(cx - 0.8, cz + 0.8);
+    const w = ku.wall(cx, y, cz, yaw);
+    // Warm limestone & bronze corner surround
+    w.box(0, 1.98, 0.08, 3.85, 3.96, 0.34, '#242220');
+    w.box(-1.90, 1.98, 0.16, 0.30, 3.96, 0.34, '#c7b8a3');
+    w.box(1.90, 1.98, 0.16, 0.30, 3.96, 0.34, '#c7b8a3');
+    ku.portal(w, 3.46, 3.30, {
+      frame: '#1d1c1a',
+      kick: '#292622',
+      glass: '#4b5b63',
+      interior: '#e3ac5e',
+      handle: '#dfbe78',
+      recess: 0.38,
+      sidelights: true,
+      doubleDoor: true,
+      stripe: '#cfb991',
+    });
+    // Sloped tan standing-seam corner canopy mitering seamlessly into State St & Grant St mansards
+    w.box(0, 4.18, 0.82, 4.35, 0.16, 2.25, '#b8a58c', 0.62);
+    ku.canopy(w, 4.24, 3.36, 1.54, 0.50, '#191a1c', '#cfb991', 2);
+    w.sign(0, 3.61, 1.68, 3.94, 0.44, (ctx, W, H) => {
+      ctx.fillStyle = '#18191b';
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = '#cfb991';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(8, 8, W - 16, H - 16);
+      paintText(ctx, 'UNIVERSITY BOOK STORE', W / 2, H * 0.52, 34, '#e6c98e', 'Georgia', 'bold');
+    });
+    // Flanking corner display windows along Grant St (west) & W State St (south)
+    const grantFace = ku.wall(300.62, y, 493.8, -1.554);
+    ku.cornerBayWindow(grantFace, 0, 3.4, 0.42, 2.86, '#1f1e1c', '#2a2622', '#e0a85b');
+    const stateFace = ku.wall(306.4, y, 499.18, -0.023);
+    ku.cornerBayWindow(stateFace, 0, 3.4, 0.42, 2.86, '#1f1e1c', '#2a2622', '#e0a85b');
+  }
+  const ubsMats = ku.finish(ubsGroup, 'University Book Store Corner');
+  scene.add(ubsGroup);
+  clusters.push({ group: ubsGroup, x: 302.2, z: 497.8, ...ubsMats });
+
+  // Distance-culled updater (0 tris / 0 draw calls at Engineering Fountain on Low & Medium!)
+  let lastEvening = -1;
+  return function updateCornerEntrances(px, pz, quality = 1, active = true) {
+    const radius = quality === 0 ? 195 : quality === 1 ? 265 : 420;
+    const ev = world.evening?.value ?? 0.5;
+    const dusk = Math.max(0, Math.min(1, (ev - 0.16) / 0.56));
+    const tintDirty = Math.abs(ev - lastEvening) > 0.02;
+    if (tintDirty) lastEvening = ev;
+
+    for (const c of clusters) {
+      const vis = active && Math.hypot(c.x - px, c.z - pz) < radius;
+      c.group.visible = vis;
+      if (vis && tintDirty) {
+        if (c.glowMat) {
+          // Daytime: subtle shaded interior depth; dusk/night: warm inviting architectural glow
+          const kGlow = 0.46 + dusk * 0.64;
+          c.glowMat.color.setRGB(kGlow, kGlow * (0.98 - dusk * 0.03), kGlow * (0.95 - dusk * 0.08));
+        }
+        if (c.signMat) {
+          const kSign = 0.88 + dusk * 0.22;
+          c.signMat.color.setRGB(kSign, kSign * (0.99 - dusk * 0.02), kSign * (0.97 - dusk * 0.05));
+        }
+      }
+    }
+  };
+}

@@ -1,0 +1,1059 @@
+import * as T from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+export const RISE_ID = 604071163;
+export const HUB_ID = 843163261;
+export const chaunceyPodiumIds = new Set([RISE_ID, HUB_ID]);
+
+// Unobstructed sidewalk/terrace fast-travel viewpoints looking straight at each flagship storefront.
+export const chaunceyPodiumArrivals = {
+  'The Tap': { arrival: [579.2, 608.8, .05], lookAt: [589.5, 618.4] },
+  'YGF Malatang': { arrival: [613.8, 613.2, .05], lookAt: [611.2, 623.5] },
+  "Raising Cane's": { arrival: [631.5, 623.6, .05], lookAt: [626.4, 631.8] },
+  'Bibibop': { arrival: [661.2, 650.2, .05], lookAt: [656.5, 663.2] },
+  'Pizza Uncommon': { arrival: [677.5, 657.2, .05], lookAt: [674.8, 668.2] },
+};
+
+// Keep synthetic trees & grass tufts off the paved Rise and Hub retail terraces / colonnade.
+export function isChaunceyPodiumZone(x, z) {
+  if (x > 570 && x < 636 && z > 604 && z < 652) {
+    // Rise Chauncey & State St terraced retail frontage
+    if (z > 604 + (x - 570) * 0.42 && z < 652) return true;
+  }
+  if (x > 636 && x < 695 && z > 635 && z < 706) {
+    // Hub W State St colonnade & S Salisbury St corner terrace
+    if (z > 636 + (x - 636) * 0.46) return true;
+  }
+  return false;
+}
+
+// Keep Rise's upper apartment wall visible while upgrading Hub's podium/upper palette in facades.js if desired.
+function createPodiumKit() {
+  const parts = [];
+  const signs = [];
+
+  function add(source, color, finish = 0) {
+    const geo = source.index ? source.toNonIndexed() : source;
+    if (geo !== source) source.dispose();
+    geo.deleteAttribute('uv');
+    const count = geo.attributes.position.count;
+    const colors = new Float32Array(count * 3);
+    const tags = new Uint8Array(count).fill(finish);
+    const rgb = new T.Color(color);
+    for (let i = 0; i < count; i++) rgb.toArray(colors, i * 3);
+    geo.setAttribute('color', new T.BufferAttribute(colors, 3));
+    geo.setAttribute('finish', new T.BufferAttribute(tags, 1));
+    parts.push(geo);
+  }
+
+  function box(w, h, d, x, y, z, color, finish = 0, yaw = 0, pitch = 0) {
+    const g = new T.BoxGeometry(w, h, d);
+    if (pitch) g.rotateX(pitch);
+    if (yaw) g.rotateY(yaw);
+    g.translate(x, y, z);
+    add(g, color, finish);
+  }
+
+  function cyl(rt, rb, h, segs, x, y, z, color, finish = 0) {
+    add(new T.CylinderGeometry(rt, rb, h, segs).translate(x, y, z), color, finish);
+  }
+
+  function cone(r, h, segs, x, y, z, color, finish = 0) {
+    add(new T.ConeGeometry(r, h, segs).translate(x, y, z), color, finish);
+  }
+
+  function slab(ring, yBase, height, color, finish = 4) {
+    const shape = new T.Shape(ring.map(([px, pz]) => new T.Vector2(px, -pz)));
+    const g = new T.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false })
+      .rotateX(-Math.PI / 2)
+      .translate(0, yBase, 0);
+    add(g, color, finish);
+  }
+
+  function sign(x, y, z, w, h, yaw, painter, roll = 0) {
+    signs.push([x, y, z, w, h, yaw, painter, roll]);
+  }
+
+  // Local wall coordinate frame:
+  // a -> b along CW perimeter; outward normal n = (tz, -tx); yaw = atan2(nx, nz).
+  // Local +u = (cos(yaw), -sin(yaw)) = (nz, -nx) = viewer's RIGHT when facing wall from street!
+  // Local +d = (nx, nz) = outward toward street; v = world Y (or relative to yRef).
+  function wallFrame(a, b, yRef) {
+    const dx = b[0] - a[0], dz = b[1] - a[1];
+    const len = Math.hypot(dx, dz) || 1;
+    const tx = dx / len, tz = dz / len;
+    const nx = tz, nz = -tx;
+    const mx = (a[0] + b[0]) * 0.5, mz = (a[1] + b[1]) * 0.5;
+    const yaw = Math.atan2(nx, nz);
+    const rx = Math.cos(yaw), rz = -Math.sin(yaw); // local +u = viewer's RIGHT
+    const pt = (u, v, d) => [mx + rx * u + nx * d, yRef + v, mz + rz * u + nz * d];
+    return {
+      len, mx, mz, nx, nz, rx, rz, yaw, yRef, pt,
+      box(u, v, d, w, h, depth, color, finish = 0, pitch = 0) {
+        const [px, py, pz] = pt(u, v, d);
+        box(w, h, depth, px, py, pz, color, finish, yaw, pitch);
+      },
+      // Oriented perpendicular to wall (blade sign / side rail)
+      sideBox(u, v, d, w, h, depth, color, finish = 0) {
+        const [px, py, pz] = pt(u, v, d);
+        box(w, h, depth, px, py, pz, color, finish, yaw + Math.PI / 2);
+      },
+      sign(u, v, d, w, h, painter, roll = 0) {
+        const [px, py, pz] = pt(u, v, d);
+        sign(px, py, pz, w, h, yaw, painter, roll);
+      },
+      bladeSign(u, v, d, w, h, painter, roll = 0) {
+        const [px, py, pz] = pt(u, v, d);
+        sign(px + rx * 0.045, py, pz + rz * 0.045, w, h, yaw + Math.PI / 2, painter, roll);
+        sign(px - rx * 0.045, py, pz - rz * 0.045, w, h, yaw - Math.PI / 2, painter, roll);
+      },
+      // Floor-to-ceiling black aluminum curtain wall bays
+      curtainWall(u0, u1, vBot, vTop, dBase, bays, doorIdx = -1, warmSeed = 0) {
+        const span = u1 - u0, bw = span / bays, mid = (u0 + u1) * 0.5;
+        const h = vTop - vBot, vMid = (vBot + vTop) * 0.5;
+        // Backing dark interior recess + top/bottom mullions
+        this.box(mid, vTop - 0.06, dBase + 0.08, span + 0.06, 0.12, 0.14, '#1b1e21', 0);
+        this.box(mid, vBot + 0.05, dBase + 0.08, span + 0.06, 0.10, 0.14, '#1b1e21', 0);
+        this.box(mid, vBot + h * 0.78, dBase + 0.09, span, 0.07, 0.10, '#1b1e21', 0); // transom rail
+        for (let i = 0; i <= bays; i++) {
+          const u = u0 + i * bw;
+          this.box(u, vMid, dBase + 0.09, 0.09, h, 0.14, '#1c1f23', 0);
+        }
+        for (let i = 0; i < bays; i++) {
+          const uc = u0 + (i + 0.5) * bw;
+          const isDoor = i === doorIdx;
+          const glassCol = isDoor ? '#d8a257' : ((i + warmSeed) % 3 === 1 ? '#5b727a' : '#dda75a');
+          const glassFin = isDoor || (i + warmSeed) % 3 !== 1 ? 5 : 6;
+          this.box(uc, vMid, dBase + 0.03, bw - 0.10, h - 0.14, 0.06, glassCol, glassFin);
+          if (isDoor) {
+            // Double glass door vertical center stile & brushed chrome pulls
+            this.box(uc, vBot + h * 0.39, dBase + 0.10, 0.08, h * 0.78, 0.10, '#181a1d', 0);
+            this.box(uc - 0.12, vBot + 1.08, dBase + 0.14, 0.04, 0.48, 0.06, '#d2d6da', 0);
+            this.box(uc + 0.12, vBot + 1.08, dBase + 0.14, 0.04, 0.48, 0.06, '#d2d6da', 0);
+          }
+        }
+      },
+      // Warm Edison bulb string lights draped cleanly between two points in wall coords
+      stringLights(u0, v0, d0, u1, v1, d1, count = 7, sag = 0.16) {
+        for (let i = 1; i < count; i++) {
+          const t = i / count;
+          const u = u0 + (u1 - u0) * t;
+          const d = d0 + (d1 - d0) * t;
+          const v = v0 + (v1 - v0) * t - Math.sin(t * Math.PI) * sag;
+          this.box(u, v, d, 0.07, 0.10, 0.07, '#ffe29c', 7);
+        }
+      },
+      // Cast-concrete stairs with brushed stainless-steel or black pipe handrails
+      stairs(uCenter, vTop, vBot, dTop, width, run, railCol = '#cfd5db') {
+        const drop = Math.max(0.4, vTop - vBot);
+        const steps = Math.max(3, Math.min(8, Math.round(drop / 0.19)));
+        const stepH = drop / steps;
+        const stepD = run / steps;
+        for (let s = 0; s < steps; s++) {
+          const topY = vTop - s * stepH;
+          const h = Math.max(0.25, topY - (vBot - 0.6));
+          const dCenter = dTop + (s + 0.5) * stepD;
+          this.box(uCenter, topY - h * 0.5, dCenter, width, h, stepD + 0.02, '#c5c1b8', 4);
+        }
+        // Sloped pipe handrails on both sides
+        const slopeLen = Math.hypot(run, drop);
+        const slopePitch = Math.atan2(drop, run);
+        for (const side of [-1, 1]) {
+          const ru = uCenter + side * (width * 0.46);
+          this.box(ru, vTop + 0.46, dTop + 0.08, 0.05, 0.92, 0.05, railCol, 0);
+          this.box(ru, vBot + 0.46, dTop + run - 0.08, 0.05, 0.92, 0.05, railCol, 0);
+          this.box(ru, (vTop + vBot) * 0.5 + 0.90, dTop + run * 0.5, 0.055, 0.055, slopeLen, railCol, 0, slopePitch);
+          this.box(ru, (vTop + vBot) * 0.5 + 0.48, dTop + run * 0.5, 0.04, 0.04, slopeLen, railCol, 0, slopePitch);
+        }
+      },
+      // Black vertical-picket patio fence segment (lean: top/bottom rails + evenly spaced pickets)
+      picketFence(u0, u1, vBase, d, h = 1.02) {
+        const span = Math.abs(u1 - u0), mid = (u0 + u1) * 0.5;
+        this.box(mid, vBase + h, d, span + 0.05, 0.05, 0.05, '#1d2024', 0);
+        this.box(mid, vBase + 0.12, d, span + 0.05, 0.04, 0.04, '#1d2024', 0);
+        const posts = Math.max(2, Math.round(span / 1.15));
+        for (let i = 0; i <= posts; i++) {
+          const u = u0 + (u1 - u0) * (i / posts);
+          this.box(u, vBase + h * 0.5, d, 0.055, h, 0.055, '#1d2024', 0);
+        }
+        const pickets = Math.max(4, Math.round(span / 0.36));
+        for (let i = 1; i < pickets; i++) {
+          const u = u0 + (u1 - u0) * (i / pickets);
+          this.box(u, vBase + h * 0.55, d, 0.024, h * 0.86, 0.024, '#23262b', 0);
+        }
+      },
+      // Patio dining table + 2 chairs + optional umbrella (all merged into main mesh!)
+      patioSet(u, vBase, d, umbrellaCol = null) {
+        const [px, py, pz] = pt(u, vBase, d);
+        box(0.92, 0.05, 0.92, px, py + 0.74, pz, '#4e3c2f', 0, yaw);
+        box(0.08, 0.72, 0.08, px, py + 0.36, pz, '#202225', 0, yaw);
+        box(0.44, 0.04, 0.44, px, py + 0.02, pz, '#202225', 0, yaw);
+        for (const s of [-0.66, 0.66]) {
+          const [cx, cy, cz] = pt(u + s, vBase, d);
+          box(0.38, 0.045, 0.38, cx, cy + 0.45, cz, '#222428', 0, yaw);
+          box(0.04, 0.42, 0.36, cx + rx * (s > 0 ? 0.17 : -0.17), cy + 0.66, cz + rz * (s > 0 ? 0.17 : -0.17), '#222428', 0, yaw);
+          box(0.05, 0.44, 0.05, cx, cy + 0.22, cz, '#222428', 0, yaw);
+        }
+        if (umbrellaCol) {
+          cyl(0.028, 0.032, 2.38, 5, px, py + 1.20, pz, '#232528', 0);
+          cone(1.48, 0.42, 6, px, py + 2.42, pz, umbrellaCol, 0);
+        }
+      },
+      // Low stylized shrub bush mound
+      shrub(u, vBase, d, w = 1.1, h = 0.68, depth = 0.95, col = '#3d5c33') {
+        this.box(u, vBase + h * 0.45, d, w, h * 0.9, depth, col, 0);
+        this.box(u + w * 0.18, vBase + h * 0.62, d - 0.05, w * 0.68, h * 0.72, depth * 0.78, '#4a6b3d', 0);
+      },
+    };
+  }
+
+  function finish(scene, finishMaterial, name) {
+    const group = new T.Group();
+    group.name = name;
+
+    const merged = mergeGeometries(parts);
+    for (const g of parts) g.dispose();
+    const archMesh = new T.Mesh(merged, finishMaterial);
+    archMesh.castShadow = true;
+    archMesh.receiveShadow = true;
+    archMesh.matrixAutoUpdate = false;
+    archMesh.updateMatrix();
+    archMesh.name = name + ' architecture';
+    group.add(archMesh);
+
+    let signMat = null;
+    if (signs.length && typeof document !== 'undefined') {
+      const rowH = 192;
+      const atlasW = 1024;
+      const canvas = document.createElement('canvas');
+      canvas.width = atlasW;
+      canvas.height = rowH * signs.length;
+      const ctx = canvas.getContext('2d');
+      const geos = signs.map(([x, y, z, w, h, yaw, paint, roll], i) => {
+        ctx.save();
+        ctx.translate(0, i * rowH);
+        ctx.beginPath();
+        ctx.rect(0, 0, atlasW, rowH);
+        ctx.clip();
+        paint(ctx, atlasW, rowH);
+        ctx.restore();
+        const plane = new T.PlaneGeometry(w, h);
+        if (roll) plane.rotateZ(roll);
+        plane.rotateY(yaw).translate(x, y, z);
+        const uv = plane.attributes.uv;
+        for (let k = 0; k < uv.count; k++) {
+          uv.setY(k, 1 - (i + (1 - uv.getY(k))) / signs.length);
+        }
+        return plane;
+      });
+      const tex = new T.CanvasTexture(canvas);
+      tex.colorSpace = T.SRGBColorSpace;
+      tex.anisotropy = 4;
+      signMat = new T.MeshLambertMaterial({
+        map: tex,
+        emissiveMap: tex,
+        emissive: new T.Color('#ffe9c8'),
+        emissiveIntensity: 0.26,
+        transparent: true,
+        alphaTest: 0.10,
+      });
+      const signMesh = new T.Mesh(mergeGeometries(geos), signMat);
+      for (const g of geos) g.dispose();
+      signMesh.matrixAutoUpdate = false;
+      signMesh.updateMatrix();
+      signMesh.name = name + ' signage';
+      group.add(signMesh);
+    }
+
+    scene.add(group);
+    return { group, signMat };
+  }
+
+  return { add, box, cyl, cone, slab, sign, wallFrame, finish };
+}
+
+function drawText(ctx, text, x, y, size, color, family = 'system-ui, sans-serif', weight = '800', maxW = null) {
+  ctx.fillStyle = color;
+  ctx.font = `${weight} ${size}px ${family}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  if (maxW) ctx.fillText(text, x, y, maxW);
+  else ctx.fillText(text, x, y);
+}
+
+// === SIGN ARTWORK PAINTERS (100% matched to May/Mar 2026 Google Street View) ===
+
+function paintTheTapFascia(ctx, W, H) {
+  // Dimensional white channel letters "THE  [red beer tap handle]  TAP" with crisp dark bevel shadow
+  ctx.clearRect(0, 0, W, H);
+  ctx.shadowColor = 'rgba(12,10,9,0.85)';
+  ctx.shadowBlur = 6;
+  ctx.shadowOffsetX = 4;
+  ctx.shadowOffsetY = 5;
+  drawText(ctx, 'THE', 310, H * 0.56, 118, '#f7f5f0', 'system-ui, sans-serif', '900');
+  drawText(ctx, 'TAP', 716, H * 0.56, 118, '#f7f5f0', 'system-ui, sans-serif', '900');
+  // Iconic vertical red beer tap handle centered between THE & TAP
+  ctx.fillStyle = '#c8343a';
+  ctx.strokeStyle = '#1c1817';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(498, 16);
+  ctx.lineTo(526, 16);
+  ctx.lineTo(520, 124);
+  ctx.lineTo(532, 140);
+  ctx.lineTo(532, 162);
+  ctx.lineTo(492, 162);
+  ctx.lineTo(492, 140);
+  ctx.lineTo(504, 124);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // Tap spout chrome nozzle detail
+  ctx.fillStyle = '#e5dcd2';
+  ctx.fillRect(504, 152, 16, 22);
+  ctx.shadowBlur = 0;
+}
+
+function paintTheTapStateWindows(ctx, W, H) {
+  // Translucent window vinyl graphics: "DRINK | THE TAP / GOOD | BEER" + "Suite 120"
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(244,234,212,0.88)';
+  drawText(ctx, 'THE TAP', W * 0.34, H * 0.32, 34, 'rgba(246,232,200,0.88)', 'system-ui, sans-serif', '800');
+  drawText(ctx, 'DRINK', W * 0.16, H * 0.66, 46, 'rgba(246,238,218,0.92)', 'system-ui, sans-serif', '900');
+  drawText(ctx, 'GOOD', W * 0.34, H * 0.66, 46, 'rgba(246,238,218,0.92)', 'system-ui, sans-serif', '900');
+  drawText(ctx, 'BEER', W * 0.52, H * 0.66, 46, 'rgba(246,238,218,0.92)', 'system-ui, sans-serif', '900');
+  // Red tap-handle accent above BEER
+  ctx.fillStyle = 'rgba(210,56,58,0.88)';
+  ctx.fillRect(W * 0.514, H * 0.18, 14, 48);
+  // Corner door transom "Suite 120" & door logos
+  drawText(ctx, 'Suite 120', W * 0.78, H * 0.18, 28, '#faf6ee', 'Georgia, serif', '700');
+  drawText(ctx, 'THE TAP', W * 0.73, H * 0.58, 22, '#f5ecd8', 'system-ui, sans-serif', '800');
+  drawText(ctx, '21+', W * 0.73, H * 0.74, 18, '#f0d8a8', 'system-ui, sans-serif', '700');
+  drawText(ctx, 'THE TAP', W * 0.84, H * 0.58, 22, '#f5ecd8', 'system-ui, sans-serif', '800');
+  drawText(ctx, '21+', W * 0.84, H * 0.74, 18, '#f0d8a8', 'system-ui, sans-serif', '700');
+}
+
+function paintTheTapChaunceyWindows(ctx, W, H) {
+  ctx.clearRect(0, 0, W, H);
+  // Left bay: 70 BEERS ON TAP | Center: THE TAP + red tap | Right: LIVE MUSIC TRIVIA / SPORTS CRAFT BEER
+  drawText(ctx, '70', W * 0.16, H * 0.34, 68, 'rgba(248,240,224,0.92)', 'system-ui, sans-serif', '900');
+  drawText(ctx, 'BEERS ON TAP', W * 0.16, H * 0.68, 26, 'rgba(244,230,204,0.88)', 'system-ui, sans-serif', '800');
+  ctx.fillStyle = 'rgba(210,56,58,0.92)';
+  ctx.fillRect(W * 0.44, H * 0.18, 16, 62);
+  drawText(ctx, 'THE TAP', W * 0.45, H * 0.72, 34, 'rgba(248,240,224,0.92)', 'system-ui, sans-serif', '900');
+  drawText(ctx, 'LIVE MUSIC · TRIVIA', W * 0.78, H * 0.38, 30, 'rgba(248,238,214,0.90)', 'system-ui, sans-serif', '800');
+  drawText(ctx, 'SPORTS · CRAFT BEER', W * 0.78, H * 0.68, 30, 'rgba(244,218,168,0.90)', 'system-ui, sans-serif', '800');
+}
+
+function paintTheTapFoodMurals(ctx, W, H) {
+  // Colorful warm backlit pub-food window murals south of the gold stripe (burgers, pizza, wings, craft pints)
+  ctx.fillStyle = '#241c18';
+  ctx.fillRect(0, 0, W, H);
+  const panels = [
+    ['#8f4225', '#f2b84b', 'CRAFT BURGERS'],
+    ['#7d2d22', '#ffd27a', 'ARTISAN PIZZA'],
+    ['#6e341e', '#f5a94c', 'TAP WINGS'],
+    ['#4f3422', '#f7d176', '70+ ON TAP'],
+  ];
+  const pw = W / 4;
+  for (let i = 0; i < 4; i++) {
+    const x0 = i * pw + 10;
+    const g = ctx.createLinearGradient(x0, 12, x0, H - 12);
+    g.addColorStop(0, panels[i][0]);
+    g.addColorStop(1, '#261812');
+    ctx.fillStyle = g;
+    ctx.fillRect(x0, 12, pw - 20, H - 24);
+    ctx.fillStyle = panels[i][1];
+    ctx.beginPath();
+    ctx.arc(x0 + (pw - 20) * 0.5, H * 0.44, 46, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#4a2618';
+    ctx.beginPath();
+    ctx.arc(x0 + (pw - 20) * 0.5, H * 0.44, 34, 0, Math.PI * 2);
+    ctx.fill();
+    drawText(ctx, panels[i][2], x0 + (pw - 20) * 0.5, H * 0.80, 22, '#fff0d2', 'system-ui, sans-serif', '800', pw - 28);
+  }
+}
+
+function paintYgfFascia(ctx, W, H) {
+  // Street View verified: green-and-white dimensional calligraphy "杨国福 麻辣烫 / MALATANG" + circular green logo on right
+  ctx.clearRect(0, 0, W, H);
+  ctx.shadowColor = 'rgba(18,22,18,0.75)';
+  ctx.shadowBlur = 5;
+  ctx.shadowOffsetY = 3;
+  drawText(ctx, '楊國福', 268, H * 0.54, 108, '#f4f8ee', 'Georgia, serif', '900');
+  drawText(ctx, '麻辣烫', 562, H * 0.36, 56, '#dff0d4', 'Georgia, serif', '800');
+  drawText(ctx, 'MALATANG', 562, H * 0.72, 34, '#1f2b22', 'system-ui, sans-serif', '900');
+  ctx.strokeStyle = '#eef6e6';
+  ctx.lineWidth = 2;
+  ctx.strokeText('MALATANG', 562, H * 0.72);
+  // Circular green YGF medallion logo on the right
+  ctx.fillStyle = '#e7f1df';
+  ctx.beginPath();
+  ctx.arc(788, H * 0.52, 68, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#4c8e54';
+  ctx.lineWidth = 8;
+  ctx.stroke();
+  drawText(ctx, '杨', 788, H * 0.54, 72, '#3d7d46', 'Georgia, serif', '900');
+  ctx.shadowBlur = 0;
+}
+
+function paintYgfWindowPosters(ctx, W, H) {
+  // Street View verified: bright red/orange/yellow food-bowl window posters flanking Suite 110 door
+  ctx.clearRect(0, 0, W, H);
+  drawText(ctx, '110', W * 0.5, H * 0.16, 36, '#f8f6f0', 'system-ui, sans-serif', '800');
+  for (const px of [125, 295, 730, 890]) {
+    ctx.fillStyle = '#f2d99d';
+    ctx.fillRect(px - 62, 22, 124, 152);
+    ctx.fillStyle = '#c43b28';
+    ctx.fillRect(px - 56, 28, 112, 32);
+    drawText(ctx, 'HOT POT', px, 44, 16, '#fff7dc', 'system-ui, sans-serif', '900');
+    ctx.fillStyle = '#e8682c';
+    ctx.beginPath();
+    ctx.arc(px, 112, 42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f8c854';
+    ctx.beginPath();
+    ctx.arc(px, 112, 28, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function paintCanesOval(ctx, W, H) {
+  // Street View verified: iconic red/white/yellow Raising Cane's oval emblem
+  ctx.clearRect(0, 0, W, H);
+  ctx.shadowColor = 'rgba(0,0,0,0.65)';
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetY = 4;
+  // Outer yellow-gold trim oval
+  ctx.fillStyle = '#f2bf38';
+  ctx.beginPath();
+  ctx.ellipse(W * 0.5, H * 0.5, 420, 84, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Crimson-red oval body
+  ctx.fillStyle = '#b91c28';
+  ctx.beginPath();
+  ctx.ellipse(W * 0.5, H * 0.5, 404, 74, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Inner white hairline
+  ctx.strokeStyle = '#fff5e4';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.ellipse(W * 0.5, H * 0.5, 386, 62, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  drawText(ctx, 'Raising', W * 0.5, H * 0.24, 30, '#ffd45c', 'Georgia, serif', 'italic bold');
+  drawText(ctx, "Cane's", W * 0.5, H * 0.56, 92, '#ffffff', 'Georgia, serif', 'italic 900');
+  drawText(ctx, 'CHICKEN FINGERS', W * 0.5, H * 0.84, 22, '#ffdfa0', 'system-ui, sans-serif', '800');
+}
+
+function paintCanesNeonWindows(ctx, W, H) {
+  ctx.clearRect(0, 0, W, H);
+  // Warm illuminated "GOLDEN CRISPY", "OPEN", "TEXAS TOAST" interior neon decals
+  for (const [cx, line1, line2, col] of [
+    [W * 0.18, 'GOLDEN', 'CRISPY', '#ffd35a'],
+    [W * 0.50, 'OPEN', 'CHICKEN FINGERS', '#ff6454'],
+    [W * 0.82, 'TEXAS', 'TOAST', '#ffd35a'],
+  ]) {
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 5;
+    ctx.strokeRect(cx - 110, 42, 220, 104);
+    drawText(ctx, line1, cx, 78, 38, col, 'system-ui, sans-serif', '900');
+    drawText(ctx, line2, cx, 120, 22, '#fff3d4', 'system-ui, sans-serif', '800');
+  }
+}
+
+function paintRiseVerticalPier(ctx, W, H) {
+  // Street View verified (step_186): vertical stacked dark-metal "R I S E" on east buff-brick pier (roll = -PI/2)
+  ctx.clearRect(0, 0, W, H);
+  ctx.shadowColor = 'rgba(0,0,0,0.45)';
+  ctx.shadowBlur = 4;
+  const letters = ['R', 'I', 'S', 'E'];
+  for (let i = 0; i < 4; i++) {
+    ctx.save();
+    ctx.translate(145 + i * 244, H * 0.50);
+    ctx.rotate(Math.PI / 2); // upright once plane is rolled -PI/2!
+    drawText(ctx, letters[i], 0, 0, 154, '#23262a', 'system-ui, sans-serif', '900');
+    ctx.restore();
+  }
+}
+
+function paintRiseLobbyMedallion(ctx, W, H) {
+  // Aspect-compensated for 1:1 plane mapped from 1024x192 atlas row
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  ctx.translate(W * 0.5, H * 0.5);
+  ctx.scale(W / H, 1);
+  ctx.fillStyle = '#252629';
+  ctx.beginPath();
+  ctx.arc(0, 0, 80, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#dfc06e';
+  ctx.lineWidth = 8;
+  ctx.stroke();
+  drawText(ctx, 'R', 0, 4, 96, '#f6e1a2', 'Georgia, serif', '900');
+  ctx.restore();
+}
+
+// === HUB ON CAMPUS SIGN PAINTERS ===
+
+function paintHubLeasingWrap(ctx, W, H) {
+  // Street View verified (step_188): colorful lifestyle photo panels + bright green double doors w/ white H shields + LEASE NOW
+  ctx.fillStyle = '#202427';
+  ctx.fillRect(0, 0, W, H);
+  // Left lifestyle warm orange/teal panels
+  ctx.fillStyle = '#d96e30';
+  ctx.fillRect(16, 16, 175, H - 32);
+  drawText(ctx, 'MADE FOR', 104, 62, 24, '#fff4e0', 'system-ui, sans-serif', '900');
+  drawText(ctx, 'HOW YOU', 104, 96, 24, '#fff4e0', 'system-ui, sans-serif', '900');
+  drawText(ctx, 'WORK & LIVE', 104, 130, 22, '#ffe6b8', 'system-ui, sans-serif', '800');
+  ctx.fillStyle = '#2c6f78';
+  ctx.fillRect(204, 16, 150, H - 32);
+  // Center bright green Hub double doors with hexagonal white H logos
+  ctx.fillStyle = '#339c57';
+  ctx.fillRect(376, 10, 108, H - 14);
+  ctx.fillRect(492, 10, 108, H - 14);
+  for (const dx of [430, 546]) {
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(dx - 24, H * 0.36, 48, 52);
+    drawText(ctx, 'H', dx, H * 0.50, 34, '#ffffff', 'system-ui, sans-serif', '900');
+  }
+  // Right warm amber & "LEASE NOW / RETAIL" graphic panels
+  ctx.fillStyle = '#c85c28';
+  ctx.fillRect(622, 16, 155, H - 32);
+  ctx.fillStyle = '#e4eadc';
+  ctx.fillRect(792, 16, 216, H - 32);
+  ctx.fillStyle = '#2d8c4e';
+  ctx.fillRect(800, 24, 200, 56);
+  drawText(ctx, 'LEASE NOW', 900, 52, 26, '#ffffff', 'system-ui, sans-serif', '900');
+  drawText(ctx, 'RETAIL SPACE', 900, 114, 24, '#243028', 'system-ui, sans-serif', '900');
+  drawText(ctx, 'FOR LEASE', 900, 146, 22, '#3a5442', 'system-ui, sans-serif', '800');
+}
+
+function paintBibibopHeader(ctx, W, H) {
+  // Street View verified (step_188 & step_190): bright tangerine-orange illuminated sign box + white bowl circle + BIBIBOP asian grill
+  ctx.fillStyle = '#ea5520';
+  ctx.fillRect(10, 14, W - 20, H - 28);
+  ctx.strokeStyle = '#ff8752';
+  ctx.lineWidth = 5;
+  ctx.strokeRect(14, 18, W - 28, H - 36);
+  // White circular bowl logo on left
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.arc(124, H * 0.5, 56, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(124, H * 0.5, 36, Math.PI * 0.15, Math.PI * 0.95);
+  ctx.fill();
+  drawText(ctx, 'BIBIBOP', 488, H * 0.50, 112, '#ffffff', 'system-ui, sans-serif', '900');
+  drawText(ctx, 'asian grill', 844, H * 0.62, 46, '#fff1e6', 'system-ui, sans-serif', '600');
+}
+
+function paintBibibopBlade(ctx, W, H) {
+  // Vertical tangerine-orange column blade banner (mapped onto vertical blade plane)
+  ctx.fillStyle = '#e54f1c';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(12, 12, W - 24, H - 24);
+  drawText(ctx, 'BIBIBOP  ·  ASIAN GRILL', W * 0.5, H * 0.52, 68, '#ffffff', 'system-ui, sans-serif', '900');
+}
+
+function paintAuntieCinnabonCarvel(ctx, W, H) {
+  // Street View verified (step_190): Auntie Anne's (orange pretzel + white text) | CINNABON (teal oval) | CARVEL (red bold + cone)
+  ctx.clearRect(0, 0, W, H);
+  // 1) Auntie Anne's (left)
+  ctx.strokeStyle = '#f59222';
+  ctx.lineWidth = 12;
+  ctx.beginPath();
+  ctx.arc(92, H * 0.52, 34, 0, Math.PI * 2);
+  ctx.stroke();
+  drawText(ctx, 'Auntie', 228, H * 0.36, 48, '#ffffff', 'Georgia, serif', 'bold');
+  drawText(ctx, "Anne's", 228, H * 0.72, 48, '#ffffff', 'Georgia, serif', 'bold');
+  // 2) CINNABON (center teal badge)
+  ctx.fillStyle = '#1f5e7a';
+  ctx.beginPath();
+  ctx.ellipse(542, H * 0.52, 175, 58, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#8ad3ec';
+  ctx.lineWidth = 6;
+  ctx.stroke();
+  drawText(ctx, 'CINNABON', 542, H * 0.54, 48, '#ffffff', 'Georgia, serif', '900');
+  // 3) CARVEL (right red wordmark + soft-serve icon)
+  drawText(ctx, 'CARVEL', 840, H * 0.54, 58, '#e83834', 'system-ui, sans-serif', '900');
+  ctx.fillStyle = '#f7e7c8';
+  ctx.beginPath();
+  ctx.arc(978, H * 0.42, 18, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#d48b3c';
+  ctx.beginPath();
+  ctx.moveTo(966, H * 0.50);
+  ctx.lineTo(990, H * 0.50);
+  ctx.lineTo(978, H * 0.80);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function paintPizzaUncommonFascia(ctx, W, H) {
+  // Street View verified (step_190 & step_195): crisp tall white condensed channel letters "PIZZA UNCOMMON"
+  ctx.clearRect(0, 0, W, H);
+  ctx.shadowColor = 'rgba(0,0,0,0.75)';
+  ctx.shadowBlur = 6;
+  ctx.shadowOffsetY = 3;
+  drawText(ctx, 'PIZZA UNCOMMON', W * 0.5, H * 0.54, 96, '#f8f8f5', 'system-ui, sans-serif', '800', W - 40);
+  ctx.shadowBlur = 0;
+}
+
+function paintPizzaUncommonWindow(ctx, W, H) {
+  // Surfing pizza-slice circular neon badge + Suite 120 + OPEN neon (aspect-compensated for 3.6x1.35 plane)
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  ctx.translate(W * 0.5, H * 0.52);
+  ctx.scale(2.0, 1);
+  ctx.fillStyle = '#1b2630';
+  ctx.beginPath();
+  ctx.arc(0, 0, 74, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#62d4ff';
+  ctx.lineWidth = 7;
+  ctx.stroke();
+  ctx.fillStyle = '#f2b838';
+  ctx.beginPath();
+  ctx.moveTo(0, -56);
+  ctx.lineTo(44, 42);
+  ctx.lineTo(-44, 42);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#c83426';
+  for (const [ox, oy] of [[0, -10], [-15, 18], [16, 16]]) {
+    ctx.beginPath();
+    ctx.arc(ox, oy, 8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+  drawText(ctx, '120', W * 0.16, H * 0.22, 38, '#ffffff', 'system-ui, sans-serif', '800');
+  drawText(ctx, 'OPEN', W * 0.84, H * 0.50, 46, '#8de8ff', 'system-ui, sans-serif', '900');
+}
+
+function paintTheVillaFascia(ctx, W, H) {
+  // Street View verified (step_195): bright lime-green "THE VILLA" with stylized palm tree above "T"
+  ctx.clearRect(0, 0, W, H);
+  ctx.shadowColor = 'rgba(0,0,0,0.72)';
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetY = 4;
+  // Palm tree fronds arching above the T
+  ctx.strokeStyle = '#8ee654';
+  ctx.lineWidth = 10;
+  ctx.lineCap = 'round';
+  for (const [ex, ey] of [[126, 26], [164, 18], [234, 22], [268, 38]]) {
+    ctx.beginPath();
+    ctx.moveTo(196, 56);
+    ctx.quadraticCurveTo((196 + ex) * 0.5, 16, ex, ey);
+    ctx.stroke();
+  }
+  drawText(ctx, 'THE VILLA', W * 0.54, H * 0.60, 114, '#88e34e', 'system-ui, sans-serif', '900');
+  ctx.shadowBlur = 0;
+}
+
+function paintTheVillaNeon(ctx, W, H) {
+  // Street View verified (step_195): blue Corona neon + red CONVENIENCE STORE neon + Suite 110
+  ctx.clearRect(0, 0, W, H);
+  drawText(ctx, '110', W * 0.55, H * 0.18, 34, '#ffffff', 'system-ui, sans-serif', '800');
+  ctx.shadowColor = '#2898ff';
+  ctx.shadowBlur = 12;
+  drawText(ctx, 'Corona', W * 0.22, H * 0.52, 54, '#5ec2ff', 'Georgia, serif', 'italic 900');
+  ctx.shadowColor = '#ff3842';
+  ctx.shadowBlur = 10;
+  drawText(ctx, 'CONVENIENCE STORE', W * 0.72, H * 0.56, 36, '#ff6a64', 'system-ui, sans-serif', '900');
+  ctx.shadowBlur = 0;
+}
+
+function paintHubSalisburyMural(ctx, W, H) {
+  // Street View verified (step_197): vibrant blue, orange, and yellow geometric mural panels + 111 HUB lobby
+  ctx.fillStyle = '#256fa8';
+  ctx.fillRect(0, 0, W, H);
+  // Bold angular orange & yellow geometric shards
+  ctx.fillStyle = '#ea7b28';
+  ctx.beginPath();
+  ctx.moveTo(0, H);
+  ctx.lineTo(240, 0);
+  ctx.lineTo(460, H);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#f2c63b';
+  ctx.beginPath();
+  ctx.moveTo(280, 0);
+  ctx.lineTo(560, 0);
+  ctx.lineTo(420, H);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#3398c4';
+  ctx.beginPath();
+  ctx.moveTo(520, H);
+  ctx.lineTo(740, 0);
+  ctx.lineTo(940, H);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#e85d38';
+  ctx.beginPath();
+  ctx.moveTo(760, 0);
+  ctx.lineTo(W, 0);
+  ctx.lineTo(W, H);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function paintHubLobby111(ctx, W, H) {
+  ctx.clearRect(0, 0, W, H);
+  drawText(ctx, '111', W * 0.30, H * 0.44, 72, '#ffffff', 'system-ui, sans-serif', '800');
+  ctx.strokeStyle = '#62d17a';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(W * 0.56, H * 0.18, 220, 118);
+  drawText(ctx, 'HUB', W * 0.56 + 110, H * 0.50, 66, '#ffffff', 'system-ui, sans-serif', '900');
+}
+
+function paintGreenPBlade(ctx, W, H) {
+  ctx.fillStyle = '#2c7e47';
+  ctx.fillRect(0, 0, W, H);
+  ctx.save();
+  ctx.translate(W * 0.5, H * 0.5);
+  ctx.scale(W / H, 1);
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(-76, -76, 152, 152);
+  drawText(ctx, 'P', 0, 5, 118, '#ffffff', 'system-ui, sans-serif', '900');
+  ctx.restore();
+}
+
+// === RISE ON CHAUNCEY 1ST-FLOOR RETAIL PODIUM ===
+
+function buildRisePodium(kit) {
+  const yDeck = -10.55; // Level ground-floor retail slab clearing all NW/Chauncey/YGF terrain
+  const buffBrick = '#c0b19e';
+  const taupeFascia = '#afa192';
+  const darkMetal = '#222529';
+  const concrete = '#c4bfb6';
+  const woodBench = '#594232';
+
+  // 1) Continuous elevated concrete terrace slab wrapping The Tap Chauncey Ave & State St corner + YGF front
+  kit.slab([
+    [571.6, 646.5], [577.6, 625.5], [583.0, 611.2], [589.5, 610.5],
+    [605.5, 616.0], [623.0, 625.2], [623.6, 631.0], [606.1, 621.2],
+    [587.1, 618.2], [581.5, 629.5], [576.4, 646.8],
+  ], yDeck - 3.6, 3.6, concrete, 4);
+
+  // 2) 1-Story Buff-Brick Courtyard Bridge spanning between Rise's west & east tower wings (YGF Malatang + Cane's west entry!)
+  kit.slab([
+    [605.4, 620.0], [624.2, 629.6], [617.0, 643.5], [599.2, 634.0],
+  ], yDeck - 3.8, 8.75, buffBrick, 1);
+  // Dark charcoal coping & clear glass rooftop terrace railing atop the courtyard bridge (step_184)
+  const bridge = kit.wallFrame([606.1, 620.6], [623.6, 630.2], yDeck);
+  bridge.box(0, 4.92, 0.14, bridge.len + 0.4, 0.24, 0.34, darkMetal, 2);
+  bridge.box(0, 5.56, 0.20, bridge.len, 1.02, 0.06, '#6e8896', 6); // rooftop glass balustrade
+  bridge.box(0, 6.08, 0.20, bridge.len + 0.1, 0.07, 0.10, '#cfd5db', 0); // stainless top rail
+  for (let i = -4; i <= 4; i++) {
+    bridge.box(i * 2.1, 5.56, 0.20, 0.07, 1.05, 0.09, '#34383d', 0);
+  }
+
+  // 3) THE TAP — W State St Frontage (edge 7+9+11: west tower NW corner -> courtyard, len ~19.3m)
+  const tapState = kit.wallFrame([587.1, 617.6], [606.1, 620.6], yDeck);
+  // Warm taupe/buff brick 1st-floor podium fascia wrapping the west tower base
+  tapState.box(0, 2.38, 0.06, tapState.len + 0.4, 4.76, 0.34, buffBrick, 1);
+  tapState.box(4.6, 4.02, 0.18, 10.4, 1.48, 0.30, taupeFascia, 1); // proud Tap corner fascia band
+  tapState.box(4.6, 3.24, 0.24, 10.6, 0.14, 0.38, darkMetal, 2);   // crisp soffit fascia
+  // Curtain wall across both the corner Tap bar & east Tap side-patio dining bay
+  tapState.curtainWall(-8.8, -0.4, 0.04, 3.16, 0.18, 4, 1, 0); // east Tap bay under dark brick tower
+  tapState.curtainWall(0.4, 9.2, 0.04, 3.16, 0.18, 4, 3, 2);   // west Tap corner bar & angled entry
+  // Iconic "THE [red tap] TAP" channel-letter fascia sign facing W State St
+  tapState.sign(4.8, 4.02, 0.38, 6.4, 1.18, paintTheTapFascia);
+  // Crisp window graphics: DRINK GOOD BEER + Suite 120
+  tapState.sign(4.8, 1.68, 0.32, 8.4, 1.95, paintTheTapStateWindows);
+
+  // Signature Black Steel Corner Pergola over The Tap's State St patio (step_156 & step_174)
+  const pOut = 3.55, pTop = 3.38;
+  tapState.box(5.0, pTop, pOut, 10.2, 0.16, 0.16, darkMetal, 0);        // front perimeter beam
+  tapState.box(10.0, pTop, pOut * 0.5, 0.16, 0.16, pOut, darkMetal, 0); // west return beam
+  tapState.box(0.0, pTop, pOut * 0.5, 0.16, 0.16, pOut, darkMetal, 0);  // east return beam
+  for (const pu of [0.1, 5.0, 9.95]) {
+    tapState.box(pu, pTop * 0.5, pOut, 0.14, pTop, 0.14, darkMetal, 0); // slender steel corner posts
+  }
+  for (let ru = 1.1; ru <= 9.0; ru += 1.55) {
+    tapState.box(ru, pTop + 0.02, pOut * 0.5, 0.08, 0.11, pOut, darkMetal, 0); // open pergola rafters
+  }
+  // Warm Edison string lights draped across the pergola & east side patio
+  tapState.stringLights(0.2, pTop - 0.18, pOut - 0.1, 9.8, pTop - 0.18, pOut - 0.1, 9, 0.22);
+  tapState.stringLights(0.2, pTop - 0.20, 1.8, 9.8, pTop - 0.20, 1.8, 8, 0.18);
+  tapState.stringLights(-8.6, 3.05, 1.9, -0.4, 3.05, 1.9, 7, 0.18);
+
+  // Long outdoor granite/concrete bar counter + black barstools + matte-black flower planter boxes (step_156)
+  tapState.box(4.8, 0.52, pOut - 0.42, 6.8, 1.04, 0.52, '#282b2f', 0);
+  tapState.box(4.8, 1.07, pOut - 0.42, 7.0, 0.07, 0.66, '#d2cdc4', 4); // light concrete bar top
+  for (let su = 2.0; su <= 7.6; su += 0.92) {
+    tapState.box(su, 0.72, pOut - 0.92, 0.34, 0.05, 0.34, '#1b1d20', 0); // barstool seat
+    tapState.box(su, 0.36, pOut - 0.92, 0.06, 0.72, 0.06, '#1b1d20', 0); // stool post
+  }
+  // Row of matte-black steel rectangular flower planters with bright floral blooms in front of bar
+  for (let fu = 1.2; fu <= 8.6; fu += 1.85) {
+    tapState.box(fu, 0.44, pOut + 0.28, 1.62, 0.88, 0.44, '#1b1e22', 0);
+    tapState.box(fu, 0.92, pOut + 0.28, 1.48, 0.22, 0.36, '#395c32', 0); // lush foliage
+    tapState.box(fu - 0.38, 1.04, pOut + 0.30, 0.32, 0.14, 0.24, '#e64d68', 0); // pink/red blooms
+    tapState.box(fu + 0.08, 1.05, pOut + 0.26, 0.30, 0.14, 0.22, '#f5d24c', 0); // yellow blooms
+    tapState.box(fu + 0.46, 1.03, pOut + 0.30, 0.28, 0.13, 0.22, '#f8f2e8', 0); // white blooms
+  }
+  // Black picket fence & lush shrubs fronting east Tap side patio + low retaining bench wall
+  tapState.picketFence(-8.8, -0.2, 0.0, 2.45, 1.02);
+  tapState.patioSet(-4.5, 0.0, 1.35);
+  tapState.shrub(-6.6, -0.35, 3.6, 2.8, 1.25, 1.35, '#3a5d2e');
+  tapState.shrub(-2.2, -0.35, 3.5, 2.6, 1.32, 1.30, '#446836');
+  tapState.box(0.5, -0.45, 5.2, 17.5, 1.05, 0.55, concrete, 4); // low sidewalk retaining wall
+  tapState.box(4.5, 0.11, 5.2, 6.2, 0.09, 0.58, woodBench, 0);   // warm wood-slat bench ledge
+  // Black U-shaped bike racks along State St sidewalk (step_174)
+  for (let bu = -7.5; bu <= 7.0; bu += 2.2) {
+    tapState.box(bu, -0.38, 6.2, 0.05, 0.72, 0.05, '#1d2024', 0);
+    tapState.box(bu + 0.42, -0.38, 6.2, 0.05, 0.72, 0.05, '#1d2024', 0);
+    tapState.box(bu + 0.21, -0.02, 6.2, 0.47, 0.05, 0.05, '#1d2024', 0);
+  }
+
+  // 4) THE TAP — S Chauncey Ave Frontage (North Patio Wrap + South Dining Murals + RISE (R) Lobby)
+  const tapChN = kit.wallFrame([581.5, 629.0], [587.1, 617.6], yDeck);
+  tapChN.box(0, 2.38, 0.06, tapChN.len + 0.5, 4.76, 0.34, buffBrick, 1);
+  tapChN.box(-1.8, 4.02, 0.18, 9.6, 1.48, 0.30, taupeFascia, 1);
+  tapChN.box(-1.8, 3.24, 0.24, 9.8, 0.14, 0.38, darkMetal, 2);
+  tapChN.curtainWall(-5.8, 5.6, 0.04, 3.16, 0.18, 4, -1, 1);
+  tapChN.sign(-2.2, 4.02, 0.38, 5.8, 1.12, paintTheTapFascia);
+  tapChN.sign(0.2, 1.66, 0.32, 10.6, 1.98, paintTheTapChaunceyWindows);
+  // Chauncey Ave fenced patio + retaining planter wall + wood tables & chairs + Edison string lights
+  tapChN.picketFence(-6.0, 5.8, 0.0, 3.35, 1.04);
+  tapChN.box(0.0, -0.35, 4.25, 12.8, 1.15, 0.58, concrete, 4);
+  tapChN.box(-3.6, 0.26, 4.25, 4.4, 0.09, 0.62, woodBench, 0);
+  tapChN.shrub(2.5, -0.1, 3.8, 3.6, 0.65, 0.72, '#3d5c33');
+  tapChN.patioSet(-3.0, 0.0, 1.75);
+  tapChN.patioSet(2.2, 0.0, 1.75);
+  for (const pu of [-5.8, 0.0, 5.6]) tapChN.box(pu, 1.62, 3.35, 0.09, 3.24, 0.09, darkMetal, 0);
+  tapChN.stringLights(-5.8, 3.18, 3.35, 5.6, 3.18, 3.35, 9, 0.22);
+
+  // South Chauncey Ave: 4 Tap back-dining bays (south of gold vertical strip) + RISE (R) residential lobby
+  const tapChS = kit.wallFrame([575.9, 646.5], [581.5, 629.0], yDeck);
+  tapChS.box(0, 2.25, 0.06, tapChS.len + 0.3, 4.50, 0.32, buffBrick, 1);
+  tapChS.box(0, 0.42, 0.18, tapChS.len, 0.84, 0.22, buffBrick, 1); // tan brick knee wall
+  tapChS.curtainWall(-7.6, 2.8, 0.84, 3.22, 0.18, 4, -1, 0);       // 4 back dining bays
+  tapChS.sign(-2.4, 2.02, 0.31, 9.8, 2.15, paintTheTapFoodMurals); // colorful pizza/burger/wing murals
+  tapChS.curtainWall(3.8, 8.2, 0.04, 3.22, 0.18, 2, 0, 2);         // RISE recessed residential lobby
+  tapChS.sign(6.0, 3.86, 0.30, 1.15, 1.15, paintRiseLobbyMedallion);
+  tapChS.box(0.0, -0.40, 3.65, tapChS.len, 1.05, 0.46, concrete, 4);
+
+  // 5) YGF MALATANG (Suite 110 — west half of courtyard bridge: u = +0.4..+9.4)
+  bridge.box(0, 2.40, 0.06, bridge.len + 0.4, 4.80, 0.26, buffBrick, 1);
+  bridge.curtainWall(0.6, 9.2, 0.04, 3.18, 0.16, 4, 2, 1);
+  bridge.box(5.0, 3.26, 0.48, 3.4, 0.12, 0.72, darkMetal, 2); // slim black mini-canopy over Suite 110 door
+  bridge.sign(4.9, 4.08, 0.28, 7.6, 1.24, paintYgfFascia);
+  bridge.sign(4.9, 1.68, 0.28, 8.2, 2.25, paintYgfWindowPosters);
+  // Wide concrete staircase with brushed stainless-steel double pipe handrails descending to State St sidewalk (step_184)
+  bridge.stairs(4.9, 0.0, -1.25, 1.85, 4.6, 3.2, '#cfd5db');
+  bridge.box(8.8, -0.58, 3.5, 3.2, 1.25, 0.65, concrete, 4);
+  bridge.shrub(8.8, 0.05, 2.5, 2.4, 0.92, 1.15, '#3b5e30');
+
+  // 6) RAISING CANE'S (Suite 100 — east half of courtyard bridge + east 2-level wing edge 17!)
+  // West main entry bay on courtyard bridge (u = -9.2..-0.4)
+  bridge.curtainWall(-9.0, -0.6, 0.04, 3.18, 0.16, 4, 1, 2);
+  bridge.box(-4.8, 3.44, 0.92, 7.8, 0.22, 1.65, darkMetal, 2); // flat matte-black Cane's entry canopy
+  bridge.sign(-4.8, 3.82, 1.78, 3.6, 1.12, paintCanesOval);
+  bridge.stairs(-4.8, 0.0, -1.75, 1.85, 3.8, 3.4, '#cfd5db');
+  bridge.box(-0.2, -0.78, 3.5, 3.6, 1.55, 0.65, concrete, 4);
+  bridge.box(-0.2, 0.03, 3.5, 3.4, 0.08, 0.68, woodBench, 0);
+
+  // East 2-level Raising Cane's street-facing wing (edge 17: (623.6, 630.2) -> (630.6, 634.9), step_186!)
+  const caneEast = kit.wallFrame([623.6, 630.2], [630.6, 634.9], yDeck);
+  // Tall 2-level warm buff-brick podium extending cleanly down to State St sidewalk (-13.9 -> yDeck + 4.95)
+  caneEast.box(0, 0.80, 0.08, caneEast.len + 1.2, 8.25, 0.42, buffBrick, 1);
+  caneEast.box(0, 4.94, 0.18, caneEast.len + 1.4, 0.20, 0.46, darkMetal, 2);
+  // Upper dining level: 3 huge tall black-mullioned windows with glowing interior neon
+  caneEast.curtainWall(-3.3, 3.9, 0.42, 3.12, 0.26, 3, -1, 0);
+  caneEast.sign(0.3, 1.80, 0.40, 6.8, 1.65, paintCanesNeonWindows);
+  // Iconic large red/white/yellow oval Raising Cane's emblem centered on upper buff-brick frieze
+  caneEast.sign(0.3, 4.02, 0.36, 4.4, 1.48, paintCanesOval);
+  // Vertical stacked dark "R I S E" letters on far east brick pier (u = -4.05, viewer's left in step_186!)
+  caneEast.sign(-4.05, 3.25, 0.36, 3.15, 0.68, paintRiseVerticalPier, -Math.PI / 2);
+  // Lower street level (-3.1 to -0.1 relative to yDeck): dark exit doors, concrete steps, trash bins, Edison string-light poles!
+  for (const du of [-3.6, -2.1, 1.2]) {
+    caneEast.box(du, -1.95, 0.30, 1.12, 2.28, 0.14, '#1b1e21', 0);
+    caneEast.box(du, -1.60, 0.35, 0.78, 1.12, 0.06, '#566b74', 6);
+  }
+  caneEast.box(0.0, -3.15, 2.2, caneEast.len + 2.2, 0.42, 4.2, concrete, 4); // level street apron
+  caneEast.box(-1.2, -2.62, 4.15, 6.4, 0.82, 0.58, concrete, 4);            // stepped concrete retaining bench
+  caneEast.box(0.6, -2.18, 4.15, 3.2, 0.08, 0.62, woodBench, 0);
+  // Two matte-black street trash cans + 3 slender black poles strung with Edison lights (step_186)
+  for (const tu of [-2.4, -1.3]) {
+    const [tx, ty, tz] = caneEast.pt(tu, -2.55, 3.35);
+    kit.cyl(0.28, 0.24, 0.88, 6, tx, ty, tz, '#1c1f22', 0);
+  }
+  for (const pu of [-3.9, 0.0, 3.6]) {
+    caneEast.box(pu, -0.55, 3.15, 0.11, 5.2, 0.11, '#1b1e21', 0);
+  }
+  caneEast.stringLights(-3.9, 1.85, 3.15, 0.0, 1.85, 3.15, 6, 0.24);
+  caneEast.stringLights(0.0, 1.85, 3.15, 3.6, 1.85, 3.15, 6, 0.24);
+  caneEast.stairs(2.9, -1.15, -2.95, 0.8, 2.2, 2.4, '#cfd5db');
+}
+
+// === HUB ON CAMPUS 1ST-FLOOR COLONNADE & ALL 5 RETAIL BAYS ===
+
+function buildHubPodium(kit) {
+  const yWest = -14.15;   // Hub Leasing West Wing (edge 0)
+  const yUpper = -14.10;  // Hub Colonnade Upper Tier (edge 2: BIBIBOP + Auntie Anne's/Cinnabon/Carvel)
+  const yLower = -16.80;  // Hub Colonnade Lower Tier (edge 4: Pizza Uncommon + The Villa + Salisbury wrap)
+  const darkCharcoal = '#272a2f';
+  const darkBrick = '#3a3d42';
+  const herringboneBrick = '#9d4c3b';
+  const concrete = '#bcb8b0';
+  const brightOrange = '#ea5520';
+
+  // 1) HUB WEST PROJECTING WING — Leasing & Amenity Lobby (edge 0: (641.6, 641.8) -> (655.9, 650.4))
+  const hubW = kit.wallFrame([641.6, 641.8], [655.9, 650.4], yWest);
+  hubW.box(0, 2.25, 0.06, hubW.len + 0.3, 4.50, 0.32, darkBrick, 1);
+  hubW.box(0, 4.48, 0.55, hubW.len + 0.5, 0.64, 1.25, darkCharcoal, 2); // overhanging dark soffit
+  hubW.curtainWall(-7.6, 7.6, 0.04, 4.10, 0.18, 7, 3, 1);
+  hubW.sign(0.0, 1.38, 0.32, 14.8, 2.38, paintHubLeasingWrap);
+  // Concrete retaining planter wall & trimmed shrubs stepping cleanly into sloped State St sidewalk
+  hubW.box(0.0, -1.35, 1.95, hubW.len + 0.6, 3.10, 3.55, concrete, 4);
+  hubW.box(0.0, 0.32, 3.45, hubW.len + 0.4, 0.65, 0.48, concrete, 4);
+  for (let su = -6.0; su <= 6.0; su += 3.0) hubW.shrub(su, 0.22, 2.65, 2.3, 0.72, 1.15, '#3b5d31');
+
+  // 2) HUB UPPER COLONNADE — BIBIBOP asian grill + Auntie Anne's / CINNABON / CARVEL (edge 2)
+  // Solid red herringbone-brick terrace filling the recessed courtyard cleanly above terrain (-14.25 max)
+  kit.slab([
+    [651.0, 661.8], [656.5, 650.0], [671.8, 658.2], [668.7, 669.6],
+  ], yUpper - 4.4, 4.4, herringboneBrick, 1);
+
+  const hubU = kit.wallFrame([651.1, 661.8], [668.6, 669.5], yUpper);
+  const colOut = 2.65;
+  // Deep dark-charcoal 2nd-floor colonnade overhang soffit + fascia (step_188 & step_190)
+  hubU.box(0, 2.25, 0.06, hubU.len + 0.4, 4.50, 0.28, darkBrick, 1);
+  hubU.box(0, 4.62, colOut * 0.52, hubU.len + 0.8, 0.78, colOut + 0.45, darkCharcoal, 2);
+  // Green rooftop planter shrubs above the dark colonnade fascia (visible in step_188 & step_190!)
+  for (let gu = -7.8; gu <= 7.8; gu += 2.6) hubU.shrub(gu, 5.02, 0.85, 2.15, 0.68, 0.95, '#3d5f32');
+  // Tall matte-black square steel structural colonnade columns + Edison string lights along soffit
+  for (const cu of [-8.8, -2.8, 3.2, 8.8]) {
+    hubU.box(cu, 2.28, colOut + 0.12, 0.34, 4.56, 0.34, '#1b1e22', 0);
+  }
+  hubU.stringLights(-8.8, 4.18, colOut + 0.10, -2.8, 4.18, colOut + 0.10, 7, 0.14);
+  hubU.stringLights(-2.8, 4.18, colOut + 0.10, 3.2, 4.18, colOut + 0.10, 7, 0.14);
+  hubU.stringLights(3.2, 4.18, colOut + 0.10, 8.8, 4.18, colOut + 0.10, 7, 0.14);
+
+  // Continuous tall black-mullioned curtain wall across BIBIBOP (u > 0) & Auntie Anne's/Cinnabon/Carvel (u < 0)
+  hubU.curtainWall(-9.2, 9.2, 0.04, 4.18, 0.16, 8, 2, 0);
+
+  // BAY A (West half, u = +0.5..+9.0): BIBIBOP asian grill (bright orange fascia + vertical column blade + 2 orange umbrellas!)
+  hubU.box(4.8, 4.68, colOut + 0.30, 5.8, 0.94, 0.16, brightOrange, 0);
+  hubU.sign(4.8, 4.68, colOut + 0.42, 5.6, 0.90, paintBibibopHeader);
+  // Vertical orange BIBIBOP blade banner on front black steel column (u = +3.2, rolled -PI/2 so text runs vertically!)
+  hubU.box(3.2, 3.05, colOut + 0.62, 0.08, 2.15, 0.56, brightOrange, 0);
+  hubU.bladeSign(3.2, 3.05, colOut + 0.62, 2.05, 0.54, paintBibibopBlade, -Math.PI / 2);
+  // 2 iconic vibrant orange patio umbrellas + outdoor dining tables on the herringbone brick terrace!
+  hubU.patioSet(2.2, 0.0, 4.35, brightOrange);
+  hubU.patioSet(6.6, 0.0, 4.35, brightOrange);
+
+  // BAY B (East half, u = -9.0..-0.2): Auntie Anne's · CINNABON · CARVEL (Suite 130)
+  hubU.sign(-4.6, 4.66, colOut + 0.34, 8.2, 0.88, paintAuntieCinnabonCarvel);
+  hubU.patioSet(-5.2, 0.0, 4.10, null);
+
+  // Sculptural angular cast-concrete planter boxes fronting the Hub upper herringbone patio (step_190)
+  for (const [pu, pw, pd] of [[6.4, 3.8, 7.6], [0.8, 3.4, 7.4], [-4.8, 4.2, 7.2]]) {
+    hubU.box(pu, -0.75, pd, pw, 2.55, 1.45, concrete, 4);
+    hubU.shrub(pu, 0.52, pd, pw * 0.72, 0.58, 0.92, '#3d5e31');
+  }
+
+  // 3) HUB LOWER COLONNADE & CORNER WRAP — PIZZA UNCOMMON (Suite 120) + THE VILLA (Suite 110) (edge 4)
+  kit.slab([
+    [669.2, 666.8], [671.5, 657.8], [689.2, 665.4], [686.6, 671.6],
+  ], yLower - 3.6, 3.6, herringboneBrick, 1);
+  // Clean concrete transition retaining wall & steps bridging Upper (-14.10) down to Lower (-16.80) at edge 3
+  const stepLink = kit.wallFrame([668.6, 669.5], [669.9, 666.9], yLower);
+  stepLink.box(0, 1.35, -0.2, 4.2, 2.9, 1.4, concrete, 4);
+
+  const hubL = kit.wallFrame([669.9, 666.9], [686.4, 671.3], yLower);
+  hubL.box(0, 2.25, 0.06, hubL.len + 0.5, 4.50, 0.28, darkBrick, 1);
+  // Deep overhanging dark-charcoal colonnade soffit extending cleanly past the NE Salisbury corner
+  hubL.box(-0.6, 4.62, colOut * 0.52, hubL.len + 2.2, 0.78, colOut + 0.55, darkCharcoal, 2);
+  for (let gu = -6.8; gu <= 6.8; gu += 2.6) hubL.shrub(gu, 5.02, 0.85, 2.1, 0.64, 0.92, '#3b5c30');
+  for (const cu of [-7.9, -2.0, 3.6, 8.1]) {
+    hubL.box(cu, 2.28, colOut + 0.12, 0.34, 4.56, 0.34, '#1b1e22', 0);
+  }
+  hubL.stringLights(-7.9, 4.18, colOut + 0.10, -2.0, 4.18, colOut + 0.10, 7, 0.14);
+  hubL.stringLights(-2.0, 4.18, colOut + 0.10, 3.6, 4.18, colOut + 0.10, 7, 0.14);
+  hubL.stringLights(3.6, 4.18, colOut + 0.10, 8.1, 4.18, colOut + 0.10, 6, 0.14);
+
+  // Continuous tall black-mullioned curtain wall across Pizza Uncommon (u > 0) & The Villa (u < 0)
+  hubL.curtainWall(-8.1, 8.1, 0.04, 4.18, 0.16, 7, 5, 2);
+
+  // BAY C (West half, u = +0.4..+8.0): PIZZA UNCOMMON (Suite 120)
+  hubL.sign(4.2, 4.68, colOut + 0.36, 6.8, 0.86, paintPizzaUncommonFascia);
+  hubL.sign(4.2, 2.45, 0.32, 3.6, 1.35, paintPizzaUncommonWindow);
+  // Colorful street banner hanging on column in front of Pizza Uncommon (step_190)
+  hubL.box(3.6, 2.85, colOut + 0.50, 0.06, 1.65, 0.44, '#d99838', 0);
+
+  // BAY D (East half, u = -8.0..-0.2): THE VILLA (Suite 110 — bright lime-green sign w/ palm tree + neon!)
+  hubL.sign(-4.2, 4.72, colOut + 0.38, 5.4, 0.96, paintTheVillaFascia);
+  hubL.sign(-4.2, 2.30, 0.32, 6.6, 1.48, paintTheVillaNeon);
+
+  // Sculptural stepped concrete planter walls + corner concrete stairs with black handrails (step_195!)
+  hubL.box(4.0, -1.15, 6.4, 7.6, 2.45, 1.65, concrete, 4);
+  hubL.shrub(4.0, 0.12, 6.4, 5.8, 0.72, 1.05, '#3b5d30');
+  hubL.stairs(-4.6, 0.0, -2.05, 3.4, 2.8, 2.9, '#1f2226'); // iconic W State & S Salisbury corner stairs!
+  hubL.box(-7.8, -1.35, 5.6, 3.2, 2.05, 1.65, concrete, 4);
+  hubL.shrub(-7.8, -0.32, 5.6, 2.2, 0.68, 1.05, '#3f6233');
+
+  // 4) HUB S SALISBURY ST WRAP (edge 5 top 31m: THE VILLA side curtain wall + geometric mural bay + 111 HUB lobby!)
+  const hubS = kit.wallFrame([686.4, 671.3], [673.8, 700.2], yLower);
+  // Dark charcoal overhanging 2nd-floor soffit continuing cleanly south down S Salisbury St (step_197)
+  hubS.box(0, 4.62, 1.05, hubS.len + 0.8, 0.72, 2.35, darkCharcoal, 2);
+  // Dark charcoal stacked-brick knee wall under the continuous curtain wall (step_197)
+  hubS.box(0, 0.42, 0.14, hubS.len, 0.96, 0.28, darkBrick, 1);
+  // Continuous tall black-mullioned curtain wall wrapping from The Villa south to 111 Hub Lobby
+  hubS.curtainWall(-15.0, 14.8, 0.86, 4.20, 0.14, 12, 10, 1);
+  // Small green "P" parking blade sign on Salisbury corner overhang (step_195)
+  hubS.box(14.4, 4.42, 2.22, 0.08, 0.62, 0.56, '#2c7e47', 0);
+  hubS.bladeSign(14.4, 4.42, 2.22, 0.54, 0.58, paintGreenPBlade);
+  // Bright blue/orange/yellow geometric mural window bay south of The Villa (step_197)
+  hubS.sign(-2.2, 2.30, 0.30, 8.8, 2.45, paintHubSalisburyMural);
+  // Recessed 111 HUB Main Residential Lobby + glass revolving door drum (u = -11.5)
+  hubS.box(-11.4, 2.15, 0.05, 6.2, 4.15, 0.45, '#1d2024', 0);
+  const [rx, ry, rz] = hubS.pt(-11.4, 1.38, 0.32);
+  kit.cyl(1.18, 1.18, 2.68, 10, rx, ry, rz, '#698492', 6); // circular glass revolving door drum
+  kit.cyl(1.24, 1.24, 0.16, 10, rx, ry + 1.38, rz, '#202327', 0);
+  hubS.sign(-11.4, 3.45, 0.42, 5.2, 1.05, paintHubLobby111);
+  // Low concrete retaining planter wall along S Salisbury St sidewalk (step_197)
+  hubS.box(4.0, -1.20, 1.95, 19.5, 2.10, 1.45, concrete, 4);
+  hubS.shrub(10.0, -0.14, 1.95, 3.2, 0.68, 0.92, '#3d5e31');
+}
+
+export function buildChaunceyPodiums(scene, world, finishMaterial) {
+  const hasRise = world.buildings.some(b => b.id === RISE_ID);
+  const hasHub = world.buildings.some(b => b.id === HUB_ID);
+  if (!hasRise && !hasHub) return () => {};
+
+  const kit = createPodiumKit();
+  if (hasRise) buildRisePodium(kit);
+  if (hasHub) buildHubPodium(kit);
+
+  const { group, signMat } = kit.finish(scene, finishMaterial, 'Chauncey Rise and Hub Retail Podiums');
+  const cx = 635, cz = 648;
+  let lastEvening = -1;
+
+  return (x, z, active, tier = 1) => {
+    const maxDist = tier === 0 ? 220 : tier === 1 ? 295 : 440;
+    const vis = active && Math.hypot(cx - x, cz - z) < maxDist;
+    group.visible = vis;
+    if (vis && signMat) {
+      const evening = world.evening?.value ?? 0.5;
+      if (Math.abs(evening - lastEvening) > 0.02) {
+        lastEvening = evening;
+        const dusk = Math.max(0, Math.min(1, (evening - 0.16) / 0.56));
+        signMat.emissiveIntensity = 0.24 + dusk * 0.78;
+      }
+    }
+  };
+}

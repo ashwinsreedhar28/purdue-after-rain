@@ -30,6 +30,7 @@ import { diningCourtIds, diningCourtHeights } from './landmarks/dining-courts.js
 import { residenceHallIds, residenceHallHeights, belowFriedaParkerBridge } from './landmarks/residence-halls.js';
 import { discoveryParkIds, discoveryParkHeights } from './landmarks/discovery-park.js';
 import { EVER_ID, EVER_HEIGHT, isDemolishedEverWay } from './landmarks/ever.js';
+import { isChaunceyPodiumZone } from './landmarks/chauncey-podiums.js';
 import { residentialDesign, hippedRoof } from './residences.js';
 import { facadeAttributes, facadeMaterial, facadeStyle, gable } from './facades.js';
 import * as T from 'three';
@@ -106,8 +107,9 @@ export function buildWorld(scene, data, rawHeight, materials) {
     return baseGround(x,z)+(tLift>0?tLift:earthworks.groundLift(x,z))+mseeEmbankmentLift(x,z)+unionTerraceOffset(x,z)+pmuDrivewayLift(x,z)+hicksPitOffset(x,z);
   }
   const snowCover={value:0};
+  const evening={value:.8,clock:{value:new T.Vector3(12.5,0,.8)}};
   const groundFX=groundFeatures();
-  const terrainMaterial=groundDetail(materials,T.FrontSide,snowCover,groundFX);
+  const terrainMaterial=groundDetail(materials,T.FrontSide,snowCover,groundFX,evening);
   const terrainChunks=[];
   const surfaceChunks=[];
   const buildingChunks=[];
@@ -357,12 +359,19 @@ export function buildWorld(scene, data, rawHeight, materials) {
       if(match)addFilledPlaza(points,match[3],match[0]===1.1?.287:.281,10);
     }
 
-    // Match real Purdue promenade widths for Centennial Mall spine & 3rd Street Mall
+    // Match real Purdue promenade & heavy-traffic urban sidewalk widths
     let width=rawWidth;
+    const midPt=points[points.length>>1];
     if(type==='pedestrian'){
-      const mid=points[points.length>>1];
       if(/3rd street/i.test(name))width=Math.max(width,5.6);
-      else if(mid[0]>-20&&mid[0]<28&&mid[1]>50&&mid[1]<305)width=Math.max(width,8.4);
+      else if(midPt[0]>-20&&midPt[0]<28&&midPt[1]>50&&midPt[1]<305)width=Math.max(width,8.4);
+    }else if(type==='footway'&&!closed){
+      const spanEst=Math.hypot(points[points.length-1][0]-points[0][0],points[points.length-1][1]-points[0][1]);
+      if(spanEst>=4){
+        if(midPt[0]>280&&midPt[0]<595&&midPt[1]>355&&midPt[1]<565)width=Math.max(width,3.6);
+        else if(midPt[0]>270&&midPt[0]<315&&midPt[1]>-260&&midPt[1]<760)width=Math.max(width,3.3);
+        else if((midPt[0]>-10&&midPt[0]<280&&midPt[1]>455&&midPt[1]<535)||(midPt[0]>-690&&midPt[0]<-150&&midPt[1]>85&&midPt[1]<185)||(midPt[0]>-60&&midPt[0]<190&&midPt[1]>-135&&midPt[1]<140))width=Math.max(width,3.1);
+      }
     }
 
     let along=0;
@@ -468,9 +477,26 @@ export function buildWorld(scene, data, rawHeight, materials) {
       toW(16.0,22.4),toW(-16.0,21.8),toW(-26.5,23.6),toW(-35.2,23.6),
     ],5,.281,12);
   }
-  const surfaceMaterial=groundDetail(materials,T.DoubleSide,snowCover,groundFX);
+  // 5. Chauncey Village, Target, Northwestern Ave & Grant St wall-to-curb concrete urban sidewalk aprons
+  //    (eliminating green grass triangles between storefronts, sidewalks, cycle tracks & curbs; y=0.281 sits cleanly below footways/cycleways/streets)
+  for(const poly of [
+    [[442,500],[483,500],[483,460],[490,460],[490,510],[483,520],[442,512]], // Target / Muinzer & Brothers State+NW Ave corner
+    [[481,368],[490,368],[490,460],[481,460]], // Northwestern Ave west (Potbelly -> Henni's -> Einstein -> Granite)
+    [[495,366],[505,366],[505,506],[495,506]], // Northwestern Ave east (Greyhouse -> Rolling Bowl -> Panda -> Library)
+    [[494,466],[572,466],[572,542],[536,542],[494,522]], // Chauncey Plaza (Greyhouse / Chauncey Hill / Chase)
+    [[444,515],[482,520],[510,536],[505,546],[444,526]], // Target/Rise/Jimmy John's south State St apron
+    [[392,514],[443,515],[443,525],[392,525]], // Harry's / Pierce & State south apron
+    [[393,499],[443,500],[443,510],[393,510]], // Mad Mushroom / Pierce & State north apron
+    [[295,462],[303,462],[303,498],[387,498],[387,509],[295,509]], // University Book Store NE Grant & State apron
+    [[295,513],[386,513],[386,523],[303,523],[303,565],[295,565]], // Rawls Hall SE Grant & State apron
+    [[255,513],[288,513],[288,548],[255,548]], // Krannert SW Grant & State apron
+    [[297,310],[304,310],[304,505],[297,505]], // Grant St east sidewalk closing Grant St Parking Garage gap (z=430..457)
+    [[284,538],[290,538],[290,670],[284,670]], // South Grant St west sidewalk closing Krannert/Young breaks
+  ]){
+    addFilledPlaza(poly,2,.281,14);
+  }
+  const surfaceMaterial=groundDetail(materials,T.DoubleSide,snowCover,groundFX,evening);
   batches(scene,surface,surfaceMaterial,false,surfaceChunks,250);
-  const evening={value:.8,clock:{value:new T.Vector3(12.5,0,.8)}};
   const buildingMaterial=facadeMaterial(evening,materials,groundFX.wetHorizon);
   const chunks=new Map(), collision=new Map();
   const buildings=[];
@@ -602,6 +628,7 @@ export function buildWorld(scene, data, rawHeight, materials) {
     if(x>172&&x<290&&z>430&&z<472)return true; // PMU Union Terraces & PURDUE topiary hedge
     if(x>273&&x<292&&z>372&&z<450)return true; // PMU East driveway, porte-cochere & flush Grant St bike-path island
     if(x>264&&x<284&&z>480&&z<502)return true; // Purdue University Gateway Arch (State & Grant)
+    if(isChaunceyPodiumZone(x,z))return true; // Rise on Chauncey & Hub on Campus retail terraces/colonnade
     if(x>-355&&x<-312&&z>-375&&z<-320)return true; // Phi Delta Theta grounds
     if(Math.hypot(x-1255.2,z-883.5)<23||Math.hypot(x-1220,z-932.2)<13.5)return true; // Riverside Skating Oval & Tapawingo Fountain Plaza
     {
@@ -819,9 +846,10 @@ export function buildWorld(scene, data, rawHeight, materials) {
     buildingMaterial.dispose();
     groundFX.dispose?.();
   }
-  return {bounds,ground,roads,areas,buildings,buildingAt,evening,snowCover,groundFX,trees:treePoints,lamps,
+  const worldApi={bounds,ground,roads,areas,buildings,buildingAt,evening,snowCover,groundFX,trees:treePoints,lamps,lampLights:[],
     updateCulling,dispose,
-    prepareGround:maxSize=>groundFX.bake(bounds,roads,areas,buildings,treePoints,ground,maxSize),
+    prepareGround:maxSize=>groundFX.bake(bounds,roads,areas,buildings,treePoints,ground,maxSize,worldApi.lampLights?.length?worldApi.lampLights:lamps),
     traffic:(data.traffic||[]).map(([kind,x,z,direction,all])=>({kind,x:x/10,z:z/10,direction,all})),
     entrances:(data.entrances||[]).map(([x,z,main])=>({x:x/10,z:z/10,main})),places:data.places.map(([name,x,z,type,shop])=>({name,x:x/10,z:z/10,type,shop}))};
+  return worldApi;
 }

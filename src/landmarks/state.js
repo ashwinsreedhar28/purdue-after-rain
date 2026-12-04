@@ -10,7 +10,7 @@ export const stateLandmarkIds = new Set([harrysId, neonId, targetId]);
 // The Target POI is mapped, but its host building is absent from the OSM bake.
 // Approximate the block from the adjacent footprints and KJG's corner photos.
 export function addStateFootprints(data) {
-  const targetRing = [[4629,4619],[4891,4627],[4889,4982],[4881,5020],[4863,5040],[4829,5052],[4629,5028]];
+  const targetRing = [[4629,4619],[4830,4625],[4828,4966],[4820,5000],[4802,5022],[4768,5036],[4629,5028]];
   if (!data.buildings.some(([id]) => id === targetId)) {
     data.buildings.push([targetId, 'Muinzer Building', 'retail', 19, targetRing, [], 'flat']);
   }
@@ -111,167 +111,495 @@ function label(ctx, text, x, y, size, color, family='system-ui', weight='bold') 
   ctx.fillText(text,x,y);
 }
 
-function buildHarrys(scene,b,surfaces) {
-  const m = kit(scene, "Harry’s Chocolate Shop and Von’s", surfaces);
-  const y=b.y;
-  m.slab(b.ring,y-1.5,10.1,cream);
-  const front = wall(m,420,y,521.1,Math.PI-.035);
-  const side = wall(m,398.2,y,530.4,-Math.PI/2);
-  front.box(0,8.62,.24,43.8,.48,.65,wood);
-  front.box(0,7.85,.16,43.7,.19,.28,wood);
-  side.box(0,8.73,.18,20.7,.30,.33,wood);
-  // West gable, on the painted Pierce Street elevation.
-  const outline = new T.Shape([new T.Vector2(-10.1,0),new T.Vector2(10.1,0),new T.Vector2(0,2.8)]);
-  m.add(new T.ExtrudeGeometry(outline,{depth:20.2,bevelEnabled:false}).rotateY(-Math.PI/2).translate(418.2,y+8.6,530.4),cream);
-  const slope = Math.atan2(2.8,10.1);
-  const cap = new T.BoxGeometry(10.8,.19,20.8);
-  m.add(cap.clone().rotateZ(slope).rotateY(-Math.PI/2).translate(408.2,y+10.09,525.35),wood);
-  m.add(cap.rotateZ(-slope).rotateY(-Math.PI/2).translate(408.2,y+10.09,535.45),wood);
-  for(let u=-18;u<=18;u+=3) {
-    const upperWarm = u === 12 || u === 15 || u === -12;
-    window(front,u,5.9,1.13,2.4,upperWarm ? warmGlassDeep : '#56666a');
-    front.box(u+1.5,6.11,.19,.21,3.38,.31,wood);
-    front.box(u+1.5,1.62,.17,.22,2.88,.24,wood);
-    window(front,u,1.68,2.62,2.44,u >= 3 ? (u % 6 ? warmGlass : warmGlassDeep) : (u % 6 ? '#6b5c50' : warmGlassDeep));
+function buildHarrys(scene, b, surfaces, world) {
+  const m = kit(scene, 'Harry’s Chocolate Shop and Von’s', surfaces);
+  const y = b.y;
+
+  const hCream = '#cabda9';
+  const creamSoft = '#d7ccba';
+  const hWood = '#3f2d25';
+  const darkWood = '#2c1e18';
+  const awningBrown = '#5b3d30';
+  const brickWear = '#8c4e40';
+  const hBlack = '#22262b';
+  const coolGlass = '#57696e';
+  const brass = '#e4c37a';
+  const neonBlue = '#48b8ff';
+  const neonAmber = '#f7bc54';
+
+  // Split slab: full sharp 90° corner on 2nd floor overhanging a flush recessed NW corner vestibule on 1st floor
+  const fullRing = b.ring;
+  const groundRing = [
+    [400.65, 520.48],
+    [400.65, 522.80],
+    [398.29, 522.80],
+    ...fullRing.slice(1),
+  ];
+  m.slab(groundRing, y - 1.5, 4.60, hCream);
+  m.slab(fullRing, y + 3.10, 5.50, hCream);
+
+  const front = wall(m, 420.0, y, 521.15, Math.PI - 0.0345);
+  const side = wall(m, 398.25, y, 530.4, -Math.PI / 2);
+
+  // Buffed 1-over-1 double-hung window helper with proud lintel, projecting sill & recessed warm glass
+  function doubleHung(frame, u, v, w, h, glazing = warmGlassDeep, lintel = true) {
+    frame.box(u, v, 0.05, w + 0.20, h + 0.18, 0.08, darkWood);
+    frame.box(u, v, 0.11, w, h, 0.04, glazing);
+    frame.box(u, v + 0.03, 0.23, w + 0.04, 0.075, 0.05, darkWood);
+    frame.box(u - w * 0.5 + 0.03, v, 0.22, 0.065, h, 0.06, darkWood);
+    frame.box(u + w * 0.5 - 0.03, v, 0.22, 0.065, h, 0.06, darkWood);
+    frame.box(u, v - h * 0.5 - 0.07, 0.20, w + 0.30, 0.14, 0.28, hWood);
+    if (lintel) frame.box(u, v + h * 0.5 + 0.12, 0.19, w + 0.34, 0.22, 0.26, hWood);
   }
-  // Grounded tavern wainscot kickplate, recessed Harry's doorway surround, warm brass lanterns & limestone belt trim
-  front.box(0,.26,.16,43.8,.52,.22,'#362720');
-  front.box(0,4.28,.15,43.8,.16,.24,'#a99c8c');
-  front.box(14,1.52,.24,2.35,2.72,.26,'#2d1d17');
-  front.box(14,1.38,.36,1.62,2.34,.10,'#4c2f22');
-  front.box(14,1.72,.42,1.18,1.12,.06,warmGlass);
-  front.box(14.54,1.22,.44,.06,.34,.06,'#e4c37a'); // brass door handle
-  for (const lu of [12.55, 15.45]) {
-    front.box(lu, 2.32, .30, .14, .26, .18, '#23201e');
-    front.box(lu, 2.30, .36, .10, .18, .12, '#f5c76e');
+
+  // Segmental brick arch header helper for authentic 1st-floor Pierce St openings
+  function segmentalArch(frame, u, vTop, w) {
+    frame.box(u, vTop + 0.11, 0.14, w + 0.28, 0.18, 0.18, hWood);
+    frame.box(u, vTop + 0.20, 0.15, w * 0.68, 0.11, 0.19, hWood);
+    frame.box(u - w * 0.42, vTop + 0.06, 0.14, 0.22, 0.14, 0.17, hWood);
+    frame.box(u + w * 0.42, vTop + 0.06, 0.14, 0.22, 0.14, 0.17, hWood);
   }
-  for(let u=-8;u<=8;u+=3.1) window(side,u,5.08,.97,1.97,u === -1.8 ? warmGlassDeep : '#64767b');
-  for(const u of [-5.5,-2,2,6]) window(side,u,1.44,1.01,1.76,u < 3 ? warmGlass : warmGlassDeep);
-  side.box(0,.26,.14,20.6,.52,.18,'#362720');
-  // Front State Street awning, fascia lip & deep under-awning shadow soffit
-  front.box(0,3.48,.84,43.9,.19,1.9,'#634235',.42);
-  front.box(0,3.05,1.64,43.9,.16,.12,wood);
-  front.box(0,3.02,.88,43.8,.08,1.58,'#2b1c17');
-  // Pierce Street side awning cleanly trimmed flush to the north corner, clear of the painted mural
-  side.box(-6.6,3.48,.88,5.4,.19,1.9,'#634235',.42);
-  side.box(-6.6,3.05,1.64,5.4,.16,.12,wood);
-  side.box(-6.6,3.02,.88,5.35,.08,1.56,'#2b1c17');
-  // Harry's oval sign mounted cleanly above & proud of the awning lip on iron brackets (zero clipping!)
-  for (const bu of [11.2, 16.8]) front.box(bu, 3.45, 1.74, .10, .72, .08, black);
-  front.box(14, 3.74, 1.76, 6.2, .09, .07, black);
-  front.sign(14,3.92,1.84,9.6,1.34,ctx=>{
-    const grad=ctx.createLinearGradient(0,6,0,154);
-    grad.addColorStop(0,'#244954');grad.addColorStop(.5,'#1b3842');grad.addColorStop(1,'#142b33');
-    ctx.fillStyle=grad;
-    ctx.beginPath();ctx.ellipse(384,80,362,74,0,0,Math.PI*2);ctx.fill();
-    ctx.lineWidth=8;ctx.strokeStyle='#e5c478';ctx.stroke();
-    ctx.lineWidth=2.5;ctx.strokeStyle='#a2884f';
-    ctx.beginPath();ctx.ellipse(384,80,348,62,0,0,Math.PI*2);ctx.stroke();
-    ctx.shadowColor='rgba(0,0,0,0.45)';ctx.shadowBlur=4;ctx.shadowOffsetY=2;
-    label(ctx,'Harry’s',384,63,92,'#f6d996','Georgia','italic bold');
-    label(ctx,'CHOCOLATE SHOP',384,121,35,'#faf0da');
-    ctx.shadowBlur=0;ctx.shadowOffsetY=0;
-  });
-  // Von's signboard mounted cleanly above the awning lip with crisp backing panel
-  for (const bu of [-15.8, -10.2]) front.box(bu, 3.44, 1.74, .10, .68, .08, black);
-  front.box(-13,3.88,1.78,8.8,1.24,.08,'#492622');
-  front.sign(-13,3.88,1.84,8.5,1.18,ctx=>{
-    ctx.fillStyle='#492622';ctx.fillRect(0,0,768,160);
-    ctx.strokeStyle='#dec07e';ctx.lineWidth=5;ctx.strokeRect(18,12,732,136);
-    ctx.strokeStyle='#967846';ctx.lineWidth=2;ctx.strokeRect(28,22,712,116);
-    ctx.shadowColor='rgba(0,0,0,0.42)';ctx.shadowBlur=4;ctx.shadowOffsetY=2;
-    label(ctx,'Von’s',384,80,108,'#faf0d4','Georgia','italic bold');
-    ctx.shadowBlur=0;ctx.shadowOffsetY=0;
-  });
-  // Pierce Street painted wall mural seated cleanly flush on the brick band between windows, clear of side awning
-  side.sign(2.8,3.20,.12,9.2,1.62,ctx=>{
-    for(const x of [92,676]) {
-      ctx.fillStyle='#b23d3e';
-      ctx.beginPath();ctx.arc(x,38,24,0,Math.PI*2);ctx.fill();
+
+  // Upper cornice, west gable, drainage, TV antenna & rear chimney
+  front.box(0, 8.64, 0.24, 43.9, 0.48, 0.66, hWood);
+  front.box(0, 7.82, 0.16, 43.8, 0.19, 0.28, hWood);
+  side.box(0, 8.70, 0.18, 20.5, 0.30, 0.34, hWood);
+  side.box(-9.92, 5.88, 0.14, 0.34, 5.45, 0.26, hWood);
+  side.box(9.88, 4.42, 0.14, 0.34, 8.55, 0.26, hWood);
+  front.box(21.62, 5.88, 0.16, 0.34, 5.45, 0.26, hWood);
+
+  const gableShape = new T.Shape([
+    new T.Vector2(-10.1, 0), new T.Vector2(10.1, 0), new T.Vector2(0, 2.85),
+  ]);
+  m.add(
+    new T.ExtrudeGeometry(gableShape, { depth: 20.2, bevelEnabled: false })
+      .rotateY(-Math.PI / 2)
+      .translate(418.2, y + 8.6, 530.4),
+    hCream
+  );
+  const slope = Math.atan2(2.85, 10.1);
+  const cap = new T.BoxGeometry(10.85, 0.20, 20.8);
+  m.add(cap.clone().rotateZ(slope).rotateY(-Math.PI / 2).translate(408.2, y + 10.12, 525.35), hWood);
+  m.add(cap.rotateZ(-slope).rotateY(-Math.PI / 2).translate(408.2, y + 10.12, 535.45), hWood);
+
+  // Vintage gable TV antenna near ridge
+  m.box(398.55, y + 11.95, 530.4, 0.04, 1.35, 0.04, '#54585c');
+  m.box(398.55, y + 12.45, 530.4, 0.03, 0.03, 1.35, '#54585c');
+  m.box(398.55, y + 12.18, 530.4, 0.03, 0.03, 0.95, '#54585c');
+
+  // Horizontal upper gutter pipe along Pierce St + vertical SW downspout & exposed SW rear chimney
+  side.box(0, 8.38, 0.22, 19.9, 0.11, 0.12, creamSoft);
+  side.box(9.72, 4.25, 0.22, 0.11, 8.28, 0.11, creamSoft);
+  m.box(399.3, y + 9.25, 539.7, 1.35, 1.55, 1.15, brickWear);
+  m.box(399.3, y + 10.08, 539.7, 1.48, 0.14, 1.28, '#a69887');
+
+  // State Street front (Harry's West Half + Von's East Half)
+  for (let u = -18; u <= 18; u += 3) {
+    const isHarrysBay = u >= 6;
+    const upperWarm = isHarrysBay || u === -12;
+    doubleHung(front, u, 5.75, 1.16, 2.34, upperWarm ? warmGlassDeep : coolGlass, false);
+    front.box(u + 1.5, 6.08, 0.19, 0.22, 3.44, 0.30, hWood);
+    front.box(u, 7.26, 0.16, 0.36, 0.36, 0.12, hWood);
+    front.box(u, 7.26, 0.21, 0.18, 0.18, 0.06, '#a8967c');
+    front.box(u, 8.18, 0.14, 1.12, 0.42, 0.10, '#363d42');
+    front.box(u + 1.5, 1.62, 0.17, 0.22, 2.88, 0.24, hWood);
+    const gl = u >= 6 ? (u % 6 ? warmGlass : warmGlassDeep) : (u % 6 ? '#6b5c50' : warmGlassDeep);
+    if (u >= 6) {
+      front.box(u, 1.68, 0.10, 2.74, 2.46, 0.12, darkWood);
+      front.box(u, 1.72, 0.18, 2.54, 2.24, 0.04, gl);
+      front.box(u, 2.24, 0.22, 2.56, 0.065, 0.05, creamSoft);
+      front.box(u, 1.14, 0.22, 2.56, 0.065, 0.05, creamSoft);
+      for (const mu of [-0.62, 0.62]) front.box(u + mu, 1.72, 0.22, 0.06, 2.26, 0.05, creamSoft);
+    } else {
+      window(front, u, 1.68, 2.62, 2.44, gl);
     }
-    label(ctx,'CHOCOLATE SHOP',384,39,46,'#2a8f96');
-    label(ctx,'Harry’s Chocolate Shop',384,98,52,'#2c2724','Georgia','italic bold');
-    label(ctx,'SINCE 1919',384,144,24,'#51433c');
+  }
+  front.box(17.6, 1.92, 0.21, 0.84, 0.28, 0.03, neonAmber);
+  front.box(-1.2, 0.30, 0.16, 41.3, 0.60, 0.22, darkWood);
+  front.box(0, 4.24, 0.15, 43.8, 0.16, 0.24, '#a99c8c');
+
+  // Recessed NW corner vestibule & angled wood corner door (State St & Pierce St corner)
+  m.box(399.5, y + 0.22, 521.65, 2.45, 0.34, 2.45, '#8f8b84');
+  m.box(399.5, y + 3.04, 521.65, 2.45, 0.10, 2.45, darkWood);
+  m.box(399.2, y + 2.97, 521.35, 0.22, 0.05, 0.22, '#f9d786');
+  m.box(399.95, y + 2.97, 522.05, 0.22, 0.05, 0.22, '#f9d786');
+  m.box(398.48, y + 1.54, 520.58, 0.19, 3.08, 0.19, darkWood);
+  m.box(398.48, y + 0.26, 520.58, 0.25, 0.52, 0.25, '#251914');
+
+  const doorWall = wall(m, 399.78, y, 521.92, -Math.PI * 0.75);
+  doorWall.box(0, 1.52, 0.04, 1.48, 3.00, 0.22, darkWood);
+  doorWall.box(0, 1.42, 0.14, 1.14, 2.48, 0.10, '#462b1f');
+  doorWall.box(0, 1.72, 0.19, 0.76, 1.50, 0.05, warmGlass);
+  doorWall.box(0, 0.48, 0.20, 1.06, 0.26, 0.03, brass);
+  doorWall.box(0.42, 1.24, 0.23, 0.055, 0.28, 0.06, brass);
+  doorWall.box(0.42, 1.44, 0.22, 0.055, 0.055, 0.05, brass);
+  for (const hyOff of [0.62, 1.38, 2.15]) doorWall.box(-0.54, hyOff, 0.20, 0.04, 0.10, 0.04, brass);
+  doorWall.sign(0, 1.92, 0.23, 0.74, 0.30, ctx => {
+    label(ctx, 'THE', 384, 34, 36, '#f6d990', 'Georgia', 'bold');
+    label(ctx, 'CHOCOLATE SHOP', 384, 102, 54, '#f6d990', 'Georgia', 'bold');
   });
+
+  const vestNorth = wall(m, 400.46, y, 521.02, -Math.PI / 2);
+  vestNorth.box(0, 1.52, 0.05, 0.96, 3.00, 0.14, darkWood);
+  vestNorth.box(0, 1.72, 0.13, 0.74, 1.76, 0.04, warmGlassDeep);
+  vestNorth.box(0, 1.72, 0.16, 0.78, 0.045, 0.04, '#dcdad5');
+  vestNorth.box(0, 0.42, 0.12, 0.88, 0.72, 0.08, darkWood);
+
+  // Entire West Side (Pierce St / Rawls-facing elevation, u = -10..+10)
+  const secondFloorU = [-8.1, -5.8, -3.1, -1.2, 0.7, 2.6, 8.1];
+  for (let i = 0; i < secondFloorU.length; i++) {
+    const u = secondFloorU[i];
+    doubleHung(side, u, 5.65, 1.24, 2.38, i === 6 ? warmGlassDeep : (i % 2 === 0 ? warmGlass : warmGlassDeep), true);
+  }
+  for (const wu of [4.1, 5.3]) {
+    side.box(wu, 6.95, 0.14, 0.24, 0.18, 0.18, '#2b2d30');
+    side.box(wu, 6.89, 0.18, 0.18, 0.08, 0.10, '#f7d58b');
+  }
+
+  // (1) 3-pane cream-mullioned display window under wraparound mansard awning (u = -6.8..-4.2)
+  side.box(-5.5, 1.62, 0.10, 3.05, 2.52, 0.14, darkWood);
+  side.box(-5.5, 1.64, 0.19, 2.74, 1.72, 0.04, warmGlass);
+  for (const mu of [-0.46, 0.46]) side.box(-5.5 + mu, 1.64, 0.23, 0.07, 1.74, 0.05, creamSoft);
+  side.box(-5.5, 2.52, 0.23, 2.80, 0.07, 0.05, creamSoft);
+  side.box(-5.5, 0.76, 0.23, 2.80, 0.07, 0.05, creamSoft);
+  for (const tu of [-0.90, 0, 0.90]) side.box(-5.5 + tu, 2.74, 0.19, 0.80, 0.26, 0.06, '#312622');
+  side.box(-5.5, 0.36, 0.15, 2.95, 0.68, 0.14, darkWood);
+  side.box(-5.5, 0.36, 0.23, 0.62, 0.26, 0.04, '#1b1d20');
+  side.box(-5.05, 1.78, 0.22, 0.72, 0.28, 0.03, neonBlue);
+
+  // (2) Two small square 1st-floor windows south of the awning w/ segmental brick arch headers
+  for (const su of [-2.45, -0.95]) {
+    side.box(su, 1.85, 0.10, 1.18, 1.24, 0.14, darkWood);
+    side.box(su, 1.85, 0.19, 0.96, 1.02, 0.04, warmGlassDeep);
+    side.box(su, 1.85, 0.22, 0.98, 0.055, 0.05, darkWood);
+    side.box(su, 1.20, 0.18, 1.28, 0.13, 0.24, hWood);
+    segmentalArch(side, su, 2.47, 1.16);
+  }
+
+  // (3) Upper mounted Coca-Cola / "CHOCOLATE SHOP" sign + lower distressed painted brick mural
+  side.box(2.45, 3.24, 0.11, 5.10, 0.94, 0.08, '#2b2f33');
+  side.sign(2.45, 3.24, 0.17, 4.98, 0.86, ctx => {
+    ctx.fillStyle = '#7ba8b4';
+    ctx.fillRect(0, 0, 768, 160);
+    ctx.strokeStyle = '#e5dfd2';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(4, 4, 760, 152);
+    for (const cx of [86, 682]) {
+      ctx.fillStyle = '#c4242b';
+      ctx.beginPath(); ctx.arc(cx, 80, 62, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#f5eee4'; ctx.lineWidth = 4; ctx.stroke();
+      label(ctx, 'Coca-Cola', cx, 82, 26, '#fff8f0', 'Georgia', 'italic bold');
+    }
+    label(ctx, 'CHOCOLATE SHOP', 384, 84, 58, '#1b2633', 'system-ui', '900');
+  });
+  side.sign(2.45, 1.72, 0.09, 4.95, 1.88, ctx => {
+    label(ctx, 'Harry’s', 450, 34, 46, '#23201e', 'Georgia', 'italic bold');
+    label(ctx, 'CHOCOLATE SHOP', 450, 68, 28, '#282421', 'system-ui', '800');
+    label(ctx, 'Since 1919', 450, 90, 17, '#3a342f', 'Georgia', 'italic');
+    ctx.save();
+    ctx.translate(185, 118);
+    ctx.rotate(-0.08);
+    label(ctx, 'HOT WINGS', 0, -14, 32, '#24211f', 'system-ui', '900');
+    label(ctx, 'COLD BEER', 0, 22, 32, '#24211f', 'system-ui', '900');
+    ctx.restore();
+    label(ctx, 'SANDWICHES', 535, 118, 28, '#24211f', 'system-ui', '800');
+    label(ctx, 'CHILI', 535, 146, 30, '#24211f', 'system-ui', '800');
+  });
+
+  // (4) Flush dark-brown solid service door w/ segmental brick arch header & transom panel
+  side.box(5.80, 1.32, 0.10, 1.24, 2.58, 0.14, darkWood);
+  side.box(5.80, 1.05, 0.18, 0.98, 2.02, 0.05, '#3a271f');
+  side.box(5.80, 2.34, 0.18, 0.98, 0.42, 0.05, '#2b1e18');
+  side.box(6.16, 1.02, 0.22, 0.05, 0.14, 0.05, brass);
+  segmentalArch(side, 5.80, 2.60, 1.22);
+  side.box(5.80, 0.18, 0.06, 2.2, 0.34, 0.06, brickWear);
+
+  // (5) Two tall vertical south 1st-floor bays w/ segmental arch headers & projecting sills
+  side.box(7.35, 1.65, 0.10, 1.16, 2.06, 0.14, darkWood);
+  side.box(7.35, 1.65, 0.19, 0.96, 1.84, 0.04, '#3b3c3d');
+  for (const gu of [-0.28, 0, 0.28]) side.box(7.35 + gu, 1.65, 0.22, 0.03, 1.84, 0.03, '#222426');
+  for (const gv of [1.10, 1.65, 2.20]) side.box(7.35, gv, 0.22, 0.96, 0.03, 0.03, '#222426');
+  side.box(7.35, 0.58, 0.18, 1.28, 0.13, 0.24, hWood);
+  segmentalArch(side, 7.35, 2.68, 1.16);
+
+  side.box(8.80, 1.65, 0.10, 1.16, 2.06, 0.14, darkWood);
+  side.box(8.80, 1.65, 0.19, 0.96, 1.84, 0.04, '#34251e');
+  m.add(
+    new T.CylinderGeometry(0.32, 0.32, 0.12, 12)
+      .rotateZ(Math.PI / 2)
+      .translate(398.03, y + 2.02, 530.4 + 8.80),
+    '#adb2b7'
+  );
+  side.box(8.80, 0.58, 0.18, 1.28, 0.13, 0.24, hWood);
+  side.box(8.80, 0.22, 0.12, 0.68, 0.28, 0.08, '#1d1f22');
+  segmentalArch(side, 8.80, 2.68, 1.16);
+
+  side.box(3.4, 0.24, 0.08, 13.0, 0.48, 0.12, '#3d2c24');
+
+  // Compact south rear alley steel condenser platform + beige HVAC duct (SW corner)
+  m.box(399.6, y + 3.05, 541.15, 2.35, 0.12, 1.15, '#52575c');
+  m.box(399.0, y + 3.52, 541.15, 0.85, 0.82, 0.82, '#8b9094');
+  m.box(400.1, y + 3.52, 541.15, 0.85, 0.82, 0.82, '#8b9094');
+  m.box(400.7, y + 5.15, 540.72, 0.42, 3.6, 0.42, creamSoft);
+
+  // Two modern angular concrete/metal Pierce St sidewalk benches grounded to sidewalk slope
+  for (const bz of [529.2, 536.4]) {
+    const by = world ? world.ground(394.65, bz) + 0.28 : y + 0.28;
+    m.box(394.65, by + 0.46, bz, 0.56, 0.10, 1.72, '#a7a49e');
+    m.box(394.65, by + 0.21, bz - 0.68, 0.52, 0.44, 0.16, '#484d52');
+    m.box(394.65, by + 0.21, bz + 0.68, 0.52, 0.44, 0.16, '#484d52');
+  }
+
+  // Wraparound shingled mansard awning + "329" corner numeral + oval sign
+  front.box(0.45, 3.48, 0.84, 44.8, 0.19, 1.92, awningBrown, 0.42);
+  front.box(0.45, 3.05, 1.64, 44.8, 0.17, 0.12, hWood);
+  front.box(0.45, 3.02, 0.88, 44.6, 0.08, 1.58, darkWood);
+
+  side.box(-7.35, 3.48, 0.86, 7.2, 0.19, 1.92, awningBrown, 0.42);
+  side.box(-7.35, 3.05, 1.64, 7.2, 0.17, 0.12, hWood);
+  side.box(-7.35, 3.02, 0.88, 7.1, 0.08, 1.58, darkWood);
+
+  front.sign(20.6, 3.05, 1.72, 1.45, 0.28, ctx => {
+    label(ctx, '329', 384, 82, 118, '#f0ece4', 'system-ui', '800');
+  });
+
+  // Iconic Harry's dark slate-navy oval sign w/ gold border, curved gold ribbon & "SINCE 1919"
+  for (const bu of [12.4, 17.6]) front.box(bu, 3.46, 1.74, 0.10, 0.72, 0.08, hBlack);
+  front.box(15.0, 3.74, 1.76, 5.8, 0.09, 0.07, hBlack);
+  front.sign(15.0, 3.94, 1.84, 9.2, 1.42, ctx => {
+    const grad = ctx.createLinearGradient(0, 6, 0, 154);
+    grad.addColorStop(0, '#213d49'); grad.addColorStop(0.5, '#19303a'); grad.addColorStop(1, '#12242c');
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.ellipse(384, 80, 362, 74, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.lineWidth = 7; ctx.strokeStyle = '#e5c478'; ctx.stroke();
+    ctx.lineWidth = 2; ctx.strokeStyle = '#9e8349';
+    ctx.beginPath(); ctx.ellipse(384, 80, 348, 63, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#e2bf72';
+    ctx.beginPath(); ctx.roundRect(118, 92, 532, 34, 14); ctx.fill();
+    ctx.shadowColor = 'rgba(0,0,0,0.48)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 2;
+    label(ctx, 'Harry’s', 384, 54, 86, '#f6d996', 'Georgia', 'italic bold');
+    ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+    label(ctx, 'CHOCOLATE SHOP', 384, 109, 29, '#192a32', 'system-ui', '900');
+    label(ctx, 'SINCE 1919', 384, 140, 19, '#e7c980', 'Georgia', 'bold');
+  });
+
+  // Von's signboard mounted cleanly above the awning lip
+  for (const bu of [-15.8, -10.2]) front.box(bu, 3.44, 1.74, 0.10, 0.68, 0.08, hBlack);
+  front.box(-13, 3.88, 1.78, 8.8, 1.24, 0.08, '#492622');
+  front.sign(-13, 3.88, 1.84, 8.5, 1.18, ctx => {
+    ctx.fillStyle = '#492622'; ctx.fillRect(0, 0, 768, 160);
+    ctx.strokeStyle = '#dec07e'; ctx.lineWidth = 5; ctx.strokeRect(18, 12, 732, 136);
+    ctx.strokeStyle = '#967846'; ctx.lineWidth = 2; ctx.strokeRect(28, 22, 712, 116);
+    ctx.shadowColor = 'rgba(0,0,0,0.42)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 2;
+    label(ctx, 'Von’s', 384, 80, 108, '#faf0d4', 'Georgia', 'italic bold');
+    ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+  });
+
   m.finish();
 }
 
-function buildTarget(scene,b,surfaces) {
-  const m=kit(scene,'Target at 300 West State',surfaces);
-  const y=b.y;
-  m.slab(b.ring,y-1,18.9,brick);
-  m.slab(b.ring,y+17.55,.71,cream);
-  m.slab(b.ring,y+18.26,.62,'#e4d6bf');
-  const front=wall(m,474,y,504.1,-.098);
-  const avenue=wall(m,488.86,y,482.4,Math.PI/2);
-  const north=wall(m,476.0,y,462.3,Math.PI-.03);
-  const corner=wall(m,487.21,y,503.04,.61);
+// Photo-real Brothers Bar & Grill bay on buildTarget()'s west State St edge
+// (strictly clear of Where Else Bar on 116427249 and harmonized with Target's pulled-back east wall).
+function addBrothersStorefront(front, uCenter) {
+  const maroon = '#631823';
+  const maroonDark = '#421018';
+  const darkMetal = '#1d2024';
+  const brass = '#e4c37a';
+  const brickRed = '#9b4336';
+
+  // Red-brick ground spandrel & white limestone belt course separating 1st & 2nd floor
+  front.box(uCenter, 2.35, 0.06, 6.9, 4.65, 0.10, brickRed);
+  front.box(uCenter, 4.72, 0.15, 7.0, 0.20, 0.22, '#ddd5c7');
+
+  // Double black-framed full-glass entrance doors (west bay) w/ brass pulls & transom
+  front.box(uCenter - 1.85, 1.48, 0.14, 2.20, 2.86, 0.10, darkMetal);
+  front.box(uCenter - 1.85, 1.44, 0.20, 1.92, 2.16, 0.04, warmGlass);
+  front.box(uCenter - 1.85, 2.66, 0.20, 1.92, 0.34, 0.04, warmGlass);
+  front.box(uCenter - 1.85, 1.44, 0.23, 0.07, 2.22, 0.05, darkMetal);
+  front.box(uCenter - 1.96, 1.20, 0.27, 0.04, 0.56, 0.05, brass);
+  front.box(uCenter - 1.74, 1.20, 0.27, 0.04, 0.56, 0.05, brass);
+
+  // Large 3-pane black-framed glowing bar window atop red-brick kneewall (east bay)
+  front.box(uCenter + 1.35, 1.92, 0.14, 3.65, 2.18, 0.10, darkMetal);
+  front.box(uCenter + 1.35, 1.92, 0.20, 3.40, 1.92, 0.04, warmGlass);
+  for (const mu of [-0.56, 0.56]) front.box(uCenter + 1.35 + mu, 1.92, 0.23, 0.07, 1.96, 0.05, darkMetal);
+  front.box(uCenter + 1.35, 0.80, 0.20, 3.74, 0.12, 0.20, darkMetal);
+
+  // Burgundy sloped fabric awning w/ straight vertical valance & "BROTHERS EST. 1967"
+  front.box(uCenter, 3.16, 0.78, 6.85, 0.14, 1.56, maroon, 0.44);
+  front.box(uCenter, 2.74, 1.46, 6.85, 0.34, 0.10, maroonDark);
+  front.sign(uCenter, 2.74, 1.53, 6.70, 0.30, ctx => {
+    ctx.fillStyle = maroonDark; ctx.fillRect(0, 0, 768, 160);
+    ctx.fillStyle = '#dfc07c'; ctx.fillRect(16, 76, 200, 6); ctx.fillRect(552, 76, 200, 6);
+    label(ctx, 'BROTHERS EST. 1967', 384, 82, 56, '#f2d9a0', 'Georgia', 'bold');
+  });
+
+  // Ornate scalloped maroon & gold crest sign centered above awning
+  front.box(uCenter, 3.98, 0.24, 2.90, 1.24, 0.12, maroonDark);
+  front.sign(uCenter, 3.98, 0.32, 2.82, 1.18, ctx => {
+    ctx.fillStyle = maroonDark;
+    ctx.beginPath(); ctx.roundRect(18, 10, 732, 140, 26); ctx.fill();
+    ctx.lineWidth = 7; ctx.strokeStyle = '#e6c57a'; ctx.stroke();
+    label(ctx, 'BROTHERS', 384, 58, 72, '#fbf1dc', 'Georgia', 'bold');
+    label(ctx, 'Est. 1967', 384, 100, 26, '#e6c57a', 'Georgia', 'italic bold');
+    ctx.fillStyle = '#e6c57a'; ctx.fillRect(214, 118, 340, 28);
+    label(ctx, 'BAR & GRILL', 384, 132, 24, '#3c0f16', 'system-ui', '900');
+  });
+
+  // 5 black gooseneck barn lights along top of red-brick spandrel
+  for (const lu of [-2.7, -1.45, 0, 1.45, 2.7]) {
+    front.box(uCenter + lu, 4.52, 0.36, 0.06, 0.06, 0.44, darkMetal);
+    front.box(uCenter + lu, 4.38, 0.56, 0.24, 0.14, 0.24, darkMetal);
+    front.box(uCenter + lu, 4.30, 0.56, 0.14, 0.06, 0.14, '#f8d284');
+  }
+
+  // Projecting vertical burgundy/gold bulb blade sign ("BAR & GRILL") on 2nd floor
+  front.box(uCenter, 6.75, 0.48, 0.18, 2.75, 0.72, maroon);
+  front.box(uCenter, 6.75, 0.85, 0.22, 2.78, 0.08, '#f0c96e');
+  front.box(uCenter, 8.15, 0.48, 0.20, 0.10, 0.76, '#f0c96e');
+  front.box(uCenter, 5.35, 0.48, 0.20, 0.10, 0.76, '#f0c96e');
+}
+
+function buildTarget(scene, b, surfaces, world) {
+  const m = kit(scene, 'Target at 300 West State', surfaces);
+  const y = b.y;
+  m.slab(b.ring, y - 1, 18.9, brick);
+  m.slab(b.ring, y + 17.55, 0.71, cream);
+  m.slab(b.ring, y + 18.26, 0.62, '#e4d6bf');
+
+  // Pulled-back east wall (x = 483.0) with flush wall frames aligned to targetRing edges
+  const front = wall(m, 469.85, y, 503.2, -0.0575);
+  const avenue = wall(m, 482.85, y, 479.55, Math.PI / 2);
+  const north = wall(m, 473.0, y, 462.2, Math.PI - 0.03);
+  const corner = wall(m, 480.8, y, 501.4, 0.65);
+
   // Ground-floor podium limestone belt course & dark retail kickplate plinth
-  front.box(-2,3.58,.15,19.4,.28,.24,cream);
-  front.box(-2,.20,.14,19.4,.42,.20,black);
-  avenue.box(1.5,3.58,.15,40.4,.28,.24,cream);
-  avenue.box(1.5,.20,.14,40.4,.42,.20,black);
-  north.box(0,3.58,.15,25.6,.28,.22,cream);
-  north.box(0,.20,.14,25.6,.42,.18,black);
-  for (const u of [-9.5,-5,-0.5,4,8.5]) {
-    for (let level=0;level<4;level++) {
-      const height=5.3+level*3.15;
-      const lit=((Math.abs(Math.round(u))*3+level*5)%9)===0;
-      window(north,u,height,1.72,1.82,lit ? warmGlassDeep : '#627984');
+  // (front west half u = -6.95..+0.05 is styled by Brothers Bar & Grill; east half u = +0.05..+6.95 is Target)
+  front.box(3.5, 3.58, 0.15, 6.9, 0.28, 0.24, cream);
+  front.box(3.5, 0.20, 0.14, 6.9, 0.42, 0.20, black);
+  avenue.box(0, 3.58, 0.15, 34.0, 0.28, 0.24, cream);
+  avenue.box(0, 0.20, 0.14, 34.0, 0.42, 0.20, black);
+  north.box(0, 3.58, 0.15, 20.0, 0.28, 0.22, cream);
+  north.box(0, 0.20, 0.14, 20.0, 0.42, 0.18, black);
+
+  for (const u of [-7.5, -3.5, 0.5, 4.5, 8.2]) {
+    for (let level = 0; level < 4; level++) {
+      const height = 5.3 + level * 3.15;
+      const lit = ((Math.abs(Math.round(u)) * 3 + level * 5) % 9) === 0;
+      window(north, u, height, 1.72, 1.82, lit ? warmGlassDeep : '#627984');
     }
   }
-  for (const [face,slots] of [[front,[-9,-5,0,5]],[avenue,[-16,-11,-6,-1,4,9,14,19]]]) {
-    for (const u of slots) {
-      window(face,u,1.68,2.52,2.84,u % 2 === 0 ? warmGlass : '#537374');
-      for(let level=0;level<4;level++){
-        const height=5.3+level*3.15;
-        const lit = ((Math.abs(u) * 3 + level * 5) % 7) === 0;
-        window(face,u,height,1.86,1.86,lit ? warmGlassDeep : '#657d88');
-        if(u%2) {
-          face.box(u,height-.94,.52,2.28,.17,.96,black);
-          face.box(u,height-.52,.91,2.25,.09,.07,black);
-          for(let bal=-.95;bal<=.96;bal+=.38)face.box(u+bal,height-.73,.91,.052,.46,.063,black);
+
+  // Brothers Bar & Grill ground-floor storefront on Target's west State St bay (u = -6.95..+0.05)
+  addBrothersStorefront(front, -3.45);
+  // Target ground-floor retail display windows on State St east bay (u = +0.05..+6.95)
+  window(front, 2.0, 1.68, 2.52, 2.84, warmGlass);
+  window(front, 5.0, 1.68, 2.52, 2.84, '#537374');
+
+  const frontUpperSlots = [-5.4, -1.6, 2.0, 5.4];
+  const avenueSlots = [-15, -10, -5, 0, 5, 10, 15];
+  for (const [face, slots, groundToo] of [[front, frontUpperSlots, false], [avenue, avenueSlots, true]]) {
+    for (let idx = 0; idx < slots.length; idx++) {
+      const u = slots[idx];
+      if (groundToo) {
+        window(face, u, 1.68, 2.52, 2.84, idx % 2 === 0 ? warmGlass : '#537374');
+      }
+      for (let level = 0; level < 4; level++) {
+        const height = 5.3 + level * 3.15;
+        const lit = ((Math.abs(Math.round(u)) * 3 + level * 5) % 7) === 0;
+        window(face, u, height, 1.86, 1.86, lit ? warmGlassDeep : '#657d88');
+        if (idx % 2 === 1) {
+          face.box(u, height - 0.94, 0.52, 2.28, 0.17, 0.96, black);
+          face.box(u, height - 0.52, 0.91, 2.25, 0.09, 0.07, black);
+          for (let bal = -0.95; bal <= 0.96; bal += 0.38) face.box(u + bal, height - 0.73, 0.91, 0.052, 0.46, 0.063, black);
+        } else {
+          face.box(u, height - 1.57, 0.14, 2.2, 1.04, 0.14, cream);
         }
-        else face.box(u,height-1.57,.14,2.2,1.04,.14,cream);
       }
     }
   }
-  for (const [cx,cz,rotation] of [[488.5,500.5,1.28],[487.7,502.06,.70],[486.4,504,.48],[484.6,504.9,.20]]) {
-    const bay=wall(m,cx,y,cz,rotation);
-    for(let level=0;level<4;level++) {
-      const height=5.3+level*3.15;
-      bay.box(0,height,.56,1.75,2.72,.23,black);
-      bay.box(0,height,.71,1.55,2.53,.09,level === 1 ? warmGlassDeep : '#6c8998');
-      bay.box(0,height-.71,.79,1.56,.049,.04,black);
-      bay.box(0,height+1.44,.53,1.8,.25,.40,cream);
+
+  // 4 curved SE corner upper bays re-aligned to the pulled-back x = 483.0 corner arc
+  for (const [cx, cz, rotation] of [[482.4, 498.6, 1.28], [481.5, 500.5, 0.85], [480.1, 502.1, 0.56], [478.1, 503.1, 0.28]]) {
+    const bay = wall(m, cx, y, cz, rotation);
+    for (let level = 0; level < 4; level++) {
+      const height = 5.3 + level * 3.15;
+      bay.box(0, height, 0.56, 1.75, 2.72, 0.23, black);
+      bay.box(0, height, 0.71, 1.55, 2.53, 0.09, level === 1 ? warmGlassDeep : '#6c8998');
+      bay.box(0, height - 0.71, 0.79, 1.56, 0.049, 0.04, black);
+      bay.box(0, height + 1.44, 0.53, 1.8, 0.25, 0.40, cream);
     }
   }
-  // Crisp Target red corner canopy with white trim fascia & warm backlit retail glass
-  corner.box(0,3.68,1.03,8.9,1.76,.80,red);
-  corner.box(0,4.58,1.06,9.0,.10,.86,'#f6f0e6');
-  corner.box(0,2.78,1.06,9.0,.09,.86,'#f6f0e6');
-  corner.sign(0,3.68,1.46,8.6,1.66,ctx=>{
-    for (const [size,color] of [[58,'#fff8ee'],[40,red],[22,'#fff8ee']]){
-      ctx.fillStyle=color;ctx.beginPath();ctx.arc(164,80,size,0,Math.PI*2);ctx.fill();
+
+  // Upgraded KJG Architecture curved Target corner entrance: cantilevered red marquee w/ 3 soffit
+  // downlights, recessed automatic sliding glass double doors, backlit red interior wall & 5 Target red spheres!
+  corner.box(0, 1.56, -0.48, 7.18, 3.12, 0.96, brick); // solid masonry return anchoring piers into curved wall
+  corner.box(0, 3.84, 1.18, 7.6, 1.48, 1.38, red);
+  corner.box(0, 4.62, 1.20, 7.76, 0.11, 1.44, '#f6f0e6');
+  corner.box(0, 3.06, 1.20, 7.76, 0.10, 1.44, '#f6f0e6');
+  corner.box(0, 3.00, 1.14, 7.42, 0.06, 1.26, '#23201e');
+  for (const lu of [-2.2, 0, 2.2]) corner.box(lu, 2.96, 1.24, 0.34, 0.04, 0.34, '#ffe2a4');
+  corner.sign(0, 3.84, 1.90, 7.3, 1.38, ctx => {
+    for (const [size, color] of [[56, '#fff8ee'], [38, red], [20, '#fff8ee']]) {
+      ctx.fillStyle = color; ctx.beginPath(); ctx.arc(164, 80, size, 0, Math.PI * 2); ctx.fill();
     }
-    label(ctx,'target',458,85,108,'#fff8ee');
+    label(ctx, 'target', 458, 85, 108, '#fff8ee');
   });
-  corner.box(0,17.09,.50,5.4,1.4,1.05,cream);
-  corner.sign(0,17.09,1.04,5,1.2,ctx=>label(ctx,'MUINZER',384,83,100,'#41352b','Georgia'));
-  window(corner,0,1.58,5.2,2.67,warmGlass);
-  front.box(-6,3.74,.38,5.4,1.22,.10,'#36241e');
-  front.sign(-6,3.74,.46,5.2,1.15,ctx=>label(ctx,'BROTHERS',384,82,96,'#f0cfa0','Georgia'));
-  // Iconic red square Target wall plaque along W State St (aspect-compensated for 768x160 sign atlas row)
-  front.box(4.8,3.62,.28,1.54,1.54,.14,red);
-  front.sign(4.8,3.62,.37,1.44,1.44,ctx=>{
-    ctx.fillStyle=red;ctx.fillRect(0,0,768,160);
-    ctx.save();ctx.translate(384,64);ctx.scale(4.8,1);
-    for(const [size,color] of [[50,'#fff8ee'],[33,red],[18,'#fff8ee']]){
-      ctx.fillStyle=color;ctx.beginPath();ctx.arc(0,0,size,0,Math.PI*2);ctx.fill();
+  corner.box(0, 17.09, 0.50, 5.4, 1.4, 1.05, cream);
+  corner.sign(0, 17.09, 1.04, 5, 1.2, ctx => label(ctx, 'MUINZER', 384, 83, 100, '#41352b', 'Georgia'));
+
+  // Flanking limestone corner piers & recessed vestibule surround
+  for (const su of [-3.35, 3.35]) {
+    corner.box(su, 1.56, 0.28, 0.56, 3.12, 0.48, cream);
+    corner.box(su, 0.24, 0.32, 0.60, 0.48, 0.52, black);
+  }
+  // Recessed warm backlit retail vestibule + signature interior Target-red accent header wall
+  corner.box(0, 1.54, 0.06, 6.18, 2.96, 0.08, warmGlass);
+  corner.box(0, 2.38, 0.11, 5.80, 0.62, 0.05, '#c41e32');
+  const matY = (world ? world.ground(481.2, 501.9) + 0.28 : y + 0.28) - y + 0.025;
+  corner.box(0, matY, 0.62, 3.20, 0.05, 1.18, '#23262a'); // grounded walk-off entry mat
+  // Dark-bronze storefront transom & mullion frame
+  corner.box(0, 2.48, 0.22, 6.22, 0.10, 0.16, black);
+  corner.box(0, 2.52, 0.32, 2.52, 0.14, 0.12, '#1a1d20');
+  corner.box(0, 2.78, 0.18, 6.08, 0.54, 0.05, '#597482');
+  for (const mu of [-3.04, -1.24, 1.24, 3.04]) corner.box(mu, 1.54, 0.22, 0.10, 3.04, 0.16, black);
+  // Automatic sliding glass double doors (center bay) with aluminum stiles, red safety stripe & push bars
+  corner.box(0, 1.24, 0.26, 0.06, 2.42, 0.08, '#cfd4d8');
+  for (const side of [-1, 1]) {
+    const du = side * 0.60;
+    corner.box(du, 0.24, 0.24, 1.14, 0.48, 0.07, '#22262a');
+    corner.box(du, 1.44, 0.20, 1.08, 1.96, 0.04, '#6d8a96');
+    corner.box(du, 1.20, 0.25, 1.08, 0.08, 0.03, red);
+    corner.box(du, 1.08, 0.27, 0.96, 0.05, 0.04, '#d8dde2');
+    const su = side * 2.14;
+    corner.box(su, 0.28, 0.22, 1.72, 0.56, 0.10, black);
+    corner.box(su, 1.50, 0.18, 1.66, 1.90, 0.04, warmGlass);
+  }
+  // 5 iconic glossy Target-red concrete protective bollard spheres curving along the widened SE plaza (+0 draw calls)
+  const sphereBase = new T.SphereGeometry(0.31, 8, 6);
+  const collarBase = new T.CylinderGeometry(0.20, 0.22, 0.16, 8);
+  const cYaw = 0.65, cc = Math.cos(cYaw), cs = Math.sin(cYaw);
+  for (const [bu, bd] of [[-3.1, 1.95], [-1.6, 2.45], [0, 2.65], [1.6, 2.45], [3.1, 1.95]]) {
+    const bx = 480.8 + cc * bu + cs * bd;
+    const bz = 501.4 - cs * bu + cc * bd;
+    const gy = world ? world.ground(bx, bz) + 0.28 : y + 0.28;
+    m.add(collarBase.clone().translate(bx, gy + 0.06, bz), black);
+    m.add(sphereBase.clone().translate(bx, gy + 0.38, bz), red);
+  }
+  sphereBase.dispose();
+  collarBase.dispose();
+
+  // Iconic red square Target wall plaque along W State St (centered over Target's east State St bay)
+  front.box(3.65, 3.75, 0.28, 1.48, 1.48, 0.14, red);
+  front.sign(3.65, 3.75, 0.37, 1.38, 1.38, ctx => {
+    ctx.fillStyle = red; ctx.fillRect(0, 0, 768, 160);
+    ctx.save(); ctx.translate(384, 64); ctx.scale(4.8, 1);
+    for (const [size, color] of [[50, '#fff8ee'], [33, red], [18, '#fff8ee']]) {
+      ctx.fillStyle = color; ctx.beginPath(); ctx.arc(0, 0, size, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
-    ctx.save();ctx.translate(384,136);ctx.scale(3.6,1);
-    label(ctx,'target',0,0,34,'#fff8ee');
+    ctx.save(); ctx.translate(384, 136); ctx.scale(3.6, 1);
+    label(ctx, 'target', 0, 0, 34, '#fff8ee');
     ctx.restore();
   });
   m.finish();
@@ -431,7 +759,7 @@ export function buildState(scene, world) {
   const surfaces = landmarkMaterial(world.evening);
   for (const [id, builder] of [[harrysId,buildHarrys],[targetId,buildTarget],[neonId,buildNeon]]) {
     const record=world.buildings.find(b=>b.id===id);
-    if (record) builder(scene,record,surfaces);
+    if (record) builder(scene,record,surfaces,world);
   }
   buildChaunceyRoofs(scene, world, surfaces);
 }

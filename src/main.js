@@ -35,6 +35,8 @@ import { buildUnionGateway, unionGatewayLandmarks } from './landmarks/union-gate
 import { buildPmuEastPorteCochere } from './landmarks/pmu-east-portecochere.js';
 import { buildHicksPit } from './landmarks/hicks-pit.js';
 import { buildFences } from './fences.js';
+import { buildChaunceyPodiums, chaunceyPodiumArrivals } from './landmarks/chauncey-podiums.js';
+import { buildCornerEntrances } from './landmarks/corner-entrances.js';
 import { buildAcademic } from './landmarks/academic.js';
 import { buildSaintToms } from './landmarks/saint-toms.js';
 import { buildChemistry } from './landmarks/chemistry.js';
@@ -188,6 +190,8 @@ async function boot(){
   const updatePmuPorteCochere=buildPmuEastPorteCochere(scene,world,finishMaterial);
   const updateHicksPit=buildHicksPit(scene,world,finishMaterial);
   const updateFences=buildFences(scene,world);
+  const updateChaunceyPodiums=buildChaunceyPodiums(scene,world,finishMaterial);
+  const updateCornerEntrances=buildCornerEntrances(scene,world);
   buildSaintToms(scene,world,finishMaterial);
   buildVerve(scene,world);buildEdge(scene,world);buildRiseSigns(scene,world);
   const fires=campusFires(scene,world);
@@ -209,6 +213,11 @@ async function boot(){
   const guide=navigation(world);
   const shops=corridorShops(world,poi);
   shops.push({name:'Red Wok',x:399.4,z:603.8,type:'restaurant',shop:true,buildingId:1040689750,address:'128 Pierce St.'});
+  shops.push({name:'Where Else',x:457.4,z:501.2,type:'bar',shop:true,buildingId:116427249,address:'308 W. State St.'});
+  for(const shop of shops){
+    const customArrival=chaunceyPodiumArrivals[shop.name];
+    if(customArrival)Object.assign(shop,customArrival);
+  }
   for(const branch of mcdonaldBranches){
     const place=shops.find(shop=>shop.name==="McDonald's"&&
       (branch.branch==='Stadium Avenue'?shop.z<0:shop.z>0));
@@ -409,6 +418,8 @@ async function boot(){
     updatePmuPorteCochere?.(camera.position,materials.tier.value);
     updateHicksPit?.(camera.position,materials.tier.value);
     updateFences(camera,materials.tier.value);
+    updateChaunceyPodiums(camera.position.x,camera.position.z,true,materials.tier.value);
+    updateCornerEntrances(camera.position.x,camera.position.z,materials.tier.value,true);
     parkingLots.update(camera,materials.tier.value,world.evening.value);
   }
   function clear(){
@@ -1301,7 +1312,7 @@ async function boot(){
     runtime+=dt;climate();
     const tier=materials.tier.value, evening=world.evening.value;
     if((import.meta.env?.PROD||!reviewView)&&!dialogMap.open&&!settings.open){
-      transit.update(dt,evening);pedestrians.update(dt,clock,position,talking,tier);vehicles.update(dt,runtime,position,evening,tier);
+      transit.update(dt,evening);pedestrians.update(dt,clock,position,talking,tier,weather);vehicles.update(dt,runtime,position,evening,tier);
       if(!studentDialog.open)updatePlayer(dt);
     }
     if(playing)online.update(dt,position,avatar.model.rotation.y,
@@ -1324,7 +1335,7 @@ async function boot(){
     squirrels.update(runtime,position,playing&&!story?.active&&!indoors,reducedMotion);
     deliveries.update(dt,position,playing&&!indoors);
     traffic.update(runtime,evening);updateMall(dt);updateSinningerPond(dt);updateMonuments(dt);view(dt);neighborhood.update(clock,runtime,camera.position,position,ampmArrest===null?null:runtime-ampmArrest);
-    world.updateCulling(camera,tier);updateRoadMarkings(camera,tier);updateVegetation(camera,runtime);updateAthletics(camera,tier);updateSportsFields(camera,tier);updateGreekCoop(camera,tier);updateRiverfront(camera,tier);updateDiningCourts(camera,tier);updateResidenceHalls(camera,tier);updateDiscoveryPark(dt,camera,tier);updateEver(camera,tier);updateChapters(camera,tier);updateUnionTerraces?.(camera.position,tier);updateUnionGateway(camera,tier);updatePmuPorteCochere?.(camera.position,tier);updateHicksPit?.(camera.position,tier);updateFences(camera,tier);parkingLots.update(camera,tier,evening);sky(clock,camera,world,weather,position,runtime,playing&&!indoors?boundaryProximity(position.x,position.z):0);updateProps(camera,tier);
+    world.updateCulling(camera,tier);updateRoadMarkings(camera,tier);updateVegetation(camera,runtime);updateAthletics(camera,tier);updateSportsFields(camera,tier);updateGreekCoop(camera,tier);updateRiverfront(camera,tier);updateDiningCourts(camera,tier);updateResidenceHalls(camera,tier);updateDiscoveryPark(dt,camera,tier);updateEver(camera,tier);updateChapters(camera,tier);updateUnionTerraces?.(camera.position,tier);updateUnionGateway(camera,tier);updatePmuPorteCochere?.(camera.position,tier);updateHicksPit?.(camera.position,tier);updateFences(camera,tier);updateChaunceyPodiums(camera.position.x,camera.position.z,!indoors,tier);updateCornerEntrances(camera.position.x,camera.position.z,tier,!indoors);parkingLots.update(camera,tier,evening);sky(clock,camera,world,weather,position,runtime,playing&&!indoors?boundaryProximity(position.x,position.z):0);updateProps(camera,tier);
     world.snowCover.value=weather.kind==='snow'?weather.strength:0;
     updatePrecipitation(indoors?{kind:'clear',strength:0}:weather,camera,runtime,1-world.evening.value,tier);
     aircraft.update(dt,runtime,camera.position,evening,weather,tier,indoors);
@@ -1428,7 +1439,7 @@ async function boot(){
         quality.value=mode;qualityScale=1;autoTierOffset=0;resize();clockPreview=hour;
         weatherOverride={kind:weatherKind,strength:weatherKind==='clear'?0:1};nextClimate=-1;
         sky(hour,camera,world,weatherOverride,position,runtime);
-        transit.update(0,world.evening.value);pedestrians.update(0,clock,position,null,materials.tier.value);vehicles.update(0,0,position,world.evening.value,materials.tier.value);
+        transit.update(0,world.evening.value);pedestrians.update(0,hour,position,null,materials.tier.value,weatherOverride);vehicles.update(0,0,position,world.evening.value,materials.tier.value);
         updateStorefronts(x,z,true);
         await (world.detailsReady??Promise.resolve());
         const frames=[];
@@ -1488,7 +1499,7 @@ async function boot(){
       },
       worldEffects:()=>({indoors,health,paint:paint.count(),paintRendered:paint.rendered()}),
       ampm:()=>({inside:indoorRoom===store,chasing:policeChase,purchases:{...shoppingBag}}),
-      population:()=>({students:pedestrians.count,...traffic.stats,...vehicles.stats}),
+      population:()=>({students:pedestrians.count,outdoorStudents:pedestrians.outdoor??pedestrians.count,visibleStudents:pedestrians.visible??pedestrians.count,...traffic.stats,...vehicles.stats}),
       movingTraffic:vehicles.poses,
       places:()=>({landmarks:poi,shops:map.shops}),
       goToBus(index=1){const b=transit.buses[index];position.set(b.x+6,world.ground(b.x+6,b.z)+.3,b.z);nextHud=0;},

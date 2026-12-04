@@ -2,6 +2,7 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const steel='#32383a', darkIron='#24292b', brushed='#586163';
+const poleDark='#2d3336', poleMid='#42494d', poleCap='#646d72';
 const board='#8d6443', boardDark='#7d573a';
 const gold='#cfa856', goldMuted='#b89650';
 const stoneBase='#8e8679', stoneWall='#b7ad9c', stoneCap='#ccc3b4', mulch='#33261d';
@@ -9,6 +10,15 @@ const material=new T.MeshLambertMaterial({vertexColors:true});
 const transform=new T.Object3D();
 const up=new T.Vector3(0,1,0);
 const hash=(x,z,s)=>((Math.imul(Math.round(x*131)^(Math.round(z*73)<<7)^s,1597334677)>>>0)%8191)/8190;
+
+function inPoly(x,z,ring){
+  let inside=false;
+  for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+    const [xi,zi]=ring[i],[xj,zj]=ring[j];
+    if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/((zj-zi)||1e-9)+xi)inside=!inside;
+  }
+  return inside;
+}
 
 function model(build){
   const parts=[];
@@ -157,28 +167,36 @@ function planterWall(){
   });
 }
 
-// Heritage Purdue ornamental cast-iron streetlamp with gold collar & architectural luminaire
+// Lean Heritage Purdue ornamental pedestrian lamppost (~4.6m tall, luminaire head at x=+0.54, y=4.36)
 function lamp(){
   return model(({box,cylinder,rod})=>{
-    // Grounded cast-iron plinth & fluted tapered base pedestal
     box(.32,.20,.32,0,-.02,0,darkIron);
-    cylinder(.108,.158,.64,0,.38,0,'#2c3234',7,true);
-    cylinder(.132,.132,.07,0,.72,0,steel,7,false);
-    // Purdue Old Gold collar ring
-    cylinder(.102,.106,.065,0,.80,0,gold,7,true);
-    // Tapered pole shaft + upper gold band + top finial
-    cylinder(.042,.076,3.62,0,2.63,0,'#303638',6,true);
-    cylinder(.058,.058,.052,0,4.20,0,gold,6,true);
-    cylinder(.050,.056,.12,0,4.48,0,darkIron,6,false);
-    cylinder(.012,.042,.14,0,4.61,0,goldMuted,5,true);
-    // Curved gooseneck bracket arm + diagonal scroll brace
-    rod([0,4.28,0],[.28,4.61,0],.034,.040,darkIron,5);
-    rod([.28,4.61,0],[.54,4.55,0],.030,.034,darkIron,5);
-    rod([0,3.92,0],[.31,4.45,0],.020,.022,steel,5);
-    // Architectural bell/acorn luminaire housing
-    cylinder(.09,.25,.14,.54,4.53,0,'#272d2f',8,false);
-    cylinder(.268,.268,.040,.54,4.455,0,darkIron,8,true);
-    cylinder(.025,.055,.065,.54,4.63,0,goldMuted,6,false);
+    cylinder(.108,.158,.64,0,.38,0,'#2c3234',6,true);
+    cylinder(.132,.132,.07,0,.72,0,steel,6,false);
+    cylinder(.102,.106,.065,0,.80,0,gold,6,true);
+    cylinder(.042,.076,3.62,0,2.63,0,'#303638',5,true);
+    cylinder(.058,.058,.052,0,4.20,0,gold,5,true);
+    cylinder(.012,.050,.18,0,4.54,0,goldMuted,5,true);
+    rod([0,4.28,0],[.28,4.61,0],.032,.038,darkIron,4);
+    rod([.28,4.61,0],[.54,4.55,0],.028,.032,darkIron,4);
+    rod([0,3.92,0],[.31,4.45,0],.019,.021,steel,4);
+    cylinder(.09,.25,.14,.54,4.53,0,'#272d2f',6,false);
+    cylinder(.268,.268,.040,.54,4.455,0,darkIron,6,true);
+  });
+}
+
+// Tall Modern Roadway Cobra-Head / Davit Streetlight (~8.6m tall, luminaire head at x=+2.15, y=8.55)
+function roadStreetLight(){
+  return model(({box,cylinder,rod})=>{
+    box(.44,.34,.44,0,.06,0,darkIron);
+    cylinder(.135,.18,.65,0,.55,0,poleDark,6,true);
+    cylinder(.065,.128,7.25,0,4.48,0,poleMid,6,true);
+    cylinder(.082,.084,.09,0,7.65,0,goldMuted,6,true);
+    rod([0,7.95,0],[.92,8.58,0],.050,.060,poleDark,5);
+    rod([.92,8.58,0],[1.96,8.66,0],.042,.048,poleDark,5);
+    rod([0,7.45,0],[.88,8.46,0],.024,.028,brushed,4);
+    box(.68,.12,.30,2.15,8.64,0,poleCap);
+    box(.44,.06,.24,2.18,8.71,0,poleDark);
   });
 }
 
@@ -233,44 +251,128 @@ function shelterSign(){
 }
 
 function lampHaloTexture(){
-  const canvas=document.createElement('canvas');canvas.width=64;canvas.height=128;
+  const w=64, h=256;
+  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
   const ctx=canvas.getContext('2d');
-  // Top half (y 0..64): warm radial lantern halo
-  const halo=ctx.createRadialGradient(32,32,2,32,32,30);
-  halo.addColorStop(0,'rgba(255,232,175,0.92)');
-  halo.addColorStop(.32,'rgba(250,190,102,0.44)');
-  halo.addColorStop(.70,'rgba(235,152,64,0.12)');
-  halo.addColorStop(1,'rgba(235,148,58,0)');
-  ctx.fillStyle=halo;ctx.fillRect(0,0,64,64);
-  // Bottom half (y 64..128): soft downward after-rain mist cone
-  const cone=ctx.createRadialGradient(32,70,2,32,96,34);
-  cone.addColorStop(0,'rgba(255,216,144,0.34)');
-  cone.addColorStop(.45,'rgba(242,176,88,0.14)');
-  cone.addColorStop(1,'rgba(235,156,68,0)');
-  ctx.fillStyle=cone;ctx.fillRect(0,64,64,64);
+  // Top band (y 0..85 -> UV v 0.67..1.00): warm radial lantern bloom
+  const halo=ctx.createRadialGradient(32,42,2,32,42,30);
+  halo.addColorStop(0,'rgba(255,244,212,0.94)');
+  halo.addColorStop(.32,'rgba(255,214,148,0.46)');
+  halo.addColorStop(.70,'rgba(248,186,104,0.12)');
+  halo.addColorStop(1,'rgba(248,182,96,0)');
+  ctx.fillStyle=halo;ctx.fillRect(0,0,w,86);
+  // Middle band (y 90..182 -> UV v 0.29..0.65): full-height flared trapezoidal volumetric downward cone
+  const coneImg=ctx.createImageData(w,92);
+  const cd=coneImg.data;
+  for(let py=0;py<92;py++){
+    const t=py/91;
+    const hw=4.8+25.2*t;
+    const topFade=t<.06?t/.06:1;
+    const botFade=t>.86?(1-t)/.14:1;
+    const vInt=Math.pow(1-t*.70,1.3)*topFade*botFade*.38;
+    for(let px=0;px<w;px++){
+      const dx=Math.abs(px-31.5)/hw;
+      const a=dx<1?Math.pow(1-dx,1.75)*vInt:0;
+      const idx=(py*w+px)*4;
+      cd[idx]=255;cd[idx+1]=232;cd[idx+2]=192;cd[idx+3]=Math.round(a*255);
+    }
+  }
+  ctx.putImageData(coneImg,0,90);
+  // Bottom band (y 189..254 -> UV v 0.01..0.26): soft horizontal ground-kissing light pool disc
+  const pool=ctx.createRadialGradient(32,222,2,32,222,30);
+  pool.addColorStop(0,'rgba(255,234,192,0.38)');
+  pool.addColorStop(.45,'rgba(252,206,138,0.16)');
+  pool.addColorStop(1,'rgba(245,186,108,0)');
+  ctx.fillStyle=pool;ctx.fillRect(0,188,w,68);
   const texture=new T.CanvasTexture(canvas);
   texture.colorSpace=T.SRGBColorSpace;
   return texture;
 }
 
+// Full-height ground-hitting lamp glow cone + lantern halo + soft ground-kissing disc (10 tris)
+// Normalized to a 4.36m tall luminaire (y=0 bulb, y=-4.36 ground) — scaled smoothly for 8.55m streetlights
 function lampHaloGeometry(){
   const parts=[];
-  function quad(w,h,y,yaw,vMin,vMax){
+  function quad(w,h,y,yaw,vMin,vMax,rotX=0){
     const g=new T.PlaneGeometry(w,h).toNonIndexed();
     const uv=g.attributes.uv;
     for(let i=0;i<uv.count;i++)uv.setY(i,vMin+uv.getY(i)*(vMax-vMin));
-    g.rotateY(yaw).translate(0,y,0);
+    if(rotX)g.rotateX(rotX);
+    if(yaw)g.rotateY(yaw);
+    g.translate(0,y,0);
     parts.push(g);
   }
-  // Crossed glowing lantern halo around fixture head
-  quad(1.9,1.9,0,0,.51,.99);
-  quad(1.9,1.9,0,Math.PI/2,.51,.99);
-  // Crossed soft downward light-pool mist cone beneath fixture
-  quad(3.5,3.9,-2.05,Math.PI/4,.02,.48);
-  quad(3.5,3.9,-2.05,-Math.PI/4,.02,.48);
+  // Crossed glowing lantern bloom around fixture head
+  quad(2.1,2.1,0,0,.67,.99);
+  quad(2.1,2.1,0,Math.PI/2,.67,.99);
+  // Full-height downward light cone stretching from luminaire (y=+0.06) to pavement (y=-4.34)
+  quad(4.8,4.40,-2.14,Math.PI/4,.29,.64);
+  quad(4.8,4.40,-2.14,-Math.PI/4,.29,.64);
+  // Soft horizontal ground-kissing light pool disc at y=-4.26 (0.10m above road/walkway)
+  quad(6.4,6.4,-4.26,0,.01,.26,-Math.PI/2);
   const merged=mergeGeometries(parts);
   parts.forEach(p=>p.dispose());
   return merged;
+}
+
+// Soft outward-decaying volumetric beam texture for 3D building window light projection (u=0 wall -> u=1 air)
+function windowGlowTexture(){
+  const size=128;
+  const canvas=document.createElement('canvas');canvas.width=size;canvas.height=size;
+  const ctx=canvas.getContext('2d');
+  const img=ctx.createImageData(size,size);
+  const d=img.data;
+  for(let py=0;py<size;py++){
+    const v=Math.abs(py/(size-1)-.5)*2;
+    for(let px=0;px<size;px++){
+      const u=px/(size-1);
+      const out=Math.pow(1-u,1.95)*Math.min(1,u/.055);
+      const halfSpan=.56+.44*u;
+      const cross=v<halfSpan?Math.pow(1-v/halfSpan,1.75):0;
+      const a=out*cross*.44;
+      const idx=(py*size+px)*4;
+      d[idx]=255;d[idx+1]=244;d[idx+2]=224;d[idx+3]=Math.round(a*255);
+    }
+  }
+  ctx.putImageData(img,0,0);
+  const texture=new T.CanvasTexture(canvas);
+  texture.colorSpace=T.SRGBColorSpace;
+  return texture;
+}
+
+// 3D Outward Volumetric Building Window Glow & Downward Spill Shaft (4 tris/bay; local +Z = outward normal)
+function windowGlowGeometry(){
+  const parts=[];
+  // Quad A: Outward-projecting vertical fin (z=+0.06m -> +3.66m, 3.8m tall)
+  const fin=new T.PlaneGeometry(3.6,3.8).toNonIndexed();
+  fin.rotateY(-Math.PI/2);
+  fin.translate(0,-.35,1.86);
+  parts.push(fin);
+  // Quad B: Wide outward-and-downward tilted spill veil (5.4m wide, projects 3.23m out & 2.11m down)
+  const veil=new T.PlaneGeometry(5.4,3.8).toNonIndexed();
+  veil.rotateX(-.98);
+  veil.translate(0,-1.05,1.65);
+  const vuv=veil.attributes.uv;
+  for(let i=0;i<vuv.count;i++){
+    const oldU=vuv.getX(i), oldV=vuv.getY(i);
+    vuv.setXY(i,1-oldV,oldU);
+  }
+  parts.push(veil);
+  const merged=mergeGeometries(parts);
+  parts.forEach(p=>p.dispose());
+  return merged;
+}
+
+function inHeroMall(x,z){
+  return (x>-80&&x<110&&z>-165&&z<245)||
+    (x>-175&&x<295&&z>185&&z<500)||
+    (x>-710&&x<-70&&z>75&&z<215)||
+    (x>-335&&x<-105&&z>-565&&z<85)||
+    (x>275&&x<545&&z>200&&z<650);
+}
+
+function inCampusCore(x,z){
+  return x>-1060&&x<630&&z>-790&&z<940;
 }
 
 function inCoreCampus(x,z){
@@ -395,10 +497,11 @@ export function buildProps(scene,world){
     [9.8,92.5,Math.PI/2],[9.8,110.5,Math.PI/2],
     // Engineering Mall plaza edges
     [-14.5,-15.5,.35],
-    // Memorial Mall / Stewart / PMU / State Street plazas
+    // Memorial Mall / Stewart / PMU / State Street / Chauncey plazas
     [4.2,390,Math.PI/2],
     [164,458,0],[208,458,0],
     [338,522,0],[436,522,0],
+    [477.5,507.2,-.45],[503.5,513.5,0],
   ];
   for(const [x,z,angle] of heroPlanters){
     const pid=Math.round(x/10)+','+Math.round(z/10);
@@ -457,19 +560,70 @@ export function buildProps(scene,world){
     planterMesh.receiveShadow=true;
   }
 
-  // Ornamental Purdue streetlamps — nudge any lamp colliding with bike lanes, roads, or stairs outside the curb
-  function lampClear(x,z){
-    if(world.buildingAt(x,z))return false;
-    return marginOf(driveCells,x,z)>=.55&&marginOf(cycleCells,x,z)>=.55&&marginOf(walkCells,x,z)>=.25;
+  // Blocked areas (sports pitches, water, fountains, terraces & pits) for poles
+  const blockedAreas=(world.areas||[]).filter(([k])=>k==='pitch'||k==='water').map(([,ring])=>{
+    let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;
+    for(const [x,z] of ring){if(x<x0)x0=x;if(x>x1)x1=x;if(z<z0)z0=z;if(z>z1)z1=z;}
+    return {ring,box:[x0,z0,x1,z1]};
+  });
+  function inBlockedArea(x,z){
+    for(const a of blockedAreas){
+      const [x0,z0,x1,z1]=a.box;
+      if(x>=x0&&x<=x1&&z>=z0&&z<=z1&&inPoly(x,z,a.ring))return true;
+    }
+    if(Math.hypot(x+31.15,z-168.85)<15.0||Math.hypot(x+25.0,z-178.0)<15.0)return true; // Sinninger Pond
+    if(Math.hypot(x-.8,z+4.7)<13.5)return true;    // Engineering Fountain
+    if(Math.hypot(x+22.7,z-145.9)<7.0)return true; // Bell Tower
+    if(Math.hypot(x+10,z-20)<9.5)return true;      // Spawn Plaza
+    if(Math.hypot(x-51.0,z-350.0)<10.5)return true;// Clapping Circle
+    if(x>-810&&x<-695&&z>-305&&z<-100)return true; // Dave Rankin Track
+    if(x>-245&&x<-145&&z>-735&&z<-615)return true; // Ross-Ade Rohrman Field
+    if(x>170&&x<260&&z>440&&z<462)return true;     // PMU sunken terraces
+    if(x>22&&x<120&&z>467&&z<490)return true;      // Hicks sunken pit
+    return false;
   }
-  const lampPoints=[];
+
+  function poleClear(x,z,drivePad=.55){
+    if(world.buildingAt(x,z)||inBlockedArea(x,z)||nearEntrance(x,z,2.8))return false;
+    return marginOf(driveCells,x,z)>=drivePad&&marginOf(cycleCells,x,z)>=.55&&marginOf(walkCells,x,z)>=.25;
+  }
+
+  const allPoleGrid=new Map();
+  const pedLamps=[];    // 4.6m Purdue ornamental pedestrian lampposts [x,z,angle]
+  const roadLights=[];  // 8.6m tall cobra-head / davit roadway streetlights [x,z,angle]
+
+  function tooClosePole(x,z,minDist){
+    const cx=Math.floor(x/22), cz=Math.floor(z/22), m2=minDist*minDist;
+    for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){
+      const list=allPoleGrid.get((cx+dx)+','+(cz+dz));
+      if(!list)continue;
+      for(const [lx,lz] of list){
+        const rx=x-lx, rz=z-lz;
+        if(rx*rx+rz*rz<m2)return true;
+      }
+    }
+    return false;
+  }
+  function registerPole(list,x,z,targetX,targetZ,minDist,drivePad=.55){
+    if(tooClosePole(x,z,minDist)||!poleClear(x,z,drivePad))return false;
+    const angle=Math.atan2(-(targetZ-z),targetX-x);
+    const pt=[x,z,angle];
+    list.push(pt);
+    const k=Math.floor(x/22)+','+Math.floor(z/22);
+    if(!allPoleGrid.has(k))allPoleGrid.set(k,[]);
+    allPoleGrid.get(k).push(pt);
+    return true;
+  }
+
+  // 1. Existing OSM & curated lamps -> pedestrian ornamental lampposts (curb-nudged & facing nearest path/road)
   for(const [lx,lz] of world.lamps){
-    let x=lx,z=lz,ok=lampClear(x,z);
+    let x=lx,z=lz,ok=poleClear(x,z);
+    const dN=nearestSeg(driveCells,x,z), cN=nearestSeg(cycleCells,x,z), wN=nearestSeg(walkCells,x,z);
     if(!ok){
       const checks=[
-        {...nearestSeg(driveCells,x,z),need:.72},
-        {...nearestSeg(cycleCells,x,z),need:.72},
-        {...nearestSeg(walkCells,x,z),need:.45},
+        {...dN,need:.72},
+        {...cN,need:.72},
+        {...wN,need:.45},
       ].sort((a,b)=>(a.margin-a.need)-(b.margin-b.need));
       const worst=checks[0];
       if(worst.seg){
@@ -480,21 +634,157 @@ export function buildProps(scene,world){
         for(const s of [side,-side]){
           for(const extra of [worst.need,worst.need+.6]){
             const cx=worst.px+nx*(hw+extra)*s,cz=worst.pz+nz*(hw+extra)*s;
-            if(lampClear(cx,cz)){x=cx;z=cz;ok=true;break;}
+            if(poleClear(cx,cz)){x=cx;z=cz;ok=true;break;}
           }
           if(ok)break;
         }
       }
     }
-    if(ok)lampPoints.push([x,z,hash(x,z,11)*Math.PI*2]);
+    if(ok){
+      const best=[wN,cN,dN].sort((a,b)=>a.margin-b.margin)[0];
+      const tx=best.seg?best.px:x+Math.cos(hash(x,z,11)*6.2832);
+      const tz=best.seg?best.pz:z+Math.sin(hash(x,z,11)*6.2832);
+      registerPole(pedLamps,x,z,tx,tz,6.0);
+    }
   }
-  instance(lamp(),material,lampPoints);
+
+  // 2. Tall 8.6m Modern Roadway Cobra-Head / Davit Streetlights overhanging lanes across Purdue & West Lafayette
+  const arterialRe=/State Street|Mitch Daniels|Northwestern Avenue|Grant Street|West Stadium|Harrison Street|Martin Jischke|Russell Street|University Street|3rd Street|Salisbury Street|Chauncey Avenue|North River|South River|Old US Highway|Tapawingo|Fowler|Wiggins|Columbia Street|South Street|Wood Street|McCormick|Lindberg|Cherry Lane|Tower Drive|David Ross|Steven Beering/i;
+  for(const [type,name,width,pts] of world.roads){
+    if(walkTypes.has(type)||type==='service'||type==='corridor'||type==='track')continue;
+    const isArterial=type==='primary'||type==='secondary'||type==='tertiary'||arterialRe.test(name);
+    const step=isArterial?32:44;
+    const minDist=isArterial?22:30;
+    let accum=0;
+    for(let i=1;i<pts.length;i++){
+      const [ax,az]=pts[i-1],[bx,bz]=pts[i];
+      const dx=bx-ax, dz=bz-az, len=Math.hypot(dx,dz);
+      if(len<4)continue;
+      const nx=-dz/len, nz=dx/len;
+      let d=(step-(accum%step))%step;
+      if(d<5)d+=step;
+      let idx=0;
+      for(;d<len-3;d+=step,idx++){
+        const px=ax+dx*d/len, pz=az+dz*d/len;
+        const side=((idx+Math.round(ax*.2))&1)?1:-1;
+        for(const extra of [.90,1.85,2.95]){
+          const off=width*.5+extra;
+          if(registerPole(roadLights,px+nx*off*side,pz+nz*off*side,px,pz,minDist,.62))break;
+          if(registerPole(roadLights,px-nx*off*side,pz-nz*off*side,px,pz,minDist,.62))break;
+        }
+      }
+      accum+=len;
+    }
+  }
+
+  // 3. Heritage Purdue Ornamental Pedestrian Lampposts along malls, walkways, quads, dorms, Chauncey & Grant St
+  for(const [type,name,width,pts] of world.roads){
+    if(!['footway','pedestrian','cycleway','living_street'].includes(type))continue;
+    if(/tunnel/i.test(name))continue;
+    let accum=0;
+    for(let i=1;i<pts.length;i++){
+      const [ax,az]=pts[i-1],[bx,bz]=pts[i];
+      const dx=bx-ax, dz=bz-az, len=Math.hypot(dx,dz);
+      if(len<3)continue;
+      const mx=(ax+bx)*.5, mz=(az+bz)*.5;
+      if(!inCampusCore(mx,mz))continue;
+      const hero=inHeroMall(mx,mz);
+      const step=hero?19:26;
+      const minDist=hero?13.5:18.5;
+      const nx=-dz/len, nz=dx/len;
+      let d=(step-(accum%step))%step;
+      if(d<4)d+=step;
+      for(;d<len-2;d+=step){
+        const px=ax+dx*d/len, pz=az+dz*d/len;
+        const side=hash(px,pz,31)>.5?1:-1;
+        const off=width*.5+(type==='cycleway'?.95:.72);
+        if(!registerPole(pedLamps,px+nx*off*side,pz+nz*off*side,px,pz,minDist)){
+          registerPole(pedLamps,px-nx*off*side,pz-nz*off*side,px,pz,minDist);
+        }
+      }
+      accum+=len;
+    }
+  }
+
+  // Pre-bake flat typed transform buffers for zero-allocation distance streaming + export world.lampLights for groundFX.bake
+  const nPed=pedLamps.length, nRoad=roadLights.length;
+  const pedX=new Float32Array(nPed), pedZ=new Float32Array(nPed);
+  const pedPoleMats=new Float32Array(nPed*16), pedGlobeMats=new Float32Array(nPed*16), pedHaloMats=new Float32Array(nPed*16);
+  const roadX=new Float32Array(nRoad), roadZ=new Float32Array(nRoad);
+  const roadPoleMats=new Float32Array(nRoad*16), roadLensMats=new Float32Array(nRoad*16), roadHaloMats=new Float32Array(nRoad*16);
+  const lampLights=[];
+
+  for(let i=0;i<nPed;i++){
+    const [x,z,angle]=pedLamps[i];
+    const gy=world.ground(x,z)+.30;
+    const lx=x+.54*Math.cos(angle), lz=z-.54*Math.sin(angle);
+    pedX[i]=x; pedZ[i]=z;
+    transform.scale.set(1,1,1);
+    transform.rotation.set(0,angle,0);
+    transform.position.set(x,gy,z);
+    transform.updateMatrix();
+    transform.matrix.toArray(pedPoleMats,i*16);
+    transform.position.set(lx,gy+4.39,lz);
+    transform.updateMatrix();
+    transform.matrix.toArray(pedGlobeMats,i*16);
+    transform.position.set(lx,gy+4.36,lz);
+    transform.updateMatrix();
+    transform.matrix.toArray(pedHaloMats,i*16);
+    lampLights.push([lx,lz,8.4,.92]);
+  }
+  const roadHaloYScale=8.55/4.36;
+  for(let i=0;i<nRoad;i++){
+    const [x,z,angle]=roadLights[i];
+    const gy=world.ground(x,z)+.30;
+    const lx=x+2.15*Math.cos(angle), lz=z-2.15*Math.sin(angle);
+    roadX[i]=x; roadZ[i]=z;
+    transform.scale.set(1,1,1);
+    transform.rotation.set(0,angle,0);
+    transform.position.set(x,gy,z);
+    transform.updateMatrix();
+    transform.matrix.toArray(roadPoleMats,i*16);
+    transform.position.set(lx,gy+8.56,lz);
+    transform.updateMatrix();
+    transform.matrix.toArray(roadLensMats,i*16);
+    transform.position.set(lx,gy+8.55,lz);
+    transform.scale.set(1.55,roadHaloYScale,1.55);
+    transform.updateMatrix();
+    transform.matrix.toArray(roadHaloMats,i*16);
+    lampLights.push([lx,lz,13.5,1.0]);
+  }
+  transform.scale.set(1,1,1);
+  // Populate world.lampLights synchronously before prepareGround() bakes groundShade.b
+  world.lampLights=lampLights;
+
+  function makeStreamed(geometry,surface,capacity,name,withColor=false){
+    const mesh=new T.InstancedMesh(geometry,surface,Math.max(1,capacity));
+    mesh.name=name;
+    mesh.count=0;
+    mesh.frustumCulled=false;
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    if(withColor){
+      mesh.setColorAt(0,new T.Color(1,1,1));
+      mesh.instanceColor.setUsage(T.DynamicDrawUsage);
+    }
+    scene.add(mesh);
+    return mesh;
+  }
+
+  const pedCap=Math.max(1,Math.min(nPed,750));
+  const roadCap=Math.max(1,Math.min(nRoad,550));
+  const haloCap=Math.max(1,Math.min(nPed+nRoad,1250));
+
+  const pedPoleMesh=makeStreamed(lamp(),material,pedCap,'Pedestrian lampposts');
   const glow=new T.MeshBasicMaterial({color:'#f8d09c'});
   glow.color.setRGB(1.06,.63,.32);
-  const lampHeads=lampPoints.map(([x,z,angle])=>[x+.54*Math.cos(angle),z-.54*Math.sin(angle),angle]);
-  instance(new T.CylinderGeometry(.175,.105,.12,6),glow,lampHeads,4.39);
+  const pedGlobeMesh=makeStreamed(new T.CylinderGeometry(.175,.105,.12,6),glow,pedCap,'Pedestrian lamp globes');
 
-  // Single InstancedMesh for warm streetlamp lantern halos & after-rain light pools (0 midday draw calls!)
+  const roadPoleMesh=makeStreamed(roadStreetLight(),material,roadCap,'Roadway streetlights');
+  const roadGlow=new T.MeshBasicMaterial({color:'#f6ead4'});
+  roadGlow.color.setRGB(1.02,.88,.70);
+  const roadLensMesh=makeStreamed(new T.BoxGeometry(.48,.05,.20),roadGlow,roadCap,'Roadway streetlight lenses');
+
+  // Shared dusk/night volumetric lamp halo + full-height downward light cone + ground-kissing disc (0 midday draw calls!)
   const haloMaterial=new T.MeshBasicMaterial({
     map:lampHaloTexture(),
     transparent:true,
@@ -503,12 +793,103 @@ export function buildProps(scene,world){
     depthWrite:false,
     side:T.DoubleSide,
   });
-  const lampHalos=instance(lampHaloGeometry(),haloMaterial,lampHeads,4.36);
-  lampHalos.name='Streetlamp halos';
+  const lampHalos=makeStreamed(lampHaloGeometry(),haloMaterial,haloCap,'Streetlamp halos',true);
   lampHalos.visible=false;
 
+  // 4. 3D Outward Volumetric Building Window Glow & Downward Spill Shafts (0 midday draw calls, 1 dusk/night draw call!)
+  const skipGlowIds=new Set([1033674918,1033674919,1033674920,942369305,941664819]);
+  const glowList=[];
+  for(const b of (world.buildings||[])){
+    if(!b.ring||b.ring.length<3||skipGlowIds.has(b.id))continue;
+    const bh=(b.top??0)-(b.y??0);
+    if(bh<4.5||/parking|garage/i.test(b.name||''))continue;
+    if(Math.max(b.box[2]-b.box[0],b.box[3]-b.box[1])<5.5)continue;
+    let area2=0;
+    for(let i=0;i<b.ring.length;i++){
+      const [x1,z1]=b.ring[i],[x2,z2]=b.ring[(i+1)%b.ring.length];
+      area2+=x1*z2-x2*z1;
+    }
+    const sign=area2>0?1:-1;
+    const cx0=(b.box[0]+b.box[2])*.5, cz0=(b.box[1]+b.box[3])*.5;
+    const inMain=cx0>-1080&&cx0<720&&cz0>-790&&cz0<950;
+    if(!inMain&&bh<9)continue;
+    const spacing=bh>=12?9.5:11.5;
+    for(let i=0;i<b.ring.length;i++){
+      const [ax,az]=b.ring[i],[bx,bz]=b.ring[(i+1)%b.ring.length];
+      const dx=bx-ax, dz=bz-az, len=Math.hypot(dx,dz);
+      if(len<6.0)continue;
+      let nx=(dz/len)*sign, nz=(-dx/len)*sign;
+      const mx=(ax+bx)*.5, mz=(az+bz)*.5;
+      if(world.buildingAt(mx+nx*1.2,mz+nz*1.2)===b){nx=-nx;nz=-nz;}
+      const count=Math.max(1,Math.floor(len/spacing));
+      const yaw=Math.atan2(nx,nz);
+      for(let k=0;k<count;k++){
+        const f=(k+.5)/count;
+        const wx=ax+dx*f, wz=az+dz*f;
+        if(world.buildingAt(wx+nx*2.8,wz+nz*2.8))continue;
+        const gy=world.ground(wx,wz)+.30;
+        glowList.push([wx,gy+Math.min(3.4,bh*.48),wz,yaw,hash(wx,wz,401),hash(wx,wz,509),hash(wx,wz,617)]);
+        if(bh>=13.5&&(k&1)===0){
+          glowList.push([wx,gy+Math.min(bh-3.2,bh*.65),wz,yaw,hash(wx+3,wz,401),hash(wx+3,wz,509),hash(wx+3,wz,617)]);
+        }
+      }
+    }
+  }
+  const nWin=glowList.length;
+  const winX=new Float32Array(nWin), winZ=new Float32Array(nWin);
+  const winOn=new Float32Array(nWin), winLate=new Float32Array(nWin);
+  const winMats=new Float32Array(nWin*16), winCols=new Float32Array(nWin*3);
+  for(let i=0;i<nWin;i++){
+    const [wx,wy,wz,yaw,rOn,rLate,rTone]=glowList[i];
+    winX[i]=wx; winZ[i]=wz;
+    winOn[i]=.16+rOn*.56;
+    winLate[i]=rLate;
+    transform.scale.set(1,1,1);
+    transform.position.set(wx,wy,wz);
+    transform.rotation.set(0,yaw,0);
+    transform.updateMatrix();
+    transform.matrix.toArray(winMats,i*16);
+    const o=i*3;
+    if(rTone<.44){winCols[o]=1.0;winCols[o+1]=.72;winCols[o+2]=.36;}
+    else if(rTone<.80){winCols[o]=1.0;winCols[o+1]=.83;winCols[o+2]=.52;}
+    else if(rTone<.90){winCols[o]=.94;winCols[o+1]=.60;winCols[o+2]=.28;}
+    else{winCols[o]=.72;winCols[o+1]=.85;winCols[o+2]=1.0;}
+  }
+  const windowGlowMaterial=new T.MeshBasicMaterial({
+    map:windowGlowTexture(),
+    transparent:true,
+    opacity:.0,
+    blending:T.AdditiveBlending,
+    depthWrite:false,
+    side:T.DoubleSide,
+  });
+  const winCap=Math.max(1,Math.min(nWin,2400));
+  const buildingWindowGlows=makeStreamed(windowGlowGeometry(),windowGlowMaterial,winCap,'Building window glows',true);
+  buildingWindowGlows.visible=false;
+
   // Upgraded CityBus glass shelters with warm evening interior LED strip light
-  const shelters=[[-970,249,.02],[467,520,-.02],[-188,-486,Math.PI/2]];
+  const shelterCorners=[[0,0],[1.9,.82],[1.9,-.82],[-1.9,.82],[-1.9,-.82]];
+  function clearShelter(x,z,angle){
+    const c=Math.cos(angle), s=Math.sin(angle);
+    for(const [lx,lz] of shelterCorners){
+      const px=x+lx*c+lz*s, pz=z-lx*s+lz*c;
+      if(world.buildingAt(px,pz)||marginOf(driveCells,px,pz)<.55)return false;
+    }
+    return true;
+  }
+  const shelters=[
+    [-970,249,.02],                 // West Campus
+    [456.0,522.4,Math.PI-.04],      // Chauncey / West State St (south sidewalk west of Jimmy John's)
+    [-188,-486,Math.PI/2],          // Mackey Arena
+  ];
+  for(const cand of [
+    [212.0,501.5,0],                // PMU State St stop
+    [-462.0,134.0,Math.PI],         // WALC / Third St stop
+    [297.6,242.9,-Math.PI/2],       // Grissom Hall (BUS184)
+    [299.8,610.0,-Math.PI/2],       // Rawls / Wood St Garage (BUS154)
+  ]){
+    if(clearShelter(cand[0],cand[1],cand[2]))shelters.push(cand);
+  }
   const glass=new T.MeshLambertMaterial({color:'#8ba7ae',transparent:true,opacity:.32,side:T.DoubleSide,depthWrite:false});
   instance(busShelter(),material,shelters);
   instance(shelterGlassGeometry(),glass,shelters);
@@ -516,13 +897,123 @@ export function buildProps(scene,world){
   const shelterLights=instance(new T.BoxGeometry(2.74,.042,.15).translate(0,2.47,-.04),glow,shelters);
   shelterLights.name='Bus shelter lights';
 
-  return (_camera,tier)=>{
+  // Zero-allocation camera-distance streaming state
+  let lastLampX=Infinity, lastLampZ=Infinity, lastLampTier=-1, lastHaloOn=false;
+  let lastWinX=Infinity, lastWinZ=Infinity, lastWinTier=-1, lastWinEve=-1, lastWinHr=-1;
+  const pedPoleArr=pedPoleMesh.instanceMatrix.array;
+  const pedGlobeArr=pedGlobeMesh.instanceMatrix.array;
+  const roadPoleArr=roadPoleMesh.instanceMatrix.array;
+  const roadLensArr=roadLensMesh.instanceMatrix.array;
+  const haloMatArr=lampHalos.instanceMatrix.array;
+  const haloColArr=lampHalos.instanceColor.array;
+  const winMatArr=buildingWindowGlows.instanceMatrix.array;
+  const winColArr=buildingWindowGlows.instanceColor.array;
+
+  function copyMat(src,si,dst,di){
+    const s=si*16, d=di*16;
+    for(let k=0;k<16;k++)dst[d+k]=src[s+k];
+  }
+
+  return (camera,tier)=>{
+    const t=tier??1;
     const evening=world.evening.value;
+    const hour=world.evening.clock?world.evening.clock.value.x:21;
     glow.color.setRGB(.44+1.06*evening,.36+.40*evening,.25+.12*evening);
+    roadGlow.color.setRGB(.48+1.02*evening,.46+.52*evening,.42+.34*evening);
     const haloAlpha=Math.max(0,(evening-.10)/.90);
-    haloMaterial.opacity=haloAlpha*(tier===0?.40:.72);
-    lampHalos.visible=haloAlpha>.02;
+    const halosActive=haloAlpha>.02;
+    haloMaterial.opacity=haloAlpha*(t===0?.42:.74);
     shelterLights.visible=evening>.14;
+
+    const cx=camera?.position?.x??0, cz=camera?.position?.z??0;
+    const movedLamps=Math.abs(cx-lastLampX)+Math.abs(cz-lastLampZ)>=16;
+    if(t!==lastLampTier||movedLamps||halosActive!==lastHaloOn){
+      lastLampX=cx; lastLampZ=cz; lastLampTier=t; lastHaloOn=halosActive;
+      const rPed=t===0?155:t===1?225:360;
+      const rRoad=t===0?210:t===1?290:460;
+      const rPed2=rPed*rPed, rRoad2=rRoad*rRoad;
+      let pOut=0, rOut=0, hOut=0;
+      for(let i=0;i<nPed;i++){
+        const dx=pedX[i]-cx, dz=pedZ[i]-cz;
+        if(dx*dx+dz*dz<=rPed2){
+          if(pOut<pedCap){
+            copyMat(pedPoleMats,i,pedPoleArr,pOut);
+            copyMat(pedGlobeMats,i,pedGlobeArr,pOut);
+            pOut++;
+          }
+          if(halosActive&&hOut<haloCap){
+            copyMat(pedHaloMats,i,haloMatArr,hOut);
+            const c=hOut*3;
+            haloColArr[c]=1.0; haloColArr[c+1]=.84; haloColArr[c+2]=.58;
+            hOut++;
+          }
+        }
+      }
+      for(let i=0;i<nRoad;i++){
+        const dx=roadX[i]-cx, dz=roadZ[i]-cz;
+        if(dx*dx+dz*dz<=rRoad2){
+          if(rOut<roadCap){
+            copyMat(roadPoleMats,i,roadPoleArr,rOut);
+            copyMat(roadLensMats,i,roadLensArr,rOut);
+            rOut++;
+          }
+          if(halosActive&&hOut<haloCap){
+            copyMat(roadHaloMats,i,haloMatArr,hOut);
+            const c=hOut*3;
+            haloColArr[c]=1.0; haloColArr[c+1]=.94; haloColArr[c+2]=.82;
+            hOut++;
+          }
+        }
+      }
+      pedPoleMesh.count=pOut; pedPoleMesh.visible=pOut>0; pedPoleMesh.instanceMatrix.needsUpdate=true;
+      pedGlobeMesh.count=pOut; pedGlobeMesh.visible=pOut>0; pedGlobeMesh.instanceMatrix.needsUpdate=true;
+      roadPoleMesh.count=rOut; roadPoleMesh.visible=rOut>0; roadPoleMesh.instanceMatrix.needsUpdate=true;
+      roadLensMesh.count=rOut; roadLensMesh.visible=rOut>0; roadLensMesh.instanceMatrix.needsUpdate=true;
+      lampHalos.count=hOut; lampHalos.visible=halosActive&&hOut>0;
+      if(halosActive&&hOut>0){
+        lampHalos.instanceMatrix.needsUpdate=true;
+        lampHalos.instanceColor.needsUpdate=true;
+      }
+    }
+
+    const winAlpha=Math.max(0,(evening-.16)/.84);
+    if(winAlpha<=.01){
+      if(buildingWindowGlows.visible){
+        buildingWindowGlows.visible=false;
+        buildingWindowGlows.count=0;
+        lastWinEve=-1;
+      }
+    }else{
+      windowGlowMaterial.opacity=winAlpha*(t===0?.34:.52);
+      const eveBucket=Math.round(evening*20);
+      const hrBucket=Math.floor(hour*2);
+      const movedWin=Math.abs(cx-lastWinX)+Math.abs(cz-lastWinZ)>=16;
+      if(t!==lastWinTier||movedWin||eveBucket!==lastWinEve||hrBucket!==lastWinHr){
+        lastWinX=cx; lastWinZ=cz; lastWinTier=t; lastWinEve=eveBucket; lastWinHr=hrBucket;
+        const rWin=t===0?110:t===1?170:250;
+        const rWin2=rWin*rWin;
+        const after22=((hour-22)%24+24)%24;
+        const nightThin=after22<8.0?Math.min(.62,after22*.11):0;
+        let wOut=0;
+        for(let i=0;i<nWin&&wOut<winCap;i++){
+          if(evening<=winOn[i]||winLate[i]<=nightThin)continue;
+          const dx=winX[i]-cx, dz=winZ[i]-cz;
+          if(dx*dx+dz*dz<=rWin2){
+            copyMat(winMats,i,winMatArr,wOut);
+            const si=i*3, di=wOut*3;
+            winColArr[di]=winCols[si]; winColArr[di+1]=winCols[si+1]; winColArr[di+2]=winCols[si+2];
+            wOut++;
+          }
+        }
+        buildingWindowGlows.count=wOut;
+        buildingWindowGlows.visible=wOut>0;
+        if(wOut>0){
+          buildingWindowGlows.instanceMatrix.needsUpdate=true;
+          buildingWindowGlows.instanceColor.needsUpdate=true;
+        }
+      }
+    }
+
     if(tier!==undefined){
       const minor=tier>0;
       meshes[1].visible=minor;

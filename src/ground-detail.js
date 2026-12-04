@@ -15,11 +15,13 @@ function canvasMap(w,h){
   return {context,texture};
 }
 
-export function groundDetail(materials,side,snow,features){
+export function groundDetail(materials,side,snow,features,evening){
+  const eveningUniform=evening||{value:0};
   const material=new T.MeshStandardMaterial({vertexColors:true,side,roughness:.96,metalness:0});
   material.onBeforeCompile=shader=>{
     const detail=materials.bind(shader,['turf','asphalt','concrete','pavers']);
     shader.uniforms.snowCover=snow;
+    shader.uniforms.groundEvening=eveningUniform;
     Object.assign(shader.uniforms,features.uniforms);
     shader.vertexShader=shader.vertexShader
       .replace('#include <common>','#include <common>\nattribute float aSurface;\nattribute vec3 aPathUV;\nvarying vec3 floorPosition;\nvarying float vSurface;\nvarying vec3 vPathUV;')
@@ -29,7 +31,7 @@ export function groundDetail(materials,side,snow,features){
         varying vec3 floorPosition;
         varying float vSurface;
         varying vec3 vPathUV;
-        uniform float snowCover, groundReady, groundWetness, groundTime, rainStrength, warmAmount;
+        uniform float snowCover, groundEvening, groundReady, groundWetness, groundTime, rainStrength, warmAmount;
         uniform vec4 groundBounds;
         uniform sampler2D groundSurface, groundShade;
         uniform vec3 wetHorizon, wetSky, warmGlow;
@@ -56,7 +58,7 @@ export function groundDetail(materials,side,snow,features){
         vec3 floorColor=diffuseColor.rgb;
         float sId=floor(vSurface+.5);
         float grass=sId<.5?smoothstep(-.012,.032,floorColor.g-floorColor.b):0.;
-        float coat=0., puddle=0., tone=1., groundAO=1., asphaltMask=0., concreteMask=0., paverMask=0., curbEdge=0.;
+        float coat=0., puddle=0., tone=1., groundAO=1., groundLight=0., asphaltMask=0., concreteMask=0., paverMask=0., curbEdge=0.;
         vec2 xz=floorPosition.xz;
         float hasPathUV=step(.05,vPathUV.z);
         float halfW=max(vPathUV.z,.5);
@@ -67,11 +69,12 @@ export function groundDetail(materials,side,snow,features){
         vec2 puv=hasPathUV>.5?vec2(vPathUV.x,crossM):xz;
         if(materialTier>.5&&groundReady>.5){
           vec2 st=(xz-groundBounds.xy)*groundBounds.zw;
-          vec2 relief=vec2(1.,0.);
+          vec3 relief=vec3(1.,0.,0.);
           if(all(greaterThanEqual(st,vec2(0.)))&&all(lessThanEqual(st,vec2(1.)))){
-            relief=texture2D(groundShade,st).rg;
+            relief=texture2D(groundShade,st).rgb;
           }
           groundAO=mix(.64,1.,relief.r);
+          groundLight=relief.b;
           float turfTone=surfaceDetail(turfTile,xz/4.);
           tone=turfTone;
 
@@ -200,7 +203,15 @@ export function groundDetail(materials,side,snow,features){
           float wetBase=(paving+concreteMask*.58)*groundWetness*(1.-snowCover);
           coat=(1.-water)*wetBase;
           puddle=(1.-water)*relief.g*max(paving,concreteMask*.42)*(1.-snowCover);
-        }else tone=mix(1.,surfaceDetail(turfTile,xz/4.),grass*.65);
+        }else{
+          tone=mix(1.,surfaceDetail(turfTile,xz/4.),grass*.65);
+          if(groundReady>.5&&groundEvening>.08){
+            vec2 st=(xz-groundBounds.xy)*groundBounds.zw;
+            if(all(greaterThanEqual(st,vec2(0.)))&&all(lessThanEqual(st,vec2(1.)))){
+              groundLight=texture2D(groundShade,st).b;
+            }
+          }
+        }
         float wetDarken=coat*(.20+.17*asphaltMask+.12*paverMask)+puddle*.19;
         float gutterDarken=curbEdge*(.14+.10*asphaltMask);
         floorColor*=mix(1.,tone,.86)*groundAO*(1.-wetDarken)*(1.-gutterDarken);
@@ -235,11 +246,20 @@ export function groundDetail(materials,side,snow,features){
         // Warm amber dusk/streetlamp reflection bounce on wet pavement and puddles.
         if(warmAmount>.01&&(coat>.02||puddle>.02)){
           float warmPatch=.55+.45*sin(floorPosition.x*.095+sin(floorPosition.z*.085)*1.8)*cos(floorPosition.z*.095);
-          reflected=mix(reflected,warmGlow,warmAmount*(.26+.34*warmPatch)*(.45+.55*fresnel));
+          reflected=mix(reflected,warmGlow,clamp(warmAmount*(.22+.28*warmPatch+.46*groundLight)*(.45+.55*fresnel),0.,.92));
         }
         float surfaceSheen=(.09+.06*asphaltMask+.04*paverMask)*coat*fresnel;
         float puddleSheen=puddle*puddleFresnel*(.64+.24*groundWetness);
         totalEmissiveRadiance+=reflected*(surfaceSheen+puddleSheen)*groundAO;
+        // Baked lamppost, roadway streetlight & outward building-window light projection (groundShade.b)
+        float lightFade=smoothstep(.10,.74,groundEvening);
+        if(lightFade>.005&&groundLight>.005){
+          float poolGlow=groundLight*lightFade*(1.-isWaterE*.72);
+          vec3 lampTint=mix(vec3(1.,.68,.34),vec3(1.,.82,.54),smoothstep(.35,.95,groundLight));
+          vec3 groundWash=(diffuseColor.rgb*.82+vec3(.045,.032,.016))*lampTint*poolGlow*(.62+.28*snowCover);
+          float wetPoolBounce=poolGlow*(coat*(.24+.32*fresnel)+puddle*(.48+.52*puddleFresnel));
+          totalEmissiveRadiance+=groundWash+lampTint*wetPoolBounce*.46;
+        }
         if(isWaterE>.5){
           // Animated Wabash River flowing Fresnel sky reflection, sun glitter & evening bridge/city shimmer
           vec2 wf=floorPosition.xz+vec2(.10,-.82)*groundTime;
@@ -289,7 +309,7 @@ export function groundFeatures(){
     if(shadeTex){shadeTex.dispose();shadeTex=null;}
   }
 
-  function bake(bounds,roads,areas,buildings,trees,ground,maxSize=4096){
+  function bake(bounds,roads,areas,buildings,trees,ground,maxSize=4096,lampLights=null){
     disposeBaked();
     const [w,n,e,s]=bounds, sx=e-w, sz=s-n;
     const touch=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches;
@@ -346,6 +366,59 @@ export function groundFeatures(){
           const lobe=shade.createRadialGradient(x+ox,z+oz,r2*.2,x+ox,z+oz,r2);
           lobe.addColorStop(0,'rgba(0,255,0,.58)');lobe.addColorStop(1,'rgba(0,255,0,0)');
           shade.fillStyle=lobe;shade.fillRect(x+ox-r2,z+oz-r2,r2*2,r2*2);
+        }
+      }
+    }
+    // Blue channel (groundShade.b): warm pedestrian lamppost (8.4m), roadway streetlight (13.5m) & building window (6-9m) light pools
+    if(lampLights&&lampLights.length){
+      for(let i=0;i<lampLights.length;i++){
+        const item=lampLights[i];
+        const lx=item[0], lz=item[1];
+        const radius=item[2]??8.4;
+        const intensity=item[3]??.85;
+        if(lx+radius<w||lx-radius>e||lz+radius<n||lz-radius>s)continue;
+        const pool=shade.createRadialGradient(lx,lz,radius*.12,lx,lz,radius);
+        pool.addColorStop(0,`rgba(0,0,255,${(.78*intensity).toFixed(3)})`);
+        pool.addColorStop(.38,`rgba(0,0,255,${(.46*intensity).toFixed(3)})`);
+        pool.addColorStop(.72,`rgba(0,0,255,${(.15*intensity).toFixed(3)})`);
+        pool.addColorStop(1,'rgba(0,0,255,0)');
+        shade.fillStyle=pool;
+        shade.fillRect(lx-radius,lz-radius,radius*2,radius*2);
+      }
+    }
+    for(const building of buildings){
+      const ring=building.ring;
+      if(!ring||ring.length<3)continue;
+      const bh=(building.top??0)-(building.y??0);
+      if(bh<4.2||/parking|garage/i.test(building.name||''))continue;
+      if(building.box&&Math.max(building.box[2]-building.box[0],building.box[3]-building.box[1])<5.5)continue;
+      let area2=0;
+      for(let i=0;i<ring.length;i++){
+        const [x1,z1]=ring[i],[x2,z2]=ring[(i+1)%ring.length];
+        area2+=x1*z2-x2*z1;
+      }
+      const sign=area2>0?1:-1;
+      const step=bh>=12?9.5:11.5;
+      const rad=bh>=12?8.2:6.4;
+      const baseAlpha=bh>=12?.34:.24;
+      for(let i=0;i<ring.length;i++){
+        const [ax,az]=ring[i],[bx,bz]=ring[(i+1)%ring.length];
+        const dx=bx-ax, dz=bz-az, len=Math.hypot(dx,dz);
+        if(len<5.5)continue;
+        const nx=(dz/len)*sign, nz=(-dx/len)*sign;
+        const count=Math.max(1,Math.floor(len/step));
+        for(let k=0;k<count;k++){
+          const f=(k+.5)/count;
+          const wx=ax+dx*f, wz=az+dz*f;
+          const px=wx+nx*2.6, pz=wz+nz*2.6;
+          if(px+rad<w||px-rad>e||pz+rad<n||pz-rad>s)continue;
+          const a=baseAlpha*(.45+.55*hash(wx,wz));
+          const wash=shade.createRadialGradient(px,pz,rad*.14,px,pz,rad);
+          wash.addColorStop(0,`rgba(0,0,255,${a.toFixed(3)})`);
+          wash.addColorStop(.45,`rgba(0,0,255,${(a*.45).toFixed(3)})`);
+          wash.addColorStop(1,'rgba(0,0,255,0)');
+          shade.fillStyle=wash;
+          shade.fillRect(px-rad,pz-rad,rad*2,rad*2);
         }
       }
     }
