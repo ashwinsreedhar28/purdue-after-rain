@@ -427,12 +427,14 @@ function addHollowRingWall(b, outerR, innerR, height, yBottom, color, finish = 3
 // Reusable animated shimmering water surface + zero-alloc vertical fountain spray (used by Loeb & John Purdue Fountains)
 function createAnimatedFountainWater(parent, world, radius, waterY, sprayConfig) {
   const waterTime = { value: 0 };
+  const runnerUniform = (world.fountainRunner ??= { value: new T.Vector4(0, 0, 0, 0) });
   const waterMat = new T.ShaderMaterial({
     uniforms: {
       uTime: waterTime,
       uEvening: world.evening,
       uSky: world.groundFX?.wetHorizon || { value: new T.Color('#7a8c9c') },
       uRadius: { value: radius },
+      uRunner: runnerUniform,
     },
     vertexShader: `
       varying vec3 vLocal;
@@ -449,6 +451,7 @@ function createAnimatedFountainWater(parent, world, radius, waterY, sprayConfig)
       uniform float uEvening;
       uniform vec3 uSky;
       uniform float uRadius;
+      uniform vec4 uRunner;
       varying vec3 vLocal;
       varying vec3 vWorld;
       void main() {
@@ -467,8 +470,14 @@ function createAnimatedFountainWater(parent, world, radius, waterY, sprayConfig)
         vec3 col = mix(deep, refl, clamp(.26 + fresnel * .68, 0.0, .90));
         float glint = smoothstep(.55, .94, rip) * (.22 + fresnel * .26);
         col += mix(vec3(.88, .94, .98), vec3(.96, .84, .62), dusk * .5) * glint;
-        float foam = (1.0 - smoothstep(.2, max(.8, uRadius * .22), r)) * .55 + smoothstep(uRadius * .92, uRadius, r) * .28;
-        col = mix(col, mix(vec3(.88, .94, .97), vec3(.95, .84, .65), dusk * .45), clamp(foam, 0.0, .72));
+        float wakeFoam = 0.0;
+        if (uRunner.w > .005) {
+          float rd = length(vWorld.xz - uRunner.xy);
+          float wRing = sin(rd * 10.5 - uTime * 9.8) * exp(-rd * 1.25);
+          wakeFoam = (smoothstep(.88, .15, rd) * .68 + smoothstep(.28, .92, wRing) * smoothstep(2.5, .28, rd) * .42) * uRunner.w;
+        }
+        float foam = (1.0 - smoothstep(.2, max(.8, uRadius * .22), r)) * .55 + smoothstep(uRadius * .92, uRadius, r) * .28 + wakeFoam;
+        col = mix(col, mix(vec3(.88, .94, .97), vec3(.95, .84, .65), dusk * .45), clamp(foam, 0.0, .86));
         float uplight = exp(-r * r * (1.2 / max(uRadius, 1.0))) * dusk;
         col += vec3(.95, .68, .34) * uplight * .85;
         gl_FragColor = vec4(col, .94);

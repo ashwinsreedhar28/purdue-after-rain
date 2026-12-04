@@ -1,7 +1,8 @@
 import { crouchFlag, emoteDuration } from './emotes.js';
 import { chatText } from './chat-rules.js';
 import * as T from 'three';
-import { jacketColors, person } from './people.js';
+import { jacketColors } from './people.js';
+import { customPerson, decodeProfile, encodeProfile, normalizeProfile, sanitizeName } from './character-customizer.js';
 import { scooterModel } from './street-life.js';
 
 const interval = .18;
@@ -11,6 +12,8 @@ const wrap = angle => Math.atan2(Math.sin(angle), Math.cos(angle));
 
 export function onlineCampus(scene, events) {
   const peers = new Map();
+  const peerProfiles = new Map();
+  let localProfile = normalizeProfile({});
   let socket = null, localId = null, enabled = false, clockCorrection = 0;
   let lastPose = [], sincePose = 0, reconnect = 0, retryDelay = .75;
   let statusText = '';
@@ -22,6 +25,7 @@ export function onlineCampus(scene, events) {
   }
 
   function remove(id) {
+    peerProfiles.delete(id);
     const peer = peers.get(id);
     if (!peer) return;
     scene.remove(peer.avatar.model,peer.scooter);
@@ -30,13 +34,29 @@ export function onlineCampus(scene, events) {
     peers.delete(id);
   }
 
+  function applyPeerProfile(id, name, code) {
+    const cleanName = sanitizeName(name);
+    if (typeof code !== 'string' || !/^[0-9a-z]{16,20}$/.test(code)) return;
+    peerProfiles.set(id, { name: cleanName, code });
+    const peer = peers.get(id);
+    if (peer) peer.avatar.applyProfile(decodeProfile(code, cleanName));
+  }
+
+  function sendLocalProfile() {
+    if (localId && socket?.readyState === WebSocket.OPEN && socket.bufferedAmount < 4096) {
+      socket.send(JSON.stringify(['profile', localProfile.name, encodeProfile(localProfile)]));
+    }
+  }
+
   function setPose(id, pose) {
     let peer = peers.get(id);
+    const known = peerProfiles.get(id);
     if (!peer) {
       if (peers.size >= 15) return;
-      const avatar = person(jacketColors[pose[6]]), scooter = scooterModel();
+      const initial = known ? decodeProfile(known.code, known.name) : { topColor: jacketColors[pose[6]] || '#d4b782' };
+      const avatar = customPerson(initial), scooter = scooterModel();
       const beacon = new T.Mesh(beaconGeometry,beaconMaterial);
-      beacon.position.set(0,2.08,0);
+      beacon.position.set(0,2.14,0);
       avatar.model.add(beacon);
       scene.add(avatar.model,scooter);
       avatar.model.position.set(...pose.slice(0,3));
@@ -51,7 +71,7 @@ export function onlineCampus(scene, events) {
     if (peer.target.distanceToSquared(peer.avatar.model.position) > 35**2) peer.avatar.model.position.copy(peer.target);
     peer.heading = heading;
     peer.speed = speed;
-    peer.avatar.coat.color.set(jacketColors[coat]);
+    if (!known) peer.avatar.coat.color.set(jacketColors[coat]);
     if (peer.mount === 1 && mount !== 1) peer.avatar.relaxed();
     peer.mount = mount;
   }
@@ -80,7 +100,14 @@ export function onlineCampus(scene, events) {
         retryDelay = .75;
         sincePose = 6;
         for (const [peer,pose] of value) setPose(peer,pose);
+        sendLocalProfile();
         presence();
+      } else if (type === 'profiles' && Array.isArray(id)) {
+        for (const entry of id) {
+          if (Array.isArray(entry) && entry.length >= 3) applyPeerProfile(entry[0], entry[1], entry[2]);
+        }
+      } else if (type === 'profile') {
+        applyPeerProfile(id, value, angle);
       } else if (type === 'pose') {
         setPose(id,value);
         presence();
@@ -205,6 +232,11 @@ export function onlineCampus(scene, events) {
     socket.send(JSON.stringify(packet));
     return true;
   }
+  function setProfile(next) {
+    localProfile = normalizeProfile(next);
+    sendLocalProfile();
+  }
+  const peerName = (id, mine = false) => mine ? localProfile.name : (peerProfiles.get(id)?.name || '');
   const peerEmotes=()=>[...peers.values()].map(peer=>peer.emote);
-  return { setEnabled, update, toss, hit, chat, sendEffect, whoseTime, peerEmotes, get connected(){return localId!==null; }, get enabled(){return enabled;}, get count(){return localId ? 1 + peers.size : 0;} };
+  return { setEnabled, setProfile, peerName, update, toss, hit, chat, sendEffect, whoseTime, peerEmotes, get connected(){return localId!==null; }, get enabled(){return enabled;}, get count(){return localId ? 1 + peers.size : 0;} };
 }

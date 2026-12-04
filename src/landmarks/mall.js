@@ -361,37 +361,49 @@ function buildFountain(scene, material, world) {
   const ftMat = fountainMaterial(material);
   const m = masonry(scene, ftMat, 'Engineering Fountain', x, y, z);
   const { add, shape } = m;
-  // Stepped limestone basin wall + overhanging coping rim + wet inner stone ledge
-  add(new T.CylinderGeometry(9.26, 9.38, .44, 32), limestone, 0, .22, 0, 0, 0, 0, 3);
-  add(new T.CylinderGeometry(9.40, 9.34, .11, 32), band, 0, .465, 0, 0, 0, 0, 3);
-  add(new T.CylinderGeometry(8.98, 9.00, .12, 32), '#6d6b64', 0, .445, 0, 0, 0, 0, 3);
-  add(new T.CylinderGeometry(8.92, 8.92, .05, 32), '#243c48', 0, .44, 0, 0, 0, 0, 0);
+  // True hollow circular limestone basin wall + overhanging coping rim framing the recessed shimmering water pool
+  function addHollowRing(rOut, rIn, h, yBottom, hex, finish = 3, segs = 36) {
+    const outer = new T.Shape();
+    outer.absarc(0, 0, rOut, 0, Math.PI * 2, false);
+    const hole = new T.Path();
+    hole.absarc(0, 0, rIn, 0, Math.PI * 2, true);
+    outer.holes.push(hole);
+    const g = new T.ExtrudeGeometry(outer, { depth: h, bevelEnabled: false, curveSegments: segs });
+    g.rotateX(-Math.PI / 2);
+    g.translate(0, yBottom, 0);
+    add(g, hex, 0, 0, 0, 0, 0, 0, finish);
+  }
+  addHollowRing(9.38, 8.90, .44, 0, limestone, 3, 36);
+  addHollowRing(9.42, 8.86, .11, .41, band, 3, 36);
+  addHollowRing(8.98, 8.86, .08, .38, '#6d6b64', 3, 36);
+  // Submerged dark wet-stone basin floor (top at 0.405 so animated water at 0.498 forms a true ~9cm wading pool)
+  add(new T.CylinderGeometry(8.92, 8.92, .05, 36), '#1d333d', 0, .38, 0, 0, 0, 0, 0);
   // Authentic ~2.4m mirrored stainless-steel center jet cylinder (Class of 1939 Water Sculpture)
-  add(new T.CylinderGeometry(.46, .48, 2.42, 16), '#b8c3c7', 0, 1.66, 0, 0, 0, 0, 4);
+  add(new T.CylinderGeometry(.42, .45, 2.42, 16), '#b8c3c7', 0, 1.61, 0, 0, 0, 0, 4);
   for (let i = 0; i < 4; i++) {
     const a = Math.PI * i / 2 + Math.PI / 4;
     const nx = Math.cos(a), nz = -Math.sin(a);
     const offset = new T.Vector3(0, 0, -.25).applyAxisAngle(T.Object3D.DEFAULT_UP, a);
-    const wing = [[1.08, .45], [8.18, .45], [8.18, .68], [7.4, .73], [6.45, .90],
-      [5.58, 1.18], [4.8, 1.72], [4.05, 2.43], [3.36, 3.42], [2.77, 4.68],
-      [2.23, 6.15], [1.88, 7.7], [1.65, 9.24], [1.55, 11.56], [1.05, 11.56]];
+    const wing = [[1.48, .40], [8.18, .40], [8.18, .68], [7.4, .73], [6.45, .90],
+      [5.58, 1.18], [4.8, 1.72], [4.05, 2.43], [3.36, 3.42], [2.82, 4.68],
+      [2.38, 6.15], [2.10, 7.7], [1.92, 9.24], [1.85, 11.56], [1.45, 11.56]];
     shape(wing, .56, offset.x, 0, offset.z, i % 2 ? '#a7a49c' : '#b5aea0', a, [], 3);
     // Subtle wet-stone splash zone darkening hugging the lower basin section of each curved pylon
-    const wetBase = [[1.07, .45], [8.16, .45], [8.16, .66], [7.38, .71], [6.42, .88],
-      [5.56, 1.16], [4.86, 1.62], [1.07, 1.62]];
+    const wetBase = [[1.47, .40], [8.16, .40], [8.16, .66], [7.38, .71], [6.42, .88],
+      [5.56, 1.16], [4.86, 1.62], [1.47, 1.62]];
     const wetOff = new T.Vector3(0, 0, -.27).applyAxisAngle(T.Object3D.DEFAULT_UP, a);
     shape(wetBase, .60, wetOff.x, 0, wetOff.z, '#78736a', a, [], 3);
     for (let j = 0; j < 6; j++) {
-      const lo = 1.48 + j * .18;
-      shape([[lo, .50], [lo + .047, .50], [lo + 1.72, 2.7], [lo + 1.65, 2.74]],
+      const lo = 1.66 + j * .14;
+      shape([[lo, .46], [lo + .045, .46], [lo + 1.28, 2.05], [lo + 1.22, 2.09]],
         .026, -.034 * nz, 0, .031 * nx, j % 2 ? '#82796f' : '#968d7e', a, [], 3);
     }
     // Authentic recessed vertical light-fixture track & glowing dusk-only point lenses along each pylon's inner spine
-    add(new T.BoxGeometry(.09, 10.65, .20).translate(1.05, 6.02, .03), dark, 0, 0, 0, 0, a, 0, 0);
+    add(new T.BoxGeometry(.09, 10.65, .20).translate(1.45, 6.02, .03), dark, 0, 0, 0, 0, a, 0, 0);
     for (let k = 0; k < 10; k++) {
       const ly = 1.10 + k * 1.06;
       const lensCol = k >= 7 ? '#ffc44f' : k <= 1 ? '#ffd8ad' : '#9af4ff';
-      add(new T.BoxGeometry(.10, .30, .14).translate(1.01, ly, .03), lensCol, 0, 0, 0, 0, a, 0, 5);
+      add(new T.BoxGeometry(.10, .30, .14).translate(1.41, ly, .03), lensCol, 0, 0, 0, 0, a, 0, 5);
     }
   }
   m.finish();
@@ -407,11 +419,13 @@ function buildFountain(scene, material, world) {
 
   // Animated shimmering fountain basin water with ripples, sky Fresnel, sun glints & dusk underwater uplights
   const waterTime = { value: 0 };
+  const runnerUniform = (world.fountainRunner ??= { value: new T.Vector4(0, 0, 0, 0) });
   const waterMat = new T.ShaderMaterial({
     uniforms: {
       uTime: waterTime,
       uEvening: world.evening,
       uSky: world.groundFX?.wetHorizon || { value: new T.Color('#7a8c9c') },
+      uRunner: runnerUniform,
     },
     vertexShader: `
       varying vec3 vLocal;
@@ -427,6 +441,7 @@ function buildFountain(scene, material, world) {
       uniform float uTime;
       uniform float uEvening;
       uniform vec3 uSky;
+      uniform vec4 uRunner;
       varying vec3 vLocal;
       varying vec3 vWorld;
       void main() {
@@ -453,10 +468,16 @@ function buildFountain(scene, material, world) {
         float sunSpark = pow(max(dot(n, sunHalf), 0.0), 42.0) * (1.0 - duskLight * .65);
         float glint = smoothstep(.58, .95, ripple) * (.20 + fresnel * .28);
         col += mix(vec3(.86, .93, .97), vec3(.96, .84, .62), duskLight * .55) * (glint + sunSpark * .48);
-        // Central jet splash foam ring + crisp basin rim contact highlight
+        // Central jet splash foam ring + crisp basin rim contact highlight + live runner wake ripples
         float splashFoam = (1.0 - smoothstep(.35, 1.62 + sin(ang * 5.0 + uTime * 2.6) * .22, r));
         float rimFoam = smoothstep(8.48, 8.91, r) * .32;
-        col = mix(col, mix(vec3(.88, .94, .97), vec3(.96, .84, .64), duskLight * .45), clamp(splashFoam * .62 + rimFoam, 0.0, .78));
+        float wakeFoam = 0.0;
+        if (uRunner.w > .005) {
+          float rd = length(vWorld.xz - uRunner.xy);
+          float wRing = sin(rd * 10.5 - uTime * 9.8) * exp(-rd * 1.15);
+          wakeFoam = (smoothstep(.92, .16, rd) * .68 + smoothstep(.28, .92, wRing) * smoothstep(2.8, .3, rd) * .45) * uRunner.w;
+        }
+        col = mix(col, mix(vec3(.88, .94, .97), vec3(.96, .84, .64), duskLight * .45), clamp(splashFoam * .62 + rimFoam + wakeFoam, 0.0, .86));
         // Warm underwater plaza uplights emerging cleanly at dusk around central jet & 4 pylon bases
         float centerLight = exp(-r * r * .24);
         float pylonGlow = 0.0;
@@ -566,7 +587,7 @@ function buildFountain(scene, material, world) {
   }
   for (let i = 0; i < 4; i++) {
     const a = Math.PI * i / 2 + Math.PI / 4;
-    const lx = Math.cos(a) * .96, lz = -Math.sin(a) * .96;
+    const lx = Math.cos(a) * 1.36, lz = -Math.sin(a) * 1.36;
     addPlumeQuad(.62, 5.4, lx, 4.1, lz, a + Math.PI / 2, '#62ecff');
     addPlumeQuad(.58, 3.6, lx, 9.1, lz, a + Math.PI / 2, '#ffc24c');
   }

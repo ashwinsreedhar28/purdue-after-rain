@@ -52,7 +52,7 @@ export function atmosphere(scene,renderer,tier){
   const domeMaterial=new T.ShaderMaterial({
     side:T.BackSide,
     depthWrite:false,
-    uniforms:{top,horizon,sunGlow,sunDir,skyState,starAmount},
+    uniforms:{top,horizon,sunGlow,sunDir,skyState,starAmount,skyTier:tier},
     vertexShader:`varying vec3 ray;
       void main(){
         ray=position;
@@ -61,7 +61,7 @@ export function atmosphere(scene,renderer,tier){
     fragmentShader:`
       uniform vec3 top,horizon,sunGlow,sunDir;
       uniform vec4 skyState;
-      uniform float starAmount;
+      uniform float starAmount, skyTier;
       varying vec3 ray;
 
       float hash21(vec2 p){
@@ -103,9 +103,17 @@ export function atmosphere(scene,renderer,tier){
           float proj=1./(max(y,.06)+.16);
           vec2 wind=vec2(skyState.x*.0085,skyState.x*.0032);
           vec2 cp=d.xz*proj*.62+wind;
-          float band=cloudFbm(cp*vec2(1.,1.45));
-          float detail=cloudFbm(cp*2.1-wind*.6);
-          float rawCloud=band*.72+detail*.28;
+          float rawCloud, detail;
+          if(skyTier<.5){
+            // Low / mobile tier: 2-octave clouds (~65% less fragment ALU per sky pixel)
+            float b=.64*vnoise(cp*vec2(1.,1.45))+.36*vnoise(cp*vec2(2.07,3.0)+vec2(4.3,1.7));
+            rawCloud=b;
+            detail=b;
+          }else{
+            float band=cloudFbm(cp*vec2(1.,1.45));
+            detail=cloudFbm(cp*2.1-wind*.6);
+            rawCloud=band*.72+detail*.28;
+          }
           float cover=.36-.18*skyState.y-.14*skyState.z;
           cloudMask=smoothstep(cover,cover+.34,rawCloud)*smoothstep(-.02,.16,y);
 

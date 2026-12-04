@@ -1287,6 +1287,7 @@ export function students(scene, world, landmarks) {
   let visibleCount = 0;
   let outdoorCount = people.length;
   let animTime = 0;
+  let simFrame = 0;
 
   function heapInsert(studentIdx, distSq, cap) {
     if (visibleCount < cap) {
@@ -1321,9 +1322,11 @@ export function students(scene, world, landmarks) {
   function update(dt, hour, player, talking = null, tier = 1, weather = null) {
     const stepDt = Math.min(Math.max(Number.isFinite(dt) ? dt : 0, 0), .1);
     animTime += stepDt;
+    if (stepDt > 0) simFrame = (simFrame + 1) & 0x3fffffff;
 
     const budget = tierBudget(tier);
     const maxDistSq = budget.radiusSq;
+    const nearSimSq = Math.max(maxDistSq * 1.45, 25600);
     const cap = budget.maxVisible;
 
     // Weather × Time-of-Day density factors
@@ -1392,71 +1395,134 @@ export function students(scene, world, landmarks) {
       if (p.hit > 0) p.hit = Math.max(0, p.hit - stepDt);
 
       const pos = p.position;
+      const dx0 = pos.x - px, dz0 = pos.z - pz;
+      const nearSim = isTalking || (dx0 * dx0 + dz0 * dz0) < nearSimSq;
+
       if (isTalking) {
         p.yaw = Math.atan2(px - pos.x, pz - pos.z);
         if (p.partner) p.partner.pause = Math.max(p.partner.pause, .25);
         if (p.leader) p.leader.pause = Math.max(p.leader.pause, .25);
       } else if (p.kind === 'walker' && stepDt > 0) {
-        if (p.pause > 0) {
-          p.pause = Math.max(0, p.pause - stepDt);
-        } else if (p.segment >= p.path.length) {
-          if (p.leader && p.leader.path && p.leader.path !== p.path) {
-            p.a = p.leader.a;
-            p.b = p.leader.b;
-            p.path = p.leader.path;
-            p.segment = 1;
-            p.pause = p.leader.pause;
-          } else {
-            const nextB = nextDestination(hour, p.b, i);
-            const nextPath = getRoute(p.b, nextB);
-            if (nextPath && nextPath.length >= 2) {
-              p.a = p.b;
-              p.b = nextB;
-              p.path = nextPath;
+        if (nearSim) {
+          if (p.pause > 0) {
+            p.pause = Math.max(0, p.pause - stepDt);
+          } else if (p.segment >= p.path.length) {
+            if (p.leader && p.leader.path && p.leader.path !== p.path) {
+              p.a = p.leader.a;
+              p.b = p.leader.b;
+              p.path = p.leader.path;
               p.segment = 1;
-              p.pause = 3 + (i % 7);
-              if (p.partner) {
-                p.partner.a = p.a;
-                p.partner.b = p.b;
-                p.partner.path = nextPath;
-                p.partner.segment = 1;
-                p.partner.pause = p.pause;
-              }
+              p.pause = p.leader.pause;
             } else {
-              p.pause = 2;
+              const nextB = nextDestination(hour, p.b, i);
+              const nextPath = getRoute(p.b, nextB);
+              if (nextPath && nextPath.length >= 2) {
+                p.a = p.b;
+                p.b = nextB;
+                p.path = nextPath;
+                p.segment = 1;
+                p.pause = 3 + (i % 7);
+                if (p.partner) {
+                  p.partner.a = p.a;
+                  p.partner.b = p.b;
+                  p.partner.path = nextPath;
+                  p.partner.segment = 1;
+                  p.partner.pause = p.pause;
+                }
+              } else {
+                p.pause = 2;
+              }
+            }
+          } else {
+            const nextPt = p.path[p.segment];
+            const dx = nextPt[0] - p.cx;
+            const dz = nextPt[1] - p.cz;
+            const length = Math.hypot(dx, dz);
+            const step = p.speed * speedMult * stepDt;
+            if (length < step + .08) {
+              p.cx = nextPt[0];
+              p.cz = nextPt[1];
+              p.segment++;
+            } else {
+              const inv = 1 / length;
+              const ux = dx * inv, uz = dz * inv;
+              p.cx += ux * step;
+              p.cz += uz * step;
+              const blend = Math.min(1, stepDt * 4.5);
+              p.nx += (-uz - p.nx) * blend;
+              p.nz += (ux - p.nz) * blend;
+              const nLen = Math.hypot(p.nx, p.nz) || 1;
+              p.nx /= nLen;
+              p.nz /= nLen;
+              let wx = p.cx + p.nx * p.lane;
+              let wz = p.cz + p.nz * p.lane;
+              if (world.buildingAt(wx, wz)) { wx = p.cx; wz = p.cz; }
+              pos.x = wx;
+              pos.z = wz;
+              pos.y = world.ground(wx, wz) + .29;
+              p.needsGround = false;
+              p.yaw = Math.atan2(ux, uz);
+              p.distance += step;
             }
           }
-        } else {
-          const nextPt = p.path[p.segment];
-          const dx = nextPt[0] - p.cx;
-          const dz = nextPt[1] - p.cz;
-          const length = Math.hypot(dx, dz);
-          const step = p.speed * speedMult * stepDt;
-          if (length < step + .08) {
-            p.cx = nextPt[0];
-            p.cz = nextPt[1];
-            p.segment++;
+        } else if (((i + simFrame) & 7) === 0) {
+          // Far off-screen walker: advance coarse path 1/8th as often and skip buildingAt/ground/atan2
+          const coarseDt = Math.min(.45, stepDt * 8);
+          if (p.pause > 0) {
+            p.pause = Math.max(0, p.pause - coarseDt);
+          } else if (p.segment >= p.path.length) {
+            if (p.leader && p.leader.path && p.leader.path !== p.path) {
+              p.a = p.leader.a;
+              p.b = p.leader.b;
+              p.path = p.leader.path;
+              p.segment = 1;
+              p.pause = p.leader.pause;
+            } else {
+              const nextB = nextDestination(hour, p.b, i);
+              const nextPath = getRoute(p.b, nextB);
+              if (nextPath && nextPath.length >= 2) {
+                p.a = p.b;
+                p.b = nextB;
+                p.path = nextPath;
+                p.segment = 1;
+                p.pause = 3 + (i % 7);
+                if (p.partner) {
+                  p.partner.a = p.a;
+                  p.partner.b = p.b;
+                  p.partner.path = nextPath;
+                  p.partner.segment = 1;
+                  p.partner.pause = p.pause;
+                }
+              } else {
+                p.pause = 2;
+              }
+            }
           } else {
-            const inv = 1 / length;
-            const ux = dx * inv, uz = dz * inv;
-            p.cx += ux * step;
-            p.cz += uz * step;
-            const blend = Math.min(1, stepDt * 4.5);
-            p.nx += (-uz - p.nx) * blend;
-            p.nz += (ux - p.nz) * blend;
-            const nLen = Math.hypot(p.nx, p.nz) || 1;
-            p.nx /= nLen;
-            p.nz /= nLen;
-            let wx = p.cx + p.nx * p.lane;
-            let wz = p.cz + p.nz * p.lane;
-            if (world.buildingAt(wx, wz)) { wx = p.cx; wz = p.cz; }
-            pos.x = wx;
-            pos.z = wz;
-            pos.y = world.ground(wx, wz) + .29;
-            p.yaw = Math.atan2(ux, uz);
-            p.distance += step;
+            const nextPt = p.path[p.segment];
+            const dx = nextPt[0] - p.cx;
+            const dz = nextPt[1] - p.cz;
+            const length = Math.hypot(dx, dz);
+            const step = p.speed * speedMult * coarseDt;
+            if (length < step + .08) {
+              p.cx = nextPt[0];
+              p.cz = nextPt[1];
+              p.segment++;
+            } else {
+              const inv = 1 / length;
+              p.cx += dx * inv * step;
+              p.cz += dz * inv * step;
+              pos.x = p.cx;
+              pos.z = p.cz;
+              p.needsGround = true;
+              p.distance += step;
+            }
           }
         }
+      }
+
+      if (nearSim && p.needsGround) {
+        pos.y = world.ground(pos.x, pos.z) + .29;
+        p.needsGround = false;
       }
 
       const dxp = pos.x - px, dyp = pos.y - py, dzp = pos.z - pz;

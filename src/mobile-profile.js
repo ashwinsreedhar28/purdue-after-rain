@@ -157,14 +157,13 @@ export function compactMobileTextures(root, opts = {}) {
 }
 
 /**
- * Mobile-only geometry compactor.
+ * Static geometry compactor (safe on both desktop & mobile — zero visual loss).
  * Quantizes static Float32 vertex colors -> normalized Uint8 (4x smaller) and
  * static Float32 unit normals -> normalized Int8 (4x smaller), slashing BOTH
  * JS heap RAM and GPU VBO VRAM before WebGL uploads them.
- * Complete no-op on desktop (!isTouchDevice).
  */
-export function compactMobileGeometries(root) {
-  if (!isTouchDevice || !root) return 0;
+export function compactStaticGeometries(root) {
+  if (!root) return 0;
   const geos = new Set();
   root.traverse(obj => {
     if (obj.geometry && obj.geometry.isBufferGeometry && !compactedGeos.has(obj.geometry)) {
@@ -239,21 +238,28 @@ export function compactMobileGeometries(root) {
   return savedBytes;
 }
 
+export function compactMobileGeometries(root) {
+  if (!isTouchDevice || !root) return 0;
+  return compactStaticGeometries(root);
+}
+
 export function compactMobileScene(root, opts) {
   if (!isTouchDevice || !root) return;
   compactMobileTextures(root, opts);
-  compactMobileGeometries(root);
+  compactStaticGeometries(root);
 }
 
 /**
- * Creates a proximity-deferred landmark wrapper on touch devices.
- * On desktop (!isTouchDevice), builds immediately at boot with zero behavior change.
+ * Creates a proximity-deferred landmark wrapper.
+ * By default defers on touch devices (`defer = isTouchDevice`); callers may also
+ * pass `{ defer: true, radiusScale: 1.7 }` on desktop to keep far fog-hidden districts
+ * off initial boot/RAM without visible pop-in.
  */
-export function createLazyRegistry(scene) {
+export function createLazyRegistry(scene, { defer = isTouchDevice, radiusScale = 1 } = {}) {
   const entries = [];
 
   function register({ name, x = 0, z = 0, points = null, radius = 460, build, compactOpts, paintableGroup = true }) {
-    if (!isTouchDevice) {
+    if (!defer) {
       const result = build(scene);
       return {
         name,
@@ -275,7 +281,7 @@ export function createLazyRegistry(scene) {
     const entry = {
       name,
       anchors,
-      radius,
+      radius: radius * radiusScale,
       built: false,
       result: null,
       holder,
@@ -284,7 +290,8 @@ export function createLazyRegistry(scene) {
         entry.built = true;
         if (!holder.parent) scene.add(holder);
         entry.result = build(holder);
-        compactMobileScene(holder, compactOpts);
+        if (isTouchDevice) compactMobileScene(holder, compactOpts);
+        else compactStaticGeometries(holder);
         return entry.result;
       },
       update(...args) {
@@ -299,7 +306,7 @@ export function createLazyRegistry(scene) {
   }
 
   function updateProximity(px, pz, { maxBuilds = 1, pad = 0 } = {}) {
-    if (!isTouchDevice || !entries.length) return 0;
+    if (!defer || !entries.length) return 0;
     let builtCount = 0;
     for (let i = 0; i < entries.length; i++) {
       const e = entries[i];

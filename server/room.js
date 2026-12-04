@@ -10,7 +10,12 @@ export function acceptsRoom(requestUrl, upgrade, origin) {
 }
 
 export function roomPlayer() {
-  return { id: crypto.randomUUID(), position: null, poseAt: 0, throwAt: 0, chatAt: null, windowAt: 0, requests: 0 };
+  return { id: crypto.randomUUID(), position: null, profile: null, poseAt: 0, profileAt: 0, throwAt: 0, chatAt: null, windowAt: 0, requests: 0 };
+}
+
+function cleanProfileName(raw) {
+  if (typeof raw !== 'string') return null;
+  return raw.replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 20);
 }
 
 function limited(value, min, max) {
@@ -19,6 +24,8 @@ function limited(value, min, max) {
 
 export function openRoom(player, others, send, now = Date.now()) {
   send(['hello', player.id, others.filter(peer => peer.position).map(peer => [peer.id,peer.position]), now]);
+  const profiles = others.filter(peer => peer.profile).map(peer => [peer.id, ...peer.profile]);
+  if (profiles.length) send(['profiles', profiles]);
 }
 
 export function roomMessage(text, player, broadcast, now = Date.now(), send = ()=>{}, effects = null) {
@@ -62,6 +69,15 @@ export function roomMessage(text, player, broadcast, now = Date.now(), send = ()
         !limited(y-py,.4,3.5) || !limited(heading,-Math.PI,Math.PI) || !limited(lift,-.45,.86)) return false;
     player.throwAt = now;
     broadcast(['throw',player.id,[x,y,z],heading,lift,now]);
+    return true;
+  }
+  if (message[0] === 'profile' && message.length === 3 && now - (player.profileAt || 0) >= 180) {
+    const cleanName = cleanProfileName(message[1]);
+    const code = message[2];
+    if (cleanName === null || typeof code !== 'string' || !/^[0-9a-z]{16,20}$/.test(code)) return false;
+    player.profileAt = now;
+    player.profile = [cleanName, code];
+    broadcast(['profile', player.id, cleanName, code]);
     return true;
   }
   return effects?.handle(message,player,send,broadcast,now)??false;

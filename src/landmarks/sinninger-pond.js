@@ -714,6 +714,7 @@ export function buildSinningerPond(scene, world, finishMaterial) {
     uPlunge0: { value: plungePts[0] },
     uPlunge1: { value: plungePts[1] },
     uPlunge2: { value: plungePts[2] },
+    uRunner: (world.fountainRunner ??= { value: new T.Vector4(0, 0, 0, 0) }),
   };
   const waterMat = new T.ShaderMaterial({
     uniforms: waterUniforms,
@@ -735,6 +736,7 @@ export function buildSinningerPond(scene, world, finishMaterial) {
       uniform float uTime, uEvening;
       uniform vec3 uSky, uHorizon;
       uniform vec2 uPlunge0, uPlunge1, uPlunge2;
+      uniform vec4 uRunner;
       varying vec3 vWorld;
       varying vec2 vLocal;
       varying float vDepth;
@@ -784,9 +786,15 @@ export function buildSinningerPond(scene, world, finishMaterial) {
         float glint = pow(max(dot(reflect(-sunDir, n), viewDir), 0.0), 64.0) * (1.0 - uEvening * 0.84);
         col += vec3(0.98, 0.99, 1.0) * glint * 0.65;
 
-        // Aerated crisp white foam collars where the 3 Sheer Descent sheets strike the dark pool
+        // Aerated crisp white foam collars where the 3 Sheer Descent sheets strike the dark pool + live runner wake
+        float wakeFoam = 0.0;
+        if (uRunner.w > 0.005) {
+          float rd = length(vWorld.xz - uRunner.xy);
+          float wRing = sin(rd * 11.5 - uTime * 9.8) * exp(-rd * 1.35);
+          wakeFoam = (smoothstep(0.82, 0.14, rd) * 0.65 + smoothstep(0.28, 0.92, wRing) * smoothstep(2.2, 0.25, rd) * 0.42) * uRunner.w;
+        }
         vec3 foamCol = vec3(0.90, 0.95, 0.98) * (0.98 - 0.38 * uEvening);
-        col = mix(col, foamCol, clamp(foam * 0.78 + ripple, 0.0, 0.90));
+        col = mix(col, foamCol, clamp(foam * 0.78 + ripple + wakeFoam, 0.0, 0.92));
 
         // Signature Delta Fountains golden-amber LED bar reflections at dusk & night
         float dusk = smoothstep(0.18, 0.72, uEvening);

@@ -12,7 +12,7 @@ import { completeObjective, curriculum, dorms, genders, newStory, objective, rea
 import { majors, studentProfile } from '../src/majors.js';
 import { roomMessage, roomPlayer } from '../server/room.js';
 import { campusWeather } from '../src/climate.js';
-const port=5188;
+const port=Number(process.env.CHECK_PORT)||5188;
 const {model:mascot,aimStrike,strike}=makePete(new T.Scene());
 const hammer=mascot.getObjectByName('Pete’s hammer');
 mascot.position.set(6,.4,11);
@@ -134,7 +134,7 @@ try{
   await once(server.stdout,'data');
   browser=await chromium.launch({channel:process.env.PLAYWRIGHT_BUNDLED?undefined:'chrome',args:['--enable-webgl','--ignore-gpu-blocklist','--enable-unsafe-swiftshader']});
   await mkdir('labs',{recursive:true});
-  for(const mobile of [false,true]){
+  async function runViewportSuite(mobile){
     const context=await browser.newContext(mobile?devices['iPhone 13']:{viewport:{width:1440,height:900},deviceScaleFactor:1});
     const page=await context.newPage(),errors=[];
     page.on('pageerror',error=>errors.push(error.message));
@@ -635,7 +635,8 @@ try{
     console.log(mode+' interaction checks passed');
   }
 
-  if(!process.env.CHECK_DIST){
+  async function runStorySuite(){
+    if(process.env.CHECK_DIST)return;
     const storyContext=await browser.newContext({viewport:{width:1100,height:780}});
     const storyErrors=[];
     async function openStoryPage(){
@@ -727,9 +728,9 @@ try{
     assert.deepEqual(storyErrors,[]);
     await storyContext.close();
     console.log('Story Mode checks passed');
-
   }
 
+  async function runMultiplayerSuite(){
   const first=await browser.newContext({viewport:{width:1040,height:700}});
   const second=await browser.newContext({viewport:{width:1040,height:700}});
   const [a,b]=await Promise.all([first.newPage(),second.newPage()]);
@@ -744,11 +745,12 @@ try{
     },snowyTime);
   }
   try {
-    await a.goto('http://127.0.0.1:'+port);
+    await Promise.all([a.goto('http://127.0.0.1:'+port),b.goto('http://127.0.0.1:'+port)]);
     await a.locator('#title-major').selectOption('cm');
-    await a.getByRole('button',{name:'Play online'}).click({timeout:45000});
-    await b.goto('http://127.0.0.1:'+port);
-    await b.getByRole('button',{name:'Play online'}).click({timeout:45000});
+    await Promise.all([
+      a.getByRole('button',{name:'Play online'}).click({timeout:45000}),
+      b.getByRole('button',{name:'Play online'}).click({timeout:45000}),
+    ]);
     await Promise.all([a,b].map(tab=>tab.getByText('Online · 2 players').waitFor()));
     for(const tab of [a,b]){
       await tab.getByText('Squirrels 0/100',{exact:true}).waitFor();
@@ -836,6 +838,12 @@ try{
   } finally {
     await Promise.all([first.close(),second.close()]);
   }
+  }
+
+  // Run desktop solo first so GPU-synced benchmarks and WebGL loss/restore have zero contention,
+  // then run the independent phone, Story Mode, and two-browser multiplayer suites in parallel.
+  await runViewportSuite(false);
+  await Promise.all([runViewportSuite(true),runStorySuite(),runMultiplayerSuite()]);
 } finally {
   await browser?.close();
   server.kill();

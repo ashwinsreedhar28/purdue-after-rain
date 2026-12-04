@@ -1,7 +1,7 @@
 import { chatLength, chatText } from './chat-rules.js';
 import { majorById } from './majors.js';
 
-export function roomChat(nodes,send){
+export function roomChat(nodes,send,resolveName){
   const {log,form,draft,status,join,unmute}=nodes;
   const muted=new Set();
   let connected=false;
@@ -29,7 +29,8 @@ export function roomChat(nodes,send){
     const major=majorById(majorId);
     if(!major||!chatText(message)||muted.has(id))return;
     const pin=log.scrollHeight-log.scrollTop-log.clientHeight<48;
-    const sender=mine?'You':'Boiler '+id.slice(0,5);
+    const custom=resolveName?.(id,mine)||'';
+    const sender=mine?(custom?'You ('+custom+')':'You'):(custom||'Boiler '+id.slice(0,5));
     const row=document.createElement('li');
     row.dataset.sender=id;
     const byline=document.createElement('strong');
