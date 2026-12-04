@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { isStewartPmuCourtyardZone } from './landmarks/stewart-pmu-courtyard.js';
 
 const steel='#32383a', darkIron='#24292b', brushed='#586163';
 const poleDark='#2d3336', poleMid='#42494d', poleCap='#646d72';
@@ -459,6 +460,7 @@ export function buildProps(scene,world){
 
   function clearSpot(x,z,walkPad=.55,cyclePad=.95,drivePad=.90){
     if(world.buildingAt(x,z))return false;
+    if(isStewartPmuCourtyardZone(x,z))return false;
     if(Math.hypot(x+10,z-20)<9.5)return false;           // Spawn plaza clear
     if(Math.hypot(x-.8,z+4.7)<13.0)return false;          // Engineering Fountain basin clear
     if(Math.hypot(x+22.7,z-145.9)<5.4)return false;       // Bell Tower archway base clear
@@ -475,6 +477,8 @@ export function buildProps(scene,world){
     if(Math.hypot(x+10,z-20)<9.5)return false;
     if(Math.hypot(x-.8,z+4.7)<13.2)return false;
     if(Math.hypot(x+22.7,z-145.9)<6.0)return false;
+    if(x>124&&x<172&&z>447&&z<488)return false; // PMU-to-Hicks renovated hillside & stepped limestone seating
+    if(isStewartPmuCourtyardZone(x,z))return false; // 2025 Stewart Center & PMU Courtyard plaza
     if(nearEntrance(x,z,3.6))return false;
     const c=Math.cos(angle),s=Math.sin(angle);
     for(const [lx,lz] of planterSamples){
@@ -499,7 +503,7 @@ export function buildProps(scene,world){
     [-14.5,-15.5,.35],
     // Memorial Mall / Stewart / PMU / State Street / Chauncey plazas
     [4.2,390,Math.PI/2],
-    [164,458,0],[208,458,0],
+    [208,458,0],
     [338,522,0],[436,522,0],
     [477.5,507.2,-.45],[503.5,513.5,0],
   ];

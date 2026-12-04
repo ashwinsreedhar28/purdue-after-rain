@@ -106,6 +106,13 @@ function classifyArea(type, ring, box, area, engineeringTerraces) {
   // 4. Campus-wide natural rolling hills & lawn crowns (mapped turf/wood/meadow islands between paths only;
   //    deliberately skips sprawling `park` meta-polygons that underlie paved walkways & plazas like Academy Park).
   if (['grass', 'meadow', 'wood', 'forest', 'grassland'].includes(type) && area > 350) {
+    // Skip narrow flat landscaped medians (e.g. Stadium Mall 6m planted strips) so they never mound over bordering sidewalks.
+    let perim = 0;
+    for (let i = 0; i < ring.length; i++) {
+      const [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % ring.length];
+      perim += Math.hypot(bx - ax, bz - az);
+    }
+    if ((2 * area) / (perim || 1) < 7.5) return null;
     // Keep Fountain, Bell Tower immediate apron, and Clapping Circle center completely undisturbed.
     const nearBell = Math.hypot(cx + 22.7, cz - 146) < 26;
     const nearFountain = Math.hypot(cx - 0.8, cz + 4.7) < 28;

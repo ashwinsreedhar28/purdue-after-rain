@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { isChaunceyPodiumZone } from './landmarks/chauncey-podiums.js';
+import { isStewartPmuHardscape } from './landmarks/stewart-pmu-courtyard.js';
 
 const tau=Math.PI*2;
 // Rich Purdue Indiana campus palette: lush summer/early-autumn greens, golden honey-locust, amber-gold maples, russet oak accents.
@@ -534,10 +535,19 @@ export function vegetation(scene,world,library){
     if(Math.hypot(x+173,z-397.1)<12.5)return true;       // Loeb Fountain / Founders Park Plaza
     if(Math.hypot(x+76.3,z-367.5)<6.8||Math.hypot(x+65.3,z-367.5)<5.8)return true; // John Purdue Fountain & Gravesite
     if(Math.hypot(x+237.2,z+294.2)<10.5)return true;     // Gateway to the Future Arch Plaza
+    {
+      const sx=x+237.2, sz=z+294.2, al=sx*.638+sz*.770, pe=-sx*.770+sz*.638;
+      if(al>-4&&al<334&&Math.abs(pe)<3.1)return true;    // Stadium Mall split bike + pedestrian promenade
+      for(const [cx,cz] of [[-202.9,-253.3],[-158.2,-198.9],[-117.1,-148.8],[-73.0,-95.4]]){
+        const bx=x-cx, bz=z-cz, bu=bx*.638+bz*.770, bv=-bx*.770+bz*.638;
+        if(Math.abs(bu)<3.3&&Math.abs(bv)<11.0)return true; // Stadium Mall 4 brick cross-intersections
+      }
+    }
     if(Math.hypot(x+4.8,z-395.5)<13.5)return true;       // Memorial Mall East / Stewart Plaza
     if(Math.hypot(x+224.2,z-126)<7.5)return true;        // Freedom Square
     if(x>65&&x<112&&z>-80&&z<-46)return true;            // MSEE SW atrium landing & stairs
     if(x>175&&x<288&&z>430&&z<468)return true;           // PMU South Terraces
+    if(isStewartPmuHardscape(x,z))return true;           // 2025 Stewart-PMU Courtyard concrete & brick bike lane
     if(x>295&&x<720&&z>315&&z<675)return true;           // Chauncey Village urban sidewalks & plazas
     if(x>304&&x<319.4&&z>32.5&&z<45.5)return true;       // Delta Tau Delta purple/gold basketball court
     if(isChaunceyPodiumZone(x,z))return true;            // Rise on Chauncey & Hub on Campus retail terraces/colonnade

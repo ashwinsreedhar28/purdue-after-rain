@@ -7,6 +7,7 @@ import { policeCarModel } from './street-life.js';
 import { buildJohnstonPark } from './landmarks/johnston-park.js';
 import { createBarNightlife } from './bar-crowds.js';
 import { createBarLighting } from './bar-lighting.js';
+import { createBarLines } from './bar-lines.js';
 
 export const parkCenter={x:491,z:750};
 export const rawlsLawnCenter={x:359.7,z:555.8};
@@ -678,9 +679,10 @@ export function neighborhoodScenes(scene,world,material){
   const chiller=chillerImSmoker(scene,world);
   const bars=createBarNightlife(scene,world);
   const barLights=createBarLighting(scene,world);
-  const nearbySources=[danceNearby,rawls.nearby,chiller.nearby,bars.nearby];
+  const barLines=createBarLines(scene,world);
+  const nearbySources=[danceNearby,rawls.nearby,chiller.nearby,bars.nearby,barLines.nearby];
   let start=-1,lastHour=-1;
-  const state={dancers:0,arrest:false,elapsed:0,rawlsSmokers:0,chillerSmoker:false,barCrowds:0};
+  const state={dancers:0,arrest:false,elapsed:0,rawlsSmokers:0,chillerSmoker:false,barCrowds:0,barLines:0};
   function update(hour,t,camera,player,ampmArrestElapsed){
     const nearPark=Math.hypot(camera.x-parkCenter.x,camera.z-parkCenter.z)<100;
     const cookout=nearPark&&isCookoutHour(hour);
@@ -702,13 +704,15 @@ export function neighborhoodScenes(scene,world,material){
     const chillerActive=nearChiller&&isChillerNightHour(hour);
     chiller.update(t,chillerActive);
     const barCount=bars.update(hour,t,camera);
+    const lineCount=barLines.update(hour,t,camera);
     barLights.update(hour,t,camera);
     state.dancers=cookout?dancers:0;
     state.arrest=arrest;
     state.elapsed=elapsed;
     state.rawlsSmokers=nearRawls?rawls.count:0;
     state.chillerSmoker=chillerActive;
-    state.barCrowds=barCount;
+    state.barCrowds=barCount+lineCount;
+    state.barLines=lineCount;
   }
   function nearby(player,range){
     let closest=null,best=range;

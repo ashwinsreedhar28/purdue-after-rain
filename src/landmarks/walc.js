@@ -203,23 +203,32 @@ function brickPlaza(scene, world) {
   map.wrapS = map.wrapT = T.RepeatWrapping;
   map.colorSpace = T.SRGBColorSpace;
 
-  // Lay the paved terrace around the two mapped garden beds. Sample the terrain
-  // at short intervals so the pavers follow the walk instead of hovering.
-  const tiles = [[-6, 16.3, 109.5, 155.8], [16.3, 22.1, 109.5, 122.8],
+  // Lay the paved terrace around the two mapped garden beds, stopping flush at
+  // the east edge of the Centennial Mall bike path (road#2979, w=2.8m) so the
+  // bike path renders continuously with zero overlap or gap.
+  const bikeEast = z => z < 120.2
+    ? T.MathUtils.lerp(-2.352, -2.300, (z - 109.5) / 10.7)
+    : z < 150.7
+      ? T.MathUtils.lerp(-2.300, -2.200, (z - 120.2) / 30.5)
+      : T.MathUtils.lerp(-2.200, -2.161, (z - 150.7) / 5.1);
+  const tiles = [[bikeEast, 16.3, 109.5, 155.8], [16.3, 22.1, 109.5, 122.8],
     [16.3, 22.1, 132.8, 137.8], [16.3, 22.1, 147.7, 155.8]];
   const coords = [], uv = [];
   function vertex(x, z) {
-    coords.push(x, world.ground(x, z) + .33, z);
+    coords.push(x, world.ground(x, z) + .292, z);
     uv.push(x / 2.56, z / 2.56);
   }
-  for (const [x0, x1, z0, z1] of tiles) {
-    const xCount = Math.ceil((x1 - x0) / 3.5);
+  for (const [x0Spec, x1, z0, z1] of tiles) {
+    const xAt = (z, t) => T.MathUtils.lerp(typeof x0Spec === 'function' ? x0Spec(z) : x0Spec, x1, t);
+    const xCount = Math.ceil((x1 - (typeof x0Spec === 'function' ? x0Spec(z0) : x0Spec)) / 3.5);
     const zCount = Math.ceil((z1 - z0) / 3.5);
     for (let iz = 0; iz < zCount; iz++) for (let ix = 0; ix < xCount; ix++) {
-      const west = T.MathUtils.lerp(x0, x1, ix / xCount), east = T.MathUtils.lerp(x0, x1, (ix + 1) / xCount);
+      const u0 = ix / xCount, u1 = (ix + 1) / xCount;
       const north = T.MathUtils.lerp(z0, z1, iz / zCount), south = T.MathUtils.lerp(z0, z1, (iz + 1) / zCount);
-      vertex(west, north); vertex(west, south); vertex(east, south);
-      vertex(west, north); vertex(east, south); vertex(east, north);
+      const wn = xAt(north, u0), en = xAt(north, u1);
+      const ws = xAt(south, u0), es = xAt(south, u1);
+      vertex(wn, north); vertex(ws, south); vertex(es, south);
+      vertex(wn, north); vertex(es, south); vertex(en, north);
     }
   }
   const geo = new T.BufferGeometry();
@@ -228,13 +237,14 @@ function brickPlaza(scene, world) {
   geo.computeVertexNormals();
   const mesh = new T.Mesh(geo, new T.MeshLambertMaterial({ map }));
   mesh.name = 'WALC brick plaza';
+  mesh.receiveShadow = true;
   scene.add(mesh);
 }
 
 function plaza(m, world) {
   for (const z of [113.5, 124.2, 143.1, 153.9]) {
     const x = 11;
-    const y = world.ground(x, z) + .32;
+    const y = world.ground(x, z) + .288;
     m.box(1.7, .41, 3.45, x, y + .21, z, '#a99d8b');
     m.box(1.8, .12, 3.55, x, y + .46, z, '#c0b4a2');
     m.box(1.5, .04, 3.25, x, y + .53, z, '#77745d');

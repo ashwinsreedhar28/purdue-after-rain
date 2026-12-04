@@ -300,15 +300,15 @@ export function person(jacket, skin = '#ac765b', styleSeed) {
   return { model, coat, pose, ride, gesture, relaxed, dispose };
 }
 
-// --- GPU-Instanced 720-Student Dynamic Campus Crowd System ---
+// --- GPU-Instanced 1,360-Student Dynamic Campus & Chauncey Crowd System ---
 
-const TOTAL_STUDENTS = 720;
-const HANGOUT_TARGET = 200;
-const MAX_VISIBLE = 168;
+const TOTAL_STUDENTS = 1360;
+const HANGOUT_TARGET = 340;
+const MAX_VISIBLE = 240;
 
-const TIER_LOW = { radiusSq: 85 * 85, maxVisible: 52 };
-const TIER_MED = { radiusSq: 135 * 135, maxVisible: 84 };
-const TIER_HIGH = { radiusSq: 165 * 165, maxVisible: 165 };
+const TIER_LOW = { radiusSq: 95 * 95, maxVisible: 68 };
+const TIER_MED = { radiusSq: 145 * 145, maxVisible: 112 };
+const TIER_HIGH = { radiusSq: 185 * 185, maxVisible: 165 };
 
 function tierBudget(tier) {
   if (tier === 0 || tier === 'Low') return TIER_LOW;
@@ -462,25 +462,30 @@ function campusTimeDensity(hour) {
 
 function zoneTimeBias(zone, hour) {
   const h = ((Number.isFinite(hour) ? hour : 13) % 24 + 24) % 24;
+  // Chauncey Village (Harry's -> Vienna/Noodles -> The Tap -> Raising Cane's) is always bustling
+  if (zone === 'chauncey') {
+    if (h >= 10 && h < 23) return 1.38;
+    if (h >= 7 && h < 10) return 1.18;
+    return 1.65;
+  }
   if (h >= 8 && h < 17) {
-    return zone === 'academic' || zone === 'core' ? 1.05 : .92;
+    return zone === 'academic' || zone === 'core' ? 1.08 : .96;
   }
   if (h >= 19.5) {
-    if (zone === 'chauncey') return 1.42;
     if (zone === 'core') return 1.15;
-    if (zone === 'residential') return .95;
-    return .52;
+    if (zone === 'residential') return .98;
+    return .56;
   }
   if (h < 6) {
-    if (zone === 'chauncey') return 1.60;
     if (zone === 'core') return 1.15;
-    if (zone === 'residential') return .85;
-    return .35;
+    if (zone === 'residential') return .88;
+    return .38;
   }
   // Early morning (6..8) and late afternoon (17..19.5): dorm/CoRec/dining waves
-  return zone === 'residential' || zone === 'core' ? 1.08 : .94;
+  return zone === 'residential' || zone === 'core' ? 1.10 : .96;
 }
 
+// Campus routing hubs: [landmarkNameOrLabel, zone] or [label, zone, explicitX, explicitZ]
 const HUB_SPECS = [
   // Core central campus
   ['Engineering Fountain', 'core'],
@@ -493,7 +498,7 @@ const HUB_SPECS = [
   ['Hovde Hall of Administration', 'core'],
   ['University Hall', 'core'],
   ['Loeb Fountain', 'core'],
-  // Academic & Engineering
+  // Academic, Engineering, South Campus & Discovery Park
   ['Neil Armstrong Hall of Engineering', 'academic'],
   ['Lawson Hall', 'academic'],
   ['Beering Hall', 'academic'],
@@ -504,15 +509,28 @@ const HUB_SPECS = [
   ['Knoy Hall', 'academic'],
   ['Krannert', 'academic'],
   ['Chaney-Hale Hall of Science', 'academic'],
-  // Chauncey / State St / Apartments
+  ['Lilly Hall / South Ag Mall', 'academic', -340, 745],
+  ['Discovery Park / Convergence', 'academic', -740, 620],
+  ['Bindley / Birck District', 'academic', -860, 560],
+  ['MSEE / Northwestern Plaza', 'academic', 165, -20],
+  // Chauncey Village high-density corridor (Harry's Chocolate Shop -> Raising Cane's -> Hub)
   ['Harry’s Chocolate Shop', 'chauncey'],
+  ['Von’s / Pierce & State', 'chauncey', 426, 518],
+  ['Brothers / W State St', 'chauncey', 460, 511],
   ['Target', 'chauncey'],
+  ['Chauncey Plaza / Greyhouse', 'chauncey', 504, 514],
+  ['Vienna Coffee / South St', 'chauncey', 529, 513],
+  ['Noodles & Company / Chauncey Sq', 'chauncey', 588, 512],
+  ['Chipotle / S Chauncey Ave', 'chauncey', 576, 550],
+  ['The Tap / YGF / Raising Cane’s', 'chauncey', 596, 616],
+  ['RISE on Chauncey', 'chauncey'],
+  ['Hub / Bibibop / E State St', 'chauncey', 654, 650],
   ['VERVE West Lafayette', 'chauncey'],
   ['Campus Edge on Pierce', 'chauncey'],
-  ['RISE on Chauncey', 'chauncey'],
   ['Neon Cactus', 'chauncey'],
   ['Hawkins Hall', 'chauncey'],
-  // Residence halls, dining, CoRec, athletics
+  ['Wabash Landing / Tapawingo', 'chauncey', 865, 745],
+  // Residence halls, Dining Courts, Greek Rows, CoRec & Athletics
   ['Shreve Hall', 'residential'],
   ['Earhart Hall', 'residential'],
   ['Windsor Halls', 'residential'],
@@ -522,68 +540,96 @@ const HUB_SPECS = [
   ['Ford Dining Court', 'residential'],
   ['Honors College & Residences', 'residential'],
   ['Hillenbrand Hall', 'residential'],
+  ['First Street Towers', 'residential'],
   ['Mackey Arena', 'residential'],
+  ['Ross-Ade / John Purdue Plaza', 'residential', -235, -720],
+  ['Tarkington / Owen / Third St', 'residential', -535, -165],
+  ['McCutcheon / Hilltop West', 'residential', -1060, 320],
+  ['Tower Acres / Greek Row', 'residential', -540, -520],
 ];
 
-// 44 Purdue campus outdoor social hangout clusters (landmark name, dx, dz, zone, size)
+// Campus & Chauncey outdoor social hangout clusters:
+//   [landmarkName, dx, dz, zone, size]  OR  [null, worldX, worldZ, zone, size]
 const HANGOUT_SPECS = [
-  // Engineering Mall & Fountain perimeter (outside 8.5m fountain basin)
-  ['Engineering Fountain', -11, 4, 'core', 5],
-  ['Engineering Fountain', 11, -3, 'core', 5],
-  ['Engineering Fountain', 3, 13, 'core', 5],
-  // Memorial Mall, Bell Tower, Academy Park
-  ['Purdue Bell Tower', -9, 10, 'core', 5],
-  ['Purdue Bell Tower', 11, 8, 'core', 5],
-  ['Unfinished Block P', -4, 6, 'core', 5],
-  ['Unfinished Block P', 8, -5, 'core', 4],
-  // WALC West & South Plaza
-  ['WALC', -34, 4, 'core', 5],
-  ['WALC', -28, 16, 'core', 5],
-  ['WALC', -26, -12, 'core', 4],
-  // Purdue Memorial Union Terraces & Plaza
-  ['Purdue Memorial Union Terraces', -8, 12, 'core', 5],
-  ['Purdue Memorial Union Terraces', 10, 14, 'core', 5],
-  ['Purdue Memorial Union', -32, 8, 'core', 5],
-  // Stewart Center, Hicks, Founders Park / Loeb Fountain
-  ['Stewart Center', -55, 10, 'core', 5],
-  ['Hicks Undergraduate Library', -24, 2, 'core', 4],
-  ['Loeb Fountain', 0, 12, 'core', 5],
-  ['Loeb Fountain', -11, -4, 'core', 4],
-  // Elliott / Hail Purdue Wall / Oval
-  ['Hail Purdue Wall', -5, -4, 'core', 4],
-  ['Hovde Hall of Administration', 18, 28, 'core', 4],
-  ['University Hall', 24, 4, 'core', 4],
-  // Engineering & Academic lawns
-  ['Neil Armstrong Statue', 6, 8, 'academic', 5],
-  ['Lawson Hall', 28, 6, 'academic', 5],
-  ['Lawson Hall', 22, -14, 'academic', 4],
-  ['Beering Hall', 14, 28, 'academic', 4],
-  ['Chaney-Hale Hall of Science', 36, -18, 'academic', 4],
-  ['Wetherill Laboratory of Chemistry', 12, 46, 'academic', 4],
-  ['Krannert', 0, -36, 'academic', 4],
-  // Residence halls, Dining Courts, CoRec
-  ['Cary Quadrangle', -6, 44, 'residential', 5],
-  ['Gateway to the Future Arch', -8, -8, 'residential', 4],
-  ['Windsor Halls', 22, -16, 'residential', 5],
-  ['Honors College & Residences', 46, 2, 'residential', 5],
-  ['CoRec', 88, 2, 'residential', 5],
-  ['Wiley Dining Court', -46, 2, 'residential', 5],
-  ['Ford Dining Court', 16, -24, 'residential', 5],
-  ['Shreve Hall', 44, 6, 'residential', 4],
-  ['Amelia Earhart Statue', 4, 6, 'residential', 5],
-  ['Hillenbrand Hall', 44, -30, 'residential', 4],
-  ['First Street Towers', 2, -40, 'residential', 4],
-  // Chauncey Hill, State St, Apartments, Parks
-  ['Harry’s Chocolate Shop', -8, -24, 'chauncey', 5],
-  ['Target', -24, -10, 'chauncey', 5],
-  ['VERVE West Lafayette', -18, 12, 'chauncey', 4],
-  ['Campus Edge on Pierce', -10, -40, 'chauncey', 4],
-  ['RISE on Chauncey', -36, -4, 'chauncey', 4],
+  // --- CHAUNCEY VILLAGE CORRIDOR (Harry's -> Target -> Vienna -> Noodles -> Tap -> Cane's -> Hub) ---
+  ['Harry’s Chocolate Shop', -4, -15, 'chauncey', 6],
+  ['Harry’s Chocolate Shop', 7, -14, 'chauncey', 5],
+  [null, 424, 520, 'chauncey', 5],   // Von's Books & Mad Mushroom sidewalk
+  [null, 456, 509, 'chauncey', 6],   // Brothers Bar & Grill frontage
+  ['Target', -12, 8, 'chauncey', 6],
+  ['Target', 10, 9, 'chauncey', 5],
+  [null, 504, 513, 'chauncey', 6],   // Chauncey Plaza / Greyhouse corner
+  [null, 522, 513, 'chauncey', 5],   // South St / Vienna Coffee promenade edge
+  [null, 535, 514, 'chauncey', 5],   // East of Vienna / South St crossing
+  [null, 588, 510, 'chauncey', 6],   // Noodles & Company / N Chauncey SW corner
+  [null, 594, 513, 'chauncey', 5],   // South St outside Noodles & Company patio
+  [null, 574, 548, 'chauncey', 5],   // Chipotle / S Chauncey Ave
+  [null, 584, 610, 'chauncey', 6],   // Outside The Tap
+  [null, 598, 614, 'chauncey', 6],   // Outside YGF Malatang & Raising Cane's
+  [null, 608, 628, 'chauncey', 6],   // Raising Cane's / State St sidewalk
+  ['RISE on Chauncey', -18, -8, 'chauncey', 5],
+  [null, 650, 650, 'chauncey', 5],   // Bibibop / Pizza Uncommon / Hub
+  ['VERVE West Lafayette', -18, 12, 'chauncey', 5],
+  ['Campus Edge on Pierce', -10, -34, 'chauncey', 5],
   ['Tommy Johnston Neighborhood Park', 4, 4, 'chauncey', 4],
-  // Athletics & Discovery Park
-  ['John Wooden Statue', -6, -4, 'residential', 4],
-  ['The Boilermaker Statue', -8, 6, 'residential', 4],
+
+  // --- CORE CENTRAL CAMPUS ---
+  ['Engineering Fountain', -11, 4, 'core', 6],
+  ['Engineering Fountain', 11, -3, 'core', 6],
+  ['Engineering Fountain', 3, 13, 'core', 5],
+  ['Engineering Fountain', -3, -12, 'core', 5],
+  ['Purdue Bell Tower', -9, 10, 'core', 6],
+  ['Purdue Bell Tower', 11, 8, 'core', 6],
+  ['Purdue Bell Tower', 2, -12, 'core', 5],
+  ['Unfinished Block P', -4, 6, 'core', 5],
+  ['Unfinished Block P', 8, -5, 'core', 5],
+  ['WALC', -34, 4, 'core', 6],
+  ['WALC', -28, 16, 'core', 5],
+  ['WALC', -26, -12, 'core', 5],
+  ['WALC', 32, 6, 'core', 4],
+  ['Purdue Memorial Union Terraces', -8, 12, 'core', 6],
+  ['Purdue Memorial Union Terraces', 10, 14, 'core', 6],
+  ['Purdue Memorial Union', -32, 8, 'core', 5],
+  ['Stewart Center', -55, 10, 'core', 5],
+  ['Stewart Center', 18, 36, 'core', 5],
+  ['Hicks Undergraduate Library', -24, 2, 'core', 5],
+  ['Loeb Fountain', 0, 12, 'core', 5],
+  ['Loeb Fountain', -11, -4, 'core', 5],
+  ['Hail Purdue Wall', -5, -4, 'core', 5],
+  ['Hovde Hall of Administration', 18, 28, 'core', 5],
+  ['University Hall', 24, 4, 'core', 5],
+
+  // --- ACADEMIC, ENGINEERING, SOUTH CAMPUS & DISCOVERY PARK ---
+  ['Neil Armstrong Statue', 6, 8, 'academic', 6],
+  ['Lawson Hall', 28, 6, 'academic', 5],
+  ['Lawson Hall', 22, -14, 'academic', 5],
+  ['Beering Hall', 14, 28, 'academic', 5],
+  ['Chaney-Hale Hall of Science', 36, -18, 'academic', 5],
+  ['Wetherill Laboratory of Chemistry', 12, 46, 'academic', 5],
+  ['Krannert', 0, -36, 'academic', 5],
+  ['Physics Building', -24, 18, 'academic', 4],
+  [null, 155, -24, 'academic', 5],    // MSEE / Northwestern plaza
+  [null, -335, 735, 'academic', 5],   // Lilly Hall / South Ag Mall
+  [null, -725, 615, 'academic', 5],   // Discovery Park / Convergence plaza
   ['VOSS Model (Solar System)', 10, 6, 'academic', 4],
+
+  // --- RESIDENCE HALLS, DINING COURTS, COREC, ATHLETICS & GREEK ROWS ---
+  ['Cary Quadrangle', -6, 44, 'residential', 6],
+  ['Gateway to the Future Arch', -8, -8, 'residential', 5],
+  ['Windsor Halls', 22, -16, 'residential', 6],
+  ['Honors College & Residences', 46, 2, 'residential', 6],
+  ['CoRec', 88, 2, 'residential', 6],
+  ['Wiley Dining Court', -46, 2, 'residential', 6],
+  ['Ford Dining Court', 16, -24, 'residential', 6],
+  ['Shreve Hall', 44, 6, 'residential', 5],
+  ['Amelia Earhart Statue', 4, 6, 'residential', 5],
+  ['Hillenbrand Hall', 44, -30, 'residential', 5],
+  ['First Street Towers', 2, -40, 'residential', 5],
+  [null, -530, -160, 'residential', 5], // Tarkington / Owen Third St plaza
+  [null, -1025, 325, 'residential', 5], // McCutcheon / Harrison lawn
+  ['John Wooden Statue', -6, -4, 'residential', 5],
+  ['The Boilermaker Statue', -8, 6, 'residential', 5],
+  [null, -230, -690, 'residential', 5], // Ross-Ade South Plaza
 ];
 
 const CAR_ROAD_TYPES = new Set([
@@ -623,11 +669,17 @@ export function students(scene, world, landmarks) {
   }
   const hubs = [];
   for (let i = 0; i < HUB_SPECS.length; i++) {
-    const [name, zone] = HUB_SPECS[i];
-    const lm = landmarkByName.get(name);
-    if (!lm) continue;
-    const ax = lm.approach?.[0] ?? lm.arrival?.[0] ?? lm.x;
-    const az = lm.approach?.[1] ?? lm.arrival?.[1] ?? lm.z;
+    const [name, zone, expX, expZ] = HUB_SPECS[i];
+    let ax, az, lm = null;
+    if (Number.isFinite(expX) && Number.isFinite(expZ)) {
+      ax = expX;
+      az = expZ;
+    } else {
+      lm = landmarkByName.get(name);
+      if (!lm) continue;
+      ax = lm.approach?.[0] ?? lm.arrival?.[0] ?? lm.x;
+      az = lm.approach?.[1] ?? lm.arrival?.[1] ?? lm.z;
+    }
     const node = router.near(ax, az);
     if (node < 0) continue;
     hubs.push({ name, zone, lm, node, x: ax, z: az });
@@ -648,7 +700,7 @@ export function students(scene, world, landmarks) {
     const forward = a < b;
     const lo = forward ? a : b;
     const hi = forward ? b : a;
-    const key = lo * 128 + hi;
+    const key = lo * 256 + hi;
     let entry = routeCache.get(key);
     if (!entry) {
       const pts = router.route(hubs[lo].node, hubs[hi].node);
@@ -744,6 +796,10 @@ export function students(scene, world, landmarks) {
         world.buildingAt(x, z + pad) || world.buildingAt(x, z - pad)) return false;
     if (inWaterOrFountain(x, z)) return false;
     if (onCarRoad(x, z)) return false;
+    // Keep clear of AM:PM street encounter (554.9, 509.0), Noodles patio (595.4..606.8, 507.6..512.0), and Vienna patio (523.2..546.5, 505.5..510.6)
+    if (Math.hypot(x - 554.9, z - 509.0) < 4.0) return false;
+    if (x >= 595.3 && x <= 606.9 && z >= 507.4 && z <= 512.1) return false;
+    if (x >= 523.0 && x <= 546.6 && z >= 505.3 && z <= 510.7) return false;
     return true;
   }
 
@@ -784,11 +840,16 @@ export function students(scene, world, landmarks) {
   let hangoutCount = 0;
   for (let c = 0; c < HANGOUT_SPECS.length && hangoutCount < HANGOUT_TARGET; c++) {
     const [lmName, ox, oz, zone, size] = HANGOUT_SPECS[c];
-    const lm = landmarkByName.get(lmName);
-    if (!lm) continue;
-    const baseX = (lm.approach?.[0] ?? lm.x) + ox * (lm.approach ? .35 : 1);
-    const baseZ = (lm.approach?.[1] ?? lm.z) + oz * (lm.approach ? .35 : 1);
-    const center = findOpenSpot(lm.x + ox, lm.z + oz, 1.35) || findOpenSpot(baseX, baseZ, 1.15);
+    let center = null;
+    if (lmName === null) {
+      center = findOpenSpot(ox, oz, 1.10);
+    } else {
+      const lm = landmarkByName.get(lmName);
+      if (!lm) continue;
+      const baseX = (lm.approach?.[0] ?? lm.x) + ox * (lm.approach ? .35 : 1);
+      const baseZ = (lm.approach?.[1] ?? lm.z) + oz * (lm.approach ? .35 : 1);
+      center = findOpenSpot(lm.x + ox, lm.z + oz, 1.35) || findOpenSpot(baseX, baseZ, 1.15);
+    }
     if (!center) continue;
     const [cx, cz] = center;
     const ringR = .92 + rng() * .42;
@@ -851,11 +912,11 @@ export function students(scene, world, landmarks) {
     } else if (h < 9) {
       pool = roll < 10 ? hubsByZone.academic : roll < 16 ? hubsByZone.core : hubsByZone.residential;
     } else if (h < 12) {
-      pool = roll < 9 ? hubsByZone.core : roll < 17 ? hubsByZone.academic : hubsByZone.chauncey;
+      pool = roll < 7 ? hubsByZone.core : roll < 13 ? hubsByZone.academic : hubsByZone.chauncey;
     } else if (h < 14) {
-      pool = roll < 8 ? hubsByZone.core : roll < 14 ? hubsByZone.chauncey : hubsByZone.residential;
+      pool = roll < 6 ? hubsByZone.core : roll < 14 ? hubsByZone.chauncey : hubsByZone.residential;
     } else if (h < 17) {
-      pool = roll < 8 ? hubsByZone.academic : roll < 15 ? hubsByZone.core : hubsByZone.residential;
+      pool = roll < 6 ? hubsByZone.academic : roll < 12 ? hubsByZone.core : roll < 17 ? hubsByZone.chauncey : hubsByZone.residential;
     } else if (h < 20) {
       pool = roll < 8 ? hubsByZone.residential : roll < 14 ? hubsByZone.chauncey : hubsByZone.core;
     } else {
@@ -874,12 +935,16 @@ export function students(scene, world, landmarks) {
     const resPool = hubsByZone.residential.length ? hubsByZone.residential : allHubIdx;
     const chaPool = hubsByZone.chauncey.length ? hubsByZone.chauncey : allHubIdx;
     const templates = [
-      [corePool, corePool, 18],
-      [corePool, acadPool, 18],
-      [resPool, corePool, 16],
-      [resPool, acadPool, 10],
-      [corePool, chaPool, 12],
-      [chaPool, resPool, 6],
+      [chaPool, chaPool, 36],   // Super busy Harry's <-> Target <-> Vienna <-> Noodles <-> Tap <-> Cane's spine
+      [corePool, chaPool, 24],  // PMU / Stewart / WALC <-> Chauncey Village
+      [corePool, corePool, 24],
+      [corePool, acadPool, 22],
+      [resPool, corePool, 22],
+      [resPool, acadPool, 14],
+      [chaPool, resPool, 14],
+      [acadPool, chaPool, 12],
+      [resPool, resPool, 12],   // Expanded outer dorm / CoRec / Greek / Athletics foot traffic
+      [acadPool, acadPool, 10], // Expanded Engineering / South Ag / Discovery Park foot traffic
     ];
     for (let t = 0; t < templates.length; t++) {
       const [fromPool, toPool, count] = templates[t];
@@ -1077,9 +1142,11 @@ export function students(scene, world, landmarks) {
       if (isTalking) {
         active = true;
       } else if (p.kind === 'hangout') {
-        active = hangoutWeather > .001 && p.priority < T.MathUtils.clamp(hangoutTimeFactor * hangoutWeather * zBias, 0, 1);
+        const floor = p.zone === 'chauncey' ? .62 * hangoutWeather : 0;
+        active = hangoutWeather > .001 && p.priority < T.MathUtils.clamp(Math.max(floor, hangoutTimeFactor * hangoutWeather * zBias), 0, 1);
       } else {
-        active = p.priority < T.MathUtils.clamp(timeFactor * weatherFactor * zBias, .04, 1);
+        const floor = p.zone === 'chauncey' ? .76 * Math.max(weatherFactor, .52) : .08;
+        active = p.priority < T.MathUtils.clamp(Math.max(floor, timeFactor * weatherFactor * zBias), .08, 1);
       }
       p.active = active;
       if (!active) continue;

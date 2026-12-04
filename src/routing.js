@@ -14,7 +14,7 @@ export function makeRouter(roads, bus=false, walkingGuide=false){
       const a=id(points[i-1]),b=id(points[i]);
       if(a===b)continue;
       const step=Math.hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]);
-      const cost=step*(bus?(type==='service'?2:1):pedestrian.has(type)?1:walkingGuide?2.7:1.45);
+      const cost=step*(bus?(type==='service'?2:1):type==='cycleway'&&!walkingGuide?2.2:pedestrian.has(type)?1:walkingGuide?2.7:1.45);
       nodes[a].walk ||= pedestrian.has(type);nodes[b].walk ||= pedestrian.has(type);
       nodes[a].edges.push([b,cost]);nodes[b].edges.push([a,cost]);
     }

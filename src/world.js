@@ -20,6 +20,9 @@ import { mseeEmbankmentLift } from './landmarks/msee-embankments.js';
 import { isUnionTerracePit, isUnionTerraceSurface, unionTerraceOffset } from './landmarks/union-terraces.js';
 import { pmuDrivewayLift, belowPmuPorteCochere, isPmuGrantIslandCycleway } from './landmarks/pmu-east-portecochere.js';
 import { isInHicksPit, isHicksPitSurface, hicksPitOffset } from './landmarks/hicks-pit.js';
+import { stewartPmuHillLift } from './landmarks/stewart-pmu-hill.js';
+import { isStewartPmuCourtyardSurface, isStewartPmuHardscape, stewartPmuCourtyardLift } from './landmarks/stewart-pmu-courtyard.js';
+import { UNIVERSITY_CHURCH_ID, UNIVERSITY_CHURCH_HEIGHT } from './landmarks/university-church.js';
 import { isSinningerPondRing } from './landmarks/sinninger-pond.js';
 import { centralCoreIds, centralCoreHeights } from './landmarks/central-core.js';
 import { engineeringIconIds, engineeringIconHeights } from './landmarks/engineering-icons.js';
@@ -118,7 +121,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
   const earthworks=createEarthworks(areas,baseGround,inRing,terraceRings);
   function ground(x,z){
     const tLift=terraceLift(x,z);
-    return baseGround(x,z)+(tLift>0?tLift:earthworks.groundLift(x,z))+mseeEmbankmentLift(x,z)+unionTerraceOffset(x,z)+pmuDrivewayLift(x,z)+hicksPitOffset(x,z);
+    return baseGround(x,z)+(tLift>0?tLift:earthworks.groundLift(x,z))+mseeEmbankmentLift(x,z)+unionTerraceOffset(x,z)+pmuDrivewayLift(x,z)+hicksPitOffset(x,z)+stewartPmuHillLift(x,z)+stewartPmuCourtyardLift(x,z);
   }
   const snowCover={value:0};
   const evening={value:.8,clock:{value:new T.Vector3(12.5,0,.8)}};
@@ -236,6 +239,8 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
   }
   const cover={water:'#334753',wood:'#414b40',forest:'#414b40',park:'#525d4b',pitch:'#556552',parking:'#555961',garden:'#626951',grass:'#59634c',grassland:'#535f4f',wetland:'#455a50',meadow:'#566251',recreation_ground:'#586055'};
   const greenProtectedTypes=new Set(['pitch','wood','forest','meadow','wetland','garden','recreation_ground']);
+  // Areas with flush decals/props at +0.22 (parking-lots.js LOT_Y, sports-fields.js, ponds); plain turf/park overlays sit lower at +0.12 for clean walkway clearance.
+  const highAreaTypes=new Set(['parking','water','pitch','recreation_ground']);
   const golfExcludedRings=[];
   for(const [type,ring] of areas){
     if(type==='water'&&isSinningerPondRing(ring))continue;
@@ -247,19 +252,52 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     if(golfKind==='fairway'||golfKind==='green'||golfKind==='tee')golfExcludedRings.push(ring);
     const geo = new T.ShapeGeometry(shapeOf(ring)).rotateX(-Math.PI/2);
     const p=geo.attributes.position;
-    // Large land patches are split to follow the elevation surface; Engineering Mall terraces, sculpted embankments & golf features subdivide finer.
+    // Large land patches follow the elevation surface via adaptive terrain-curvature bisection; terraces, sculpted embankments & golf features subdivide uniformly.
     const flat=geo.toNonIndexed();
     const f=flat.attributes.position;
     const coords=[], colors=(isTerrace||isSculpted||golfKind)?[]:null;
     const edgeGrass=new T.Color('#4d5b44'), crownGrass=new T.Color('#667452'), vGrass=new T.Color();
+    const isDetailed=isTerrace||isSculpted||!!golfKind;
+    const isHighArea=highAreaTypes.has(type);
+    const flatYOff=isHighArea?.22:type==='garden'?.145:type==='park'?.095:.125;
+    const curvUp=isHighArea?.035:.06;
+    const curvDown=.08;
     const maxEdgeSq=isTerrace?terraceSpec.maxEdge**2:isSculpted?ewSpec.maxEdge**2:golfKind?(golfKind==='fairway'?14**2:10**2):30**2;
     function triangle(a,b,c,depth=0){
       const d=(u,v)=>(u[0]-v[0])**2+(u[1]-v[1])**2;
-      if(depth<8&&Math.max(d(a,b),d(b,c),d(c,a))>maxEdgeSq){
-        const mid=(u,v)=>[(u[0]+v[0])/2,(u[1]+v[1])/2];
-        const ab=mid(a,b),bc=mid(b,c),ca=mid(c,a);
-        triangle(a,ab,ca,depth+1);triangle(ab,b,bc,depth+1);triangle(ca,bc,c,depth+1);triangle(ab,bc,ca,depth+1);
-      }else for(const [x,z] of [a,b,c]){
+      const dab=d(a,b), dbc=d(b,c), dca=d(c,a), maxD=Math.max(dab,dbc,dca);
+      if(isDetailed){
+        if(depth<8&&maxD>maxEdgeSq){
+          const mid=(u,v)=>[(u[0]+v[0])/2,(u[1]+v[1])/2];
+          const ab=mid(a,b),bc=mid(b,c),ca=mid(c,a);
+          triangle(a,ab,ca,depth+1);triangle(ab,b,bc,depth+1);triangle(ca,bc,c,depth+1);triangle(ab,bc,ca,depth+1);
+          return;
+        }
+      }else{
+        let split=depth<16&&maxD>maxEdgeSq;
+        if(!split&&depth<16&&maxD>25){
+          const ya=baseGround(a[0],a[1]), yb=baseGround(b[0],b[1]), yc=baseGround(c[0],c[1]);
+          const d1=(ya+yb)*.5-baseGround((a[0]+b[0])*.5,(a[1]+b[1])*.5);
+          const d2=(yb+yc)*.5-baseGround((b[0]+c[0])*.5,(b[1]+c[1])*.5);
+          const d3=(yc+ya)*.5-baseGround((c[0]+a[0])*.5,(c[1]+a[1])*.5);
+          const d4=(ya+yb+yc)/3-baseGround((a[0]+b[0]+c[0])/3,(a[1]+b[1]+c[1])/3);
+          if(Math.max(d1,d2,d3,d4)>curvUp||Math.min(d1,d2,d3,d4)<-curvDown)split=true;
+        }
+        if(split){
+          if(dab>=dbc&&dab>=dca){
+            const m=[(a[0]+b[0])*.5,(a[1]+b[1])*.5];
+            triangle(a,m,c,depth+1);triangle(m,b,c,depth+1);
+          }else if(dbc>=dab&&dbc>=dca){
+            const m=[(b[0]+c[0])*.5,(b[1]+c[1])*.5];
+            triangle(b,m,a,depth+1);triangle(m,c,a,depth+1);
+          }else{
+            const m=[(c[0]+a[0])*.5,(c[1]+a[1])*.5];
+            triangle(c,m,b,depth+1);triangle(m,a,b,depth+1);
+          }
+          return;
+        }
+      }
+      for(const [x,z] of [a,b,c]){
         if(isTerrace){
           const lift=evalTerrace(terraceSpec,x,z);
           const u=T.MathUtils.clamp((lift-terraceSpec.edgeH)/(terraceSpec.crownH||.01),0,1);
@@ -275,7 +313,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
           coords.push(x,baseGround(x,z)+yLift,z);
           const dEdge=(golfKind==='fairway'||golfKind==='green')?distToEdge(x,z,ring):4;
           shadeGolfVertex(golfKind,x,z,dEdge,colors);
-        }else coords.push(x,baseGround(x,z)+.22,z);
+        }else coords.push(x,baseGround(x,z)+flatYOff,z);
       }
     }
     const xy=i=>[f.getX(i),f.getZ(i)];
@@ -291,6 +329,32 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     flat.dispose();geo.dispose();
   }
   const roads=data.roads.map(([type,name,width,r,walk])=>[type,name,width,r.map(meters),walk]);
+  // Stadium Mall split promenade (Gateway Arch -> outer Engineering Fountain sidewalk at -27.6,-39.8; stops outside Fountain):
+  // Left (SW facing NW) = dedicated 2-way bike path (w=2.45m, dashed yellow centerline); Right (NE) = concrete pedestrian walk (w=2.50m).
+  {
+    const smBikeIdx=roads.findIndex(([t,n])=>t==='cycleway'&&n==='Stadium Mall');
+    const smFootIdx=roads.findIndex(([t,n])=>t==='footway'&&n==='Stadium Mall');
+    if(smBikeIdx>=0&&smFootIdx>=0){
+      const swx=-.7700, swz=.6380, r2=v=>Math.round(v*100)/100;
+      const shift=(p,d)=>[r2(p[0]+swx*d),r2(p[1]+swz*d)];
+      const spine=[
+        [-237.2,-294.2],[-231.6,-288.4],[-202.9,-253.3],[-158.2,-198.9],
+        [-155.1,-195.1],[-117.1,-148.8],[-73.0,-95.4],[-27.6,-39.8],
+      ];
+      const bikePts=spine.map(p=>shift(p,1.26));
+      const footPts=spine.map(p=>shift(p,-1.22));
+      roads[smBikeIdx]=['cycleway','Stadium Mall',2.45,bikePts,roads[smBikeIdx][4]];
+      roads[smFootIdx]=['footway','Stadium Mall',2.50,footPts,roads[smFootIdx][4]];
+      // Flush junction connectors so routing stays 100% connected across Arch, cross-paths & outer Fountain sidewalk
+      for(const [jPt,idx,bikeConn] of [
+        [[-238.0,-293.7],0,true],[[-202.9,-253.3],2,false],[[-158.2,-198.9],3,true],
+        [[-117.1,-148.8],5,false],[[-73.0,-95.4],6,true],[[-27.6,-39.8],7,false],
+      ]){
+        roads.push(['footway','',1.8,[jPt,footPts[idx]]]);
+        roads.push([bikeConn?'cycleway':'footway','',bikeConn?2.1:1.8,[jPt,bikePts[idx]]]);
+      }
+    }
+  }
   const walkTypes=new Set(['footway','pedestrian','path','steps','cycleway']);
   const cAsphalt=new T.Color('#454a51'), cConcrete=new T.Color('#8c908e'), cBrick=new T.Color('#9c6b5c');
   const cBike=new T.Color('#3d4248'), cPaver=new T.Color('#8e8980'), cTrail=new T.Color('#7c7464'), cStep=new T.Color('#b0aba0');
@@ -340,10 +404,27 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     const maxSq=maxEdge*maxEdge;
     function tri(a,b,c,depth=0){
       const d=(u,v)=>(u[0]-v[0])**2+(u[1]-v[1])**2;
-      if(depth<4&&Math.max(d(a,b),d(b,c),d(c,a))>maxSq){
-        const mid=(u,v)=>[(u[0]+v[0])/2,(u[1]+v[1])/2];
-        const ab=mid(a,b),bc=mid(b,c),ca=mid(c,a);
-        tri(a,ab,ca,depth+1);tri(ab,b,bc,depth+1);tri(ca,bc,c,depth+1);tri(ab,bc,ca,depth+1);
+      const dab=d(a,b), dbc=d(b,c), dca=d(c,a), maxD=Math.max(dab,dbc,dca);
+      let split=depth<10&&maxD>maxSq;
+      if(!split&&depth<10&&maxD>16){
+        const ya=baseGround(a[0],a[1]), yb=baseGround(b[0],b[1]), yc=baseGround(c[0],c[1]);
+        const d1=Math.abs((ya+yb)*.5-baseGround((a[0]+b[0])*.5,(a[1]+b[1])*.5));
+        const d2=Math.abs((yb+yc)*.5-baseGround((b[0]+c[0])*.5,(b[1]+c[1])*.5));
+        const d3=Math.abs((yc+ya)*.5-baseGround((c[0]+a[0])*.5,(c[1]+a[1])*.5));
+        const d4=Math.abs((ya+yb+yc)/3-baseGround((a[0]+b[0]+c[0])/3,(a[1]+b[1]+c[1])/3));
+        if(Math.max(d1,d2,d3,d4)>.015)split=true;
+      }
+      if(split){
+        if(dab>=dbc&&dab>=dca){
+          const m=[(a[0]+b[0])*.5,(a[1]+b[1])*.5];
+          tri(a,m,c,depth+1);tri(m,b,c,depth+1);
+        }else if(dbc>=dab&&dbc>=dca){
+          const m=[(b[0]+c[0])*.5,(b[1]+c[1])*.5];
+          tri(b,m,a,depth+1);tri(m,c,a,depth+1);
+        }else{
+          const m=[(c[0]+a[0])*.5,(c[1]+a[1])*.5];
+          tri(c,m,b,depth+1);tri(m,a,b,depth+1);
+        }
       }else for(const [x,z] of [a,b,c])coords.push(x,baseGround(x,z)+yOff,z);
     }
     const xy=i=>[f.getX(i),f.getZ(i)];
@@ -402,7 +483,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     if(type==='pedestrian'){
       if(/3rd street/i.test(name))width=Math.max(width,5.6);
       else if(midPt[0]>-20&&midPt[0]<28&&midPt[1]>50&&midPt[1]<305)width=Math.max(width,8.4);
-    }else if(type==='footway'&&!closed){
+    }else if(type==='footway'&&!closed&&name!=='Stadium Mall'){
       const spanEst=Math.hypot(points[points.length-1][0]-points[0][0],points[points.length-1][1]-points[0][1]);
       if(spanEst>=4){
         if(midPt[0]>280&&midPt[0]<595&&midPt[1]>355&&midPt[1]<565)width=Math.max(width,3.6);
@@ -431,7 +512,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
       const sax=ax-tx*e0, saz=az-tz*e0, sbx=bx+tx*e1, sbz=bz+tz*e1;
       const segLen=rawLen+e0+e1;
       const mx=(ax+bx)*.5, mz=(az+bz)*.5;
-      if(narrow&&(isUnionTerraceSurface(mx,mz)||isHicksPitSurface(mx,mz))){along+=rawLen;continue;}
+      if(narrow&&(isUnionTerraceSurface(mx,mz)||isHicksPitSurface(mx,mz)||isStewartPmuCourtyardSurface(type,mx,mz))){along+=rawLen;continue;}
       if(type==='cycleway'&&isPmuGrantIslandCycleway(mx,mz)){along+=rawLen;continue;}
       const {surf,yOff}=classifySegment(type,name,mx,mz);
       const roadColor=surfPalette[surf];
@@ -505,6 +586,16 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
       [gx+ux*hl+vx*hw,gz+uz*hl+vz*hw],[gx-ux*hl+vx*hw,gz-uz*hl+vz*hw],
     ],5,.281,12);
   }
+  // 3b. Stadium Mall's 4 red-clay brick paver cross-intersections (Arch-south, Armstrong, Mid-Mall, Forney)
+  {
+    const ux=.638, uz=.770, vx=-.770, vz=.638, hl=2.8, hw=10.4;
+    for(const [cx,cz] of [[-202.9,-253.3],[-158.2,-198.9],[-117.1,-148.8],[-73.0,-95.4]]){
+      addFilledPlaza([
+        [cx-ux*hl-vx*hw,cz-uz*hl-vz*hw],[cx+ux*hl-vx*hw,cz+uz*hl-vz*hw],
+        [cx+ux*hl+vx*hw,cz+uz*hl+vz*hw],[cx-ux*hl+vx*hw,cz-uz*hl+vz*hw],
+      ],3,.283,8);
+    }
+  }
   // 4. Hovde Hall <-> Elliott Hall of Music wall-to-wall paved pedestrian breezeway & courtyard plaza
   {
     const hx=-54.30, hz=40.05, c=Math.cos(-.8701), s=Math.sin(-.8701);
@@ -538,8 +629,8 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
   const chunks=new Map(), collision=new Map();
   const buildings=[];
   const residenceStyle=residentialDesign(roads,data.places);
-  const laboratoryHeights={...chemistryHeights,...chaneyHaleHeights,...woodStreetHeights,...skybridgeHeights,...centralCoreHeights,...engineeringIconHeights,...campusLifeHeights,...standaloneRestaurantHeights,...athleticsHeights,...riverfrontHeights,...diningCourtHeights,...discoveryParkHeights,...golfCourseHeights,[MATH_ID]:MATH_HEIGHT,[EVER_ID]:EVER_HEIGHT};
-  const custom=new Set([parkShelterId,saintTomsId,...Object.keys(laboratoryHeights).map(Number),...academicIds,...chapterIds,...woodStreetIds,...skybridgeIds,...centralCoreIds,...engineeringIconIds,...campusLifeIds,...standaloneRestaurantIds,...athleticsIds,...riverfrontIds,...diningCourtIds,...residenceHallIds,...discoveryParkIds,...golfCourseIds,MATH_ID,EVER_ID,...mcdonaldBranches.map(branch=>branch.id),COREC_ID,HICKS_ID,STEWART_ID,WALC_ID,EDGE_ID,VERVE_ID,301837711,128488704,117396592,74144839,195521218,116427236,230052563,-3001]);
+  const laboratoryHeights={...chemistryHeights,...chaneyHaleHeights,...woodStreetHeights,...skybridgeHeights,...centralCoreHeights,...engineeringIconHeights,...campusLifeHeights,...standaloneRestaurantHeights,...athleticsHeights,...riverfrontHeights,...diningCourtHeights,...discoveryParkHeights,...golfCourseHeights,[MATH_ID]:MATH_HEIGHT,[EVER_ID]:EVER_HEIGHT,[UNIVERSITY_CHURCH_ID]:UNIVERSITY_CHURCH_HEIGHT};
+  const custom=new Set([parkShelterId,saintTomsId,UNIVERSITY_CHURCH_ID,...Object.keys(laboratoryHeights).map(Number),...academicIds,...chapterIds,...woodStreetIds,...skybridgeIds,...centralCoreIds,...engineeringIconIds,...campusLifeIds,...standaloneRestaurantIds,...athleticsIds,...riverfrontIds,...diningCourtIds,...residenceHallIds,...discoveryParkIds,...golfCourseIds,MATH_ID,EVER_ID,...mcdonaldBranches.map(branch=>branch.id),COREC_ID,HICKS_ID,STEWART_ID,WALC_ID,EDGE_ID,VERVE_ID,301837711,128488704,117396592,74144839,195521218,116427236,230052563,-3001]);
   const dinerIds=new Set(mcdonaldBranches.map(branch=>branch.id));
   for(const [id,name,type,height,raw,rawHoles,roofShape] of data.buildings){
     const ring=raw.map(meters), holes=rawHoles.map(h=>h.map(meters));
@@ -596,7 +687,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     return false;
   }
   const treePoints=data.trees.map(meters)
-    .filter(([x,z])=>Math.hypot(x+10,z-22)>7&&Math.hypot(x-585.9,z-779.8)>1.5)
+    .filter(([x,z])=>Math.hypot(x+10,z-22)>7&&Math.hypot(x-585.9,z-779.8)>1.5&&Math.hypot(x+155.1,z+195.1)>2)
     .map(([x,z])=>{
       if(Math.hypot(x-401.9,z-505.4)<1.5)return [399.8,505.9];
       if(Math.hypot(x+20.9,z-159.3)<1.2)return [-30.2,155.8];
@@ -667,8 +758,11 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     if(x>110&&x<275&&z>-875&&z<-740)return true; // WLHS Gordon Straley Track & Field
     if(Math.hypot(x+765,z+565)<52)return true; // Slayter Hill central grassy amphitheater bowl
     if(x>172&&x<290&&z>430&&z<472)return true; // PMU Union Terraces & PURDUE topiary hedge
+    if(isStewartPmuHardscape(x,z))return true; // 2025 Stewart-PMU Courtyard concrete & brick bike lane
     if(x>273&&x<292&&z>372&&z<450)return true; // PMU East driveway, porte-cochere & flush Grant St bike-path island
     if(x>264&&x<284&&z>480&&z<502)return true; // Purdue University Gateway Arch (State & Grant)
+    if(x>301&&x<357&&z>250&&z<297)return true; // University Church (320 North St) courtyard & portico
+    if((x>522.5&&x<547&&z>505&&z<510.8)||(x>595.2&&x<607&&z>507.5&&z<512.2))return true; // Vienna & Noodles outdoor patios
     if(isChaunceyPodiumZone(x,z))return true; // Rise on Chauncey & Hub on Campus retail terraces/colonnade
     if(x>-355&&x<-312&&z>-375&&z<-320)return true; // Phi Delta Theta grounds
     if(Math.hypot(x-1255.2,z-883.5)<23||Math.hypot(x-1220,z-932.2)<13.5)return true; // Riverside Skating Oval & Tapawingo Fountain Plaza
@@ -802,6 +896,17 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
       tryPlantTree(rx+Math.cos(ang)*dist,rz+Math.sin(ang)*dist,minSp);
     }
   }
+  // 4b) Curated PMU West Terrace -> Hicks wooded hillside deciduous canopy (Spring 2025 aerial calibrated)
+  for(const [tx,tz] of [
+    [147.8,470.8], // Showpiece crimson/amber maple above diagonal promenade
+    [135.8,478.8], // Spring ornamental redbud/crabapple near SW promenade
+    [159.4,463.4], // Shade canopy framing south edge of stepped limestone alcove
+    [131.2,456.2], // West hillside deciduous canopy facing Hicks courtyard
+    [131.5,470.5], // Lower SW shade tree above Hicks east bridge
+    [166.2,477.8], // SE lawn shade tree between diagonal walk & State St
+  ]){
+    tryPlantTree(tx,tz,4.6,1.8,1.35);
+  }
   // 5) Continuous Wabash River riparian canopy (both riverbanks, North & South Ponds) & riverfront trail shade trees
   for(const [type,ring] of areas){
     if(type!=='water'||ring.length<12)continue;
@@ -842,7 +947,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     [90,-136,8.0,1.0],[99,-124,8.0,1.0],[145,-62,8.0,1.0],[156,-48,8.0,1.0],[164,-34,8.0,1.0], // MSEE skybridge alcoves along Northwestern Ave
     [483.5,442,7.5,0.8],[498.2,434,7.5,0.8],[483.2,414,7.5,0.8],[498.5,396,7.5,0.8],[483.5,376,7.5,0.8],[498.5,368,7.5,0.8],[482.5,342,7.5,0.8],[498.2,336,7.5,0.8],[474,296,8.0,0.85],[494,292,8.0,0.85], // Northwestern Ave 121-240 block parkway strips
     [25,492,9.0,0.9],[54,492.5,9.0,0.9],[84,493,9.0,0.9],[112,493.5,9.0,0.9],[204,496.5,9.0,0.9],[232,497,9.0,0.9],[258,497.5,9.0,0.9], // Mitch Daniels Blvd landscaped north strip west of Grant St
-    [542,511,9.0,0.9],[566,511,9.0,0.9],[596,511,9.0,0.9],[626,511,9.0,0.9],[575,546,9.0,0.9],[590,492,9.0,0.9],[590,462,9.0,0.9], // Chauncey Hill / South St / Chauncey Ave
+    [542,511,9.0,0.9],[566,511,9.0,0.9],[594.4,510.7,9.0,0.9],[626,511,9.0,0.9],[575,546,9.0,0.9],[590,492,9.0,0.9],[590,462,9.0,0.9], // Chauncey Hill / South St / Chauncey Ave
     [-2.4,82,10.5,0.85],[-2.4,98,10.5,0.85],[-2.4,114,10.5,0.85],[-2.4,130,10.5,0.85],[-2.4,146,10.5,0.85],[-2.4,162,10.5,0.85],[-2.4,178,10.5,0.85],[-2.4,194,10.5,0.85],[-2.4,210,10.5,0.85], // Centennial Mall planter-bed tree spine east of Bell Tower
   ]){
     tryPlantTree(tx,tz,sp,1.15,wp);

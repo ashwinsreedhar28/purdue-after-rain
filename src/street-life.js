@@ -3,12 +3,23 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRouter } from './routing.js';
 
 const vehicleMaterial = new T.MeshLambertMaterial({ vertexColors: true });
+const instancedPaintMaterial = new T.MeshLambertMaterial({ color: 0xffffff, vertexColors: true });
 const windshieldMaterial = new T.MeshLambertMaterial({ color: '#5c7a86', transparent: true, opacity: .60, depthWrite: false });
 const lampGlowMaterial = new T.MeshBasicMaterial({ vertexColors: true });
 
-const colors = ['#7e747a', '#a84e3d', '#c5c9be', '#476b7e', '#b6975d', '#344755', '#5e6b5c'];
+const colors = [
+  '#7e747a', '#a84e3d', '#c5c9be', '#476b7e', '#b6975d', '#344755', '#5e6b5c',
+  '#d8d6cf', '#2f343a', '#8c3b36', '#3d5870', '#9a8c76', '#4a554a', '#b86f44',
+];
+const carPaintPalette = colors.map(c => new T.Color(c));
 const riderJackets = ['#b69458', '#7d525a', '#55727e', '#4f5d52', '#9d6a4c'];
 const helmetColors = ['#262b30', '#c7a259', '#d8d3c8', '#7e484a', '#395264'];
+const scooterTintPalette = [
+  '#d2b26e', '#9a6870', '#7ca0b2', '#758c78', '#c48f6b', '#a8b0b8',
+].map(c => new T.Color(c));
+
+const _dummy = new T.Object3D();
+const _initColor = new T.Color(0xffffff);
 
 function prep(geometry) {
   const g = geometry.index ? geometry.toNonIndexed() : geometry;
@@ -26,6 +37,12 @@ function paint(geometry, color) {
   return g;
 }
 
+function mergeAndDispose(parts) {
+  const merged = mergeGeometries(parts);
+  for (let i = 0; i < parts.length; i++) parts[i].dispose();
+  return merged;
+}
+
 // Single shared scooter LED geometry so player/peer scooter disposal never leaks GPU buffers
 const scooterLampGeometry = (() => {
   const parts = [
@@ -34,9 +51,7 @@ const scooterLampGeometry = (() => {
     // Rear deck ruby taillight strip
     paint(new T.BoxGeometry(.16, .048, .04).translate(0, .23, -.52), '#ff463c'),
   ];
-  const merged = mergeGeometries(parts);
-  parts.forEach(g => g.dispose());
-  return merged;
+  return mergeAndDispose(parts);
 })();
 
 function vehicleMesh(scooter, index, rider = true) {
@@ -60,9 +75,9 @@ function vehicleMesh(scooter, index, rider = true) {
     lampParts.push(paint(new T.BoxGeometry(w, h, d).translate(x, y, z), color));
   }
   function wheel(x, y, z, r, w, hub = true) {
-    add(new T.CylinderGeometry(r, r, w, 12).rotateZ(Math.PI / 2).translate(x, y, z), '#1a2023');
+    add(new T.CylinderGeometry(r, r, w, 10).rotateZ(Math.PI / 2).translate(x, y, z), '#1a2023');
     if (hub) {
-      add(new T.CylinderGeometry(r * .56, r * .56, w + .018, 8).rotateZ(Math.PI / 2).translate(x, y, z), '#b6bdc2');
+      add(new T.CylinderGeometry(r * .56, r * .56, w + .018, 6).rotateZ(Math.PI / 2).translate(x, y, z), '#b6bdc2');
     }
   }
 
@@ -103,8 +118,7 @@ function vehicleMesh(scooter, index, rider = true) {
         add(new T.BoxGeometry(.074, .074, .44).rotateX(.34).translate(x * 1.65, 1.15, .17), jacket);
       }
     }
-    const mesh = new T.Mesh(mergeGeometries(parts), vehicleMaterial);
-    parts.forEach(g => g.dispose());
+    const mesh = new T.Mesh(mergeAndDispose(parts), vehicleMaterial);
     mesh.add(new T.Mesh(scooterLampGeometry, lampGlowMaterial));
     return mesh;
   }
@@ -129,25 +143,22 @@ function vehicleMesh(scooter, index, rider = true) {
   box(.84, .18, .06, 0, .59, half + .03, '#1e2428');
   box(.34, .11, .04, 0, .46, half + .045, '#e8e4d8');
   box(.34, .11, .04, 0, .49, -half - .035, '#e8e4d8');
-  // Tapered rear trunk deck (sedan) or compact hatch lip
   if (style === 0) {
     box(1.66, .14, length * .20, 0, .86, -half + length * .13, finish, -.06);
   }
   // Sculpted roof cap (aligned at y≈1.43 for style===2 so police lightbar sits flush!)
   box(1.44, .11, cabinLen * .82, 0, roofY, cabinZ - .04, finish);
-  // Subtle roof rails on crossover
   if (style === 2) {
     for (const x of [-.66, .66]) box(.05, .045, cabinLen * .74, x, roofY + .065, cabinZ - .04, '#2a3238');
   }
 
-  // A, B, and C cabin pillars so windows look cleanly framed
+  // A, B, and C cabin pillars
   const frontGlassZ = cabinZ + cabinLen * .48;
   const backGlassZ = cabinZ - cabinLen * .48;
   for (const x of [-.73, .73]) {
     box(.085, .52, .09, x, 1.11, frontGlassZ - .06, finish, -.34);
     box(.085, .50, .10, x, 1.11, cabinZ + .02, '#22282d');
     box(.095, .50, .16, x, 1.11, backGlassZ + .08, finish, style === 1 ? .22 : .30);
-    // Side mirrors
     box(.16, .09, .10, x * 1.24, .91, frontGlassZ - .14, finish);
   }
 
@@ -171,25 +182,159 @@ function vehicleMesh(scooter, index, rider = true) {
     prep(new T.BoxGeometry(1.42, .45, .06).rotateX(style === 1 ? .22 : .32).translate(0, 1.11, backGlassZ + .05)),
   );
 
-  // Glowing warm headlights & ruby taillights (modulated by evening)
+  // Glowing warm headlights & ruby taillights
   for (const x of [-.59, .59]) {
     lamp(.36, .14, .05, x, .67, half + .01, '#fff3cf');
     lamp(.12, .12, .05, x * 1.26, .66, half - .02, '#ffb648');
     lamp(.38, .13, .05, x, .70, -half - .005, '#ff433a');
   }
-  // Rear center brake light
   lamp(.36, .045, .04, 0, roofY - .06, backGlassZ - .01, '#ff4a40');
 
-  const bodyMesh = new T.Mesh(mergeGeometries(parts), vehicleMaterial);
-  parts.forEach(g => g.dispose());
-  const glassMesh = new T.Mesh(mergeGeometries(glassParts), windshieldMaterial);
-  glassParts.forEach(g => g.dispose());
-  const glowMesh = new T.Mesh(mergeGeometries(lampParts), lampGlowMaterial);
-  lampParts.forEach(g => g.dispose());
+  const bodyMesh = new T.Mesh(mergeAndDispose(parts), vehicleMaterial);
+  const glassMesh = new T.Mesh(mergeAndDispose(glassParts), windshieldMaterial);
+  const glowMesh = new T.Mesh(mergeAndDispose(lampParts), lampGlowMaterial);
 
   const car = new T.Group();
   car.add(bodyMesh, glassMesh, glowMesh);
   return car;
+}
+
+// Lean GPU-instanced car geometry builder (separates tinted paint panels from multi-colored trim/wheels)
+// Allows 100+ moving vehicles across 3 body profiles in only 12 max draw calls total (~340 tris/car)!
+let instancedCarGeos = null;
+function getInstancedCarGeos() {
+  if (instancedCarGeos) return instancedCarGeos;
+  instancedCarGeos = [0, 1, 2].map(style => {
+    const paintParts = [];
+    const trimParts = [];
+    const glassParts = [];
+    const lampParts = [];
+
+    function addPart(list, geo, color) {
+      list.push(paint(geo, color));
+    }
+    function box(list, w, h, d, x, y, z, color, rx = 0, ry = 0, rz = 0) {
+      const g = new T.BoxGeometry(w, h, d);
+      if (rx) g.rotateX(rx);
+      if (ry) g.rotateY(ry);
+      if (rz) g.rotateZ(rz);
+      g.translate(x, y, z);
+      addPart(list, g, color);
+    }
+
+    const length = 4.18 + style * .24;
+    const half = length / 2;
+    const cabinZ = style === 1 ? -.30 : style === 2 ? -.19 : -.22;
+    const cabinLen = style === 1 ? length * .54 : style === 2 ? length * .54 : length * .47;
+    const roofY = style === 2 ? 1.40 : style === 1 ? 1.35 : 1.32;
+    const frontGlassZ = cabinZ + cabinLen * .48;
+    const backGlassZ = cabinZ - cabinLen * .48;
+
+    // Painted body panels (white/light-gray vertex colors modulated by per-instance car color)
+    box(paintParts, 1.82, .44, length * .95, 0, .66, -.02, '#ffffff');
+    box(paintParts, 1.68, .16, length * .31, 0, .86, half - length * .19, '#f6f6f6', .07);
+    box(paintParts, 1.62, .26, .16, 0, .62, half - .04, '#efefef', .10);
+    if (style === 0) {
+      box(paintParts, 1.66, .14, length * .20, 0, .86, -half + length * .13, '#f3f3f3', -.06);
+    }
+    box(paintParts, 1.44, .11, cabinLen * .82, 0, roofY, cabinZ - .04, '#fcfcfc');
+    for (const x of [-.73, .73]) {
+      box(paintParts, .085, .52, .09, x, 1.11, frontGlassZ - .06, '#ececec', -.34);
+      box(paintParts, .095, .50, .16, x, 1.11, backGlassZ + .08, '#ececec', style === 1 ? .22 : .30);
+      box(paintParts, .16, .09, .10, x * 1.24, .91, frontGlassZ - .14, '#e5e5e5');
+    }
+
+    // Dark bumpers, grille, license plates, pillars, wheels & stylized driver
+    box(trimParts, 1.78, .22, length * .98, 0, .35, 0, '#242b30');
+    box(trimParts, 1.74, .17, .12, 0, .43, half - .01, '#20262b');
+    box(trimParts, 1.74, .17, .12, 0, .43, -half + .01, '#20262b');
+    box(trimParts, .84, .18, .06, 0, .59, half + .03, '#1e2428');
+    box(trimParts, .34, .11, .04, 0, .46, half + .045, '#e8e4d8');
+    box(trimParts, .34, .11, .04, 0, .49, -half - .035, '#e8e4d8');
+    if (style === 2) {
+      for (const x of [-.66, .66]) box(trimParts, .05, .045, cabinLen * .74, x, roofY + .065, cabinZ - .04, '#2a3238');
+    }
+    for (const x of [-.73, .73]) {
+      box(trimParts, .085, .50, .10, x, 1.11, cabinZ + .02, '#22282d');
+    }
+    addPart(trimParts, new T.IcosahedronGeometry(.115, 0).translate(-.39, 1.17, cabinZ + .34), '#ae8871');
+    box(trimParts, .28, .22, .18, -.39, .98, cabinZ + .34, '#323c44');
+    box(trimParts, 1.46, .34, .16, 0, .99, cabinZ - .18, '#394246');
+    for (const x of [-.86, .86]) {
+      for (const z of [-length * .31, length * .31]) {
+        box(trimParts, .12, .16, .74, x * .98, .58, z, '#22282d');
+        addPart(trimParts, new T.CylinderGeometry(.30, .30, .20, 8).rotateZ(Math.PI / 2).translate(x, .30, z), '#1a2023');
+        addPart(trimParts, new T.CylinderGeometry(.17, .17, .218, 6).rotateZ(Math.PI / 2).translate(x, .30, z), '#b6bdc2');
+      }
+    }
+
+    // Windows
+    glassParts.push(
+      prep(new T.BoxGeometry(1.50, .44, cabinLen * .88).translate(0, 1.11, cabinZ)),
+      prep(new T.BoxGeometry(1.44, .47, .06).rotateX(-.36).translate(0, 1.11, frontGlassZ - .03)),
+      prep(new T.BoxGeometry(1.42, .45, .06).rotateX(style === 1 ? .22 : .32).translate(0, 1.11, backGlassZ + .05)),
+    );
+
+    // Headlights & ruby taillights
+    for (const x of [-.59, .59]) {
+      box(lampParts, .36, .14, .05, x, .67, half + .01, '#fff3cf');
+      box(lampParts, .12, .12, .05, x * 1.26, .66, half - .02, '#ffb648');
+      box(lampParts, .38, .13, .05, x, .70, -half - .005, '#ff433a');
+    }
+    box(lampParts, .36, .045, .04, 0, roofY - .06, backGlassZ - .01, '#ff4a40');
+
+    return {
+      paintGeo: mergeAndDispose(paintParts),
+      trimGeo: mergeAndDispose(trimParts),
+      glassGeo: mergeAndDispose(glassParts),
+      lampGeo: mergeAndDispose(lampParts),
+    };
+  });
+  return instancedCarGeos;
+}
+
+let instancedScooterBodyGeo = null;
+function getInstancedScooterBodyGeo() {
+  if (instancedScooterBodyGeo) return instancedScooterBodyGeo;
+  const parts = [];
+  function box(w, h, d, x, y, z, color, rx = 0) {
+    const g = new T.BoxGeometry(w, h, d);
+    if (rx) g.rotateX(rx);
+    g.translate(x, y, z);
+    parts.push(paint(g, color));
+  }
+  box(.25, .075, .98, 0, .20, 0, '#d6cfc2');
+  box(.21, .022, .86, 0, .248, -.01, '#23282c');
+  box(.27, .045, .16, 0, .21, -.45, '#1e2428');
+  for (const z of [-.47, .50]) {
+    parts.push(paint(new T.CylinderGeometry(.132, .132, .085, 8).rotateZ(Math.PI / 2).translate(0, .135, z), '#1a2023'));
+  }
+  box(.052, .86, .054, 0, .61, .41, '#b5bab4', -.17);
+  box(.42, .042, .055, 0, 1.03, .35, '#2b3238');
+  // Stylized commuter rider (tinted subtly per scooter instance)
+  box(.30, .48, .21, 0, 1.24, -.07, '#ece9e2', .10);
+  box(.24, .30, .13, 0, 1.27, -.23, '#2d343a', .10);
+  parts.push(paint(new T.IcosahedronGeometry(.115, 0).translate(0, 1.60, -.02), '#c49b7f'));
+  parts.push(paint(new T.SphereGeometry(.124, 7, 5, 0, Math.PI * 2, 0, Math.PI * .58).translate(0, 1.62, -.02), '#333b43'));
+  for (const x of [-.088, .088]) {
+    box(.102, .63, .102, x, .63, -.09, '#313a44');
+    box(.115, .075, .21, x, .28, -.04, '#24292e');
+    parts.push(paint(new T.BoxGeometry(.074, .074, .44).rotateX(.34).translate(x * 1.65, 1.15, .17), '#ece9e2'));
+  }
+  instancedScooterBodyGeo = mergeAndDispose(parts);
+  return instancedScooterBodyGeo;
+}
+
+function makeInstancedMesh(geo, mat, capacity, useColor = false) {
+  const mesh = new T.InstancedMesh(geo, mat, capacity);
+  mesh.frustumCulled = false;
+  mesh.count = 0;
+  mesh.visible = false;
+  if (useColor) {
+    mesh.setColorAt(0, _initColor);
+    mesh.instanceColor.needsUpdate = true;
+  }
+  return mesh;
 }
 
 export function scooterModel() {
@@ -230,96 +375,420 @@ function loopFor(router, points) {
     if (leg.length < 2) return [];
     line.push(...leg.slice(0, -1));
   }
-  return line.map((a, i) => {
-    const b = line[(i + 1) % line.length], mx = b[0] - a[0], mz = b[1] - a[1];
+  let cum = 0;
+  const segs = [];
+  for (let i = 0; i < line.length; i++) {
+    const a = line[i], b = line[(i + 1) % line.length];
+    const mx = b[0] - a[0], mz = b[1] - a[1];
     const length = Math.hypot(mx, mz);
-    return { a, b, length, dx: mx / (length || 1), dz: mz / (length || 1) };
-  }).filter(segment => segment.length > .05);
+    if (length <= .05) continue;
+    segs.push({ a, b, length, dx: mx / length, dz: mz / length, startS: cum });
+    cum += length;
+  }
+  return segs;
 }
 
-const carLoops = [
-  [[390, 512], [762, 664], [1084, 718], [388, 717], [298, 515]],
-  [[199, 507], [387, 511], [485, 318], [290, 173], [267, 409]],
-  [[-901, 491], [-456, 489], [-349, -63], [-591, -318], [-1018, -120]],
-  [[-200, -520], [295, -260], [490, 246], [435, 529], [-456, 510], [-451, -300]],
-];
-const scooterLoops = [
-  [[-5, 13], [6, 150], [201, 428], [402, 529], [258, 407]],
-  [[-885, 205], [-616, 220], [-471, 98], [-106, -20], [-512, -120]],
-  [[390, 611], [534, 723], [695, 650], [851, 620], [490, 527]],
+// Curated West Lafayette & Purdue traffic corridors:
+// - Heavy continuous multi-stream arterial traffic on South & North River Road (52 cars)
+// - Moderate-busy east-west traffic on Mitch Daniels Blvd / W State St / Chauncey / E State St (28 cars)
+// - Campus & West Lafayette neighborhood arterials (24 cars)
+const carRouteSpecs = [
+  // --- RIVER ROAD HEAVY ARTERIAL (52 cars total) ---
+  {
+    name: 'South & North River Rd Express',
+    count: 20,
+    baseSpeed: 13.4,
+    speedSpread: 1.8,
+    lane: 1.52,
+    points: [
+      [485, 1345], [660, 1084], [754, 833], [802, 728], [846, 640], [988, 326], [1059, 163], [1154, -128],
+      [1048, 158], [978, 322], [910, 480], [806, 691], [792, 722], [648, 1072], [494, 1321],
+    ],
+  },
+  {
+    name: 'South River Rd High-Density Core',
+    count: 16,
+    baseSpeed: 12.6,
+    speedSpread: 1.6,
+    lane: 1.48,
+    points: [
+      [485, 1345], [660, 1084], [754, 833], [802, 728], [846, 640], [988, 326], [1059, 163],
+      [1048, 158], [978, 322], [910, 480], [806, 691], [792, 722], [648, 1072], [622, 1143], [494, 1321],
+    ],
+  },
+  {
+    name: 'South River Rd <-> East State St / Wabash Bridge',
+    count: 10,
+    baseSpeed: 11.8,
+    speedSpread: 1.4,
+    lane: 1.48,
+    points: [
+      [485, 1345], [660, 1084], [802, 728], [871, 765], [1096, 934],
+      [991, 823], [792, 722], [648, 1072], [494, 1321],
+    ],
+  },
+  {
+    name: 'River Rd <-> Chauncey / South St Connector',
+    count: 6,
+    baseSpeed: 11.2,
+    speedSpread: 1.2,
+    lane: 1.46,
+    points: [
+      [660, 1084], [802, 728], [846, 640], [988, 326], [910, 480],
+      [792, 722], [677, 650], [582, 585], [582, 518], [638, 519], [762, 703], [792, 722], [648, 1072],
+    ],
+  },
+
+  // --- STATE STREET / MITCH DANIELS BLVD MODERATE-BUSY ARTERIAL (28 cars total) ---
+  {
+    name: 'Mitch Daniels Blvd & State St Full Corridor',
+    count: 16,
+    baseSpeed: 10.2,
+    speedSpread: 1.4,
+    lane: 1.48,
+    points: [
+      [-1280, 481], [-720, 481], [-150, 499], [228, 509], [483, 523], [696, 664], [871, 765], [1096, 934],
+      [943, 800], [792, 722], [677, 650], [389, 512], [-38, 501], [-620, 483],
+    ],
+  },
+  {
+    name: 'State St Campus & Chauncey Village Flow',
+    count: 12,
+    baseSpeed: 9.4,
+    speedSpread: 1.2,
+    lane: 1.46,
+    points: [
+      [-720, 481], [-150, 499], [228, 509], [483, 523], [696, 664], [792, 722],
+      [846, 640], [800, 520], [690, 519], [582, 518], [582, 585], [483, 523],
+      [292, 511], [-38, 501], [-451, 489], [-720, 710],
+    ],
+  },
+
+  // --- CAMPUS & WEST LAFAYETTE ARTERIALS (24 cars total) ---
+  {
+    name: 'Chauncey / Wood St / Harrison Loop',
+    count: 6,
+    baseSpeed: 8.8,
+    speedSpread: 1.2,
+    lane: 1.46,
+    points: [[390, 512], [762, 664], [1084, 718], [388, 717], [298, 515]],
+  },
+  {
+    name: 'Grant / Northwestern / Stadium Loop',
+    count: 6,
+    baseSpeed: 9.0,
+    speedSpread: 1.2,
+    lane: 1.46,
+    points: [[199, 507], [387, 511], [485, 318], [290, 173], [267, 409]],
+  },
+  {
+    name: 'West Campus / Russell / Stadium Loop',
+    count: 6,
+    baseSpeed: 9.2,
+    speedSpread: 1.2,
+    lane: 1.46,
+    points: [[-901, 491], [-456, 489], [-349, -63], [-591, -318], [-1018, -120]],
+  },
+  {
+    name: 'Northwestern / Mackey / State Loop',
+    count: 6,
+    baseSpeed: 9.4,
+    speedSpread: 1.4,
+    lane: 1.46,
+    points: [[-200, -520], [295, -260], [490, 246], [435, 529], [-456, 510], [-451, -300]],
+  },
 ];
 
-function vehicleRangeSq(tier) {
-  if (tier === 0 || tier === 'Low') return 200 * 200;
-  if (tier === 2 || tier === 'High') return 360 * 360;
-  return 300 * 300;
+const scooterRouteSpecs = [
+  { count: 5, points: [[-5, 13], [6, 150], [201, 428], [402, 529], [258, 407]] },
+  { count: 4, points: [[-885, 205], [-616, 220], [-471, 98], [-106, -20], [-512, -120]] },
+  { count: 5, points: [[390, 611], [534, 723], [695, 650], [851, 620], [490, 527]] },
+  { count: 4, points: [[398, 520], [505, 515], [588, 512], [600, 622], [495, 560]] },
+];
+
+function vehicleBudget(tier) {
+  if (tier === 0 || tier === 'Low') return { rangeSq: 205 * 205, maxCars: 30, maxScooters: 8 };
+  if (tier === 2 || tier === 'High') return { rangeSq: 360 * 360, maxCars: 64, maxScooters: 18 };
+  return { rangeSq: 280 * 280, maxCars: 42, maxScooters: 14 };
 }
 
 export function streetLife(scene, world, traffic) {
-  const cars = makeRouter(world.roads, true);
+  const carRouter = makeRouter(world.roads, true);
   const rideable = world.roads.filter(([type, , , , walk]) => walk !== false && !['trunk', 'primary_link', 'trunk_link', 'motorway', 'steps'].includes(type));
-  const scooters = makeRouter(rideable, false, true);
+  const scooterRouter = makeRouter(rideable, false, true);
+
   const agents = [];
-  function spawn(loops, router, scooter, count) {
-    loops.forEach((waypoints, routeIndex) => {
-      const path = loopFor(router, waypoints);
+  const carAgents = [];
+  const scooterAgents = [];
+  const styleCounts = [0, 0, 0];
+
+  function spawnGroup(specs, router, scooter) {
+    specs.forEach((spec, routeIndex) => {
+      const path = loopFor(router, spec.points);
       if (!path.length) return;
-      const total = path.reduce((sum, edge) => sum + edge.length, 0);
+      const total = path[path.length - 1].startS + path[path.length - 1].length;
       const stops = path.map(edge => traffic.ruleFor(...edge.b, edge.dx, edge.dz));
+      const loopAgents = [];
+      const count = spec.count;
+      const spacing = total / count;
+
       for (let i = 0; i < count; i++) {
-        const mesh = vehicleMesh(scooter, routeIndex * count + i);
-        scene.add(mesh);
-        let offset = i === 0 ? 4 + routeIndex * 3 : total * (i + .15 + routeIndex * .04) / count, index = 0;
-        while (index < path.length - 1 && offset >= path[index].length) offset -= path[index++].length;
-        const speed = scooter ? 4.6 + (i % 4) * .42 : 8.4 + (i % 4) * .72;
-        agents.push({ mesh, path, stops, index, offset, topSpeed: speed, speed, wait: 0, held: -1, scooter });
+        // Strictly ordered along loop so agent k's leader is always loopAgents[(k + 1) % count]
+        const jitter = i === 0 ? 0 : (((i * 37 + routeIndex * 19) % 11) - 5) * Math.min(.04 * spacing, 2.2);
+        let s = ((i * spacing + routeIndex * 7.3 + jitter) % total + total) % total;
+        let index = 0;
+        let offset = s;
+        while (index < path.length - 1 && offset >= path[index].length) {
+          offset -= path[index].length;
+          index++;
+        }
+        const topSpeed = scooter
+          ? 4.6 + ((i + routeIndex) % 4) * .42
+          : spec.baseSpeed + (((i * 5 + routeIndex * 3) % 5) - 2) * (spec.speedSpread * .28);
+        const style = (routeIndex * 7 + i) % 3;
+        const colorIdx = (routeIndex * 11 + i * 3) % (scooter ? scooterTintPalette.length : carPaintPalette.length);
+        const seg = path[index];
+        const lane = scooter ? .76 : (spec.lane ?? 1.46);
+        const x = seg.a[0] + seg.dx * offset - seg.dz * lane;
+        const z = seg.a[1] + seg.dz * offset + seg.dx * lane;
+
+        const agent = {
+          path,
+          stops,
+          total,
+          loopAgents,
+          loopPos: i,
+          index,
+          offset,
+          s,
+          topSpeed,
+          speed: topSpeed * .85,
+          wait: 0,
+          held: -1,
+          scooter,
+          lane,
+          style,
+          colorIdx,
+          x,
+          y: world.ground(x, z) + .31,
+          z,
+          heading: Math.atan2(seg.dx, seg.dz),
+          distSq: Infinity,
+        };
+        loopAgents.push(agent);
+        agents.push(agent);
+        if (scooter) {
+          scooterAgents.push(agent);
+        } else {
+          carAgents.push(agent);
+          styleCounts[style]++;
+        }
       }
     });
   }
-  spawn(carLoops, cars, false, 5);
-  spawn(scooterLoops, scooters, true, 4);
+
+  spawnGroup(carRouteSpecs, carRouter, false);
+  spawnGroup(scooterRouteSpecs, scooterRouter, true);
+
+  // Build GPU-instanced meshes (12 max draw calls for ALL 104 cars + 2 for ALL 18 scooters!)
+  const carGeos = getInstancedCarGeos();
+  const carBatches = [0, 1, 2].map(style => {
+    const cap = Math.max(1, styleCounts[style]);
+    const g = carGeos[style];
+    const paintMesh = makeInstancedMesh(g.paintGeo, instancedPaintMaterial, cap, true);
+    const trimMesh = makeInstancedMesh(g.trimGeo, vehicleMaterial, cap, false);
+    const glassMesh = makeInstancedMesh(g.glassGeo, windshieldMaterial, cap, false);
+    const lampMesh = makeInstancedMesh(g.lampGeo, lampGlowMaterial, cap, false);
+    scene.add(paintMesh, trimMesh, glassMesh, lampMesh);
+    return { paintMesh, trimMesh, glassMesh, lampMesh, count: 0 };
+  });
+
+  const scooterCap = Math.max(1, scooterAgents.length);
+  const scooterBodyMesh = makeInstancedMesh(getInstancedScooterBodyGeo(), instancedPaintMaterial, scooterCap, true);
+  const scooterLampMesh = makeInstancedMesh(scooterLampGeometry, lampGlowMaterial, scooterCap, false);
+  scene.add(scooterBodyMesh, scooterLampMesh);
+
+  // Pre-allocated index arrays for zero-allocation distance-prioritized rendering
+  const visibleCarIdx = new Int32Array(Math.max(1, carAgents.length));
+  const visibleCarDist = new Float32Array(Math.max(1, carAgents.length));
 
   function update(dt, seconds, player, evening = .5, tier = 1) {
+    const stepDt = Math.min(Math.max(Number.isFinite(dt) ? dt : 0, 0), .1);
     const glow = T.MathUtils.clamp(evening, 0, 1);
     lampGlowMaterial.color.setScalar(.68 + glow * .42);
-    const maxDistSq = vehicleRangeSq(tier);
+
+    const budget = vehicleBudget(tier);
+    const maxDistSq = budget.rangeSq;
     const px = player.x, pz = player.z;
+
+    // Pass 1: Simulate all moving vehicles with traffic-signal obedience + O(1) car-following headway
+    let nearCarCount = 0;
     for (let i = 0; i < agents.length; i++) {
       const a = agents[i];
       let segment = a.path[a.index];
-      const left = segment.length - a.offset, rule = a.stops[a.index];
+      const left = segment.length - a.offset;
+      const rule = a.stops[a.index];
       const shouldHold = rule?.kind === 'stop' && a.held !== a.index;
       const red = rule?.kind === 'traffic_signals' && !traffic.green(rule, seconds);
       const stopping = left < 17 && (shouldHold || red);
-      const goal = stopping ? Math.min(a.topSpeed, Math.max(0, (left - 1.5) * 1.35)) : a.topSpeed;
+      let goal = stopping ? Math.min(a.topSpeed, Math.max(0, (left - 1.5) * 1.35)) : a.topSpeed;
+
+      // Same-loop car-following headway so dense River Rd & State St cars queue cleanly without overlap
+      const loopList = a.loopAgents;
+      let maxFollowAdvance = Infinity;
+      if (loopList.length > 1) {
+        const leader = loopList[(a.loopPos + 1) % loopList.length];
+        let gap = leader.s - a.s;
+        if (gap <= 0) gap += a.total;
+        const minGap = a.scooter ? 3.2 : 8.6;
+        const slowRange = a.scooter ? 7.5 : 22.0;
+        if (gap < slowRange) {
+          const followSpeed = Math.max(0, (gap - minGap) * 1.15);
+          if (followSpeed < goal) goal = followSpeed;
+        }
+        maxFollowAdvance = Math.max(0, gap - (minGap - .6));
+      }
+
       if (shouldHold && left < 2.3 && a.speed < 1.25) { a.wait = 1.25; a.held = a.index; }
-      a.wait = Math.max(0, a.wait - dt);
-      a.speed = T.MathUtils.lerp(a.speed, a.wait > 0 ? 0 : goal, Math.min(1, dt * (stopping ? 5 : 2.2)));
-      const advance = a.wait > 0 ? 0 : a.speed * dt;
-      a.offset += red && stopping ? Math.min(advance, Math.max(0, left - .8)) : advance;
+      a.wait = Math.max(0, a.wait - stepDt);
+      const decel = goal < a.speed ? 5.2 : 2.3;
+      a.speed = T.MathUtils.lerp(a.speed, a.wait > 0 ? 0 : goal, Math.min(1, stepDt * decel));
+
+      let advance = a.wait > 0 ? 0 : a.speed * stepDt;
+      if (red && stopping) advance = Math.min(advance, Math.max(0, left - .8));
+      if (advance > maxFollowAdvance) advance = maxFollowAdvance;
+
+      a.offset += advance;
       while (a.offset >= segment.length) {
         a.offset -= segment.length;
         a.index = (a.index + 1) % a.path.length;
         a.held = -1;
         segment = a.path[a.index];
       }
-      const lane = a.scooter ? .76 : 1.46;
-      const x = segment.a[0] + segment.dx * a.offset - segment.dz * lane;
-      const z = segment.a[1] + segment.dz * a.offset + segment.dx * lane;
-      a.mesh.position.set(x, world.ground(x, z) + .31, z);
+      a.s = segment.startS + a.offset;
+
+      const x = segment.a[0] + segment.dx * a.offset - segment.dz * a.lane;
+      const z = segment.a[1] + segment.dz * a.offset + segment.dx * a.lane;
+      a.x = x;
+      a.z = z;
+
       const dxp = x - px, dzp = z - pz;
-      a.mesh.visible = dxp * dxp + dzp * dzp < maxDistSq;
-      let heading = Math.atan2(segment.dx, segment.dz);
-      if (a.offset < 3) {
-        const previous = a.path[(a.index + a.path.length - 1) % a.path.length];
-        const initial = Math.atan2(previous.dx, previous.dz);
-        const turn = Math.atan2(Math.sin(heading - initial), Math.cos(heading - initial));
-        heading = initial + turn * a.offset / 3;
+      const distSq = dxp * dxp + dzp * dzp;
+      a.distSq = distSq;
+
+      if (distSq < maxDistSq) {
+        a.y = world.ground(x, z) + .31;
+        let heading = Math.atan2(segment.dx, segment.dz);
+        if (a.offset < 3) {
+          const previous = a.path[(a.index + a.path.length - 1) % a.path.length];
+          const initial = Math.atan2(previous.dx, previous.dz);
+          const turn = Math.atan2(Math.sin(heading - initial), Math.cos(heading - initial));
+          heading = initial + turn * a.offset / 3;
+        }
+        a.heading = heading;
       }
-      a.mesh.rotation.y = heading;
+    }
+
+    // Pass 2: Select up to budget.maxCars nearest in-range cars (zero-alloc max-heap)
+    const maxCars = budget.maxCars;
+    for (let i = 0; i < carAgents.length; i++) {
+      const d = carAgents[i].distSq;
+      if (d >= maxDistSq) continue;
+      if (nearCarCount < maxCars) {
+        let k = nearCarCount++;
+        while (k > 0) {
+          const parent = (k - 1) >> 1;
+          if (visibleCarDist[parent] >= d) break;
+          visibleCarIdx[k] = visibleCarIdx[parent];
+          visibleCarDist[k] = visibleCarDist[parent];
+          k = parent;
+        }
+        visibleCarIdx[k] = i;
+        visibleCarDist[k] = d;
+      } else if (d < visibleCarDist[0]) {
+        let k = 0;
+        while (true) {
+          let largest = k;
+          const l = k * 2 + 1, r = l + 1;
+          if (l < maxCars && visibleCarDist[l] > d) largest = l;
+          if (r < maxCars && visibleCarDist[r] > (largest === k ? d : visibleCarDist[largest])) largest = r;
+          if (largest === k) break;
+          visibleCarIdx[k] = visibleCarIdx[largest];
+          visibleCarDist[k] = visibleCarDist[largest];
+          k = largest;
+        }
+        visibleCarIdx[k] = i;
+        visibleCarDist[k] = d;
+      }
+    }
+
+    // Write car instanced matrices & paint colors
+    for (let b = 0; b < 3; b++) carBatches[b].count = 0;
+    for (let i = 0; i < nearCarCount; i++) {
+      const a = carAgents[visibleCarIdx[i]];
+      const batch = carBatches[a.style];
+      const slot = batch.count++;
+      _dummy.position.set(a.x, a.y, a.z);
+      _dummy.rotation.set(0, a.heading, 0);
+      _dummy.scale.set(1, 1, 1);
+      _dummy.updateMatrix();
+      batch.paintMesh.setMatrixAt(slot, _dummy.matrix);
+      batch.paintMesh.setColorAt(slot, carPaintPalette[a.colorIdx]);
+      batch.trimMesh.setMatrixAt(slot, _dummy.matrix);
+      batch.glassMesh.setMatrixAt(slot, _dummy.matrix);
+      batch.lampMesh.setMatrixAt(slot, _dummy.matrix);
+    }
+    for (let b = 0; b < 3; b++) {
+      const batch = carBatches[b];
+      const has = batch.count > 0;
+      batch.paintMesh.count = batch.count;
+      batch.trimMesh.count = batch.count;
+      batch.glassMesh.count = batch.count;
+      batch.lampMesh.count = batch.count;
+      batch.paintMesh.visible = has;
+      batch.trimMesh.visible = has;
+      batch.glassMesh.visible = has;
+      batch.lampMesh.visible = has;
+      if (has) {
+        batch.paintMesh.instanceMatrix.needsUpdate = true;
+        batch.paintMesh.instanceColor.needsUpdate = true;
+        batch.trimMesh.instanceMatrix.needsUpdate = true;
+        batch.glassMesh.instanceMatrix.needsUpdate = true;
+        batch.lampMesh.instanceMatrix.needsUpdate = true;
+      }
+    }
+
+    // Write scooter instanced matrices
+    let sCount = 0;
+    const maxScooters = budget.maxScooters;
+    for (let i = 0; i < scooterAgents.length && sCount < maxScooters; i++) {
+      const a = scooterAgents[i];
+      if (a.distSq >= maxDistSq) continue;
+      _dummy.position.set(a.x, a.y, a.z);
+      _dummy.rotation.set(0, a.heading, 0);
+      _dummy.scale.set(1, 1, 1);
+      _dummy.updateMatrix();
+      scooterBodyMesh.setMatrixAt(sCount, _dummy.matrix);
+      scooterBodyMesh.setColorAt(sCount, scooterTintPalette[a.colorIdx]);
+      scooterLampMesh.setMatrixAt(sCount, _dummy.matrix);
+      sCount++;
+    }
+    const hasScooters = sCount > 0;
+    scooterBodyMesh.count = sCount;
+    scooterLampMesh.count = sCount;
+    scooterBodyMesh.visible = hasScooters;
+    scooterLampMesh.visible = hasScooters;
+    if (hasScooters) {
+      scooterBodyMesh.instanceMatrix.needsUpdate = true;
+      scooterBodyMesh.instanceColor.needsUpdate = true;
+      scooterLampMesh.instanceMatrix.needsUpdate = true;
     }
   }
-  const scooterCount = agents.filter(a => a.scooter).length;
-  const poses = () => agents.map(a => [a.mesh.position.x, a.mesh.position.z]);
-  return { update, poses, stats: { cars: agents.length - scooterCount, scooters: scooterCount } };
+
+  const poses = () => agents.map(a => [a.x, a.z]);
+  return {
+    update,
+    poses,
+    stats: { cars: carAgents.length, scooters: scooterAgents.length },
+  };
 }
