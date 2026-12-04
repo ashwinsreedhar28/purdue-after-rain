@@ -26,7 +26,7 @@ import { buildMall } from './landmarks/mall.js';
 import { buildAcademic } from './landmarks/academic.js';
 import { buildChemistry } from './landmarks/chemistry.js';
 import { buildChaneyHale } from './landmarks/chaney-hale.js';
-import { buildMonuments, monuments } from './landmarks/monuments.js';
+import { buildMonuments, monuments, monumentLandmarks } from './landmarks/monuments.js';
 import { buildChapters } from './landmarks/chapters.js';
 import { buildMcDonalds, mcdonaldBranches } from './landmarks/dining.js';
 import { neighborhoodScenes,parkCenter,ampmOfficerPoint,ampmOfferDistance,distanceToAmpmGuest } from './neighborhood.js';
@@ -95,6 +95,7 @@ const landmarks=[
   ...centralCoreLandmarks,
   ...engineeringIconLandmarks,
   ...campusLifeLandmarks,
+  ...monumentLandmarks,
 ];
 const timeout=setTimeout(()=>status.textContent='Still preparing the campus…',12000);
 
@@ -124,7 +125,7 @@ async function boot(){
   buildHicks(scene,world,finishMaterial);buildStewart(scene,world,finishMaterial);
   buildAcademic(scene,world,finishMaterial);buildChemistry(scene,world,finishMaterial);
   buildChaneyHale(scene,world,finishMaterial);buildCorec(scene,world);
-  buildMonuments(scene,world,finishMaterial);buildChapters(scene,world,finishMaterial);
+  const updateMonuments=buildMonuments(scene,world,finishMaterial);buildChapters(scene,world,finishMaterial);
   buildMcDonalds(scene,world,finishMaterial);buildWoodStreet(scene,world,finishMaterial);
   buildSkybridges(scene,world,finishMaterial);buildMseeEmbankments(scene,world,finishMaterial);buildMath(scene,world,finishMaterial);
   buildCentralCore(scene,world,finishMaterial);buildEngineeringIcons(scene,world,finishMaterial);buildCampusLifeIcons(scene,world,finishMaterial);
@@ -776,6 +777,13 @@ async function boot(){
     'union-club':[312,388,3.6,265,365,9.5],
     'cary-quad':[-353,-310,3.8,-353.7,-366.8,10],
     'grant-garage':[304,424,3.4,341.4,372.8,9],
+    'unfinished-p':[60.5,330.8,2.4,56.9,321.6,1.9],
+    'armstrong-plaza':[-44.2,-215.2,2.4,-52.2,-220.4,1.1],
+    'gateway-arch':[-249.5,-304.5,3.2,-237.2,-294.2,4.2],
+    'loeb-fountain':[-173.0,411.5,3.2,-173.0,397.1,1.6],
+    'boilermaker-statue':[-284.5,-652.5,3.2,-274.0,-660.0,3.8],
+    'wooden-statue':[-276.8,-558.2,2.4,-268.0,-562.0,1.9],
+    'earhart-statue':[-933.5,359.5,2.3,-933.5,351.5,2.1],
   };
   function view(dt){
     if(!import.meta.env?.PROD&&reviewView){camera.position.copy(reviewView.eye);camera.lookAt(reviewView.target);return;}
@@ -936,7 +944,7 @@ async function boot(){
       impact=Math.max(0,impact-dt*3.6);
       peteImpact.style.opacity=impact*(reducedMotion?.24:.66);
     }else if(peteImpact.style.opacity!=='0')peteImpact.style.opacity=0;
-    traffic.update(runtime,evening);updateMall(dt);updateSinningerPond(dt);view(dt);neighborhood.update(clock,runtime,camera.position,position,ampmArrest===null?null:runtime-ampmArrest);
+    traffic.update(runtime,evening);updateMall(dt);updateSinningerPond(dt);updateMonuments(dt);view(dt);neighborhood.update(clock,runtime,camera.position,position,ampmArrest===null?null:runtime-ampmArrest);
     world.updateCulling(camera,tier);updateRoadMarkings(camera,tier);updateVegetation(camera,runtime);sky(clock,camera,world,weather,position,runtime,playing?boundaryProximity(position.x,position.z):0);updateProps(camera,tier);
     world.snowCover.value=weather.kind==='snow'?weather.strength:0;
     updatePrecipitation(weather,camera,runtime,1-world.evening.value,tier);
