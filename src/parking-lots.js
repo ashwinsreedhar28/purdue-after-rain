@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { buildGrantGarageLot } from './landmarks/grant-garage-lot.js';
 
 const CELL = 160;
 const GRID = 50;
@@ -965,9 +966,11 @@ export function buildParkingLots(scene, world) {
   }
   stats.chunks = chunks.length;
 
+  const grantGarageLot = buildGrantGarageLot(scene, world);
   let lastX = Infinity, lastZ = Infinity, lastTier = -1, lastDuskOn = false;
 
   function update(camera, tier = 1, evening = 0) {
+    grantGarageLot.update(camera, tier, evening);
     const duskOn = evening > 0.06;
     if (duskOn) {
       glowMaterial.opacity = Math.min(0.88, (evening - 0.06) * 1.15);
@@ -1000,6 +1003,7 @@ export function buildParkingLots(scene, world) {
   }
 
   function dispose() {
+    grantGarageLot.dispose();
     for (let i = 0; i < chunks.length; i++) {
       const c = chunks[i];
       c.paintMesh?.geometry.dispose();
