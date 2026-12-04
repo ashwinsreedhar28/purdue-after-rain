@@ -37,6 +37,14 @@ Purdue Pete can ambush you while you roam. Listen for the locomotive horn and wa
 
 The campus clock completes a day every 36 real minutes. Rain and snow roll through between dry periods. In snow, aim with the camera and press X or tap **Snowball**. Walkers and online players react when hit. The Settings time slider previews lighting locally and **Resume running clock** restores the shared time.
 
+## Story Mode
+
+Choose **Story Mode** from the title screen, then enter your character’s name and choose a gender, one of 17 majors, and a residence hall. Open the **Journal** with L to see your class schedule, grades, and next stop. Walk there with the campus guide or use fast travel. Each course includes a lecture check-in, an assignment at WALC, and a short final. Pass eight courses over four condensed semesters, earn 24 in-game credits with at least a 2.0 GPA, and attend commencement at Elliott Hall of Music. A failed final lets you retake the course. The schedule combines real course names and fictional classes, with all grades and credit rules simplified for the game. [Purdue First-Year Engineering](https://engineering.purdue.edu/Engr/Academics/Undergraduate/first-year-engineering/First-Year-Engineering-Students/required-course-descriptions) · [Purdue Computer Science](https://cs.purdue.edu/undergraduate/curriculum/bachelor.html) · [Purdue Construction Management](https://polytechnic.purdue.edu/academics/construction-management)
+
+Talk to students with C or the **Talk** button for a chance to get a rush invitation. Visit a fraternity or sorority house exterior and accept an in-game bid, choose another house, or skip rush. Your character’s gender does not restrict the game’s house choices. [Purdue IFC chapters](https://www.purdue.edu/fscl/councils/ifc/chapters.php) · [Purdue Panhellenic chapters](https://www.purdue.edu/fscl/councils/pha/chapters.php)
+
+The story and the character name stay in this browser’s local save. **Continue Story** loads the saved progress and starts you back at your dorm. The mode runs on the existing static assets and uses no multiplayer connection or new cloud storage. [Cloudflare static asset billing](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/)
+
 ## Multiplayer and hosting
 
 Choose **Play online** or turn it on in Settings to join the public 16-player campus lobby. For local testing, open the same local address in two tabs. Connected players share their avatar movements, scooter state and snowball throws. Their browsers simulate campus NPCs, buses, and Purdue Pete separately. Solo play continues if the room is unavailable.

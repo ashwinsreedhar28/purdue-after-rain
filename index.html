@@ -6,17 +6,17 @@
 <script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script></head>
 <body>
 <canvas id="scene" aria-label="Three-dimensional campus"></canvas>
-<header><div class="wordmark"><span class="mark" aria-hidden="true">P</span><div>PURDUE AFTER RAIN<small>WEST LAFAYETTE, INDIANA</small></div></div><div class="toolbar"><button id="chat-button" type="button" hidden>Chat <kbd>T</kbd></button><button id="map-button">Map <kbd>M</kbd></button><button id="settings-button">Settings</button></div></header>
+<header><div class="wordmark"><span class="mark" aria-hidden="true">P</span><div>PURDUE AFTER RAIN<small>WEST LAFAYETTE, INDIANA</small></div></div><div class="toolbar"><button id="story-button" hidden>Journal <kbd>L</kbd></button><button id="chat-button" type="button" hidden>Chat <kbd>T</kbd></button><button id="map-button">Map <kbd>M</kbd></button><button id="settings-button">Settings</button></div></header>
 <main id="title">
 <div class="tag"><span></span> CAMPUS EXPLORER</div>
 <h1>Purdue<br><em>After Rain</em></h1>
 <p>Cross campus on foot, swing above State Street, or catch the bus down to the Levee.</p>
 <label class="major-choice" for="title-major">Your major<select id="title-major"></select></label>
-<div class="play-options"><button id="play" class="primary" disabled>Explore campus</button><button id="play-online" disabled>Play online</button></div>
+<div class="play-options"><button id="play" class="primary" disabled>Explore campus</button><button id="play-online" disabled>Play online</button><button id="story-start" disabled>Story Mode</button></div>
 <div id="loading" role="status"><progress max="100" value="5"></progress><span>Preparing campus…</span></div>
 </main>
 <section id="hud" hidden aria-label="Campus status">
-<div class="location"><div class="location-meta"><small id="weather"></small><small id="conditions"></small></div><strong id="place">Engineering Mall</strong><span id="hud-major" hidden></span><span id="activity"></span><span id="online-status" role="status"></span></div>
+<div class="location"><div class="location-meta"><small id="weather"></small><small id="conditions"></small></div><strong id="place">Engineering Mall</strong><span id="hud-major" hidden></span><span id="activity"></span><span id="online-status" role="status"></span><button id="story-hint" type="button" hidden></button></div>
 <aside id="nav-guide" aria-label="Walking directions" hidden><span id="nav-arrow" aria-hidden="true">↑</span><div><strong id="nav-place"></strong><span id="nav-step"></span></div><button id="nav-stop" aria-label="Stop directions">×</button></aside>
 <canvas id="minimap" width="180" height="180" aria-label="Local map"></canvas>
 <div id="reticle" aria-hidden="true"></div>
@@ -86,6 +86,51 @@
   <div id="student-major"></div>
   <p id="student-line" role="status"></p>
   <button id="student-reply" type="button">How are you getting through it?</button>
+  <button id="student-rush" type="button" hidden>See chapter houses</button>
+</dialog>
+<dialog id="story-setup" aria-labelledby="story-setup-heading">
+  <div class="dialog-head"><h2 id="story-setup-heading">Story Mode</h2><button data-close>Close</button></div>
+  <section id="story-resume" hidden>
+    <p id="story-resume-summary"></p>
+    <div class="story-actions"><button id="story-continue" class="primary">Continue story</button><button id="story-new">Start a new story</button></div>
+  </section>
+  <form id="story-profile">
+    <p>Pick your major and residence hall, then work toward graduation on campus.</p>
+    <div class="story-fields">
+      <label>Name <input name="name" maxlength="32" placeholder="Student name" autocomplete="off" required></label>
+      <label>Gender <select name="gender" required></select></label>
+      <label>Major <select name="major" required></select></label>
+      <label>Residence hall <select name="dorm" required></select></label>
+    </div>
+    <p id="story-replace" hidden>Starting over will replace your saved story.</p>
+    <div class="story-actions"><button class="primary" type="submit">Move in</button><button id="story-back" type="button" hidden>Back</button></div>
+  </form>
+  <p class="story-note">Single player. Progress is saved in this browser.</p>
+</dialog>
+<dialog id="story-journal" aria-labelledby="story-journal-heading">
+  <div class="dialog-head"><h2 id="story-journal-heading">Student journal</h2><button data-close>Close</button></div>
+  <div id="story-identity"></div>
+  <dl class="story-metrics"><div><dt>Semester</dt><dd id="story-term"></dd></div><div><dt>Credits</dt><dd id="story-credits"></dd></div><div><dt>GPA</dt><dd id="story-gpa"></dd></div></dl>
+  <progress id="story-progress" aria-label="Credits toward graduation"></progress>
+  <p id="story-feedback" role="status"></p>
+  <section class="story-section">
+    <h3 id="story-objective"></h3>
+    <p id="story-destination"></p>
+    <p id="story-notes" class="story-notes" hidden></p>
+    <div class="story-actions" id="story-travel"><button id="story-route">Walking directions</button><button id="story-warp">Fast travel</button></div>
+    <form id="story-quiz" hidden>
+      <fieldset><legend id="story-question"></legend><div id="story-answers"></div></fieldset>
+      <button class="primary">Submit answer</button>
+    </form>
+    <button id="story-action" class="primary" hidden></button>
+  </section>
+  <details class="story-section"><summary>Course plan and grades</summary><ol id="story-classes"></ol></details>
+  <details class="story-section" id="story-greek"><summary>Greek life</summary>
+    <p id="story-rush-status"></p>
+    <div id="story-house-picker" hidden></div>
+    <div class="story-actions" id="story-rush-actions" hidden><button id="story-rush-route">Walking directions</button><button id="story-rush-warp">Fast travel</button><button id="story-rush-join" class="primary">Accept bid</button><button id="story-rush-change">Other houses</button></div>
+    <button id="story-rush-decline" hidden>Skip rush</button>
+  </details>
 </dialog>
 <dialog id="chat" aria-labelledby="chat-heading">
   <div class="dialog-head"><h2 id="chat-heading">Campus chat</h2><button data-close>Close</button></div>

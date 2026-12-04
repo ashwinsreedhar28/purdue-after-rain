@@ -5,6 +5,7 @@ import { buildPhiInterior } from './landmarks/phi-interior.js';
 import { buildPhiGrounds } from './landmarks/phi-grounds.js';
 import { crouchFlag, punchFlag, waveFlag, emoteDuration } from './emotes.js';
 import { majors, majorById, undeclared } from './majors.js';
+import { campusStory } from './story-ui.js';
 import { roomChat } from './chat.js';
 import { buildRiseSigns } from './landmarks/rise-sign.js';
 import { buildEdge } from './landmarks/edge.js';
@@ -87,6 +88,17 @@ const landmarks=[
   ['St. Thomas Aquinas Catholic Center','St. Thomas Aquinas',31,534.2,[23.5,493.8,.025],'535 Mitch Daniels Boulevard',[19,510.1],[25,517]],
   ['Purdue Memorial Union Terraces','Purdue Memorial Union Terraces',226.0,452.0,[214,470,.01],null,[211,460],[207,451]],
   ['Phi Delta Theta Basketball Court','Phi Delta Theta Basketball Court',59.7,557.8,[61,545,.035],null,[61,548],[59.7,561]],
+  ['Neil Armstrong Hall of Engineering','Neil Armstrong Hall of Engineering (ARMS)',-121.7,-256.8,null,null,[-93,-216]],
+  ['Hampton Hall of Civil Engineering','Hampton Hall of Civil Engineering (HAMP)',-81.7,-184.6,null,null,[-72,-152]],
+  ['Martin C. Jischke Hall of Biomedical Engineering','Martin C. Jischke Hall of Biomedical Engineering',-613.1,715.4],
+  ['Lawson Hall','Lawson Hall (LWSN)',-266.4,104.1,null,null,[-240,108]],
+  ['Knoy Hall','Knoy Hall (KNOY)',230.5,77.9,null,null,[220,106]],
+  ['Krannert','Krannert School of Management',248,544.6,null,null,[248,507]],
+  ['Lyles-Porter Hall','Lyles-Porter Hall (LYLE)',-255.8,841.4],
+  ['Elliott Hall of Music','Elliott Hall of Music (ELLT)',-100.8,81.8,null,null,[-42,76]],
+  ['Chi Omega','Chi Omega',-320.5,2.5,null,'402 Waldron Street',[-350,6]],
+  ['Zeta Tau Alpha','Zeta Tau Alpha',-312.8,325.6,null,null,[-348,325]],
+  ['Pi Kappa Phi','Pi Kappa Phi',318.7,210.1,null,'330 North Grant Street',[298,208]],
   ['Historic Alpha Tau Omega House','Alpha Tau Omega Fraternity - Gamma Omicron',-488.6,-108.35,[-456.7,-99.9,.03],'314 Russell St.',null,[-476.2,-97.4]],
 ];
 const timeout=setTimeout(()=>status.textContent='Still preparing the campus…',12000);
@@ -306,6 +318,7 @@ async function boot(){
     $('#stick i').style.transform='';
   }
   function closeConversations(){
+    story.close();
     if(chatDialog.open)chatDialog.close();
     if(studentDialog.open)studentDialog.close();
     if(paintDialog.open)paintDialog.close();
@@ -318,6 +331,20 @@ async function boot(){
     indoors=room!==null;
     phi.model.visible=room===phi;store.model.visible=room===store;
     document.body.classList.toggle('inside',indoors);
+  }
+  function exterior(p){
+    const arrival=p.arrival;
+    const safe=([x,z])=>!blocked(x,z,world.ground(x,z)+.3);
+    if(p===spawn)return [p.x,p.z];
+    if(arrival&&safe(arrival))return arrival;
+    for(const radius of [13,22,34,47,65]){
+      for(let i=0;i<16;i++){
+        const angle=(i/16)*Math.PI*2;
+        const point=[p.x+Math.sin(angle)*radius,p.z+Math.cos(angle)*radius];
+        if(safe(point))return point;
+      }
+    }
+    return null;
   }
   function travel(p){
     setIndoors(null);
@@ -334,20 +361,11 @@ async function boot(){
     pete.reset(true);sound.silence();impact=escapeUntil=0;
     dismount();bus=null;anchor=null;face=null;guide.clear();velocity.set(0,0,0);
     const direct=p===spawn;
-    const arrival=p.arrival;
-    let candidate=direct?[p.x,p.z]:arrival&&!blocked(arrival[0],arrival[1],world.ground(arrival[0],arrival[1])+.3)?arrival:null;
-    for(const radius of [13,22,34,47,65]){
-      if(candidate)break;
-      for(let i=0;i<16;i++){
-        const angle=(i/16)*Math.PI*2;
-        const x=p.x+Math.sin(angle)*radius,z=p.z+Math.cos(angle)*radius;
-        if(!blocked(x,z,world.ground(x,z)+.3)){candidate=[x,z];break;}
-      }
-    }
+    const candidate=exterior(p);
     const [x,z]=candidate||[spawn.x,spawn.z];
     position.set(x,world.ground(x,z)+.3,z);
     const [lookX,lookZ]=p.lookAt||[p.x,p.z];
-    yaw=direct?.32:Math.atan2(lookX-x,z-lookZ);pitch=candidate===arrival?arrival[2]??-.02:-.02;
+    yaw=direct?.32:Math.atan2(lookX-x,z-lookZ);pitch=candidate&&candidate===p.arrival?p.arrival[2]??-.02:-.02;
     avatar.model.rotation.y=Math.PI-yaw;
     grounded=true;focus=p.name;nextHud=0;
   }
@@ -374,7 +392,7 @@ async function boot(){
   playOnline.addEventListener('click',()=>start(true));
   onlineSetting.checked=false;
   onlineSetting.addEventListener('change',()=>{
-    if(playing)online.setEnabled(onlineSetting.checked);
+    if(playing&&!story.active)online.setEnabled(onlineSetting.checked);
   });
   $('#reset').addEventListener('click',()=>travel(spawn));
   function worldNotice(label){
@@ -534,7 +552,7 @@ async function boot(){
     online.setEnabled(true);
   });
   function studentNearby(){
-    if(!playing||indoors||paintDialog.open||!grounded||riding||bus||anchor||isCaught()||ampmArrest!==null||
+    if(!playing||indoors||paintDialog.open||story.modal||!grounded||riding||bus||anchor||isCaught()||ampmArrest!==null||
         dialogMap.open||settings.open||chatDialog.open||studentDialog.open||canAcceptAmpmOffer())return null;
     const walking=pedestrians.nearby(position);
     const range=walking?position.distanceToSquared(walking.position):4.5**2;
@@ -547,12 +565,19 @@ async function boot(){
     $('#student-heading').textContent=name;
     $('#student-major').textContent=major.name;
     $('#student-line').textContent=complaint;
-    studentReply.hidden=false;
+    const invited=story.meet(name);
+    studentReply.hidden=invited;
+    $('#student-rush').hidden=!story.inviting;
+    if(invited)$('#student-line').textContent='Hey, are you thinking about rushing? I can point you toward a few chapter houses.';
     talking=student;
     open(studentDialog);
     velocity.set(0,0,0);
   }
   talkButton.addEventListener('click',talk);
+  $('#student-rush').addEventListener('click',()=>{
+    studentDialog.close();
+    story.show(true);
+  });
   studentDialog.addEventListener('close',()=>{if(!studentDialog.open)talking=null;});
   studentReply.addEventListener('click',()=>{
     if(!talking)return;
@@ -589,10 +614,11 @@ async function boot(){
   addEventListener('blur',clear);
   document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==canvas)clear();});
   addEventListener('keydown',event=>{
-    if(dialogMap.open||settings.open||chatDialog.open||studentDialog.open||paintDialog.open||phiEntry.open||shopDialog.open||isCaught()||ampmArrest!==null)return;
+    if(story.modal||dialogMap.open||settings.open||chatDialog.open||studentDialog.open||paintDialog.open||phiEntry.open||shopDialog.open||isCaught()||ampmArrest!==null)return;
     if(event.code==='KeyM'){event.preventDefault();open(dialogMap);return;}
     if(!playing)return;
-    if(event.code==='KeyT'&&!event.repeat){event.preventDefault();open(chatDialog);return;}
+    if(event.code==='KeyL'&&story.active&&!event.repeat){event.preventDefault();story.show();return;}
+    if(event.code==='KeyT'&&!story.active&&!event.repeat){event.preventDefault();open(chatDialog);return;}
     if(event.code==='KeyC'&&!event.repeat){talk();return;}
     if(event.code==='KeyP'&&!event.repeat){openPaint();return;}
     if(event.code==='KeyB'&&!event.repeat){ignite();return;}
@@ -999,7 +1025,7 @@ async function boot(){
     position.set(spawn.x,world.ground(spawn.x,spawn.z)+.3,spawn.z);
   }
   function updatePlayer(dt){
-    if(!playing||caught.open||ampmResult.open||paintDialog.open||phiEntry.open||shopDialog.open)return;
+    if(!playing||story.modal||caught.open||ampmResult.open||paintDialog.open||phiEntry.open||shopDialog.open)return;
     if(ampmArrest!==null){
       const elapsed=runtime-ampmArrest;
       avatar.pose(0,false);
@@ -1063,10 +1089,43 @@ async function boot(){
     render(Math.min(.037,interval/1000));
     requestAnimationFrame(loop);
   }
+  const storyPlaces=new Map(poi.map(place=>[place.name,place]));
+  const storyTargets=new Map();
+  const story=campusStory({
+    open,
+    start(dorm,major){
+      onlineSetting.checked=false;onlineSetting.disabled=true;online.setEnabled(false);
+      selectedMajor=majorById(major);settingsMajor.disabled=true;syncMajor();
+      start();
+      chatButton.hidden=true;
+      travel(storyPlaces.get(dorm));
+    },
+    near(name){
+      const place=storyPlaces.get(name);
+      const point=storyTargets.get(name);
+      if(!place||indoors||!grounded||riding||bus||anchor||isCaught()||policeChase||ampmArrest!==null)return false;
+      const arrival=place.arrival||exterior(place);
+      return (arrival&&distanceTo(arrival)<24)||(point&&distanceTo(point)<14)||
+        (place.approach&&distanceTo(place.approach)<19)||distanceTo([place.x,place.z])<25;
+    },
+    route(name){
+      if(indoors)return 'Go outside to start walking directions.';
+      const place=storyPlaces.get(name);
+      const target={...place,approach:place.approach||exterior(place)};
+      const endpoint=guide.plan(position,target).at(-1);
+      if(!endpoint||!guide.start(position,target))return 'Walking directions are unavailable here. Try fast travel.';
+      storyTargets.set(name,endpoint);
+      nextHud=0;
+      return '';
+    },
+    travel:name=>travel(storyPlaces.get(name)),
+    clearRoute(){guide.clear();nextHud=0;},
+    notice:worldNotice,
+  });
   render(0);
   await new Promise(requestAnimationFrame);
   world.detailsReady=new Promise(resolve=>requestAnimationFrame(()=>setTimeout(()=>{world.prepareGround();resolve(materials.load().then(()=>{world.shadowNeedsRefresh=true;}));},0)));
-  progress.value=100;status.textContent='Campus ready';play.disabled=false;playOnline.disabled=false;clearTimeout(timeout);
+  progress.value=100;status.textContent='Campus ready';play.disabled=false;playOnline.disabled=false;$('#story-start').disabled=false;clearTimeout(timeout);
   canvas.addEventListener('webglcontextlost',event=>{
     event.preventDefault();
     document.body.classList.remove('playing','riding');
