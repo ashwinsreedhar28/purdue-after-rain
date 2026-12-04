@@ -240,19 +240,19 @@ export function buildCentennialMall(scene, world, material) {
     }
   }
 
-  // West Median Beds (separating bike path x=-5.0..-2.2 from main promenade x=+0.5..+9.0)
-  addPlanterBed(-1.90, 0.45, 74.8, 84.8, 'evergreen');
+  // West Median Beds (separating bike path x=-5.0..-1.6 from main promenade x=+0.8..+9.0; clear of E-W bike path #3488 at z=78.0..80.9)
+  addPlanterBed(-1.90, 0.45, 81.8, 87.0, 'evergreen');
   addPlanterBed(-1.90, 0.45, 89.2, 99.6, 'evergreen');
   addPlanterBed(-1.90, 0.45, 110.2, 117.0, 'perennial');
   addPlanterBed(-1.85, 0.48, 121.2, 151.6, 'perennial'); // Long signature bed opposite Bell Tower & WALC main plaza
-  addPlanterBed(-1.85, 0.48, 156.2, 162.6, 'autumn');
-  addPlanterBed(-1.85, 0.48, 178.4, 186.6, 'autumn');    // Directly west of the 2 side-by-side flowerpots!
-  addPlanterBed(-1.85, 0.48, 201.8, 211.0, 'perennial');
-  addPlanterBed(-1.80, 0.55, 222.5, 235.0, 'evergreen'); // Just north of Rush Crossing
-  addPlanterBed(-1.80, 0.55, 251.2, 263.8, 'evergreen'); // Just south of Rush Crossing
+  addPlanterBed(-1.65, 0.55, 156.2, 162.6, 'autumn');
+  addPlanterBed(-1.45, 0.65, 178.4, 186.6, 'autumn');    // Directly west of the 2 side-by-side flowerpots (clear of bike path #2979)
+  addPlanterBed(-1.25, 0.75, 201.8, 211.0, 'perennial');
+  addPlanterBed(-1.25, 0.80, 222.5, 235.0, 'evergreen'); // Just north of Rush Crossing
+  addPlanterBed(-1.30, 0.80, 251.2, 263.8, 'evergreen'); // Just south of Rush Crossing
 
-  // East WALC / Wetherill Beds (x = 9.25..11.75 — strictly clear of walc.js planters at z=113.5, 124.2, 143.1, 153.9!)
-  addPlanterBed(9.25, 11.75, 75.0, 84.8, 'perennial');
+  // East WALC / Wetherill Beds (x = 9.25..11.75 — clear of E-W bike path #3488 at z=78.0..80.9 & walc.js planters)
+  addPlanterBed(9.25, 11.75, 81.8, 87.2, 'perennial');
   addPlanterBed(9.25, 11.75, 89.5, 97.0, 'perennial');
   addPlanterBed(9.25, 11.75, 101.2, 108.2, 'perennial');
   addPlanterBed(9.25, 11.75, 128.4, 137.4, 'perennial');
@@ -288,7 +288,7 @@ export function buildCentennialMall(scene, world, material) {
   }
 
   const bikeCrossings = [
-    [75.5, 84.5], [89.5, 95.5], [111.5, 117.0], [122.0, 128.0],
+    [82.0, 87.5], [89.5, 95.5], [111.5, 117.0], [122.0, 128.0],
     [140.0, 146.5], [156.5, 162.5], [170.0, 175.8], [179.0, 186.2],
     [202.0, 209.0], [251.5, 258.5], [268.0, 274.5],
   ];
@@ -346,15 +346,15 @@ export function buildCentennialMall(scene, world, material) {
   addSteelRail(15.85, 178.2, 15.85, 185.6, 0.96);
   addSteelRail(15.85, 185.6, 18.60, 185.6, 0.96);
 
-  // 6 Black Steel Vehicle Bollards blocking cars from entering Centennial Mall from Oval Drive (z = 285.6)
-  for (const bx of [-2.8, -0.2, 2.4, 5.2, 8.0, 10.8]) {
+  // 5 Black Steel Vehicle Bollards blocking cars from entering Centennial Mall pedestrian promenade from Oval Drive (z = 285.6; clear of bike lanes #2979 & #2920)
+  for (const bx of [-0.6, 1.8, 4.2, 6.6, 9.0]) {
     const by = gAt(bx, 285.6) + 0.286;
     addCyl(detail, cyl6, 0.095, 0.94, bx, by + 0.47, 285.6, darkSteel, 0);
     addCyl(detail, cyl6, 0.105, 0.06, bx, by + 0.95, 285.6, '#d4af37', 0);
   }
 
   // Iconic Purdue Hanging Pink-Petunia Lamppost Flower Baskets along Centennial Mall median (cm_photo_0.jpg)
-  for (const [bx, bz] of [[-1.65, 92.5], [-1.65, 118.5], [-1.65, 148.5], [-1.65, 176.5], [-1.65, 205.5]]) {
+  for (const [bx, bz] of [[-1.65, 92.5], [-1.65, 118.5], [-1.65, 148.5], [-1.35, 176.5], [-1.15, 205.5]]) {
     const by = gAt(bx, bz) + 0.286;
     addCyl(detail, cyl6, 0.065, 3.65, bx, by + 1.82, bz, lampPost, 0);
     detail.box(0.04, 0.05, 1.34, lx(bx), by + 3.55, lz(bz), lampPost, 0);
