@@ -4,9 +4,9 @@ const greek=/\b(?:alpha|beta|gamma|delta|epsilon|zeta|theta|iota|kappa|lambda|om
 const historic=/cary|windsor|duhme|shealy/i;
 const newer=/meredith hall south|south hall|parker|honors|3rd and west|first street/i;
 const rowStreets=new Set(['Waldron Street','North Russell Street','David Ross Road','Tower Drive']);
-const warmMasonry=['#94695d','#a47667','#996b5b'];
-const paleMasonry=['#a99172','#b29d85','#9f846a'];
-const darkMasonry=['#88594f','#97675a','#a06d5e'];
+const warmMasonry=['#8f5b4c','#9f6956','#96604e'];
+const paleMasonry=['#b39e82','#bcb09a','#a68d72'];
+const darkMasonry=['#804e43','#915c4e','#996150'];
 
 const dorm={
   classic:{walls:warmMasonry,roof:'#555653',floors:3.35,bay:2.48,type:5},

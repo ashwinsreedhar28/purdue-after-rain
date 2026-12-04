@@ -19,6 +19,7 @@ function front(m,x,z,angle){
       .rotateY(angle).translate(x,0,z),color,3);
   }
   function label(text,width,height,px,y,pz,color='#564a3a'){
+    if(typeof document==='undefined')return;
     const canvas=document.createElement('canvas');
     canvas.width=1024;canvas.height=128;
     const ctx=canvas.getContext('2d');
@@ -276,6 +277,63 @@ const entryDetails=[
     doorway(entry,0,.56,5.7,2.51);
     stairs(entry,7.2,.43,4);
     entry.label('A. A. POTTER ENGINEERING CENTER',7.14,.60,0,3.34,3.50);
+  }],
+  [158307858,[82.1,-71.0],(entry)=>{
+    // MSEE Engineering-Mall two-story glass atrium entrance bay & brick pilasters
+    entry.box(11.6,7.6,.34,0,3.8,.17,'#2d3338');
+    for(const x of [-5.55,-2.85,2.85,5.55])entry.box(.72,7.8,.48,x,3.9,.24,'#875548',1);
+    entry.box(12.2,.48,.58,0,7.88,.29,limestone,3);
+    entry.box(12.0,.28,.46,0,4.05,.24,limestone,3);
+    // Upper two-story reflective & warm-backlit atrium curtain wall
+    for(const x of [-4.2,0,4.2]){
+      const w=x===0?4.8:1.85;
+      entry.box(w,3.15,.08,x,5.88,.36,x===0?'#d9b16e':'#4e6a7a',x===0?5:6);
+      entry.box(w+.14,.09,.12,x,5.88,.42,'#3c3834');
+    }
+    for(const x of [-1.2,0,1.2])entry.box(.08,3.25,.12,x,5.88,.42,'#3c3834');
+    // Ground-level three-bay glazed vestibule doors & cantilevered dark-bronze canopy
+    for(const x of [-2.0,0,2.0]){
+      entry.box(1.82,2.68,.08,x,1.72,.35,'#deb670',5);
+      entry.box(.07,2.74,.12,x,1.72,.40,'#3b3733');
+    }
+    entry.box(7.8,.34,1.65,0,3.42,.92,'#353a3e',2);
+    entry.box(7.4,.04,.22,0,3.24,1.05,'#ecd29a',5);
+    entry.box(7.9,.14,1.72,0,3.62,.92,limestone,3);
+    stairs(entry,7.6,.42,3);
+    entry.label('MATERIALS SCIENCE & ELECTRICAL ENGINEERING',11.2,.46,0,7.89,.59);
+  }],
+  [117396593,[301.2,534.0],(entry)=>{
+    // Rawls Hall Grant St entrance portal & cantilevered limestone/steel canopy
+    entry.box(7.6,7.1,.28,0,3.55,.14,'#31383e');
+    for(const x of [-3.55,3.55])entry.box(.68,7.3,.42,x,3.65,.21,limestone,3);
+    entry.box(8.1,.46,.52,0,7.32,.26,limestone,3);
+    // Upper reflective & warm-lit atrium bays
+    for(const x of [-1.85,0,1.85]){
+      entry.box(1.62,2.85,.08,x,5.48,.29,x===0?'#deb672':'#4e6a7b',x===0?5:6);
+    }
+    for(const x of [-.92,.92])entry.box(.08,2.95,.12,x,5.48,.34,'#363c41');
+    // Ground vestibule & cantilevered canopy (1.32m projection keeps Grant St sidewalk clear)
+    for(const x of [-1.75,0,1.75]){
+      entry.box(1.56,2.64,.08,x,1.58,.29,'#dfb873',5);
+      entry.box(.07,2.70,.11,x,1.58,.34,'#363c41');
+    }
+    entry.box(6.9,.32,1.32,0,3.44,.72,'#353c41',2);
+    entry.box(6.4,.04,.18,0,3.27,.82,'#ecd29a',5);
+    entry.box(7.0,.14,1.38,0,3.64,.72,limestone,3);
+    entry.label('RAWLS HALL',5.8,.48,0,7.33,.53);
+  }],
+  [117396623,[280.8,537.6],(entry)=>{
+    // Krannert / Mitch Daniels School of Business Grant St entrance portal
+    entry.box(4.7,3.95,.24,0,1.98,.12,limestone,3);
+    for(const x of [-1.04,1.04]){
+      entry.box(1.82,2.62,.08,x,1.62,.25,'#deb772',5);
+      entry.box(.07,2.68,.11,x,1.62,.30,'#3b3733');
+    }
+    entry.box(.12,2.72,.14,0,1.62,.30,'#3b3733');
+    entry.box(4.8,.32,1.20,0,3.42,.66,'#383d41',2);
+    entry.box(4.4,.04,.16,0,3.25,.74,'#ecd29a',5);
+    entry.box(4.9,.38,.44,0,3.88,.24,limestone,3);
+    entry.label('DANIELS SCHOOL OF BUSINESS',4.65,.34,0,3.88,.48);
   }],
 ];
 

@@ -1,44 +1,203 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-const tau=Math.PI*2, colors=['#7b8055','#85926c','#657950','#aa9a62','#8b8557'];
+const tau=Math.PI*2;
+// Rich Purdue Indiana campus palette: lush summer/early-autumn greens, golden honey-locust, amber-gold maples, russet oak accents.
+const deciduousColors=[
+  '#3f5e35','#4c6c3d','#5b7a44','#365331','#456438','#4e6f3f',
+  '#3b5933','#557441','#426036','#4a6a3c','#395632',
+  '#b89b48','#ae9244','#c48e3c','#bc8738','#8d5336',
+];
+const ornamentalColors=['#b89b48','#c48e3c','#5b7a44','#9c5d3a'];
+const coniferColors=['#2e4b3a','#355441','#294434'];
+const shrubColors=['#3f5d37','#4a693f','#365231','#537041','#45643b','#7a6c3b'];
+const grassColors=['#466437','#52723f','#3d5a32'];
+
+// Iconic Purdue campus buildings that receive foundation hedges & ornamental shrub beds.
+const hedgeBuildings=new Set([
+  75498146,   // Hovde Hall
+  117146484,  // Stewart Center
+  117146490,  // Purdue Memorial Union
+  117146481,  // Neil Armstrong Hall
+  508846031,  // WALC
+  158307900,  // Hicks Undergraduate Library
+  158307862,  // Mechanical Engineering
+  158307860,  // BHEE
+  117146489,  // Wetherill Chemistry
+  117146480,  // Brown Chemistry
+  117146497,  // Forney Hall
+  3759822,    // Stanley Coulter Hall
+  158307901,  // University Hall
+  117147176,  // Beering Hall
+  117146483,  // Union Club Hotel
+]);
+
 const hash=(x,z,s)=>((Math.imul(Math.round(x*131)^(Math.round(z*73)<<7)^s,1597334677)>>>0)%8191)/8190;
 const up=new T.Vector3(0,1,0);
-const pose=new T.Object3D(), tint=new T.Color();
+const pose=new T.Object3D(), tint=new T.Color(), dirTmp=new T.Vector3();
+const colA=new T.Color(), colB=new T.Color(), colMix=new T.Color();
 
-function cylinder(from,to,base,tip){
+function paintVertical(geo,bottomHex,topHex,minY,maxY){
+  const pos=geo.attributes.position;
+  const cols=new Float32Array(pos.count*3);
+  colA.set(bottomHex);colB.set(topHex);
+  const span=Math.max(.001,maxY-minY);
+  for(let i=0;i<pos.count;i++){
+    const t=T.MathUtils.clamp((pos.getY(i)-minY)/span,0,1);
+    colMix.copy(colA).lerp(colB,t).toArray(cols,i*3);
+  }
+  geo.setAttribute('color',new T.BufferAttribute(cols,3));
+  return geo;
+}
+
+function cylinder(from,to,base,tip,segs=5,bottomHex='#665549',topHex='#756355',openEnded=true){
   const a=new T.Vector3(...from),b=new T.Vector3(...to),d=b.clone().sub(a);
-  return new T.CylinderGeometry(tip,base,d.length(),5).toNonIndexed()
-    .applyQuaternion(new T.Quaternion().setFromUnitVectors(up,d.normalize())).translate(...a.lerp(b,.5).toArray());
+  const len=d.length();
+  const geo=new T.CylinderGeometry(tip,base,len,segs,1,openEnded).toNonIndexed();
+  paintVertical(geo,bottomHex,topHex,-len*.5,len*.5);
+  return geo.applyQuaternion(new T.Quaternion().setFromUnitVectors(up,d.normalize())).translate(...a.lerp(b,.5).toArray());
 }
 
 function woodGeometry(){
-  const parts=[cylinder([0,0,0],[.09,5.32,-.04],.28,.08)];
+  const parts=[];
+  // Grounded dark soil/mulch mound disc (y = -0.12..0.04, r ~0.85m) so every tree sits planted even on gentle slopes.
+  const mulch=new T.CylinderGeometry(.66,.90,.16,8,1,false).toNonIndexed();
+  paintVertical(mulch,'#281e17','#3a2c21',-.08,.08);
+  mulch.translate(0,-.04,0);
+  parts.push(mulch);
+
+  // Flared root collar sunk cleanly into soil/mulch (y = -0.34..0.52)
+  parts.push(cylinder([0,-.34,0],[0,.52,0],.42,.255,6,'#44372f','#68574a',true));
+  // Lower & upper trunk with organic taper (strictly capped below crown apex)
+  parts.push(cylinder([0,.48,0],[.06,2.28,-.03],.255,.185,6,'#68574a','#766456',true));
+  parts.push(cylinder([.06,2.28,-.03],[.10,3.68,-.05],.185,.102,5,'#766456','#5e4f44',true));
+
+  // 5 primary forked limbs + secondary forks tucked cleanly inside lower/mid canopy (all y <= 4.24m)
   for(let i=0;i<5;i++){
-    const angle=i*2.399963;
-    const a=[0,2.3+i*.4,0],b=[Math.cos(angle)*(1.6-i*.12),4.68+i*.37,Math.sin(angle)*(1.6-i*.12)];
-    parts.push(cylinder(a,b,.12-i*.014,.036));
-    parts.push(cylinder(b,[b[0]*1.30,b[1]+.6,b[2]*1.30],.043,.019));
+    const angle=i*2.399963+.25;
+    const ca=Math.cos(angle),sa=Math.sin(angle);
+    const startY=2.05+i*.28;
+    const reach=1.28-i*.09;
+    const endY=Math.min(4.12,3.40+i*.17);
+    const a=[.04,startY,-.02], b=[ca*reach,endY,sa*reach];
+    parts.push(cylinder(a,b,.115-i*.012,.040,5,'#6a594c','#55483d',true));
+    const subA=angle+(i%2?.42:-.42);
+    const c=[b[0]+Math.cos(subA)*.34,Math.min(4.24,b[1]+.15),b[2]+Math.sin(subA)*.34];
+    parts.push(cylinder(b,c,.042,.018,4,'#55483d','#493e35',true));
   }
-  const result=mergeGeometries(parts);parts.forEach(item=>item.dispose());return result;
+  const result=mergeGeometries(parts);
+  parts.forEach(item=>item.dispose());
+  return result;
 }
 
-function foliageMaterial(materials){
-  const material=new T.MeshLambertMaterial({color:'#ffffff',side:T.DoubleSide,alphaTest:.48});
+function shrubGeometry(){
+  const parts=[];
+  const lobes=[
+    [0,.44,0,.56,.82,.56],
+    [-.50,.37,.08,.45,.78,.45],
+    [.50,.38,-.06,.46,.80,.46],
+  ];
+  for(const [x,y,z,rad,sy,sz] of lobes){
+    const g=new T.SphereGeometry(rad,6,4).toNonIndexed();
+    g.scale(1.12,sy,sz/rad);
+    paintVertical(g,'#586454','#dce3d5',-rad*sy,rad*sy);
+    g.translate(x,y,z);
+    parts.push(g);
+  }
+  const result=mergeGeometries(parts);
+  parts.forEach(p=>p.dispose());
+  return result;
+}
+
+function foliageMaterial(materials,windTime){
+  const material=new T.MeshLambertMaterial({color:'#ffffff',side:T.DoubleSide,alphaTest:.46});
   material.onBeforeCompile=shader=>{
     shader.uniforms.deciduousTile=materials.foliage[0];
     shader.uniforms.needleTile=materials.foliage[1];
+    shader.uniforms.uTime=windTime;
     shader.vertexShader=shader.vertexShader
-      .replace('#include <common>','#include <common>\nattribute float leafKind; varying vec2 leafUV; varying float variety;')
-      .replace('#include <begin_vertex>','#include <begin_vertex>\nleafUV=uv; variety=leafKind;');
+      .replace('#include <common>',`#include <common>
+        uniform float uTime;
+        attribute float leafKind;
+        attribute float leafLift;
+        attribute vec3 leafDir;
+        varying vec2 leafUV;
+        varying float variety;
+        varying float vCrown;
+        varying vec3 vCrownNormal;`)
+      .replace('#include <begin_vertex>',`#include <begin_vertex>
+        leafUV=uv; variety=leafKind; vCrown=leafLift;
+        #ifdef USE_INSTANCING
+          vec3 instPos=vec3(instanceMatrix[3][0],instanceMatrix[3][1],instanceMatrix[3][2]);
+          vec3 instRight=normalize(vec3(instanceMatrix[0][0],instanceMatrix[0][1],instanceMatrix[0][2])+vec3(1e-5,0.0,0.0));
+          vec3 instUp=normalize(vec3(instanceMatrix[1][0],instanceMatrix[1][1],instanceMatrix[1][2])+vec3(0.0,1e-5,0.0));
+        #else
+          vec3 instPos=vec3(0.0);
+          vec3 instRight=vec3(1.0,0.0,0.0);
+          vec3 instUp=vec3(0.0,1.0,0.0);
+        #endif
+        float gust=sin(uTime*1.32+instPos.x*.085+instPos.z*.068)+.42*cos(uTime*2.25+instPos.x*.18-instPos.z*.14);
+        float swayAmp=mix(.05,.15,leafLift)*smoothstep(.10,1.0,uv.y)*(step(leafKind,1.5)*.68+.32);
+        transformed.x+=gust*swayAmp;
+        transformed.z+=cos(uTime*1.08+instPos.z*.105)*swayAmp*.62;
+        // Spherical tree-crown normal with subtle per-card dome pillowing (eliminates flat-card lighting seams)
+        vec3 domeWorld=normalize(leafDir+instRight*(uv.x-.5)*.38+instUp*(uv.y-.42)*.42+vec3(0.0,.08,0.0));
+        vCrownNormal=(viewMatrix*vec4(domeWorld,0.0)).xyz;
+      `);
     shader.fragmentShader=shader.fragmentShader
-      .replace('#include <common>','#include <common>\nuniform sampler2D deciduousTile,needleTile; varying vec2 leafUV; varying float variety;')
+      .replace('#include <common>',`#include <common>
+        uniform sampler2D deciduousTile,needleTile;
+        varying vec2 leafUV;
+        varying float variety;
+        varying float vCrown;
+        varying vec3 vCrownNormal;`)
       .replace('#include <map_fragment>',`#include <map_fragment>
-        vec4 sampleLeaf=mod(variety,2.)>.5?texture2D(needleTile,leafUV):texture2D(deciduousTile,leafUV);
-        float stem=step(1.5,variety)*(1.-smoothstep(.009,.021,abs(leafUV.x-.5)))*step(leafUV.y,.57);
-        if(stem>.48&&sampleLeaf.a<.52)sampleLeaf=vec4(.14,.115,.087,stem);
-        diffuseColor.rgb*=clamp(sampleLeaf.r*2.03,.63,1.27);
+        float isFar=step(1.5,variety);
+        float isConifer=step(.5,mod(variety,2.));
+        vec2 sampleUV=leafUV;
+        if(isFar>.5&&isConifer<.5){
+          // Lift far deciduous crown silhouette cleanly above the visible trunk stem
+          sampleUV.y=clamp((leafUV.y-.20)/.80,0.0,1.0);
+        }
+        vec4 sampleLeaf=isConifer>.5?texture2D(needleTile,sampleUV):texture2D(deciduousTile,sampleUV);
+        if(isFar>.5&&isConifer<.5&&leafUV.y<.20)sampleLeaf.a=0.0;
+        float stemHalf=mix(.030,.013,clamp(leafUV.y*2.1,0.0,1.0));
+        float stem=isFar*(1.-smoothstep(stemHalf*.7,stemHalf*1.2,abs(leafUV.x-.5)))*step(leafUV.y,isConifer>.5?.34:.48);
+        float isStem=0.0;
+        if(stem>.48&&sampleLeaf.a<.50){
+          sampleLeaf=vec4(.28,.23,.18,stem);
+          isStem=1.0;
+        }
+        // Multi-toned painterly crown shading: deep cool-olive inner core AO -> sunlit warm crown tips
+        float crown=clamp(vCrown*.70+leafUV.y*.34,0.0,1.0);
+        vec3 innerAO=mix(vec3(.44,.52,.50),vec3(.52,.58,.54),isConifer);
+        vec3 outerSun=mix(vec3(1.18,1.14,.95),vec3(1.06,1.10,.98),isConifer);
+        vec3 canopyGrad=mix(innerAO,outerSun,smoothstep(.04,.96,crown));
+        float leafTone=mix(clamp(sampleLeaf.r*1.95,.54,1.26),1.0,isStem);
+        diffuseColor.rgb=mix(diffuseColor.rgb*leafTone*canopyGrad,sampleLeaf.rgb,isStem);
+        // Cool Indiana sky bounce on upper outer foliage
+        diffuseColor.rgb+=vec3(.022,.038,.046)*crown*(1.-isStem)*(1.-isFar*.35);
         diffuseColor.a*=sampleLeaf.a;
+      `)
+      .replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
+        normal=normalize(vCrownNormal+vec3(0.0,.001,0.0));
+      `)
+      .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+        #if NUM_DIR_LIGHTS > 0
+          vec3 leafSunDir=directionalLights[0].direction;
+          vec3 leafSunCol=directionalLights[0].color;
+          float ndlWrap=clamp(dot(geometryNormal,leafSunDir)*.55+.45,0.0,1.0);
+          float sunRim=pow(1.0-max(dot(geometryNormal,geometryViewDir),0.0),2.2)*max(dot(geometryNormal,leafSunDir)*.62+.38,0.0);
+          // Translucent sunlit leaf-edge glow when looking toward the sun through the crown
+          float backGlow=pow(max(dot(-geometryViewDir,leafSunDir),0.0),3.2)*(.32+.68*vCrown);
+          vec3 transWarm=mix(vec3(.82,.94,.44),vec3(1.0,.86,.46),vCrown);
+          float crownBoost=(1.0-isStem)*(1.0-isFar*.35);
+          reflectedLight.directDiffuse+=diffuseColor.rgb*leafSunCol*crownBoost*(
+            ndlWrap*.13*vCrown+
+            sunRim*.15*(.28+.72*vCrown)+
+            backGlow*.26*transWarm
+          );
+        #endif
       `);
   };
   return material;
@@ -61,48 +220,163 @@ function textured(material,library,name){
 
 export function vegetation(scene,world,library){
   const trees=new Map(), cameraChunks=[];
-  const trunk=textured(new T.MeshLambertMaterial({color:'#6a594c'}),library,'bark');
+  const windTime={value:0};
+  const trunk=textured(new T.MeshLambertMaterial({color:'#ffffff',vertexColors:true}),library,'bark');
   const branch=woodGeometry();
   const foliage={foliage:['leaf-spray','conifer-needles'].map(name=>{
     const uniform={value:null};
     uniform.value=library.map(name,value=>uniform.value=value);
     return uniform;
   })};
-  const leaf=foliageMaterial(foliage);
-  const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,alphaTest:.48,side:T.DoubleSide});
+  const leaf=foliageMaterial(foliage,windTime);
+  const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,alphaTest:.46,side:T.DoubleSide});
   depth.map=library.map('leaf-spray',texture=>{depth.map=texture;depth.needsUpdate=true;});
+
   function collect(map,x,z,size,item){
     const a=Math.floor(x/size),b=Math.floor(z/size),key=a+','+b;
     if(!map.has(key))map.set(key,{x:(a+.5)*size,z:(b+.5)*size,list:[]});
     map.get(key).list.push(item);
   }
+
   for(const [x,z] of world.trees){
-    const shape=hash(x,z,48), conifer=shape>.82, ornamental=shape<.12;
+    const shape=hash(x,z,48), conifer=shape>.84, ornamental=shape<.11;
     const trimmed=(x>96&&x<123&&z>490&&z<523)||(x>-353&&x<-325&&z>-375&&z<-325)||(x>-14&&x<24&&z>105&&z<160);
-    const r=(trimmed?.52:ornamental?.64:1)*(.74+hash(x,z,333)*.62);
-    collect(trees,x,z,140,{x,z,y:world.ground(x,z)+.30,r,conifer,ornamental,spin:hash(x,z,27)*tau,
-      color:conifer?'#567059':ornamental?'#a18e61':colors[Math.floor(hash(x,z,1777)*(colors.length-.01))]});
+    const bellGrove=Math.hypot(x+22.7,z-145.9)<82;
+    const baseScale=trimmed?.56:ornamental?.68:bellGrove?1.08:1.0;
+    const r=baseScale*(.80+hash(x,z,333)*.62);
+    const palette=conifer?coniferColors:ornamental?ornamentalColors:deciduousColors;
+    const color=palette[Math.floor(hash(x,z,1777)*(palette.length-.001))];
+    collect(trees,x,z,140,{x,z,y:world.ground(x,z)+.30,r,conifer,ornamental,spin:hash(x,z,27)*tau,color});
   }
 
   function cardBatch(list,close){
     const planes=new T.PlaneGeometry(1,1);
     const count=close?15:2;
-    const kinds=new Float32Array(list.length*count);
+    const total=list.length*count;
+    const kinds=new Float32Array(total);
+    const lifts=new Float32Array(total);
+    const dirs=new Float32Array(total*3);
     planes.setAttribute('leafKind',new T.InstancedBufferAttribute(kinds,1));
-    const mesh=new T.InstancedMesh(planes,leaf,kinds.length);
+    planes.setAttribute('leafLift',new T.InstancedBufferAttribute(lifts,1));
+    planes.setAttribute('leafDir',new T.InstancedBufferAttribute(dirs,3));
+    const mesh=new T.InstancedMesh(planes,leaf,total);
+
     for(let group=0;group<list.length;group++){
       const {x,y,z,r,conifer,ornamental,spin,color}=list[group];
+      const crownCenterY=y+(conifer?4.8:ornamental?3.7:4.9)*r;
+
       for(let i=0;i<count;i++){
-        const index=group*count+i, a=i*2.399963+spin, radius=close?(1.16+(i%4)*.42)*r:0;
-        const lift=close?i/count:0;
-        const height=conifer?(3.25+lift*5.2):ornamental?(3.5+lift*2.9):(4.2+lift*3.3);
-        const width=close?(conifer?4.1-lift*2.0:3.9-lift*.45):(conifer?7.15:8.2);
-        pose.position.set(x+Math.cos(a)*radius*(1-lift*.7),y+(close?height:4.4)*r,z+Math.sin(a)*radius*(1-lift*.7));
-        pose.rotation.set(close?.38*Math.sin(a*1.17):0,close?a:spin+i*Math.PI/2,close?.2*Math.cos(a):0);
-        pose.scale.set(width*r,(close?(conifer?3.5:3.64):(conifer?8.6:7.5))*r,1);
-        pose.updateMatrix();mesh.setMatrixAt(index,pose.matrix);
-        mesh.setColorAt(index,tint.set(color).multiplyScalar(.77+(i%6)*.075));
+        const index=group*count+i;
+        let px,py,pz,rx,ry,rz,cw,ch,lift,shade;
+
+        if(!close){
+          const a=spin+i*Math.PI*.5;
+          cw=(conifer?7.6:ornamental?7.0:9.2)*r;
+          ch=(conifer?9.4:ornamental?6.8:8.6)*r;
+          px=x; py=y+ch*.49; pz=z;
+          rx=0; ry=a; rz=0;
+          lift=.56;
+          shade=.90+i*.06;
+          dirTmp.set(Math.cos(a)*.35,.88,Math.sin(a)*.35).normalize();
+        }else if(conifer){
+          if(i<2){
+            // Inner dark evergreen core spine
+            const a=spin+i*Math.PI*.5;
+            px=x+Math.cos(a)*.12*r; pz=z+Math.sin(a)*.12*r;
+            py=y+(4.4+i*1.45)*r;
+            rx=0; ry=a; rz=0;
+            cw=4.2*r; ch=5.4*r;
+            lift=.16+i*.10; shade=.62+i*.06;
+          }else if(i<6){
+            // Tier 1: broad lower evergreen skirt
+            const k=i-2, a=spin+k*(tau/4)+.12;
+            const rad=1.34*r;
+            px=x+Math.cos(a)*rad; pz=z+Math.sin(a)*rad;
+            py=y+(2.85+(k%2)*.34)*r;
+            rx=.26; ry=a+Math.PI*.5; rz=.12*Math.cos(a);
+            cw=4.7*r; ch=3.75*r;
+            lift=.26+(k%2)*.08; shade=.78+(k%2)*.06;
+          }else if(i<10){
+            // Tier 2: mid-lower conifer whorl
+            const k=i-6, a=spin+.42+k*(tau/4);
+            const rad=1.02*r;
+            px=x+Math.cos(a)*rad; pz=z+Math.sin(a)*rad;
+            py=y+(4.65+(k%2)*.34)*r;
+            rx=.22; ry=a+Math.PI*.5; rz=.10*Math.sin(a);
+            cw=4.1*r; ch=3.55*r;
+            lift=.48+(k%2)*.08; shade=.88+(k%2)*.06;
+          }else if(i<13){
+            // Tier 3: upper conifer whorl
+            const k=i-10, a=spin+.85+k*(tau/3);
+            const rad=.66*r;
+            px=x+Math.cos(a)*rad; pz=z+Math.sin(a)*rad;
+            py=y+(6.45+(k%2)*.30)*r;
+            rx=.18; ry=a+Math.PI*.5; rz=.08*Math.cos(a);
+            cw=3.25*r; ch=3.35*r;
+            lift=.72+(k%2)*.08; shade=.96+(k%2)*.05;
+          }else{
+            // Tier 4: tapered evergreen spire apex
+            const k=i-13, a=spin+k*Math.PI*.5;
+            px=x+Math.cos(a)*.10*r; pz=z+Math.sin(a)*.10*r;
+            py=y+8.25*r;
+            rx=0; ry=a; rz=0;
+            cw=2.45*r; ch=3.45*r;
+            lift=.94+k*.05; shade=1.05;
+          }
+          dirTmp.set(px-x,(py-crownCenterY)*.9+.45*r,pz-z).normalize();
+        }else{
+          // Broad-crowned Indiana oak / maple / elm / ornamental volumetric dome
+          const hScale=ornamental?.78:1.0, wScale=ornamental?.85:1.0;
+          if(i<3){
+            // Inner self-shadowed core volume (prevents hollow center gaps from any viewing angle)
+            const a=spin+i*(tau/3)+.30;
+            const rad=(.26+(i%2)*.18)*r*wScale;
+            px=x+Math.cos(a)*rad; pz=z+Math.sin(a)*rad;
+            py=y+(4.30+i*.50)*hScale*r;
+            rx=i===0?.84:.44*Math.sin(a); ry=a; rz=.24*Math.cos(a);
+            cw=5.0*wScale*r; ch=4.5*hScale*r;
+            lift=.10+i*.07; shade=.60+i*.04;
+          }else if(i<9){
+            // Full spreading lower-mid bough skirt (6 layered cards)
+            const k=i-3, a=spin+k*(tau/6)+(k%2?.15:-.12);
+            const rad=(1.58+(k%3)*.24)*r*wScale;
+            px=x+Math.cos(a)*rad; pz=z+Math.sin(a)*rad;
+            py=y+(3.80+(k%2)*.42+(k%3)*.16)*hScale*r;
+            rx=.42+(k%2)*.18; ry=a+Math.PI*.5; rz=.20*Math.cos(a);
+            cw=(4.88+(k%2)*.36)*wScale*r; ch=(4.20+(k%3)*.18)*hScale*r;
+            lift=.38+(k%3)*.09; shade=.82+(k%3)*.05;
+          }else if(i<14){
+            // Sunlit upper-mid crown shoulder tufts (5 layered cards)
+            const k=i-9, a=spin+.42+k*(tau/5);
+            const rad=(1.04+(k%2)*.34)*r*wScale;
+            px=x+Math.cos(a)*rad; pz=z+Math.sin(a)*rad;
+            py=y+(5.42+(k%3)*.36)*hScale*r;
+            rx=-.34-(k%2)*.18; ry=a+Math.PI*.5; rz=.18*Math.sin(a);
+            cw=(4.60+(k%2)*.32)*wScale*r; ch=(4.05+(k%2)*.24)*hScale*r;
+            lift=.70+(k%3)*.08; shade=.96+(k%3)*.05;
+          }else{
+            // Rounded sunlit crown dome cap
+            const a=spin+1.1;
+            px=x+Math.cos(a)*.18*r*wScale; pz=z+Math.sin(a)*.18*r*wScale;
+            py=y+6.72*hScale*r;
+            rx=.62; ry=a; rz=.15;
+            cw=4.70*wScale*r; ch=4.15*hScale*r;
+            lift=.98; shade=1.08;
+          }
+          dirTmp.set(px-x,(py-crownCenterY)*1.15+.55*r,pz-z).normalize();
+        }
+
+        pose.position.set(px,py,pz);
+        pose.rotation.set(rx,ry,rz);
+        pose.scale.set(cw,ch,1);
+        pose.updateMatrix();
+        mesh.setMatrixAt(index,pose.matrix);
+        mesh.setColorAt(index,tint.set(color).multiplyScalar(shade));
         kinds[index]=(conifer?1:0)+(close?0:2);
+        lifts[index]=lift;
+        dirs[index*3]=dirTmp.x;
+        dirs[index*3+1]=dirTmp.y;
+        dirs[index*3+2]=dirTmp.z;
       }
     }
     mesh.castShadow=close;
@@ -110,41 +384,130 @@ export function vegetation(scene,world,library){
     scene.add(mesh);
     return mesh;
   }
+
   for(const chunk of trees.values()){
     const {list}=chunk;
     const bark=new T.InstancedMesh(branch,trunk,list.length);
     for(let i=0;i<list.length;i++){
       const {x,y,z,r,spin,conifer}=list[i];
-      pose.position.set(x,y,z);pose.rotation.set(0,spin,0);
-      pose.scale.set(r,r*(conifer?1.40:1),r);pose.updateMatrix();bark.setMatrixAt(i,pose.matrix);
+      pose.position.set(x,y,z);
+      pose.rotation.set(0,spin,0);
+      pose.scale.set(r*(conifer?.88:1),r*(conifer?1.15:1),r*(conifer?.88:1));
+      pose.updateMatrix();
+      bark.setMatrixAt(i,pose.matrix);
     }
-    bark.castShadow=true;scene.add(bark);
+    bark.castShadow=true;
+    scene.add(bark);
     cameraChunks.push({...chunk,bark,near:cardBatch(list,true),far:cardBatch(list,false)});
   }
 
-  const greenery=new Map();
-  for(const building of world.buildings){
-    if(![75498146,117146484,117146490,117146481].includes(building.id))continue;
-    const [w,n,e,s]=building.box;
-    for(let x=w+4;x<e-4;x+=3.2)for(const z of [n-1.6,s+1.6]){
-      if(world.buildingAt(x,z))continue;
-      let near=false;
-      for(let dz=-3;dz<=3;dz+=.75)if(world.buildingAt(x,z+dz)?.id===building.id)near=true;
-      if(near&&hash(x,z,14)>.31)collect(greenery,x,z,180,[x,z,hash(x,z,201)*.21+.76]);
+  // Spatial helper to keep foundation hedges clear of building entrances & paved roads/walkways
+  const entranceGrid=new Map();
+  if(world.entrances){
+    for(const e of world.entrances)collect(entranceGrid,e.x,e.z,12,e);
+  }
+  function nearEntrance(x,z,minDist=3.8){
+    const cx=Math.floor(x/12),cz=Math.floor(z/12);
+    for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){
+      const bucket=entranceGrid.get((cx+dx)+','+(cz+dz));
+      if(!bucket)continue;
+      for(const e of bucket.list)if(Math.hypot(x-e.x,z-e.z)<minDist)return true;
+    }
+    return false;
+  }
+  const roadGrid=new Map();
+  for(const [type,,width,line] of world.roads){
+    const pad=width*.5+.55;
+    for(let i=1;i<line.length;i++){
+      const [ax,az]=line[i-1],[bx,bz]=line[i],len=Math.hypot(bx-ax,bz-az);
+      if(len<.2)continue;
+      const seg=[ax,az,bx,bz,pad];
+      for(let d=0;d<=len;d+=14)collect(roadGrid,ax+(bx-ax)*d/len,az+(bz-az)*d/len,18,seg);
     }
   }
-  const hedges=[];
-  const hedgeMaterial=textured(new T.MeshLambertMaterial({color:'#536549'}),library,'hedge');
-  const hedgeGeometry=new T.CapsuleGeometry(.43,1.95,2,6).rotateZ(Math.PI/2);
-  for(const chunk of greenery.values()){
-    const mesh=new T.InstancedMesh(hedgeGeometry,hedgeMaterial,chunk.list.length);
-    chunk.list.forEach(([x,z,h],i)=>{
-      pose.position.set(x,world.ground(x,z)+.56,z);pose.rotation.set(0,0,0);
-      pose.scale.set(1,h,1);pose.updateMatrix();mesh.setMatrixAt(i,pose.matrix);
-    });
-    scene.add(mesh);hedges.push({...chunk,mesh});
+  function onRoad(x,z){
+    const cx=Math.floor(x/18),cz=Math.floor(z/18);
+    for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){
+      const bucket=roadGrid.get((cx+dx)+','+(cz+dz));
+      if(!bucket)continue;
+      for(const [ax,az,bx,bz,pad] of bucket.list){
+        const vx=bx-ax,vz=bz-az,l2=vx*vx+vz*vz||1;
+        const t=T.MathUtils.clamp(((x-ax)*vx+(z-az)*vz)/l2,0,1);
+        if(Math.hypot(x-(ax+vx*t),z-(az+vz*t))<pad)return true;
+      }
+    }
+    return false;
   }
 
+  // Foundation hedges & ornamental campus shrub clusters around iconic Purdue landmarks
+  const greenery=new Map(), shrubOccupied=new Set();
+  function addShrub(x,z,yaw,sx,sy,sz){
+    const key=Math.round(x/2.2)+','+Math.round(z/2.2);
+    if(shrubOccupied.has(key)||world.buildingAt(x,z)||nearEntrance(x,z)||onRoad(x,z))return;
+    shrubOccupied.add(key);
+    const col=shrubColors[Math.floor(hash(x,z,409)*(shrubColors.length-.001))];
+    collect(greenery,x,z,180,[x,z,yaw,sx,sy,sz,col]);
+  }
+
+  for(const building of world.buildings){
+    if(!hedgeBuildings.has(building.id))continue;
+    const [w,n,e,s]=building.box;
+    // North & South facades
+    for(let x=w+4.2;x<e-4.2;x+=3.4)for(const z of [n-1.55,s+1.55]){
+      if(world.buildingAt(x,z))continue;
+      let near=false;
+      for(let dz=-2.8;dz<=2.8;dz+=.7)if(world.buildingAt(x,z+dz)?.id===building.id){near=true;break;}
+      if(near&&hash(x,z,14)>.34){
+        addShrub(x,z,(hash(x,z,91)-.5)*.3,.92+hash(x,z,201)*.36,.82+hash(x,z,205)*.34,.92+hash(x,z,209)*.26);
+      }
+    }
+    // East & West facades
+    for(let z=n+4.2;z<s-4.2;z+=3.6)for(const x of [w-1.55,e+1.55]){
+      if(world.buildingAt(x,z))continue;
+      let near=false;
+      for(let dx=-2.8;dx<=2.8;dx+=.7)if(world.buildingAt(x+dx,z)?.id===building.id){near=true;break;}
+      if(near&&hash(x,z,22)>.38){
+        addShrub(x,z,Math.PI*.5+(hash(x,z,97)-.5)*.3,.92+hash(x,z,211)*.34,.82+hash(x,z,215)*.32,.92+hash(x,z,219)*.24);
+      }
+    }
+  }
+
+  // Ornamental landscaped shrub beds framing Bell Tower lawn corners, WALC west gardens, and State Street beds
+  const ornamentalBeds=[
+    // Bell Tower grove lawn corners (outside the 4 archway walkways)
+    [-26.2,137.4,.3],[-19.0,137.2,-.3],[-26.4,154.6,-.3],[-18.8,154.5,.3],
+    [-31.2,141.0,1.4],[-31.2,150.6,1.6],[-14.0,141.2,1.5],[-14.2,150.8,1.5],
+    // WALC west garden beds facing Bell Tower & Centennial Mall
+    [18.2,140.2,1.57],[18.2,143.4,1.57],[18.2,146.2,1.57],
+    [18.2,124.8,1.57],[18.2,128.0,1.57],[18.2,131.0,1.57],
+    // Engineering Mall terrace corner accents
+    [-11.5,-16.5,.6],[12.8,-16.2,-.6],[-12.4,8.6,-.5],[13.5,8.2,.5],
+    // State Street landscaped pockets near PMU / Stewart / Chauncey
+    [186,456,.05],[204,456,.05],[244,456,.05],[262,456,.05],
+    [340,518,.04],[362,518,.04],[428,518,.04],[452,518,.04],
+  ];
+  for(const [x,z,yaw] of ornamentalBeds){
+    addShrub(x,z,yaw,1.08+hash(x,z,301)*.30,.90+hash(x,z,305)*.28,1.05);
+  }
+
+  const hedges=[];
+  const hedgeMaterial=textured(new T.MeshLambertMaterial({color:'#ffffff',vertexColors:true}),library,'hedge');
+  const hedgeGeometry=shrubGeometry();
+  for(const chunk of greenery.values()){
+    const mesh=new T.InstancedMesh(hedgeGeometry,hedgeMaterial,chunk.list.length);
+    chunk.list.forEach(([x,z,yaw,sx,sy,sz,col],i)=>{
+      pose.position.set(x,world.ground(x,z)+.24,z);
+      pose.rotation.set(0,yaw,0);
+      pose.scale.set(sx,sy,sz);
+      pose.updateMatrix();
+      mesh.setMatrixAt(i,pose.matrix);
+      mesh.setColorAt(i,tint.set(col));
+    });
+    scene.add(mesh);
+    hedges.push({...chunk,mesh});
+  }
+
+  // Stylized grass tufts along campus footpaths
   const grassSpots=new Map();
   for(const [type,,width,line] of world.roads){
     if(!['footway','path','pedestrian'].includes(type))continue;
@@ -164,32 +527,60 @@ export function vegetation(scene,world,library){
   ],3));
   blades.computeVertexNormals();
   const grassMaterial=new T.MeshLambertMaterial({color:'#ffffff',side:T.DoubleSide});
+  grassMaterial.onBeforeCompile=shader=>{
+    shader.uniforms.uTime=windTime;
+    shader.vertexShader=shader.vertexShader
+      .replace('#include <common>','#include <common>\nuniform float uTime;')
+      .replace('#include <begin_vertex>',`#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          float gp=instanceMatrix[3][0]*.23+instanceMatrix[3][2]*.17;
+        #else
+          float gp=0.0;
+        #endif
+        transformed.x+=sin(uTime*1.9+gp)*transformed.y*.16;
+      `);
+  };
   const grass=[];
   for(const chunk of grassSpots.values()){
     const mesh=new T.InstancedMesh(blades,grassMaterial,chunk.list.length);
     chunk.list.forEach(([x,z],i)=>{
       pose.position.set(x,world.ground(x,z)+.252,z);
-      pose.rotation.set(0,hash(x,z,52)*tau,0);pose.scale.setScalar(.62+hash(x,z,125)*.68);
-      pose.updateMatrix();mesh.setMatrixAt(i,pose.matrix);
-      mesh.setColorAt(i,tint.set(colors[i%colors.length]).multiplyScalar(.79));
+      pose.rotation.set(0,hash(x,z,52)*tau,0);
+      pose.scale.setScalar(.62+hash(x,z,125)*.68);
+      pose.updateMatrix();
+      mesh.setMatrixAt(i,pose.matrix);
+      mesh.setColorAt(i,tint.set(grassColors[i%grassColors.length]).multiplyScalar(.88));
     });
-    scene.add(mesh);grass.push({...chunk,mesh});
+    scene.add(mesh);
+    grass.push({...chunk,mesh});
   }
+
   let lastX=Infinity,lastZ=Infinity,lastTier=-1;
-  return camera=>{
+  return (camera,runtime)=>{
+    windTime.value=typeof runtime==='number'?runtime:performance.now()*.001;
     const {x,z}=camera.position,tier=library.tier.value;
     if(tier===lastTier&&Math.abs(x-lastX)+Math.abs(z-lastZ)<8)return;
     lastX=x;lastZ=z;lastTier=tier;
+    const nearDist=tier===2?160:135;
+    const farDist=tier===2?560:tier===1?460:360;
+    const hedgeDist=tier===2?215:175;
+    const grassDist=tier===2?115:85;
     for(const chunk of cameraChunks){
       const distance=Math.hypot(x-chunk.x,z-chunk.z);
-      const detailed=tier>0&&distance<177;
-      chunk.near.visible=detailed;chunk.bark.visible=detailed;
-      chunk.far.visible=!detailed&&distance<570;
+      const detailed=tier>0&&distance<nearDist;
+      chunk.near.visible=detailed;
+      chunk.bark.visible=detailed;
+      chunk.far.visible=!detailed&&distance<farDist;
     }
-    for(const chunk of hedges)chunk.mesh.visible=tier>0&&Math.hypot(x-chunk.x,z-chunk.z)<215;
+    for(const chunk of hedges){
+      chunk.mesh.visible=tier>0&&Math.hypot(x-chunk.x,z-chunk.z)<hedgeDist;
+    }
     for(const chunk of grass){
-      chunk.mesh.visible=tier>0&&Math.hypot(x-chunk.x,z-chunk.z)<(tier===2?152:108);
-      chunk.mesh.count=tier===2?chunk.list.length:Math.ceil(chunk.list.length*.48);
+      const visible=tier>0&&Math.hypot(x-chunk.x,z-chunk.z)<grassDist;
+      chunk.mesh.visible=visible;
+      if(visible){
+        chunk.mesh.count=Math.ceil(chunk.list.length*(tier===2?.85:.40));
+      }
     }
   };
 }

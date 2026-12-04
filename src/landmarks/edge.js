@@ -10,13 +10,13 @@ const shadowBrick='#76473e';
 const palePanel='#b7b2a5';
 const steel='#797c7c';
 const dark='#303a43';
-const glass='#687e87';
-const warmGlass='#9d8867';
+const glass='#5a737d';
+const warmGlass='#d9a054';
 const upperStart=7.25;
 const floorHeight=3.08;
 const roof='#565c5d';
 
-function batch(){
+function batch(evening){
   const parts=[];
   function add(geometry,tint){
     const mesh=geometry.index?geometry.toNonIndexed():geometry;
@@ -41,8 +41,11 @@ function batch(){
   }
   function finish(scene){
     const geometry=mergeGeometries(parts);
-    const mesh=new T.Mesh(geometry,landmarkMaterial());
+    const mesh=new T.Mesh(geometry,landmarkMaterial(evening));
     mesh.name='Campus Edge on Pierce';
+    mesh.castShadow=mesh.receiveShadow=true;
+    mesh.matrixAutoUpdate=false;
+    mesh.updateMatrix();
     scene.add(mesh);
     parts.forEach(g=>g.dispose());
   }
@@ -77,7 +80,7 @@ function windows(face,kind,phase=0){
     for(let floor=0;floor<8;floor++){
       const y=upperStart+1.57+floor*floorHeight;
       const w=bay*(tall?.79:metal?.67:.61),h=tall?2.59:1.49;
-      const lite=(i*19+floor*7+phase)%23===0?warmGlass:glass;
+      const lite=(i*19+floor*7+phase)%9===0?warmGlass:glass;
       face.flat(u,y,w+.12,h+.13,dark,.073);
       face.flat(u,y,w-.02,h-.03,lite,.084);
       if(w>1.45)face.flat(u,y,.055,h,dark,.097);
@@ -102,7 +105,7 @@ function podium(face){
     const x=(i+.5)*spacing;
     const isDoor=i<2;
     face.flat(x,1.91,spacing*.94,3.18,dark);
-    face.flat(x,1.91,spacing*.84,2.99,isDoor?'#587079':'#6f8389',.065);
+    face.flat(x,1.91,spacing*.84,2.99,isDoor||i%3===1?warmGlass:'#5e747c',.065);
     face.flat(x,1.91,.085,3.03,dark,.10);
     face.flat(x,2.58,spacing*.84,.083,dark,.10);
     face.flat(x,4.47,spacing*.81,1.65,dark,.075);
@@ -151,7 +154,7 @@ export function buildEdge(scene,world){
   const {ring,y}=building;
   const [nw,ne,se,sw]=ring;
   if(ring.length!==4)return;
-  const model=batch();
+  const model=batch(world.evening);
   const north=nw[1],south=sw[1],length=south-north;
   const ground=Math.min(y,...ring.map(([x,z])=>world.ground(x,z)))-.36;
   const west=z=>nw[0]+(sw[0]-nw[0])*(z-north)/length;

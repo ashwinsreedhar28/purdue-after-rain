@@ -82,8 +82,9 @@ export function buildChaneyHale(scene,world,material){
         const x=left+(column+.5)*width/count;
         const slit=column%3===0?.66:.86;
         for(const [floor,height] of [[5.52,2.65],[9.58,2.9],[14.51,2.82]]){
+          const lit=(column+Math.round(floor))%3===0;
           box(slit+.10,height+.09,.09,x,floor,.035,steel);
-          box(slit,height,.05,x,floor,.09,sideGlass);
+          box(slit,height,.05,x,floor,.09,lit?'#d9a45c':sideGlass,lit?5:6);
           box(slit,.06,.07,x,floor+.27,.122,'#a1a4a1');
         }
       }
@@ -114,7 +115,7 @@ export function buildChaneyHale(scene,world,material){
       for(const [lo,hi] of [[lower,8.08],[8.08,upper],[upper,ceiling]]){
         pane(step-.035,hi-lo-.08,x,(lo+hi)/2,.26);
         box(.055,hi-lo,.08,x,(lo+hi)/2,.30,steel);
-        if(j%2===0)box(step*1.43,.055,.13,x,(hi-.31),-1.38,'#ded4ad');
+        if(j%2===0)box(step*1.43,.055,.13,x,(hi-.31),-1.38,'#efd496',5);
       }
       if(j!==0)box(.145,ceiling-lower,.21,left+j*step,(ceiling+lower)/2,.33,upperTrim);
       if(j%3!==1){
@@ -164,8 +165,8 @@ export function buildChaneyHale(scene,world,material){
   const model=m.finish(b.name);
   if(!glazing.length)return;
   const windowMaterial=new T.MeshStandardMaterial({
-    color:glassTint,roughness:.23,metalness:.28,transparent:true,opacity:.43,depthWrite:false,
-    emissive:'#243b4a',emissiveIntensity:.36,
+    color:glassTint,roughness:.12,metalness:.34,transparent:true,opacity:.32,depthWrite:false,
+    emissive:'#182a36',emissiveIntensity:.16,
   });
   const glass=new T.Mesh(mergeGeometries(glazing),windowMaterial);
   glass.receiveShadow=true;

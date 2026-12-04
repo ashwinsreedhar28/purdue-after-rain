@@ -177,7 +177,7 @@ try{
     for(const name of ['Neon Cactus','Target','Harry’s Chocolate Shop','Shreve Hall','Hicks Undergraduate Library','Stewart Center','CoRec','Red Wok','VERVE West Lafayette','Campus Edge on Pierce','RISE on Chauncey',"Henni's Hair Shop",'Eclectic Massage Studio','Neil Armstrong Statue','John Purdue Statue','John Purdue Gravesite',
       'Tommy Johnston Neighborhood Park','Wetherill Laboratory of Chemistry','Brown Laboratory of Chemistry',
       'Chaney-Hale Hall of Science','Forney Hall of Chemical Engineering','Grissom Hall','Physics Building',
-      'Mechanical Engineering Building','Brown Family Hall of Electrical Engineering','AM:PM General Store','Delta Tau Delta','Kappa Sigma','Historic Alpha Tau Omega House',
+      'Mechanical Engineering Building','Brown Family Hall of Electrical Engineering','AM:PM General Store','Delta Tau Delta','Kappa Sigma','Historic Alpha Tau Omega House','210 W Wood Street',
       "McDonald's · Stadium Avenue","McDonald's · State Street"]){
       assert.equal(await page.locator('#destinations').getByRole('button',{name,exact:true}).count(),1);
     }
@@ -371,6 +371,72 @@ try{
       await page.locator('#time').fill('2');
       await page.locator('#settings [data-close]').click();
       await page.waitForFunction(()=>!campusDebug.neighborhood().arrest);
+
+      // Stability & budget regression stress test: rapid multi-landmark travel,
+      // weather cycling, quality-tier switching, and context-loss recovery.
+      const stress=await page.evaluate(async()=>{
+        const stops=['Engineering Fountain','Purdue Bell Tower','Purdue Memorial Union','WALC',
+          'Harry’s Chocolate Shop','Mackey Arena','CoRec','210 W Wood Street','Neon Cactus'];
+        const tiers=['Low','Medium','High'];
+        const weathers=['clear','rain','snow'];
+        const peak={Low:{calls:0,triangles:0},Medium:{calls:0,triangles:0},High:{calls:0,triangles:0}};
+        let glErrors=0;
+        function runTour(){
+          for(let i=0;i<stops.length;i++){
+            const tier=tiers[i%tiers.length];
+            campusDebug.setQuality(tier);
+            campusDebug.setWeather(weathers[i%weathers.length]);
+            campusDebug.travel(stops[i]);
+            campusDebug.step(6);
+            const b=campusDebug.bench(4);
+            if(b.error!==0)glErrors++;
+            if(b.calls>peak[tier].calls)peak[tier].calls=b.calls;
+            if(b.triangles>peak[tier].triangles)peak[tier].triangles=b.triangles;
+          }
+          campusDebug.setQuality('Medium');
+          campusDebug.setWeather('clear');
+          campusDebug.travel('Engineering Fountain');
+          campusDebug.step(4);
+        }
+        // Pass 1 warms up lazy Three.js geometry uploads for all visited chunks;
+        // Pass 2 verifies zero steady-state geometry or texture leaks.
+        runTour();
+        const afterPass1=campusDebug.memory();
+        runTour();
+        const afterPass2=campusDebug.memory();
+        const canvas=document.querySelector('#scene');
+        const gl=canvas.getContext('webgl2');
+        const loseExt=gl?.getExtension('WEBGL_lose_context');
+        let pausedWhileLost=false, hudRestored=false;
+        if(loseExt){
+          const lostPromise=new Promise(resolve=>canvas.addEventListener('webglcontextlost',e=>{
+            setTimeout(()=>{pausedWhileLost=e.defaultPrevented&&document.querySelector('#hud').hidden;resolve();},0);
+          },{once:true}));
+          const restoredPromise=new Promise(resolve=>canvas.addEventListener('webglcontextrestored',()=>{
+            setTimeout(()=>{hudRestored=!document.querySelector('#hud').hidden;resolve();},0);
+          },{once:true}));
+          loseExt.loseContext();
+          await lostPromise;
+          loseExt.restoreContext();
+          await restoredPromise;
+        }else{
+          const lost=new Event('webglcontextlost',{cancelable:true});
+          canvas.dispatchEvent(lost);
+          pausedWhileLost=lost.defaultPrevented&&document.querySelector('#hud').hidden;
+          canvas.dispatchEvent(new Event('webglcontextrestored'));
+          hudRestored=!document.querySelector('#hud').hidden;
+        }
+        const restoreBench=campusDebug.bench(2);
+        return {afterPass1,afterPass2,peak,glErrors,pausedWhileLost,hudRestored,restoreError:restoreBench.error,usedRealLoseExt:!!loseExt};
+      });
+      console.log('Stability stress test',stress);
+      assert.equal(stress.glErrors,0,'No WebGL errors during travel/weather/quality stress test');
+      assert.ok(stress.peak.Low.calls<=240&&stress.peak.Low.triangles<=520000,'Low tier exceeded budget: '+JSON.stringify(stress.peak.Low));
+      assert.ok(stress.peak.Medium.calls<=320&&stress.peak.Medium.triangles<=720000,'Medium tier exceeded budget: '+JSON.stringify(stress.peak.Medium));
+      assert.ok(stress.peak.High.calls<=380&&stress.peak.High.triangles<=860000,'High tier exceeded budget: '+JSON.stringify(stress.peak.High));
+      assert.ok(stress.afterPass2.geometries<=stress.afterPass1.geometries+4,'Geometry leak detected: '+JSON.stringify({pass1:stress.afterPass1,pass2:stress.afterPass2}));
+      assert.ok(stress.afterPass2.textures<=stress.afterPass1.textures+2,'Texture leak detected: '+JSON.stringify({pass1:stress.afterPass1,pass2:stress.afterPass2}));
+      assert.ok(stress.pausedWhileLost&&stress.hudRestored&&stress.restoreError===0,'WebGL context loss/restore should pause and resume cleanly: '+JSON.stringify({pausedWhileLost:stress.pausedWhileLost,hudRestored:stress.hudRestored,restoreError:stress.restoreError}));
     }
     assert.deepEqual(errors,[]);
     await context.close();

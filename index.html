@@ -6,7 +6,7 @@
 <script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script></head>
 <body>
 <canvas id="scene" aria-label="Three-dimensional campus"></canvas>
-<header><div class="wordmark"><span class="mark" aria-hidden="true">P</span><div>PURDUE AFTER RAIN<small>WEST LAFAYETTE, INDIANA</small></div></div><div class="toolbar"><button id="chat-button" type="button" hidden>Chat <kbd>T</kbd></button><button id="map-button">Map <kbd>M</kbd></button><button id="settings-button">Settings</button></div></header>
+<header><div class="wordmark"><span class="mark" aria-hidden="true">P</span><div>PURDUE AFTER RAIN<small>WEST LAFAYETTE, INDIANA</small></div></div><div class="toolbar"><button id="time-quick" type="button" title="Cycle time of day (Day · Sunset · Night · Auto)">☀ Day</button><button id="chat-button" type="button" hidden>Chat <kbd>T</kbd></button><button id="map-button">Map <kbd>M</kbd></button><button id="settings-button">Settings</button></div></header>
 <main id="title">
 <div class="tag"><span></span> CAMPUS EXPLORER</div>
 <h1>Purdue<br><em>After Rain</em></h1>
@@ -20,7 +20,7 @@
 <aside id="nav-guide" aria-label="Walking directions" hidden><span id="nav-arrow" aria-hidden="true">↑</span><div><strong id="nav-place"></strong><span id="nav-step"></span></div><button id="nav-stop" aria-label="Stop directions">×</button></aside>
 <canvas id="minimap" width="180" height="180" aria-label="Local map"></canvas>
 <div id="reticle" aria-hidden="true"></div>
-<div id="snow-message" role="status"></div><div id="pete-impact" aria-hidden="true"></div><div id="pete-alert" role="status"></div>
+<div id="snow-message" role="status"></div><div id="boundary-notice" role="status"></div><div id="pete-impact" aria-hidden="true"></div><div id="pete-alert" role="status"></div>
 <div id="bus-prompt" role="status"></div><button id="bus-party" hidden>Join the toast <kbd>F</kbd></button>
 <aside id="ampm-offer" aria-labelledby="ampm-offer-text" hidden>
   <div id="ampm-offer-text" role="status">An unhoused man outside AM:PM asks, “Want to try a mystery pill?”</div>
@@ -40,12 +40,19 @@
 </section>
 <dialog id="settings"><div class="dialog-head"><h2>Settings</h2><button data-close>Close</button></div>
 <label>Visual quality<select id="quality"><option>Auto</option><option>Low</option><option>Medium</option><option>High</option></select></label>
-<label>Preview campus time<input id="time" type="range" min="0" max="23.99" step=".05" value="12"></label>
+<label>Campus time <span id="time-readout">12:30 · Auto</span><input id="time" type="range" min="0" max="23.99" step=".05" value="12"></label>
+<div class="time-presets" role="group" aria-label="Time of day presets">
+  <button type="button" data-time="8.5">Morning</button>
+  <button type="button" data-time="12.5">Day</button>
+  <button type="button" data-time="18.75">Sunset</button>
+  <button type="button" data-time="22.5">Night</button>
+</div>
 <button id="time-resume" hidden>Resume running clock</button>
 <label>Jacket<select id="jacket"><option value="#d4b782">Old Gold</option><option value="#8a5963">Plum</option><option value="#79949d">Slate</option></select></label>
 <label>Your major<select id="settings-major"></select></label>
 <label>Play online<input id="network-enabled" type="checkbox"></label>
 <label>Purdue Pete encounters<input id="pete-enabled" type="checkbox" checked></label>
+<button id="pete-toggle" type="button">Remove Purdue Pete</button>
 <label>Chase sound effects<input id="pete-sound" type="checkbox" checked></label>
 <button id="reset">Return to Engineering Mall</button></dialog>
 <dialog id="student-dialog" aria-labelledby="student-heading">
@@ -65,7 +72,7 @@
   <button id="chat-join" type="button">Join online</button>
   <button id="chat-unmute" type="button" hidden>Unmute players</button>
 </dialog>
-<dialog id="pete-caught" aria-labelledby="pete-caught-title"><h2 id="pete-caught-title">Pete caught you</h2><button id="pete-retry" class="primary">Return to Engineering Mall</button></dialog>
+<dialog id="pete-caught" aria-labelledby="pete-caught-title"><h2 id="pete-caught-title">Pete caught you</h2><div class="dialog-actions"><button id="pete-retry" class="primary">Return to Engineering Mall</button><button id="pete-disable" type="button">Remove Purdue Pete</button></div></dialog>
 <dialog id="ampm-arrest" aria-labelledby="ampm-arrest-title">
   <h2 id="ampm-arrest-title">Arrested outside AM:PM</h2>
   <p>The officers arrived after you accepted the offer.</p>

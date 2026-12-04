@@ -68,22 +68,22 @@ export function buildMcDonalds(scene,world,material){
       const wall=(w,h,deep,along,height,offset,color,finish=0)=>
         builder.box(w,h,deep,px+along*tx+nx*offset,height,pz+along*tz+nz*offset,color,finish,angle);
       wall(length+.07,.69,.19,0,3.87,.08,'#545453',4);
-      wall(length+.11,.105,.24,0,4.24,.09,'#696967');
+      wall(length+.11,.105,.24,0,4.24,.09,'#696967',2);
       if(length<3)continue;
       wall(length-.14,.61,.09,0,.27,.050,'#675849',1);
       if(front){
         const bays=Math.max(2,Math.floor(length/2.25)),width=length/bays;
         for(let j=0;j<bays;j++){
           const pos=(j+.5-bays/2)*width;
-          wall(width-.17,2.02,.087,pos,1.58,.074,'#363b3c');
-          wall(width-.29,1.81,.060,pos,1.58,.120,j%3?'#4d6065':'#6a6961');
-          wall(width-.17,.055,.078,pos,1.36,.160,'#30383b');
-          wall(.068,2.03,.082,pos,1.57,.159,'#343c3b');
+          wall(width-.17,2.02,.087,pos,1.58,.074,'#363b3c',0);
+          wall(width-.29,1.81,.060,pos,1.58,.120,j%4===3?'#4d6065':'#dfb068',j%4===3?6:5);
+          wall(width-.17,.055,.078,pos,1.36,.160,'#30383b',0);
+          wall(.068,2.03,.082,pos,1.57,.159,'#343c3b',0);
         }
       }else if(length>5&&frontScore<-.5){
-        wall(2.15,1.34,.16,0,1.63,.11,'#414b4b');
+        wall(2.15,1.34,.16,0,1.63,.11,'#dfb068',5);
         wall(2.30,.14,.31,0,.91,.14,'#a19984',3);
-        wall(2.95,.19,1.03,0,2.52,.43,'#4d4b42');
+        wall(2.95,.19,1.03,0,2.52,.43,'#4d4b42',2);
       }
     }
     if(face){

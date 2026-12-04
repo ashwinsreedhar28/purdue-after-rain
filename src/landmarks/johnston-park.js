@@ -64,6 +64,7 @@ function shelter(scene,world,material){
   ceiling.setAttribute('position',new T.Float32BufferAttribute(underside,3));
   ceiling.computeVertexNormals();
   b.add(ceiling,post,2);
+  b.box(1.1,.08,1.1,0,3.18,0,'#efd293',5);
   b.add(new T.ConeGeometry(.22,.42,8).translate(0,4.11,0),trim,2);
   b.finish('Tommy Johnston Park picnic shelter');
 }

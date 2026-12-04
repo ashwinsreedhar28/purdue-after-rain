@@ -13,9 +13,9 @@ const silver = '#a6aaac';
 const glass = '#485961';
 const steel = '#292d2e';
 const stone = '#b4afa0';
-const windows = ['#6e8790', '#515f66', '#a6a9a2', '#646c6e', '#bcaa88'];
+const windows = ['#5a737d', '#495a63', '#8c928e', '#56656c', '#d8a056'];
 
-function batch() {
+function batch(evening) {
   const parts = [];
   function add(source, color) {
     const geometry = source.index ? source.toNonIndexed() : source;
@@ -39,8 +39,11 @@ function batch() {
     add(new T.PlaneGeometry(w,h).rotateY(angle).translate(x,y,z),color);
   }
   function finish(scene) {
-    const mesh = new T.Mesh(mergeGeometries(parts), landmarkMaterial());
+    const mesh = new T.Mesh(mergeGeometries(parts), landmarkMaterial(evening));
     mesh.name = 'VERVE West Lafayette';
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.matrixAutoUpdate = false;
+    mesh.updateMatrix();
     scene.add(mesh);
     for (const part of parts) part.dispose();
     return mesh;
@@ -113,7 +116,7 @@ function storefront(edge, start, end, ground, ceiling, coloredBase = false) {
   const bay = length/count;
   for (let i=0;i<count;i++) {
     const x=start+(i+.5)*bay;
-    edge.box(x, ground+height*.51, bay-.15, height-.53, .075, i%5===1?'#8e8b70':glass, .26);
+    edge.box(x, ground+height*.51, bay-.15, height-.53, .075, i%3===1?'#d9a258':glass, .26);
     edge.box(x, ground+height*.39, bay-.15, .075, .13, steel, .31);
     if(i%3===0)edge.box(x+bay*.36, ground+height*.46, .16, height-.22, .40, coloredBase ? charcoal : stone, .30);
   }
@@ -148,7 +151,7 @@ export function buildVerve(scene, world) {
     (corner[0]*(1-u)+south[0]*u)*(1-v)+(north[0]*(1-u)+east[0]*u)*v,
     (corner[1]*(1-u)+south[1]*u)*(1-v)+(north[1]*(1-u)+east[1]*u)*v,
   ];
-  const model = batch();
+  const model = batch(world.evening);
   const podium = building.y + 6.15;
   const roof = building.y + VERVE_HEIGHT;
   const streetLevel = world.ground(...corner);

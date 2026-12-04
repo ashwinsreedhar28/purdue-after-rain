@@ -5,16 +5,16 @@ import { landmarkMaterial } from '../facades.js';
 export const COREC_ID = 128488703;
 export const COREC_HEIGHT = 26;
 
-const brick = '#785249';
-const coping = '#a39c93';
-const stone = '#c1b8a8';
-const sill = '#8e8981';
-const metal = '#747b7c';
-const mullion = '#66727a';
-const shadow = '#4b5659';
-const soffit = '#b3a795';
+const brick = '#7e5045';
+const coping = '#aba397';
+const stone = '#cabfb0';
+const sill = '#8e887f';
+const metal = '#5f6a70';
+const mullion = '#4c5760';
+const shadow = '#444f53';
+const soffit = '#b8ac99';
 const paving = '#a19b90';
-const windowTints = ['#9db4c6', '#a2b8c7', '#8ea8bd', '#91a9b9'];
+const windowTints = ['#8fa8bc', '#95adc0', '#819cb3', '#869fb1'];
 
 export function buildCorec(scene, world) {
   const building = world.buildings.find(({ id }) => id === COREC_ID);
@@ -289,7 +289,7 @@ export function buildCorec(scene, world) {
     parts.forEach(part => part.dispose());
     model.add(new T.Mesh(geometry, material));
   }
-  const masonry = landmarkMaterial();
+  const masonry = landmarkMaterial(world.evening);
   const masonryShader = masonry.onBeforeCompile;
   masonry.customProgramCacheKey = () => 'CoRec masonry and interior light';
   masonry.onBeforeCompile = (shader, renderer) => {
@@ -301,13 +301,43 @@ export function buildCorec(scene, world) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float corecEvening; varying float corecGlow;')
       .replace('#include <emissivemap_fragment>',
-        '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * corecGlow * (.27 + corecEvening * 1.68);');
+        '#include <emissivemap_fragment>\nfloat corecDusk = smoothstep(.18, .72, corecEvening);\ntotalEmissiveRadiance += mix(diffuseColor.rgb, vec3(1.0, .82, .50), .28) * corecGlow * (.10 + corecDusk * 2.05);');
   };
   batch(solid, masonry);
-  batch(glass, new T.MeshLambertMaterial({
+  // Gleaming sky-reflective architectural curtain-wall glass (single draw call, zero extra textures)
+  const glassMat = new T.MeshLambertMaterial({
     vertexColors: true, transparent: true, opacity: .38, depthWrite: false,
-    emissive: '#273d4e', emissiveIntensity: .56,
-  }));
+  });
+  glassMat.customProgramCacheKey = () => 'CoRec sky-reflective curtain glass';
+  glassMat.onBeforeCompile = shader => {
+    shader.uniforms.corecGlassEvening = world.evening;
+    shader.uniforms.corecGlassSky = world.groundFX?.wetHorizon || { value: new T.Color('#7a90a4') };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 corecGlassWorld, corecGlassNormal;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        corecGlassWorld = (modelMatrix * vec4(position, 1.0)).xyz;
+        corecGlassNormal = normalize(mat3(modelMatrix) * normal);
+      `);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float corecGlassEvening; uniform vec3 corecGlassSky;\nvarying vec3 corecGlassWorld, corecGlassNormal;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec3 gN = normalize(corecGlassNormal);
+        vec3 gV = normalize(cameraPosition - corecGlassWorld);
+        float gDusk = smoothstep(.18, .72, corecGlassEvening);
+        float gFr = pow(1.0 - abs(dot(gV, gN)), 2.8);
+        vec3 gRefl = reflect(-gV, gN);
+        float gSkyGrad = smoothstep(-.20, .68, gRefl.y);
+        float gDiag = smoothstep(.34, .92, sin((corecGlassWorld.x - corecGlassWorld.z) * .54 + corecGlassWorld.y * .88) * .5 + .5) * .18;
+        vec3 gSkyCol = mix(vec3(.26, .36, .44), max(corecGlassSky * 1.22, vec3(.52, .66, .78)), gSkyGrad) * mix(1.0, .38, gDusk);
+        vec3 gBase = diffuseColor.rgb * mix(.52, .28, gDusk);
+        diffuseColor.rgb = mix(gBase, gSkyCol, clamp(.22 + gFr * .68 + gDiag, 0.0, .92));
+        diffuseColor.a = clamp((.20 + gFr * .52 + gDiag * .42) * mix(1.0, .68, gDusk), .16, .74);
+      `)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        totalEmissiveRadiance += gSkyCol * (.10 + gFr * .34 + gDiag * .24) * (1.0 - gDusk * .68);
+      `);
+  };
+  batch(glass, glassMat);
 
   const sign = document.createElement('canvas');
   sign.width = 1536;
@@ -317,10 +347,13 @@ export function buildCorec(scene, world) {
   context.font = '600 46px Arial, sans-serif';
   context.textAlign = 'center';
   context.textBaseline = 'middle';
-  context.fillStyle = '#444642';
+  context.shadowColor = 'rgba(255,248,236,0.40)';
+  context.shadowOffsetY = 1.5;
+  context.fillStyle = '#363835';
   context.fillText('FRANCE A. CÓRDOVA RECREATIONAL SPORTS CENTER', sign.width / 2, sign.height / 2, sign.width - 22);
   const texture = new T.CanvasTexture(sign);
   texture.colorSpace = T.SRGBColorSpace;
+  texture.anisotropy = 4;
   const label = new T.Mesh(new T.PlaneGeometry(entranceEnd - entranceStart - .42, .60),
     new T.MeshLambertMaterial({ map: texture, transparent: true, depthWrite: false }));
   label.position.set(...east.pos((entranceStart + entranceEnd) / 2, 4.63, 3.07));

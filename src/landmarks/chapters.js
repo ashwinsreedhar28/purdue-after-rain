@@ -33,11 +33,11 @@ function face(builder,building,x,z,angle){
   return {box,profile};
 }
 
-function windowBay(wall,x,y,w,h,frame,pane){
+function windowBay(wall,x,y,w,h,frame,pane,lit=false){
   wall.box(w+.26,h+.24,.16,x,y,.032,frame,3);
-  wall.box(w,h,.048,x,y,.126,pane);
-  wall.box(.048,h,.035,x,y,.155,'#b7b098');
-  wall.box(w,.049,.035,x,y-.13,.155,'#b7b098');
+  wall.box(w,h,.048,x,y,.126,lit?'#d9a45c':pane,lit?5:6);
+  wall.box(.048,h,.035,x,y,.155,'#b7b098',0);
+  wall.box(w,.049,.035,x,y-.13,.155,'#b7b098',0);
   wall.box(w+.32,.116,.25,x,y-h/2-.13,.085,frame,3);
 }
 
@@ -61,7 +61,8 @@ function walls(builder,building,style){
       for(const [floor,y] of [2.30,5.26].entries()){
         if(distance<1.4&&nx*style.face[0]+nz*style.face[1]>.65)continue;
         const width=Math.min(length/bays*.56,style.id===301840867?1.58:1.37);
-        windowBay(wall,u,y,width,floor?1.38:1.55,style.frame,panes[(slot*3+floor+i)%panes.length]);
+        const lit=(slot*5+floor*3+i)%5<2;
+        windowBay(wall,u,y,width,floor?1.38:1.55,style.frame,panes[(slot*3+floor+i)%panes.length],lit);
       }
       if(length>6&&slot%2===0)wall.box(.62,.41,.15,u,.76,.038,'#584f49');
     }
@@ -99,8 +100,9 @@ function archedEntry(wall,width,y,depth,pointed=false){
   wall.profile(opening(1.18),.16,0,y,depth,stone,3);
   wall.profile(opening(1),.035,0,y+.035,depth+.164,'#362a25');
   wall.box(.052,1.93,.03,0,y+1.01,depth+.205,'#7a6251');
-  wall.box(width-.06,.062,.034,0,y+1.69,depth+.207,'#867968');
-  for(const x of [-.12,.12])wall.box(.036,.16,.05,x,y+1.07,depth+.204,'#b3a080');
+  wall.box(width-.06,.062,.034,0,y+1.69,depth+.207,'#867968',0);
+  wall.box(width*.68,.46,.03,0,y+1.96,depth+.195,'#dfb068',5);
+  for(const x of [-.12,.12])wall.box(.036,.16,.05,x,y+1.07,depth+.204,'#b3a080',0);
 }
 
 function steps(wall,width,height,depth,x=0){
@@ -119,7 +121,7 @@ function dormer(wall,x,y,depth,w,style){
     wall.profile([[0,.86],[sign*run,-.09],[sign*run,.04],[0,1.02]],1.07,x,y+.87,depth-.96,slate,2);
   }
   const front={box:(bw,bh,bd,bx,by,bz,sc,tag)=>wall.box(bw,bh,bd,x+bx,by,depth+bz,sc,tag)};
-  windowBay(front,0,y-.07,w*.68,1.11,style.frame,'#414c50');
+  windowBay(front,0,y-.07,w*.68,1.11,style.frame,'#414c50',Math.abs(Math.round(x))%2===0);
 }
 
 function chimney(builder,b,x,z,h){

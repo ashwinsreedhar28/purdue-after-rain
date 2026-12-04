@@ -4,7 +4,10 @@ import { once } from 'node:events';
 import { mkdir, writeFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 
-const [phase,quality='Medium',...views]=process.argv.slice(2);
+const rawArgs=process.argv.slice(2);
+const extended=rawArgs.includes('--moods');
+const filtered=rawArgs.filter(a=>a!=='--moods');
+const [phase,quality='Medium',...views]=filtered;
 if(!phase || !/^[a-z0-9-]+$/.test(phase))throw Error('Usage: node tools/visual-check.js <phase>');
 if(!['Low','Medium','High'].includes(quality))throw Error('Invalid rendering quality.');
 const output='labs/visual-review/'+phase;
@@ -28,9 +31,12 @@ try{
   });
   await writeFile(output+'/environment.json',JSON.stringify({quality,viewport:[1440,900],...environment},null,2)+'\n');
   const metrics=[];
+  const conditions=extended
+    ? [['midday',12,'clear'],['dusk',18.75,'clear'],['night',22.5,'clear'],['rain',18.75,'rain'],['snow',12,'snow']]
+    : [['midday',12,'clear'],['dusk',18.75,'clear']];
   for(const location of views.length?views:['fountain','bell-tower','memorial-union','state-street']){
-    for(const [light,hour] of [['midday',12],['dusk',18.75]]){
-      const {png,...stats}=await page.evaluate(([location,hour,quality])=>campusDebug.visual(location,hour,quality),[location,hour,quality]);
+    for(const [light,hour,weather] of conditions){
+      const {png,...stats}=await page.evaluate(([location,hour,quality,weather])=>campusDebug.visual(location,hour,quality,weather),[location,hour,quality,weather]);
       assert.equal(stats.error,0);
       await writeFile(output+'/'+location+'-'+light+'.png',Buffer.from(png.split(',')[1],'base64'));
       metrics.push({location,light,...stats});

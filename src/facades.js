@@ -101,12 +101,14 @@ export function facadeMaterial(evening,materials,sky){
     shader.uniforms.evening=evening;
     shader.uniforms.facadeSky=sky;
     const detail=materials.bind(shader,['brick','limestone','concrete','slate']);
-    const varyings='varying vec3 fUV, fNormal, fWorld; varying vec4 fStyle;';
+    const varyings='varying vec3 fUV, fNormal, fWorld, fWorldPos, fWorldNormal; varying vec4 fStyle;';
     shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>
       attribute vec3 facadeUV; attribute vec4 facadeStyle;
       ${varyings}`)
       .replace('#include <begin_vertex>',`#include <begin_vertex>
         fUV=facadeUV; fStyle=facadeStyle; fNormal=normal; fWorld=position;
+        fWorldPos=(modelMatrix*vec4(position,1.0)).xyz;
+        fWorldNormal=normalize(mat3(modelMatrix)*normal);
       `);
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
       ${varyings}
@@ -119,6 +121,8 @@ export function facadeMaterial(evening,materials,sky){
       }`)
       .replace('#include <color_fragment>',`#include <color_fragment>
       float glow=0.0;
+      float duskGlow=smoothstep(.18,.72,evening);
+      vec3 roomEmission=vec3(.56,.33,.14);
       if(abs(fNormal.y)<.32&&(fStyle.z<8.5||fStyle.z>9.5)){
         float height=fUV.y;
         float kind=fStyle.z;
@@ -147,7 +151,10 @@ export function facadeMaterial(evening,materials,sky){
         float facadeHeight=step(.58,height)*step(.48,fUV.z)*step(0.0,fUV.z);
         float frame=rect(local,extents+vec2(.043,.031),aa)*facadeHeight;
         float recess=rect(local,extents,aa)*facadeHeight;
-        float sill=rect(local+vec2(0.,extents.y+.036),vec2(extents.x+.059,.025),aa)*facadeHeight*(1.-modern*.8);
+        float sill=rect(local+vec2(0.,extents.y+.036),vec2(extents.x+.062,.026),aa)*facadeHeight*(1.-modern*.82);
+        float lintel=rect(local-vec2(0.,extents.y+.032),vec2(extents.x+.054,.024),aa)*facadeHeight*(1.-modern*.85)*(1.-service*.75);
+        float hasKeystone=clamp(oldCampus+historic+classic*.7+(1.-modern-service-siding-teaching-lab)*.65,0.,1.);
+        float keystone=rect(local-vec2(0.,extents.y+.038),vec2(.035,.036),aa)*facadeHeight*hasKeystone;
         float panes=(1.0-smoothstep(.008+aa.x,.029+aa.x,abs(local.x)));
         panes=max(panes,(1.0-smoothstep(.006+aa.y,.022+aa.y,abs(local.y+.10)))*(1.0-modern));
         float academicPanes=oldCampus+teaching+lab;
@@ -159,82 +166,170 @@ export function facadeMaterial(evening,materials,sky){
         float unit=mix(.086,.34,step(.5,kind)*(1.0-step(2.5,kind)));
         vec2 masonry=vec2(fUV.x/(unit*2.35),height/unit);
         masonry.x+=floor(masonry.y)*.5;
-        float mortar=1.0-smoothstep(.035,.12,min(fract(masonry.y),fract(masonry.x)));
-        mortar*=1.0-smoothstep(.23,.6,length(fwidth(masonry)));
+        float mFade=1.0-smoothstep(.23,.6,length(fwidth(masonry)));
+        float mortar=(1.0-smoothstep(.035,.12,min(fract(masonry.y),fract(masonry.x))))*mFade;
+        float courseTop=smoothstep(.84,.96,fract(masonry.y))*(1.-mortar)*mFade;
         float grain=hashTile(floor(masonry));
+        float kiln=hashTile(floor(masonry)*1.73+9.4);
         grain=mix(grain,.5,smoothstep(.22,.65,length(fwidth(masonry))));
+        float isBrick=(1.-modern)*(1.-service)*(1.-siding)*(1.-historic)*step(.4,abs(kind-1.));
         float finish=1.;
+        float relief=1.;
         if(materialTier>.5){
-          if(modern>.5||service>.5)finish=surfaceDetail(concreteTile,fUV.xy/3.);
-          else if(abs(kind-1.)<.4||historic>.5)finish=surfaceDetail(limestoneTile,fUV.xy/4.);
-          else finish=surfaceDetail(brickTile,fUV.xy/1.9);
+          if(modern>.5||service>.5){
+            vec2 tuv=fUV.xy/3.;
+            finish=surfaceDetail(concreteTile,tuv);
+            float rf=1.-smoothstep(.16,.56,length(fwidth(tuv)));
+            if(rf>.01){
+              float hU=surfaceDetail(concreteTile,tuv+vec2(.012,0.));
+              float hV=surfaceDetail(concreteTile,tuv+vec2(0.,.012));
+              relief=clamp(1.+((finish-hV)*.32+(finish-hU)*.18)*rf,.88,1.12);
+            }
+          }else if(abs(kind-1.)<.4||historic>.5){
+            vec2 tuv=fUV.xy/4.;
+            finish=surfaceDetail(limestoneTile,tuv);
+            float rf=1.-smoothstep(.16,.56,length(fwidth(tuv)));
+            if(rf>.01){
+              float hU=surfaceDetail(limestoneTile,tuv+vec2(.011,0.));
+              float hV=surfaceDetail(limestoneTile,tuv+vec2(0.,.011));
+              relief=clamp(1.+((finish-hV)*.36+(finish-hU)*.20)*rf,.86,1.15);
+            }
+          }else{
+            vec2 tuv=fUV.xy/1.9;
+            finish=surfaceDetail(brickTile,tuv);
+            float rf=1.-smoothstep(.16,.56,length(fwidth(tuv)));
+            if(rf>.01){
+              float hU=surfaceDetail(brickTile,tuv+vec2(.012,0.));
+              float hV=surfaceDetail(brickTile,tuv+vec2(0.,.012));
+              relief=clamp(1.+((finish-hV)*.40+(finish-hU)*.22)*rf,.85,1.16);
+            }
+          }
         }
-        vec3 wallColor=diffuseColor.rgb*(.90+grain*.20)*mix(1.,finish,.78);
-        wallColor=mix(wallColor,wallColor*.67,mortar*(1.0-modern)*(.28+siding*.08));
+        vec3 wallColor=diffuseColor.rgb*(.89+grain*.22)*mix(1.,finish,.78)*relief;
+        // Kiln-fired Purdue brick variation (terracotta, toasted umber, rare darker clinker bricks)
+        vec3 brickTone=mix(vec3(.92,.88,.84),vec3(1.07,.97,.92),kiln)*(1.-step(.91,kiln)*.16*mFade);
+        wallColor*=mix(vec3(1.),brickTone,isBrick*mFade*.75);
+        // Recessed pale-tan mortar joints on brick vs shaded stone joints + micro course catchlight
+        vec3 mortarTone=mix(wallColor*.66,mix(wallColor*.74,vec3(.49,.45,.40),.38),isBrick);
+        wallColor=mix(wallColor,mortarTone,mortar*(1.0-modern)*(.32+siding*.08));
+        wallColor*=1.+courseTop*(1.-modern)*.045;
+        // Grounded granite/limestone foundation plinth + crisp water-table cap
         float plinth=(1.0-smoothstep(.48,.66,height))*step(0.,fUV.z);
-        wallColor=mix(wallColor,vec3(.23,.218,.196),plinth*.50);
+        float plinthCap=(1.0-smoothstep(.02,.07,abs(height-.60)))*step(0.,fUV.z);
+        wallColor=mix(wallColor,vec3(.26,.245,.222),plinth*.54);
+        wallColor=mix(wallColor,vec3(.44,.405,.355),plinthCap*.52*(1.-modern*.6));
+        // Subtle architectural AO, rain staining beneath window sills & roof parapets, and lower dampness.
+        float sillDrip=rect(local+vec2(0.,extents.y+.11),vec2(extents.x+.02,.07),aa+vec2(.03,.05))*facadeHeight*(1.-recess);
+        float parapetStain=(1.0-smoothstep(.15,.98,max(0.0,fUV.z)))*(.5+.5*sin(fUV.x*1.85+fStyle.w*4.2));
+        float baseAO=mix(.81,1.0,smoothstep(0.0,1.25,height));
+        float dampBase=1.0-smoothstep(0.0,.90,height);
+        float corniceAO=mix(.85,1.0,smoothstep(0.0,.78,max(0.0,fUV.z)));
+        wallColor*=baseAO*corniceAO*mix(1.0,.87,dampBase*step(0.0,fUV.z))*(1.-sillDrip*.085)*(1.-parapetStain*.065);
         float cap=1.0-smoothstep(.12,.36,abs(fUV.z));
         wallColor=mix(wallColor,wallColor*.58,cap);
-        vec3 trim=mix(vec3(.34,.30,.25),vec3(.24,.25,.26),modern);
+        vec3 trim=mix(vec3(.38,.34,.28),vec3(.24,.25,.27),modern);
+        vec3 limestoneTrim=vec3(.52,.475,.405);
         float pier=1.0-smoothstep(.22,.30,abs(local.x));
         float spandrel=(1.0-recess)*pier*facadeHeight*classic;
         wallColor=mix(wallColor,vec3(.31,.30,.28),spandrel*.72);
         float cornice=1.0-smoothstep(.06,.15,abs(fUV.z-.47));
-        wallColor=mix(wallColor,vec3(.40,.35,.28),cornice*historic*.76);
-        trim=mix(trim,vec3(.49,.43,.35),historic*.85);
+        wallColor=mix(wallColor,vec3(.44,.39,.32),cornice*historic*.78);
+        trim=mix(trim,limestoneTrim,historic*.82);
         if(academicPanes>.5){
-          vec3 stone=vec3(.50,.454,.379);
+          vec3 stone=vec3(.52,.47,.395);
           float sillLine=(1.-smoothstep(.035,.065,abs(fract(grid.y)-.17)))*step(1.5,height);
           float topBand=(1.-smoothstep(.08,.14,abs(fUV.z-.58)))*oldCampus;
           float stacked=(1.-smoothstep(.38,.47,abs(local.x)))*facadeHeight;
           float pilaster=(1.-smoothstep(.022,.052,abs(abs(local.x)-.425)))*facadeHeight;
           wallColor=mix(wallColor,stone,clamp(topBand*.86+sillLine*(.52*oldCampus+.22*lab)+stacked*teaching*.82+pilaster*oldCampus*.16,0.,1.));
-          trim=mix(trim,stone,.64*teaching+.25*oldCampus+.18*lab);
+          trim=mix(trim,stone,.64*teaching+.28*oldCampus+.18*lab);
         }
-        float reflection=smoothstep(-.27,.28,local.y+local.x*.2);
         float variation=hashTile(tile+fStyle.w);
-        vec3 glass=mix(vec3(.022,.032,.043),mix(vec3(.10,.142,.18),facadeSky,.39),reflection);
-        glass*=mix(.65,1.22,variation);
+        vec3 viewDir=normalize(cameraPosition-fWorldPos);
+        vec3 wn=normalize(fWorldNormal);
+        float fresnel=pow(1.0-max(dot(viewDir,wn),0.0),3.0);
+        vec3 reflDir=reflect(-viewDir,wn);
+        float skyGrad=smoothstep(-.22,.65,reflDir.y);
+        float reflection=smoothstep(-.28,.30,local.y+local.x*.22);
+        float diagGlare=smoothstep(.42,.94,sin(local.x*4.4+local.y*3.8+variation*6.28))*.16;
+        vec3 skySheen=mix(vec3(.18,.25,.32),facadeSky*1.18,clamp(.42+skyGrad*.42,0.,1.))*mix(1.,.42,duskGlow);
+        vec3 glass=mix(vec3(.024,.035,.048),skySheen,clamp(reflection*.54+fresnel*.58+diagGlare,0.0,.88));
+        glass*=mix(.72,1.20,variation);
         float blindHeight=mix(-.13,.24,hashTile(tile+7.));
-        float blinds=smoothstep(blindHeight,blindHeight+.024,local.y)*step(.70,variation)*(1.-lab*.74-teaching*.47);
-        float slats=.88+.12*smoothstep(.25,.65,fract(local.y*29.));
+        float blinds=smoothstep(blindHeight,blindHeight+.024,local.y)*step(.66,variation)*(1.-lab*.74-teaching*.45);
+        float slats=.86+.14*smoothstep(.25,.65,fract(local.y*29.));
         slats=mix(slats,1.,smoothstep(.12,.28,aa.y*29.));
-        glass=mix(glass,vec3(.15,.145,.13)*slats,blinds*.65);
+        glass=mix(glass,vec3(.17,.165,.15)*slats*mix(1.,.55,duskGlow),blinds*.64);
         vec2 boundary=extents-abs(local);
-        float upper=step(.0,local.y)*(1.-smoothstep(.022,.067,boundary.y));
-        float jamb=step(local.x,.0)*(1.-smoothstep(.013,.059,boundary.x));
-        glass*=1.-.57*max(upper,jamb);
-        diffuseColor.rgb=mix(wallColor,trim,max(frame,sill)*.85);
-        diffuseColor.rgb=mix(diffuseColor.rgb,glass,recess*(1.0-panes*.74));
-        float occupied=step(.76,variation)*(1.-.48*blinds);
+        float upper=step(.0,local.y)*(1.-smoothstep(.024,.078,boundary.y));
+        float jamb=step(local.x,.0)*(1.-smoothstep(.014,.064,boundary.x));
+        float rJamb=step(.0,local.x)*(1.-smoothstep(.008,.034,boundary.x));
+        glass*=1.-.62*max(upper,max(jamb,rJamb*.55));
+        float roomSeed=hashTile(tile*1.37+fStyle.w*2.13);
+        float roomBright=mix(.58,1.20,hashTile(tile*.79+fStyle.w+5.1));
+        float occupied=step(.66,variation)*(1.-.44*blinds);
+        float roomGrad=mix(.64,1.18,smoothstep(-extents.y,extents.y,local.y));
+        vec3 warmTone=roomSeed<.36?vec3(.68,.40,.16):roomSeed<.72?vec3(.80,.61,.32):vec3(.64,.34,.14);
+        float allowCool=step(.5,academicPanes+modern+dorm)*step(.83,roomSeed);
+        roomEmission=mix(warmTone,vec3(.34,.50,.68),allowCool)*roomGrad*roomBright;
         glow=recess*(1.0-panes)*occupied;
+        glass=mix(glass,roomEmission*.52,glow*duskGlow*.58);
+        diffuseColor.rgb=mix(wallColor,trim,frame*.85);
+        diffuseColor.rgb=mix(diffuseColor.rgb,mix(trim,limestoneTrim,.62),clamp(max(sill,max(lintel,keystone)),0.,1.)*.90);
+        diffuseColor.rgb=mix(diffuseColor.rgb,glass,recess*(1.0-panes*.76));
       }else{
-        float seam=1.0-smoothstep(.025,.08,fract(fWorld.x*.56+fWorld.z*.32));
-        float materialDetail=hashTile(floor(fWorld.xz*.65));
         vec2 roofST=abs(fStyle.z-9.)<.4&&abs(fNormal.y)<.32?vec2(fUV.x,fWorld.y):fWorld.xz;
-        float finish=materialTier>.5?surfaceDetail(slateTile,roofST/5.):1.;
-        diffuseColor.rgb*=(.88+materialDetail*.14-seam*.07)*mix(1.,finish,.56);
+        float seamCoord=fract(roofST.x*.56+roofST.y*.32);
+        float seamLo=1.0-smoothstep(.02,.075,seamCoord);
+        float seamHi=smoothstep(.075,.14,seamCoord)*(1.-smoothstep(.14,.21,seamCoord));
+        float materialDetail=hashTile(floor(roofST*.65));
+        float finish=1.;
+        float roofRelief=1.;
+        if(materialTier>.5){
+          vec2 ruv=roofST/5.;
+          finish=surfaceDetail(slateTile,ruv);
+          float rf=1.-smoothstep(.16,.56,length(fwidth(ruv)));
+          if(rf>.01){
+            float hU=surfaceDetail(slateTile,ruv+vec2(.012,0.));
+            float hV=surfaceDetail(slateTile,ruv+vec2(0.,.012));
+            roofRelief=clamp(1.+((finish-hV)*.34+(finish-hU)*.20)*rf,.88,1.14);
+          }
+        }
+        float roofEdgeAO=mix(.88,1.,smoothstep(0.,.55,abs(fUV.z)));
+        diffuseColor.rgb*=(.88+materialDetail*.14-seamLo*.08+seamHi*.045)*mix(1.,finish,.58)*roofRelief*roofEdgeAO;
       }`)
       .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
-        totalEmissiveRadiance+=vec3(.45,.246,.105)*glow*evening;`);
+        totalEmissiveRadiance+=roomEmission*glow*duskGlow*(1.05+evening*.22);`);
   };
   return material;
 }
 
-export function landmarkMaterial(){
+export function landmarkMaterial(evening=null){
+  const eveningUniform=evening||{value:.5};
   const material=new T.MeshLambertMaterial({vertexColors:true});
+  material.userData.evening=eveningUniform;
   material.onBeforeCompile=shader=>{
-    const varyings='varying vec3 masonryPosition, masonryNormal;';
+    shader.uniforms.landmarkEvening=eveningUniform;
+    const varyings='varying vec3 masonryPosition, masonryNormal, masonryWorld, masonryWorldNormal;';
     shader.vertexShader=shader.vertexShader
       .replace('#include <common>','#include <common>\n'+varyings)
       .replace('#include <begin_vertex>',`#include <begin_vertex>
         masonryPosition=position; masonryNormal=normal;
+        masonryWorld=(modelMatrix*vec4(position,1.0)).xyz;
+        masonryWorldNormal=normalize(mat3(modelMatrix)*normal);
       `);
     shader.fragmentShader=shader.fragmentShader
-      .replace('#include <common>','#include <common>\n'+varyings)
+      .replace('#include <common>','#include <common>\nuniform float landmarkEvening;\n'+varyings)
       .replace('#include <color_fragment>',`#include <color_fragment>
-        vec3 color=diffuseColor.rgb;
-        float warm=step(.022,color.r-color.b)*smoothstep(.07,.19,color.r);
+        vec3 baseCol=diffuseColor.rgb;
+        vec3 color=baseCol;
+        vec3 wn=normalize(masonryWorldNormal);
+        float duskGlow=smoothstep(.18,.72,landmarkEvening);
+        float vertical=step(abs(masonryNormal.y),.35);
+        float warmGlass=vertical*step(.22,color.g)*smoothstep(.14,.21,color.g-color.b)*smoothstep(.11,.19,color.r-color.g)*(1.0-smoothstep(2.1,2.5,color.r/max(color.g,.01)));
+        float neonGlow=vertical*(step(.25,color.b)*step(.18,color.r)*step(color.g*1.6,color.b)+step(.42,color.g)*step(color.r*1.45,color.g));
+        float coolGlass=vertical*step(.06,color.b)*step(color.r*1.16,color.b)*step(color.r*1.08,color.g)*(1.0-neonGlow);
+        float warm=step(.022,color.r-color.b)*smoothstep(.07,.19,color.r)*(1.0-warmGlass)*(1.0-neonGlow);
         if(abs(masonryNormal.y)<.32&&warm>0.0){
           float brick=step(.08,color.r-color.b)*(1.0-smoothstep(.43,.58,color.r));
           float along=dot(masonryPosition.xz,vec2(masonryNormal.z,-masonryNormal.x));
@@ -243,7 +338,45 @@ export function landmarkMaterial(){
           float line=1.0-smoothstep(.032,.115,min(fract(tile.y),fract(tile.x)));
           float detail=1.0-smoothstep(.23,.64,length(fwidth(tile)));
           float variation=fract(52.9829189*fract(dot(floor(tile),vec2(.06711056,.00583715))));
-          diffuseColor.rgb*=1.0+warm*detail*((variation-.5)*.12-line*.22);
+          float kiln=fract(52.9829189*fract(dot(floor(tile)*1.67+4.1,vec2(.06711056,.00583715))));
+          float topEdge=smoothstep(.84,.96,fract(tile.y))*(1.-line);
+          float botEdge=1.-smoothstep(.02,.15,fract(tile.y));
+          float relief=1.+warm*detail*((variation-.5)*.16-line*.26+topEdge*.07-botEdge*.065);
+          vec3 kilnTint=mix(vec3(.94,.90,.86),vec3(1.06,.98,.93),kiln)*(1.-step(.92,kiln)*.14);
+          diffuseColor.rgb*=relief*mix(vec3(1.),kilnTint,brick*warm*detail*.68);
+        }
+        if(warmGlass>.01){
+          vec3 vDir=normalize(cameraPosition-masonryWorld);
+          float fr=pow(1.0-max(dot(vDir,wn),0.0),3.0);
+          vec3 reflDir=reflect(-vDir,wn);
+          float skyGrad=smoothstep(-.22,.65,reflDir.y);
+          float diagSheen=smoothstep(.34,.92,sin((masonryWorld.x+masonryWorld.z)*.66+masonryWorld.y*.98)*.5+.5)*.15;
+          float depthBand=.82+.18*sin(masonryWorld.y*3.0+masonryWorld.x*.4);
+          vec3 skyCol=mix(vec3(.24,.31,.38),vec3(.50,.61,.72),skyGrad)*mix(1.0,.38,duskGlow);
+          vec3 dayGlass=mix(vec3(.046,.060,.074)*depthBand,skyCol,clamp(.18+fr*.62+diagSheen,0.0,.86))+baseCol*.05;
+          diffuseColor.rgb=mix(diffuseColor.rgb,mix(dayGlass,baseCol*.90,duskGlow*.84),warmGlass);
+        }else if(coolGlass>.5){
+          vec3 vDir=normalize(cameraPosition-masonryWorld);
+          float fr=pow(1.0-max(dot(vDir,wn),0.0),3.0);
+          vec3 reflDir=reflect(-vDir,wn);
+          float skyGrad=smoothstep(-.22,.68,reflDir.y);
+          float diagSheen=smoothstep(.36,.92,sin((masonryWorld.x-masonryWorld.z)*.58+masonryWorld.y*.92)*.5+.5)*.16;
+          vec3 skyRefl=mix(vec3(.24,.32,.39),vec3(.52,.64,.76),skyGrad)*mix(1.0,.42,duskGlow);
+          vec3 darkGlass=baseCol*.44;
+          diffuseColor.rgb=mix(darkGlass,skyRefl,clamp(.22+fr*.66+diagSheen,0.0,.88));
+        }
+        if(warmGlass<.5&&coolGlass<.5&&neonGlow<.5){
+          float dampBase=step(masonryPosition.y,100.)*(1.-smoothstep(-.15,1.10,masonryPosition.y))*vertical;
+          diffuseColor.rgb*=mix(1.,.88,dampBase)*mix(.91,1.04,wn.y*.5+.5);
+        }
+      `)
+      .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+        if(warmGlass>.01){
+          float paneWave=.84+.16*sin(masonryWorld.x*.9+masonryWorld.z*.7)*cos(masonryWorld.y*1.2);
+          totalEmissiveRadiance+=mix(baseCol,vec3(1.0,.72,.34),.38)*warmGlass*paneWave*duskGlow*(1.02+landmarkEvening*.36);
+        }
+        if(neonGlow>.01){
+          totalEmissiveRadiance+=baseCol*neonGlow*(.32+duskGlow*1.55);
         }
       `);
   };

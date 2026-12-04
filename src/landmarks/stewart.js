@@ -11,12 +11,13 @@ const paving = '#8d8d88';
 const mullion = '#a0a7ab';
 const rail = '#777b7a';
 const glass = ['#4f6668', '#40575e', '#647577', '#566368'];
+const warmGlass = '#d9a45c';
 
 export function buildStewart(scene, world, material) {
   const b = world.buildings.find(building => building.id === STEWART_ID);
   if (!b) return;
   const builder=landmarkBuilder(scene,b,material);
-  const add=(geometry,color)=>builder.add(geometry,color,landmarkFinish(color));
+  const add=(geometry,color,finish)=>builder.add(geometry,color,finish??landmarkFinish(color));
 
   const split = 55.7;
   const roofY = x => x < split ? 11.8 : 15.2;
@@ -36,10 +37,10 @@ export function buildStewart(scene, world, material) {
     const angle = Math.atan2(az - pz, px - ax);
     const h = roofY((ax + px) / 2);
     const move = geo => geo.rotateY(angle).translate(ax - b.x, 0, az - b.z);
-    const block = (width, height, depth, x, y, z, color) => {
+    const block = (width, height, depth, x, y, z, color, finish) => {
       const flat = depth < .15 && z < .10;
       const geo = flat ? new T.PlaneGeometry(width, height) : new T.BoxGeometry(width, height, depth);
-      add(move(geo.translate(x, y, flat ? z + depth / 2 : z)), color);
+      add(move(geo.translate(x, y, flat ? z + depth / 2 : z)), color, finish);
     };
     const openings = [];
     const bottom = -1.2;
@@ -47,12 +48,14 @@ export function buildStewart(scene, world, material) {
     // The glazing sits behind an actual cutout and its continuous limestone jamb.
     function opening(x, y, width, height, { door = false, columns = 2, deep = .24, framed = false } = {}) {
       const l = x - width / 2, r = x + width / 2, top = y + height;
+      const seed = Math.abs(Math.round(x * 7 + y * 13));
       if (!framed && !door) {
-        block(width + .31, height + .31, .10, x, y + height / 2, .021, limestone);
+        block(width + .31, height + .31, .10, x, y + height / 2, .021, limestone, 3);
         for (let col = 0; col < columns; col++) {
           const gx = l + width * (col + .5) / columns;
-          block(width / columns - .07, height, .08, gx, y + height / 2, .088, glass[col % 4]);
-          if (col) block(.054, height, .07, gx - width / columns / 2, y + height / 2, .134, mullion);
+          const lit = (seed + col) % 3 === 0;
+          block(width / columns - .07, height, .08, gx, y + height / 2, .088, lit ? warmGlass : glass[col % 4], lit ? 5 : 6);
+          if (col) block(.054, height, .07, gx - width / columns / 2, y + height / 2, .134, mullion, 0);
         }
         return;
       }
@@ -61,30 +64,31 @@ export function buildStewart(scene, world, material) {
       ]));
       const trim = framed ? .32 : .16;
       const borderDepth = framed ? deep : .12;
-      for (const s of [-1, 1]) block(trim, height + trim * 2, borderDepth, x + s * (width + trim) / 2, y + height / 2, -.045, limestone);
-      for (const t of [y - trim / 2, top + trim / 2]) block(width, trim, borderDepth, x, t, -.045, limestone);
+      for (const s of [-1, 1]) block(trim, height + trim * 2, borderDepth, x + s * (width + trim) / 2, y + height / 2, -.045, limestone, 3);
+      for (const t of [y - trim / 2, top + trim / 2]) block(width, trim, borderDepth, x, t, -.045, limestone, 3);
       if (framed) {
-        for (const s of [-1, 1]) block(.10, height, deep, x + s * (width - .10) / 2, y + height / 2, -deep / 2, recess);
-        block(width, .08, deep, x, top - .04, -deep / 2, recess);
-        block(width, .08, deep, x, y + .04, -deep / 2, recess);
+        for (const s of [-1, 1]) block(.10, height, deep, x + s * (width - .10) / 2, y + height / 2, -deep / 2, recess, 3);
+        block(width, .08, deep, x, top - .04, -deep / 2, recess, 3);
+        block(width, .08, deep, x, y + .04, -deep / 2, recess, 3);
       }
       const sill = door ? 2.03 : 0;
       const upper = (height - sill) / (door ? 2 : 1);
-      block(width + .16, height + .18, .03, x, y + height / 2, -deep - .11, '#293031');
+      block(width + .16, height + .18, .03, x, y + height / 2, -deep - .11, '#293031', 0);
       for (let col = 0; col < columns; col++) {
         const gx = l + width * (col + .5) / columns;
         const paneW = width / columns - .09;
         for (let row = 0; row < (door ? 2 : 1); row++) {
-          block(paneW, upper - (door ? .12 : .07), .08, gx, y + sill + upper * (row + .5), -deep, glass[(col + row) % 4]);
+          const lit = door || (seed + col + row) % 3 === 0;
+          block(paneW, upper - (door ? .12 : .07), .08, gx, y + sill + upper * (row + .5), -deep, lit ? warmGlass : glass[(col + row) % 4], lit ? 5 : 6);
         }
         if (door) {
           const walkway = y + 1;
-          block(paneW, 1.95, .08, gx, walkway, -deep, glass[(col + 1) % 4]);
-          block(.085, 1.95, .13, gx + paneW / 2 - .03, walkway, -deep + .018, mullion);
-          block(paneW, .055, .065, gx, walkway + .05, -deep + .065, rail);
-          block(.055, .24, .06, gx + paneW * .32, walkway + .17, -deep + .10, mullion);
+          block(paneW, 1.95, .08, gx, walkway, -deep, warmGlass, 5);
+          block(.085, 1.95, .13, gx + paneW / 2 - .03, walkway, -deep + .018, mullion, 0);
+          block(paneW, .055, .065, gx, walkway + .05, -deep + .065, rail, 0);
+          block(.055, .24, .06, gx + paneW * .32, walkway + .17, -deep + .10, mullion, 0);
         }
-        if (col) block(.075, height, .07, gx - width / columns / 2, y + height / 2, -deep + .095, mullion);
+        if (col) block(.075, height, .07, gx - width / columns / 2, y + height / 2, -deep + .095, mullion, 0);
       }
       if (door) {
         block(width, .40, .08, x, y + sill + .11, -deep + .025, '#777d7b');

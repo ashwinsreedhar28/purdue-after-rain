@@ -15,19 +15,22 @@ export function addBuildingTrim(ring,holes,style,id,base,wallTop,roof,inside,app
   for(let i=0;i<ring.length;i++){
     const [ax,az]=ring[i], [bx,bz]=ring[(i+1)%ring.length];
     const dx=bx-ax,dz=bz-az,length=Math.hypot(dx,dz);
-    if(length<.75)continue;
+    if(length<1.25)continue;
     const x=(ax+bx)/2,z=(az+bz)/2,theta=Math.atan2(-dz,dx);
     let nx=-dz/length,nz=dx/length;
     if(!inside(x+nx*.31,z+nz*.31,ring)){nx=-nx;nz=-nz;}
-    add(length+.09,.82,.19,x-nx*.025,base+.41,z-nz*.025,theta,brick?'#766e63':'#767574');
-    if(brick&&wallTop-base>7){
+    add(length+.09,.82,.19,x-nx*.025,base+.41,z-nz*.025,theta,brick?'#7a7165':'#767574');
+    if(brick&&wallTop-base>7&&length>1.8){
       add(length+.12,.26,.28,x-nx*.06,wallTop-.63,z-nz*.06,theta,copingColor);
+      if(wallTop-base>14&&length>4.2){
+        add(length+.08,.20,.20,x-nx*.04,base+3.65,z-nz*.04,theta,copingColor);
+      }
     }
     if(!roof&&wallTop-base>4.8){
       const insideX=x+nx*.24,insideZ=z+nz*.24;
       if(inside(insideX,insideZ,ring)){
         add(length-.14,.61,.29,insideX,wallTop+.305,insideZ,theta,roofColor);
-        add(length-.09,.12,.40,insideX,wallTop+.66,insideZ,theta,copingColor);
+        if(length>2.1)add(length-.09,.12,.40,insideX,wallTop+.66,insideZ,theta,copingColor);
       }
     }
   }

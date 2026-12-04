@@ -216,30 +216,78 @@ function artwork(shop){
   const [background,color,title,subtitle,font='sans-serif',mark]=identity(shop);
   const canvas=document.createElement('canvas');canvas.width=512;canvas.height=300;
   const c=canvas.getContext('2d'), face=font==='serif'?'Georgia, serif':'system-ui, sans-serif';
-  c.fillStyle='#1b262d';c.fillRect(0,0,512,300);
-  const glaze=c.createLinearGradient(0,105,0,298);
-  glaze.addColorStop(0,shop.type==='bar'?'#404044':'#52636a');glaze.addColorStop(1,'#252e2d');
-  c.fillStyle=glaze;c.fillRect(11,101,490,187);
-  c.fillStyle='#c09f73';c.globalAlpha=.30;
-  for(let i=0;i<7;i++)c.fillRect(23+i*71,243-(i%2)*15,40,24);
-  c.globalAlpha=1;
-  c.strokeStyle=background;c.lineWidth=8;c.strokeRect(8,98,496,194);
-  for(const x of [104,200,312,407]){
-    c.beginPath();c.moveTo(x,98);c.lineTo(x,298);c.stroke();
+  // Architectural brick/stone pilasters & dark base surround
+  c.fillStyle='#2a2623';c.fillRect(0,0,512,300);
+  // Realistic dark reflective architectural display glass with subtle warm interior depth
+  const warmInterior=shop.type==='bar'?'#423328':'#524436';
+  const glaze=c.createLinearGradient(0,101,0,270);
+  glaze.addColorStop(0,'#1c2830');
+  glaze.addColorStop(.20,'#2c3840');
+  glaze.addColorStop(.52,warmInterior);
+  glaze.addColorStop(.86,'#23282b');
+  glaze.addColorStop(1,'#14191c');
+  c.fillStyle=glaze;c.fillRect(14,101,484,167);
+  // Subtle warm interior pendant lamp pools inside storefront glass
+  for(const lx of [68,154,358,444]){
+    const pool=c.createRadialGradient(lx,130,3,lx,154,68);
+    pool.addColorStop(0,'rgba(255,216,144,0.44)');
+    pool.addColorStop(.48,'rgba(226,162,82,0.16)');
+    pool.addColorStop(1,'rgba(226,162,82,0)');
+    c.fillStyle=pool;c.fillRect(14,101,484,167);
+    // Tiny pendant fixture silhouette
+    c.fillStyle='rgba(20,22,24,0.65)';c.fillRect(lx-1,101,2,20);
+    c.fillStyle='rgba(255,232,182,0.75)';c.fillRect(lx-5,121,10,4);
   }
-  c.strokeRect(203,108,106,182);
-  c.fillStyle='#dfc3a1';c.fillRect(292,213,4,24);
-  c.fillStyle=background;c.fillRect(0,0,512,99);
-  c.fillStyle=color;c.fillRect(10,90,492,2);
+  // Crisp diagonal daytime sky reflection sheen across display glass
+  c.fillStyle='rgba(196,226,244,0.16)';
+  c.beginPath();c.moveTo(28,101);c.lineTo(122,101);c.lineTo(60,268);c.lineTo(14,268);c.closePath();c.fill();
+  c.fillStyle='rgba(210,234,248,0.11)';
+  c.beginPath();c.moveTo(138,101);c.lineTo(164,101);c.lineTo(102,268);c.lineTo(78,268);c.closePath();c.fill();
+  c.beginPath();c.moveTo(330,101);c.lineTo(396,101);c.lineTo(334,268);c.lineTo(284,268);c.closePath();c.fill();
+  // Subtle interior counter & shelving silhouettes
+  c.fillStyle='#c9a36e';c.globalAlpha=.24;
+  for(let i=0;i<7;i++)c.fillRect(24+i*70,226-(i%2)*14,38,34);
+  c.globalAlpha=1;
+  // Deep under-awning / fascia shadow drop onto top of storefront glass
+  const fasciaShadow=c.createLinearGradient(0,99,0,136);
+  fasciaShadow.addColorStop(0,'rgba(8,10,14,0.74)');
+  fasciaShadow.addColorStop(.55,'rgba(10,12,16,0.28)');
+  fasciaShadow.addColorStop(1,'rgba(10,12,16,0)');
+  c.fillStyle=fasciaShadow;c.fillRect(14,99,484,37);
+  // Grounded dark architectural kickplate & masonry side pilasters
+  c.fillStyle='#242220';c.fillRect(14,268,484,32);
+  c.fillStyle='#3d3935';c.fillRect(14,266,484,4);
+  for(const px of [0,498]){
+    c.fillStyle='#6d5a4f';c.fillRect(px,98,14,202);
+    c.fillStyle='rgba(0,0,0,0.26)';c.fillRect(px===0?11:498,98,3,202);
+  }
+  // Crisp bronze/branded storefront mullions, transom rail & entry door
+  c.strokeStyle='#1d2124';c.lineWidth=7;c.strokeRect(14,100,484,168);
+  c.strokeStyle=background;c.lineWidth=3.5;c.strokeRect(16,102,480,164);
+  c.lineWidth=5;c.strokeStyle='#222629';
+  c.beginPath();c.moveTo(14,132);c.lineTo(498,132);c.stroke();
+  for(const x of [106,202,310,406]){
+    c.beginPath();c.moveTo(x,100);c.lineTo(x,268);c.stroke();
+  }
+  c.strokeRect(206,110,100,184);
+  c.fillStyle='#e5c998';c.fillRect(291,208,5,26);
+  // Crisp illuminated fascia signboard with top brick/stone cornice bar
+  c.fillStyle=background;c.fillRect(0,6,512,94);
+  c.fillStyle='#5c4d44';c.fillRect(0,0,512,7);
+  c.fillStyle='rgba(255,246,226,0.16)';c.fillRect(0,7,512,8);
+  c.fillStyle='rgba(0,0,0,0.28)';c.fillRect(0,95,512,5);
+  c.fillStyle=color;c.fillRect(12,90,488,2.5);
   c.textAlign='center';c.textBaseline='middle';
   const start=mark?67:0;
   if(mark)signatureMark(c,shop,color,face,mark);
+  c.shadowColor='rgba(0,0,0,0.42)';c.shadowBlur=4;c.shadowOffsetY=1.5;
   c.font='bold 52px '+face;
-  c.fillText(title,(512+start)*.5,subtitle?38:49,475-start);
+  c.fillText(title,(512+start)*.5,subtitle?40:51,475-start);
   if(subtitle){
     c.font='700 19px system-ui';
-    c.fillText(subtitle,(512+start)*.5,70,475-start);
+    c.fillText(subtitle,(512+start)*.5,72,475-start);
   }
+  c.shadowBlur=0;c.shadowOffsetY=0;
   return canvas;
 }
 function tripleXxx(scene,front,texture){
@@ -276,7 +324,7 @@ function tripleXxx(scene,front,texture){
 
 function signMaterial(canvas){
   const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;
-  return new T.MeshBasicMaterial({map:texture,color:'#e6e1d8'});
+  return new T.MeshBasicMaterial({map:texture,color:'#efe7d8'});
 }
 function signPanel(scene,material,w,h,x,y,z,yaw,name){
   const face=new T.Mesh(new T.PlaneGeometry(w,h),material);
@@ -356,7 +404,7 @@ function directory(scene,world,group,shops){
 export function buildStorefronts(scene,world,shops){
   const segments=world.roads.filter(([type])=>['residential','secondary','tertiary','primary','pedestrian','footway','service','living_street'].includes(type))
     .flatMap(([, , ,line])=>line.slice(1).map((p,i)=>[line[i],p]));
-  const occupied=[], signs=[];
+  const occupied=[], signs=[], canopies=[];
   const grouped=interiorGroups.map(group=>({group,shops:[]}));
   const priority=[...shops.filter(shop=>shop.name==="Henni's Hair Shop"),...shops.filter(shop=>shop.name!=="Henni's Hair Shop")];
   for(const shop of priority){
@@ -370,8 +418,10 @@ export function buildStorefronts(scene,world,shops){
     if(front){
       const {x,z,nx,nz,y,width}=front;
       const material=signMaterial(artwork(shop));
-      const face=signPanel(scene,material,width,2.95,x+nx*.19,y+1.8,z+nz*.19,Math.atan2(nx,nz),shop.name+' exterior storefront');
+      const yaw=Math.atan2(nx,nz);
+      const face=signPanel(scene,material,width,2.95,x+nx*.19,y+1.8,z+nz*.19,yaw,shop.name+' exterior storefront');
       occupied.push([x,z,width]);
+      canopies.push([x+nx*.40,y+3.31,z+nz*.40,yaw,width+.12,shop.storefront.background]);
       exteriorArrival(world,shop,front.door?.x??x,front.door?.z??z,nx,nz);
       signs.push(face);
       if(shop.name==='Red Wok')signs.push(...brandedBlade(scene,shop,front));
@@ -392,8 +442,37 @@ export function buildStorefronts(scene,world,shops){
       }
     }
   }
+  if(canopies.length){
+    // Single batched InstancedMesh for sleek 3D storefront canopy hoods (1 draw call)
+    const hoodGeo=new T.BoxGeometry(1,.14,.52).rotateX(.18);
+    const hoodMat=new T.MeshLambertMaterial({color:'#ffffff'});
+    const hoods=new T.InstancedMesh(hoodGeo,hoodMat,canopies.length);
+    const pose=new T.Object3D(), tint=new T.Color();
+    for(let i=0;i<canopies.length;i++){
+      const [cx,cy,cz,yaw,w,bg]=canopies[i];
+      pose.position.set(cx,cy,cz);
+      pose.rotation.set(0,yaw,0);
+      pose.scale.set(w,1,1);
+      pose.updateMatrix();
+      hoods.setMatrixAt(i,pose.matrix);
+      hoods.setColorAt(i,tint.set(bg).multiplyScalar(.82));
+    }
+    hoods.name='Storefront canopies';
+    scene.add(hoods);
+  }
   for(const entry of grouped)directory(scene,world,entry.group,entry.shops);
+  let lastEvening=-1;
   return (x,z,active)=>{
-    for(const sign of signs)sign.visible=active&&Math.hypot(sign.position.x-x,sign.position.z-z)<145;
+    const evening=world.evening?.value??.5;
+    const dusk=Math.max(0,Math.min(1,(evening-.18)/.54));
+    const tintChanged=Math.abs(evening-lastEvening)>.02;
+    if(tintChanged)lastEvening=evening;
+    for(const sign of signs){
+      const vis=active&&Math.hypot(sign.position.x-x,sign.position.z-z)<145;
+      sign.visible=vis;
+      if(vis&&tintChanged&&sign.material?.color){
+        sign.material.color.setRGB(.88+dusk*.15,.88+dusk*.08,.86-dusk*.04);
+      }
+    }
   };
 }
