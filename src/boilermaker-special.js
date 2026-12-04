@@ -24,7 +24,7 @@ const ROUTE_WAYPOINTS = [
   [298, 515],   // Grant St & State St (Purdue Gateway Arch)
   [290, 173],   // Grant St & Northwestern Ave (Union Club / University Church)
   [160, -90],   // Northwestern Ave (MSEE Skybridges / Engineering Mall)
-  [-30, -305],  // Northwestern Ave & W Stadium Ave (Armstrong Hall)
+  [-14, -306],  // Northwestern Ave NB & W Stadium Ave (Armstrong Hall)
   [-451, -295], // W Stadium Ave & University St (Gateway to the Future Arch)
   [-456, 489],  // University St & Mitch Daniels Blvd (Hovde / Founders / Memorial Mall)
 ];

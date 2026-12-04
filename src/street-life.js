@@ -368,7 +368,45 @@ export function policeCarModel() {
   return { model, lights };
 }
 
-function loopFor(router, points) {
+function buildEdgeMeta(roads) {
+  const map = new Map();
+  for (let r = 0; r < roads.length; r++) {
+    const [, , width, pts, , oneway = 0, lanes = 0] = roads[r];
+    if (!pts || pts.length < 2) continue;
+    const meta = { width: width || 8, oneway: oneway || 0, lanes: lanes || 0 };
+    for (let i = 1; i < pts.length; i++) {
+      const aKey = pts[i - 1][0] + ',' + pts[i - 1][1];
+      const bKey = pts[i][0] + ',' + pts[i][1];
+      if (!oneway || oneway > 0) map.set(aKey + '|' + bKey, meta);
+      if (!oneway || oneway < 0) map.set(bKey + '|' + aKey, meta);
+    }
+  }
+  return map;
+}
+
+function laneOffsetFor(seg, laneSlot, baseLane, scooter) {
+  if (scooter) return baseLane;
+  const w = seg.width || 8;
+  if (seg.oneway) {
+    const nLanes = seg.lanes > 0 ? seg.lanes : (w >= 9.6 ? 3 : w >= 6.4 ? 2 : 1);
+    if (nLanes <= 1 || w < 5.8) return 0;
+    const usable = Math.max(3.2, w - 0.9);
+    if (nLanes === 2) {
+      const half = Math.min(1.85, usable * 0.25);
+      return (laneSlot % 2 === 0) ? -half : half;
+    }
+    const step = Math.min(2.55, usable / 3);
+    const idx = laneSlot % 3;
+    return idx === 0 ? -step : idx === 1 ? 0 : step;
+  }
+  // Two-way street: right-hand drive; split into inner/outer right lanes on 4+ lane undivided arterials
+  if (seg.lanes >= 4 && w >= 9.4) {
+    return (laneSlot % 2 === 0) ? 1.42 : Math.min(3.25, w * 0.34);
+  }
+  return Math.min(baseLane, Math.max(1.15, w * 0.23));
+}
+
+function loopFor(router, points, edgeMeta) {
   const ids = points.map(([x, z]) => router.near(x, z));
   const line = [];
   for (let i = 0; i < ids.length; i++) {
@@ -383,7 +421,13 @@ function loopFor(router, points) {
     const mx = b[0] - a[0], mz = b[1] - a[1];
     const length = Math.hypot(mx, mz);
     if (length <= .05) continue;
-    segs.push({ a, b, length, dx: mx / length, dz: mz / length, startS: cum });
+    const meta = edgeMeta ? edgeMeta.get(a[0] + ',' + a[1] + '|' + b[0] + ',' + b[1]) : null;
+    segs.push({
+      a, b, length, dx: mx / length, dz: mz / length, startS: cum,
+      width: meta ? meta.width : 8,
+      oneway: meta ? meta.oneway : 0,
+      lanes: meta ? meta.lanes : 0,
+    });
     cum += length;
   }
   return segs;
@@ -474,7 +518,7 @@ const carRouteSpecs = [
     speedSpread: 1.3,
     lane: 1.48,
     points: [
-      [-451, -295], [-110, -302], [-30, -305], [160, -90], [290, 173],
+      [-451, -295], [-110, -302], [-27.6, -307.0], [114.8, -129.8], [288.9, 73.6],
       [298, 515], [-150, 499], [-456, 489],
     ],
   },
@@ -495,12 +539,12 @@ const carRouteSpecs = [
     points: [[390, 512], [762, 664], [1084, 718], [388, 717], [298, 515]],
   },
   {
-    name: 'Grant / Northwestern / Stadium Loop',
+    name: 'Grant / Northwestern NB / Stadium Loop',
     count: 14,
-    baseSpeed: 9.2,
-    speedSpread: 1.2,
+    baseSpeed: 9.6,
+    speedSpread: 1.3,
     lane: 1.46,
-    points: [[199, 507], [387, 511], [485, 318], [290, 173], [267, 409]],
+    points: [[199, 507], [298, 515], [290, 173], [288.5, 61.0], [126.8, -134.1], [-13.9, -306.7], [-451, -295], [-456, 489]],
   },
   {
     name: 'West Campus / Russell / Stadium Loop',
@@ -552,6 +596,7 @@ function vehicleBudget(tier) {
 }
 
 export function streetLife(scene, world, traffic) {
+  const edgeMeta = buildEdgeMeta(world.roads);
   const carRouter = makeRouter(world.roads, true);
   const rideable = world.roads.filter(([type, , , , walk]) => walk !== false && !['trunk', 'primary_link', 'trunk_link', 'motorway', 'steps'].includes(type));
   const scooterRouter = makeRouter(rideable, false, true);
@@ -563,7 +608,7 @@ export function streetLife(scene, world, traffic) {
 
   function spawnGroup(specs, router, scooter) {
     specs.forEach((spec, routeIndex) => {
-      const path = loopFor(router, spec.points);
+      const path = loopFor(router, spec.points, scooter ? null : edgeMeta);
       if (!path.length) return;
       const total = path[path.length - 1].startS + path[path.length - 1].length;
       const stops = path.map(edge => traffic.ruleFor(...edge.b, edge.dx, edge.dz));
@@ -598,8 +643,10 @@ export function streetLife(scene, world, traffic) {
         const colorIdx = (routeIndex * 11 + i * 3) % (scooter ? scooterTintPalette.length : carPaintPalette.length);
         const seg = path[index];
         const lane = scooter ? .76 : (spec.lane ?? 1.46);
-        const x = seg.a[0] + seg.dx * offset - seg.dz * lane;
-        const z = seg.a[1] + seg.dz * offset + seg.dx * lane;
+        const laneSlot = (i + routeIndex) % 6;
+        const curLane = laneOffsetFor(seg, laneSlot, lane, scooter);
+        const x = seg.a[0] + seg.dx * offset - seg.dz * curLane;
+        const z = seg.a[1] + seg.dz * offset + seg.dx * curLane;
         const heading = Math.atan2(seg.dx, seg.dz);
 
         const agent = {
@@ -619,10 +666,13 @@ export function streetLife(scene, world, traffic) {
           prevSpeed: topSpeed * .85,
           wait: 0,
           launchDelay: 0,
+          launchArmed: false,
           yieldStall: 0,
           held: -1,
           scooter,
           lane,
+          laneSlot,
+          curLane,
           style,
           colorIdx,
           x,
@@ -718,10 +768,32 @@ export function streetLife(scene, world, traffic) {
       const a = agents[i];
       let segment = a.path[a.index];
       const left = segment.length - a.offset;
-      const rule = a.stops[a.index];
-      const shouldHold = rule?.kind === 'stop' && a.held !== a.index;
+      // Look ahead across up to 5 segments (38m) so short OSM sub-segments before intersections
+      // never blind cars to an upcoming red light / stop sign or clamp stopLine into the crosswalk!
+      let rule = null;
+      let ruleIdx = -1;
+      let distToRule = Infinity;
+      let scanDist = left;
+      for (let step = 0; step < 5; step++) {
+        const idx = (a.index + step) % a.path.length;
+        const r = a.stops[idx];
+        if (r) {
+          rule = r;
+          ruleIdx = idx;
+          distToRule = scanDist;
+          break;
+        }
+        if (scanDist > 38) break;
+        scanDist += a.path[(a.index + step + 1) % a.path.length].length;
+      }
+
+      const shouldHold = rule?.kind === 'stop' && a.held !== ruleIdx;
       const red = rule?.kind === 'traffic_signals' && !traffic.green(rule, seconds);
-      const stopLine = rule ? Math.min(segment.length * 0.82, a.scooter ? Math.max(1.8, (rule.stopBack ?? 2.2) - 1.6) : (rule.stopBack ?? 2.2)) : 1.5;
+      // Offset stopLine by vehicle front-bumper half-length (+2.25m cars, +0.55m scooters) so bumpers stay behind crosswalks.
+      const halfLen = a.scooter ? 0.55 : 2.25;
+      const stopLine = rule
+        ? (a.scooter ? Math.max(2.0, (rule.stopBack ?? 2.4) - 1.2) : (rule.stopBack ?? 2.4) + halfLen)
+        : 1.5;
 
       let goal = a.topSpeed;
       let hardBrake = false;
@@ -733,10 +805,11 @@ export function streetLife(scene, world, traffic) {
         if (turnGoal < goal) goal = turnGoal;
       }
 
-      // 1b. Traffic signal & stop-sign progressive braking
-      const stopping = left < stopLine + 20 && (shouldHold || red);
+      // 1b. Traffic signal & stop-sign progressive braking (only if not already past the stop bar into the intersection!)
+      const beforeStopBar = distToRule >= stopLine - 1.4;
+      const stopping = beforeStopBar && distToRule < stopLine + 24 && (shouldHold || red);
       if (stopping) {
-        const stopGoal = Math.sqrt(2 * 3.0 * Math.max(0, left - stopLine));
+        const stopGoal = Math.sqrt(2 * 3.0 * Math.max(0, distToRule - stopLine));
         if (stopGoal < goal) goal = stopGoal;
       }
 
@@ -811,7 +884,7 @@ export function streetLife(scene, world, traffic) {
       if (pDistSq < 225) {
         const pfwd = pdx * a.fwdX + pdz * a.fwdZ;
         const plat = Math.abs(pdx * a.fwdZ - pdz * a.fwdX);
-        const pLatLim = a.scooter ? 1.05 : 1.75;
+        const pLatLim = a.scooter ? 1.0 : 1.45;
         const pStop = a.scooter ? 2.2 : 3.9;
         if (pfwd > 1.1 && pfwd < 14.5 && plat < pLatLim) {
           const pGoal = Math.sqrt(2 * 4.2 * Math.max(0, pfwd - pStop));
@@ -820,18 +893,22 @@ export function streetLife(scene, world, traffic) {
         }
       }
 
-      if (shouldHold && left < stopLine + 1.1 && a.speed < 1.25) { a.wait = 1.25; a.held = a.index; }
+      if (shouldHold && distToRule < stopLine + 1.2 && distToRule >= stopLine - 1.6 && a.speed < 1.25) {
+        a.wait = 1.25;
+        a.held = ruleIdx;
+      }
       a.wait = Math.max(0, a.wait - stepDt);
 
-      // Subtle launch reaction stagger when pulling away from a full stop
-      if (a.speed < 0.25 && goal > 1.5 && a.wait <= 0) {
-        if (a.launchDelay <= 0) a.launchDelay = 0.14 + ((a.id * 7) % 5) * 0.06;
+      // Subtle launch reaction stagger when pulling away from a full stop (arm ONLY while stopped with goal<=0.5 so it never re-arms during acceleration!)
+      if (a.speed < 0.35 && (goal <= 0.5 || a.wait > 0)) {
+        a.launchArmed = true;
+        a.launchDelay = 0.12 + ((a.id * 7) % 5) * 0.05;
+      } else if (a.launchArmed && goal > 1.0 && a.wait <= 0) {
         a.launchDelay = Math.max(0, a.launchDelay - stepDt);
-      } else if (goal <= 0.5) {
-        a.launchDelay = 0;
+        if (a.launchDelay <= 0) a.launchArmed = false;
       }
 
-      const targetSpeed = (a.wait > 0 || a.launchDelay > 0.01) ? 0 : goal;
+      const targetSpeed = (a.wait > 0 || (a.launchArmed && a.launchDelay > 0)) ? 0 : goal;
       a.prevSpeed = a.speed;
       if (targetSpeed < a.speed) {
         const decelRate = hardBrake ? 8.5 : 4.6;
@@ -841,20 +918,23 @@ export function streetLife(scene, world, traffic) {
       }
 
       let advance = a.wait > 0 ? 0 : a.speed * stepDt;
-      if (red && stopping) advance = Math.min(advance, Math.max(0, left - Math.max(.8, stopLine - .35)));
+      if (red && stopping) advance = Math.min(advance, Math.max(0, distToRule - stopLine));
       if (advance > maxFollowAdvance) advance = maxFollowAdvance;
 
       a.offset += advance;
       while (a.offset >= segment.length) {
         a.offset -= segment.length;
+        const finishedIdx = a.index;
         a.index = (a.index + 1) % a.path.length;
-        a.held = -1;
+        if (finishedIdx === a.held) a.held = -1;
         segment = a.path[a.index];
       }
       a.s = segment.startS + a.offset;
 
-      const x = segment.a[0] + segment.dx * a.offset - segment.dz * a.lane;
-      const z = segment.a[1] + segment.dz * a.offset + segment.dx * a.lane;
+      const desiredLane = laneOffsetFor(segment, a.laneSlot, a.lane, a.scooter);
+      a.curLane += (desiredLane - a.curLane) * (stepDt > 0 ? Math.min(1, stepDt * 3.8) : 1);
+      const x = segment.a[0] + segment.dx * a.offset - segment.dz * a.curLane;
+      const z = segment.a[1] + segment.dz * a.offset + segment.dx * a.curLane;
       a.x = x;
       a.z = z;
 
@@ -872,8 +952,9 @@ export function streetLife(scene, world, traffic) {
           lIdx = (lIdx + 1) % a.path.length;
         }
         const lSeg = a.path[lIdx];
-        const lx = lSeg.a[0] + lSeg.dx * lOff - lSeg.dz * a.lane;
-        const lz = lSeg.a[1] + lSeg.dz * lOff + lSeg.dx * a.lane;
+        const lLane = lSeg === segment ? a.curLane : laneOffsetFor(lSeg, a.laneSlot, a.lane, a.scooter);
+        const lx = lSeg.a[0] + lSeg.dx * lOff - lSeg.dz * lLane;
+        const lz = lSeg.a[1] + lSeg.dz * lOff + lSeg.dx * lLane;
         const targetHeading = Math.hypot(lx - x, lz - z) > 0.2 ? Math.atan2(lx - x, lz - z) : Math.atan2(segment.dx, segment.dz);
         const hDiff = Math.atan2(Math.sin(targetHeading - a.heading), Math.cos(targetHeading - a.heading));
         const maxYawStep = (1.1 + a.speed * 0.30) * stepDt;

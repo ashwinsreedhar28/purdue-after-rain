@@ -67,6 +67,7 @@ import { buildWoodStreetFootball, woodStreetFootballLandmark } from './landmarks
 import { buildSkybridges } from './landmarks/skybridges.js';
 import { buildMseeEmbankments } from './landmarks/msee-embankments.js';
 import { buildMath, mathLandmark } from './landmarks/math.js';
+import { buildHaas, haasLandmark } from './landmarks/haas.js';
 import { clappingCircleLandmark } from './landmarks/earthworks.js';
 import { buildSinningerPond, sinningerPondLandmark } from './landmarks/sinninger-pond.js';
 import { buildCentralCore, centralCoreLandmarks } from './landmarks/central-core.js';
@@ -139,6 +140,7 @@ const landmarks=[
   woodStreetLandmark,
   woodStreetFootballLandmark,
   mathLandmark,
+  haasLandmark,
   clappingCircleLandmark,
   sinningerPondLandmark,
   ...centralCoreLandmarks,
@@ -193,7 +195,7 @@ async function boot(){
   const updateGreekCoop=buildGreekCoop(scene,world,finishMaterial);
   const updateGolfCourse=buildGolfCourse(scene,world,finishMaterial);
   buildMcDonalds(scene,world,finishMaterial);buildWoodStreet(scene,world,finishMaterial);
-  buildSkybridges(scene,world,finishMaterial);buildMseeEmbankments(scene,world,finishMaterial);buildMath(scene,world,finishMaterial);
+  buildSkybridges(scene,world,finishMaterial);buildMseeEmbankments(scene,world,finishMaterial);buildMath(scene,world,finishMaterial);buildHaas(scene,world,finishMaterial);
   buildCentralCore(scene,world,finishMaterial);buildEngineeringIcons(scene,world,finishMaterial);const updateNorthwesternStadium=buildNorthwesternStadium(scene,world,finishMaterial);buildCampusLifeIcons(scene,world,finishMaterial);
   const updateSinningerPond=buildSinningerPond(scene,world,finishMaterial);
   const updateAthletics=buildAthletics(scene,world,finishMaterial);

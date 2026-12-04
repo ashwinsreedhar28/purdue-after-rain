@@ -152,7 +152,13 @@ def pack():
         if highway and highway not in ('construction','proposed','abandoned','razed','platform'):
             width=number(t.get('width','')) or {'motorway':14,'trunk':12,'primary':10,'secondary':9,'tertiary':8,'residential':6,'service':4,'pedestrian':5,'living_street':5,'cycleway':2.7,'footway':2.1,'steps':2.1,'path':1.6}.get(highway,3)
             road = [highway,name,round(min(width,28),1),p]
-            if t.get('foot') in ('no','private') or (t.get('access') in ('no','private') and t.get('foot') not in ('yes','designated','permissive')):
+            walk = not (t.get('foot') in ('no','private') or (t.get('access') in ('no','private') and t.get('foot') not in ('yes','designated','permissive')))
+            ow_tag = t.get('oneway','')
+            oneway = 1 if ow_tag in ('yes','1') or (not ow_tag and (highway.endswith('_link') or t.get('junction')=='roundabout')) else (-1 if ow_tag=='-1' else 0)
+            lanes = int(number(t.get('lanes','').split(';')[0])) if t.get('lanes') else 0
+            if oneway or lanes:
+                road.extend([walk, oneway, lanes])
+            elif not walk:
                 road.append(False)
             roads.append(road)
         cover=t.get('natural') or t.get('leisure') or t.get('landuse') or t.get('amenity')

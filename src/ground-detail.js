@@ -22,7 +22,7 @@ function buildLandcoverTexture(landcover){
 
   const src=bytes.subarray(4,4+lw*lh);
   const rgba=new Uint8Array(lw*lh*4);
-  // 3x3 binomial smoothing kernel [1,2,1; 2,4,2; 1,2,1]/16 across concrete (R), asphalt (G), campus paver (B).
+  // Crisp center-weighted 3x3 smoothing kernel [1,2,1; 2,8,2; 1,2,1]/20 across concrete (R), asphalt (G), campus paver (B).
   for(let y=0;y<lh;y++){
     const r0=(y>0?y-1:0)*lw;
     const r1=y*lw;
@@ -33,11 +33,11 @@ function buildLandcoverTexture(landcover){
       const x1=x<lw-1?x+1:lw-1;
       const sum=
         (landcoverLut[src[r0+x0]]+(landcoverLut[src[r0+x]]<<1)+landcoverLut[src[r0+x1]])+
-        ((landcoverLut[src[r1+x0]]<<1)+(landcoverLut[src[r1+x]]<<2)+(landcoverLut[src[r1+x1]]<<1))+
+        ((landcoverLut[src[r1+x0]]<<1)+(landcoverLut[src[r1+x]]<<3)+(landcoverLut[src[r1+x1]]<<1))+
         (landcoverLut[src[r2+x0]]+(landcoverLut[src[r2+x]]<<1)+landcoverLut[src[r2+x1]]);
-      rgba[dst]=((sum&255)*255+8)>>4;
-      rgba[dst+1]=(((sum>>8)&255)*255+8)>>4;
-      rgba[dst+2]=(((sum>>16)&255)*255+8)>>4;
+      rgba[dst]=Math.round(((sum&255)*255)/20);
+      rgba[dst+1]=Math.round((((sum>>8)&255)*255)/20);
+      rgba[dst+2]=Math.round((((sum>>16)&255)*255)/20);
       rgba[dst+3]=255;
       dst+=4;
     }
@@ -135,7 +135,7 @@ export function groundDetail(materials,side,snow,features,evening){
             if(sId>=-.5&&inBounds){
               vec3 lc=texture2D(groundSurface,st).rgb;
               float lcSum=lc.r+lc.g+lc.b;
-              float pavedAmt=smoothstep(.26,.66,lcSum);
+              float pavedAmt=smoothstep(.38,.54,lcSum);
               if(pavedAmt>.005){
                 vec3 w=lc/max(lcSum,.0001);
                 // 1 (R): Brushed Light-Gray Concrete Aprons & Urban Plazas

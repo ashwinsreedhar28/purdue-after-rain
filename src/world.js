@@ -14,8 +14,10 @@ import { COREC_ID, COREC_HEIGHT } from './landmarks/corec.js';
 import { woodStreetIds, woodStreetHeights } from './landmarks/wood-street.js';
 import { skybridgeIds, skybridgeHeights, belowSkybridge } from './landmarks/skybridges.js';
 import { MATH_ID, MATH_HEIGHT, belowMathColonnade } from './landmarks/math.js';
+import { HAAS_ID, HAAS_HEIGHT, HAAS_DIAGONAL_ROAD, isHaasPlazaTreeExclusion } from './landmarks/haas.js';
 import { createEarthworks } from './landmarks/earthworks.js';
 import { createEngineeringMallTerraces } from './landmarks/eng-mall-terraces.js';
+import { createCampusLawnCurbs } from './landmarks/campus-lawn-curbs.js';
 import { mseeEmbankmentLift } from './landmarks/msee-embankments.js';
 import { isUnionTerracePit, isUnionTerraceSurface, unionTerraceOffset } from './landmarks/union-terraces.js';
 import { pmuDrivewayLift, belowPmuPorteCochere, isPmuGrantIslandCycleway } from './landmarks/pmu-east-portecochere.js';
@@ -242,6 +244,24 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     }
     return best;
   }
+  const roads=data.roads.map(([type,name,width,r,walk,oneway,lanes])=>[type,name,(name==='North Grant Street'&&width<8.5)?8.9:width,r.map(meters),walk,oneway||0,lanes||0]);
+  // Lightweight pre-pass building index so contained grass/garden polygons can be detected before area mesh emission
+  const preBldgGrid=new Map();
+  for(const [id,,,,rawRing,rawHoles] of data.buildings){
+    if(DEMOLISHED_NW_IDS.includes(id)||id===parkShelterId)continue;
+    const r=meters(rawRing), xs=r.map(p=>p[0]), zs=r.map(p=>p[1]);
+    const bx0=Math.min(...xs), bz0=Math.min(...zs), bx1=Math.max(...xs), bz1=Math.max(...zs);
+    const rec={ring:r, holes:(rawHoles||[]).map(meters), box:[bx0,bz0,bx1,bz1]};
+    for(let gx=Math.floor(bx0/24);gx<=Math.floor(bx1/24);gx++)
+      for(let gz=Math.floor(bz0/24);gz<=Math.floor(bz1/24);gz++)addTo(preBldgGrid,gx+','+gz,rec);
+  }
+  const preBuildingAt=(x,z)=>preBldgGrid.get(cell(x,z,24))?.find(b=>x>=b.box[0]&&x<=b.box[2]&&z>=b.box[1]&&z<=b.box[3]&&inRing(x,z,b.ring)&&!b.holes.some(h=>inRing(x,z,h)));
+  const lawnCurbs=createCampusLawnCurbs(areas,roads,baseGround,inRing,{
+    terraceRings,
+    isPavedLandcover,
+    isExcludedHardscape:(x,z)=>isStewartPmuHardscape(x,z)||isUnionTerraceSurface(x,z)||isHicksPitSurface(x,z)||isChaunceyPodiumZone(x,z)||isCircleKForecourt(x,z)||isPmuEntranceSurface(x,z),
+    buildingAt:preBuildingAt,
+  });
   const cover={water:'#334753',wood:'#414b40',forest:'#414b40',park:'#525d4b',pitch:'#556552',parking:'#555961',garden:'#626951',grass:'#59634c',grassland:'#535f4f',wetland:'#455a50',meadow:'#566251',recreation_ground:'#586055'};
   const greenProtectedTypes=new Set(['pitch','wood','forest','meadow','wetland','garden','recreation_ground']);
   // Areas with flush decals/props at +0.22 (parking-lots.js LOT_Y, sports-fields.js, ponds); plain turf/park overlays sit lower at +0.12 for clean walkway clearance.
@@ -254,6 +274,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     const isSculpted=!isTerrace&&earthworks.isSculptedRing(ring);
     const ewSpec=isSculpted?earthworks.ringSpec(ring):null;
     const golfKind=(!isTerrace&&!isSculpted)?classifyGolfArea(type,ring):null;
+    const isContainedLawn=!isTerrace&&!isSculpted&&!golfKind&&lawnCurbs.containedRings.has(ring);
     if(golfKind==='fairway'||golfKind==='green'||golfKind==='tee')golfExcludedRings.push(ring);
     const geo = new T.ShapeGeometry(shapeOf(ring)).rotateX(-Math.PI/2);
     const p=geo.attributes.position;
@@ -264,10 +285,10 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     const edgeGrass=new T.Color('#4d5b44'), crownGrass=new T.Color('#667452'), vGrass=new T.Color();
     const isDetailed=isTerrace||isSculpted||!!golfKind;
     const isHighArea=highAreaTypes.has(type);
-    const flatYOff=isHighArea?.22:type==='garden'?.145:type==='park'?.095:.125;
-    const curvUp=isHighArea?.035:.06;
+    const flatYOff=isHighArea?.22:isContainedLawn?.225:type==='garden'?.145:type==='park'?.095:.125;
+    const curvUp=isHighArea?.035:isContainedLawn?.045:.06;
     const curvDown=.08;
-    const maxEdgeSq=isTerrace?terraceSpec.maxEdge**2:isSculpted?ewSpec.maxEdge**2:golfKind?(golfKind==='fairway'?14**2:10**2):30**2;
+    const maxEdgeSq=isTerrace?terraceSpec.maxEdge**2:isSculpted?ewSpec.maxEdge**2:golfKind?(golfKind==='fairway'?14**2:10**2):isContainedLawn?14**2:30**2;
     function triangle(a,b,c,depth=0){
       const d=(u,v)=>(u[0]-v[0])**2+(u[1]-v[1])**2;
       const dab=d(a,b), dbc=d(b,c), dca=d(c,a), maxD=Math.max(dab,dbc,dca);
@@ -326,14 +347,14 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     const mesh=new T.BufferGeometry();
     mesh.setAttribute('position',new T.Float32BufferAttribute(coords,3));
     mesh.computeVertexNormals();
-    const areaSurf=(type==='water'||golfKind==='creek')?7:type==='parking'?1:(isTerrace||isSculpted||golfKind||greenProtectedTypes.has(type))?-1:0;
+    const areaSurf=(type==='water'||golfKind==='creek')?7:type==='parking'?1:(isTerrace||isSculpted||isContainedLawn||golfKind||greenProtectedTypes.has(type))?-1:0;
     if(isTerrace||isSculpted||golfKind){
       mesh.setAttribute('color',new T.Float32BufferAttribute(colors,3));
       addTo(surface,cell(p.getX(0),p.getZ(0),250),tagSurface(mesh,areaSurf));
     }else addTo(surface,cell(p.getX(0),p.getZ(0),250),tagSurface(paint(mesh,cover[type]||cover.grass),areaSurf));
     flat.dispose();geo.dispose();
   }
-  const roads=data.roads.map(([type,name,width,r,walk])=>[type,name,(name==='North Grant Street'&&width<8.5)?8.9:width,r.map(meters),walk]);
+  const lawnCurbsBuilt=lawnCurbs.buildCurbs(scene,ground);
   // Stadium Mall split promenade (Gateway Arch -> outer Engineering Fountain sidewalk at -27.6,-39.8; stops outside Fountain):
   // Left (SW facing NW) = dedicated 2-way bike path (w=2.45m, dashed yellow centerline); Right (NE) = concrete pedestrian walk (w=2.50m).
   {
@@ -360,6 +381,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
       }
     }
   }
+  roads.push(HAAS_DIAGONAL_ROAD);
   const walkTypes=new Set(['footway','pedestrian','path','steps','cycleway']);
   const cAsphalt=new T.Color('#454a51'), cConcrete=new T.Color('#8c908e'), cBrick=new T.Color('#9c6b5c');
   const cBike=new T.Color('#3d4248'), cPaver=new T.Color('#8e8980'), cTrail=new T.Color('#7c7464'), cStep=new T.Color('#b0aba0');
@@ -371,7 +393,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
   const chunks=new Map(), collision=new Map();
   const buildings=[];
   const residenceStyle=residentialDesign(roads,data.places);
-  const laboratoryHeights={...chemistryHeights,...chaneyHaleHeights,...woodStreetHeights,...skybridgeHeights,...centralCoreHeights,...engineeringIconHeights,...northwesternStadiumHeights,...campusLifeHeights,...standaloneRestaurantHeights,...athleticsHeights,...riverfrontHeights,...diningCourtHeights,...discoveryParkHeights,...golfCourseHeights,...NW_CHAPTER_HEIGHTS,[MATH_ID]:MATH_HEIGHT,[EVER_ID]:EVER_HEIGHT,[UNIVERSITY_CHURCH_ID]:UNIVERSITY_CHURCH_HEIGHT};
+  const laboratoryHeights={...chemistryHeights,...chaneyHaleHeights,...woodStreetHeights,...skybridgeHeights,...centralCoreHeights,...engineeringIconHeights,...northwesternStadiumHeights,...campusLifeHeights,...standaloneRestaurantHeights,...athleticsHeights,...riverfrontHeights,...diningCourtHeights,...discoveryParkHeights,...golfCourseHeights,...NW_CHAPTER_HEIGHTS,[MATH_ID]:MATH_HEIGHT,[HAAS_ID]:HAAS_HEIGHT,[EVER_ID]:EVER_HEIGHT,[UNIVERSITY_CHURCH_ID]:UNIVERSITY_CHURCH_HEIGHT};
   const campusCalibratedHeights={
     [parkShelterId]:parkShelterHeight,[saintTomsId]:saintTomsHeight,[COREC_ID]:COREC_HEIGHT,[HICKS_ID]:HICKS_HEIGHT,[STEWART_ID]:STEWART_HEIGHT,[WALC_ID]:WALC_HEIGHT,[EDGE_ID]:EDGE_HEIGHT,[VERVE_ID]:VERVE_HEIGHT,
     128488704:22.8,74144839:19.2,195521218:6,117396592:13.65,1558636642:27,
@@ -796,6 +818,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     if(Math.hypot(x+237.2,z+294.2)<11||Math.hypot(x-56.9,z-321.6)<9||Math.hypot(x-162.8,z-310.7)<13)return true; // Gateway, Block P, Clapping Circle
     if(x>-198&&x<-163&&z>-291&&z<-260)return true; // Neil Armstrong Hall Kirk Plaza, Statue & Apollo 11 Moon Footprints walk
     if(isCircleKForecourt(x,z))return true; // Circle K Northwestern & Stadium gas station forecourt
+    if(isHaasPlazaTreeExclusion(x,z))return true; // Felix Haas Hall east plaza, Memorial Steps & banked planter
     if(x>-1150&&x<-1060&&z>-116&&z<34)return true; // Purdue IM Fields open soccer pitches
     if(Math.hypot(x+274,z+660)<10||Math.hypot(x+268,z+562)<10||Math.hypot(x+933.5,z-351.5)<9)return true; // Athletic & Earhart monuments
     if(Math.hypot(x-404.6,z-499)<8.5)return true; // Mad Mushroom storefront sign clearance
@@ -1026,6 +1049,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
       const dx=c.x-x, dz=c.z-z;
       c.mesh.visible=dx*dx+dz*dz<terrDistSq;
     }
+    lawnCurbsBuilt.update(camera,tier);
   }
   function dispose(){
     for(const c of [...terrainChunks,...surfaceChunks,...buildingChunks]){
@@ -1035,6 +1059,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     horizonSkirt.geometry.dispose();
     disposeTerraces?.();
     disposeEarthworks?.();
+    lawnCurbsBuilt.dispose?.();
     horizonMaterial.dispose();
     surfaceMaterial.dispose();
     buildingMaterial.dispose();

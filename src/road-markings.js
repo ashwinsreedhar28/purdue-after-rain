@@ -279,7 +279,7 @@ export function buildRoadMarkings(scene, world) {
 
   let segIdCounter = 0;
   for (let rIdx = 0; rIdx < roads.length; rIdx++) {
-    const [type, name, width, points] = roads[rIdx];
+    const [type, name, width, points, , oneway = 0, lanes = 0] = roads[rIdx];
     if (type === 'corridor' || /tunnel/i.test(name || '')) continue;
     const isVehicleStreet = VEHICLE_STREET_TYPES.has(type) && width >= 5.0;
     const isWalkBreak = WALK_CURB_BREAK_TYPES.has(type) && width >= 1.5;
@@ -298,6 +298,8 @@ export function buildRoadMarkings(scene, world) {
         type,
         name: name || '',
         width,
+        oneway: oneway || 0,
+        lanes: lanes || 0,
         isWalk: isWalkBreak,
         ax, az, bx, bz,
         tx: dx / len,
@@ -352,25 +354,27 @@ export function buildRoadMarkings(scene, world) {
     return node;
   }
 
-  function addArm(node, tx, tz, width, name, segLen, segId) {
+  function addArm(node, tx, tz, width, name, segLen, segId, outFlow = 0) {
     if (width > node.maxWidth) node.maxWidth = width;
     for (let i = 0; i < node.arms.length; i++) {
       const a = node.arms[i];
       if (a.tx * tx + a.tz * tz > 0.95) {
         if (width > a.width) { a.width = width; a.name = name || a.name; }
         if (segLen > a.segLen) a.segLen = segLen;
+        if (a.outFlow !== outFlow) a.outFlow = 0;
         return;
       }
     }
-    node.arms.push({ tx, tz, width, name, segLen, segId });
+    node.arms.push({ tx, tz, width, name, segLen, segId, outFlow });
   }
 
   for (let i = 0; i < streetSegs.length; i++) {
     const s = streetSegs[i];
     const na = findOrCreateNode(s.ax, s.az);
     const nb = findOrCreateNode(s.bx, s.bz);
-    addArm(na, s.tx, s.tz, s.width, s.name, s.len, s.id);
-    addArm(nb, -s.tx, -s.tz, s.width, s.name, s.len, s.id);
+    // outFlow: +1 = one-way exiting node along arm.t; -1 = one-way entering node along -arm.t; 0 = two-way
+    addArm(na, s.tx, s.tz, s.width, s.name, s.len, s.id, s.oneway);
+    addArm(nb, -s.tx, -s.tz, s.width, s.name, s.len, s.id, -s.oneway);
   }
 
   // Classify true intersections & index them spatially.
@@ -418,7 +422,7 @@ export function buildRoadMarkings(scene, world) {
   const crosswalkGrid = new Map();
   const CW_DEDUP_DIST = 6.5;
 
-  function registerCrosswalk(cx, cz, tx, tz, roadWidth, streetName, controlled, approachDir, sourceNodeId) {
+  function registerCrosswalk(cx, cz, tx, tz, roadWidth, streetName, controlled, approachDir, sourceNodeId, onewayFlow = 0) {
     if (roadWidth < 5.0) return;
     // Do not drop a crosswalk inside a DIFFERENT intersection's box.
     queryGrid(intersectionGrid, cx - 12, cz - 12, cx + 12, cz + 12, 24, queryBuf);
@@ -450,7 +454,8 @@ export function buildRoadMarkings(scene, world) {
       name: streetName,
       controlled: !!controlled,
       brick,
-      approachDir, // +1: incoming toward intersection along -t (so stop bar is at +t); 0: mid-block two-way
+      approachDir, // +1: intersection arm (outgoing t); 0: mid-block
+      onewayFlow,  // for intersection: +1 exiting, -1 incoming, 0 two-way; for mid-block: +1/+t, -1/-t, 0 two-way
     };
     crosswalks.push(cw);
     addToGrid(crosswalkGrid, cx, cz, 10, cw);
@@ -475,7 +480,7 @@ export function buildRoadMarkings(scene, world) {
       const cx = n.x + arm.tx * setback;
       const cz = n.z + arm.tz * setback;
       const isControlled = n.controlled || (arm.width >= 8.0 && crossW >= 8.0);
-      registerCrosswalk(cx, cz, arm.tx, arm.tz, arm.width, arm.name, isControlled, 1, n.id);
+      registerCrosswalk(cx, cz, arm.tx, arm.tz, arm.width, arm.name, isControlled, 1, n.id, arm.outFlow || 0);
     }
   }
 
@@ -496,7 +501,7 @@ export function buildRoadMarkings(scene, world) {
     if (bestSeg) {
       const cx = bestSeg.ax + bestSeg.tx * bestT;
       const cz = bestSeg.az + bestSeg.tz * bestT;
-      registerCrosswalk(cx, cz, bestSeg.tx, bestSeg.tz, bestSeg.width, bestSeg.name, true, 0, -1);
+      registerCrosswalk(cx, cz, bestSeg.tx, bestSeg.tz, bestSeg.width, bestSeg.name, true, 0, -1, bestSeg.oneway || 0);
     }
   }
 
@@ -529,7 +534,7 @@ export function buildRoadMarkings(scene, world) {
         const isPriority = PRIORITY_CAMPUS_STREETS.test(s.name);
         const hit = intersect2D(s.ax, s.az, s.bx, s.bz, wx0, wz0, wx1, wz1);
         if (hit && hit.t > 0.04 && hit.t < 0.96) {
-          registerCrosswalk(hit.x, hit.z, s.tx, s.tz, s.width, s.name, isPriority && s.width >= 8.5, 0, -1);
+          registerCrosswalk(hit.x, hit.z, s.tx, s.tz, s.width, s.name, isPriority && s.width >= 8.5, 0, -1, s.oneway || 0);
           continue;
         }
         // Check endpoints touching priority campus street edges (footways ending at curb lines).
@@ -542,7 +547,7 @@ export function buildRoadMarkings(scene, world) {
           const px = s.ax + s.tx * proj, pz = s.az + s.tz * proj;
           const dist = Math.hypot(ex - px, ez - pz);
           if (dist < s.width * 0.5 + 0.85) {
-            registerCrosswalk(px, pz, s.tx, s.tz, s.width, s.name, s.width >= 9.0, 0, -1);
+            registerCrosswalk(px, pz, s.tx, s.tz, s.width, s.name, s.width >= 9.0, 0, -1, s.oneway || 0);
           }
         }
       }
@@ -601,33 +606,38 @@ export function buildRoadMarkings(scene, world) {
       }
     }
 
-    // Crisp 0.40m-wide white stop bars 1.3m upstream of crosswalk in right-hand travel lane(s).
+    // Crisp 0.40m-wide white stop bars 1.3m upstream of crosswalk in travel lane(s).
+    // On one-way streets, span the full carriageway width ONLY on the incoming approach side!
     if (controlled) {
       const stopOffset = barHalfL + 1.30 + 0.20; // 2.80m from crosswalk center
       const laneInner = 0.28;
       const laneOuter = Math.max(laneInner + 1.2, width * 0.5 - 0.42);
       const laneMid = (laneInner + laneOuter) * 0.5;
       const laneHalfW = (laneOuter - laneInner) * 0.5;
+      const owFlow = cw.onewayFlow || 0;
 
-      const emitStopBar = (dirSign) => {
-        // Incoming traffic moves along -dirSign * t; its right-hand lane is along -dirSign * r.
-        // Wait: for outgoing arm t = (tx, tz), incoming dir = (-tx, -tz), right = (tz, -tx) = -r!
-        const sCx = cx + tx * (stopOffset * dirSign) + rx * (-laneMid * dirSign);
-        const sCz = cz + tz * (stopOffset * dirSign) + rz * (-laneMid * dirSign);
+      const emitStopBar = (dirSign, fullWidth = false) => {
+        const latShift = fullWidth ? 0 : (-laneMid * dirSign);
+        const halfBar = fullWidth ? Math.max(1.4, width * 0.5 - 0.42) : laneHalfW;
+        const sCx = cx + tx * (stopOffset * dirSign) + rx * latShift;
+        const sCz = cz + tz * (stopOffset * dirSign) + rz * latShift;
         pushFlatQuad(
           paintCells,
           sCx - tx * 0.20, sCz - tz * 0.20,
           sCx + tx * 0.20, sCz + tz * 0.20,
-          rx, rz, laneHalfW, PAINT_Y_OFFSET, whiteRGB
+          rx, rz, halfBar, PAINT_Y_OFFSET, whiteRGB
         );
         stopBarCount++;
       };
 
       if (approachDir === 1) {
-        emitStopBar(1);
+        if (owFlow === -1) emitStopBar(1, true);       // One-way incoming to intersection: full-width stop bar
+        else if (owFlow === 0) emitStopBar(1, false);  // Two-way approach: right-hand lane stop bar
+        // owFlow === +1: one-way exiting intersection -> no stop bar!
       } else {
-        emitStopBar(1);
-        emitStopBar(-1);
+        if (owFlow === 1) emitStopBar(-1, true);       // Mid-block one-way (+t): upstream is at -t
+        else if (owFlow === -1) emitStopBar(1, true);  // Mid-block one-way (-t): upstream is at +t
+        else { emitStopBar(1, false); emitStopBar(-1, false); }
       }
     }
   }
@@ -695,13 +705,27 @@ export function buildRoadMarkings(scene, world) {
       curbExclR.push([proj - 1.9, proj + 1.9]);
     }
 
-    // Emit road paint lines on unclipped intervals.
-    const wantDoubleYellow = width >= 6.2;
-    const wantEdgeLines = width >= 6.5;
-    const wantDashedLanes = width >= 9.8; // Primary arterials (State St / Mitch Daniels Blvd / Northwestern Ave / Fowler Ave)
+    // Emit MUTCD-accurate road paint lines on unclipped intervals.
+    // One-way carriageways (Northwestern Ave, Wiggins St, Fowler Ave, divided River Rd, etc.):
+    //   - Left edge (median side in travel direction) = solid YELLOW edge line
+    //   - Right edge (curb side) = solid WHITE edge line
+    //   - Interior lane dividers = WHITE DASHED lines (1 dash for 2 lanes, 2 dashes for 3 lanes, etc.) — NEVER double yellow!
+    // Two-way streets:
+    //   - Centerline = DOUBLE YELLOW
+    //   - Outer edges = solid WHITE
+    //   - Interior WHITE DASHED dividers ONLY on true 4+ lane undivided arterials (lanes >= 4)
+    const isOneWay = s.oneway !== 0;
+    const laneCount = s.lanes > 0 ? s.lanes : (isOneWay ? (width >= 9.6 ? 3 : width >= 6.4 ? 2 : 1) : 2);
+    const wantDoubleYellow = !isOneWay && width >= 6.2;
+    const wantEdgeLines = width >= (isOneWay ? 5.6 : 6.5);
+    const wantDashedLanes = isOneWay ? (laneCount >= 2 && width >= 5.8) : (laneCount >= 4 && width >= 9.4);
 
     if (wantDoubleYellow || wantEdgeLines || wantDashedLanes) {
       mergeExclusions(paintExcl, len, paintKeep, 1.6);
+      const edgeLat = halfW - 0.35;
+      const travelDir = s.oneway >= 0 ? 1 : -1; // +1 along +t (left=-r, right=+r); -1 along -t (left=+r, right=-r)
+      const usableW = Math.max(2.0, width - 0.70);
+
       for (let k = 0; k < paintKeep.length; k++) {
         const [d0, d1] = paintKeep[k];
         if (wantDoubleYellow) {
@@ -710,23 +734,37 @@ export function buildRoadMarkings(scene, world) {
           pushPaintRibbon(ax, az, tx, tz, rx, rz, d0, d1, 0.11, 0.055, yellowRGB);
         }
         if (wantEdgeLines) {
-          // Crisp 0.12m white shoulder/edge lines inset 0.35m from road edges.
-          const edgeLat = halfW - 0.35;
-          pushPaintRibbon(ax, az, tx, tz, rx, rz, d0, d1, -edgeLat, 0.06, edgeRGB);
-          pushPaintRibbon(ax, az, tx, tz, rx, rz, d0, d1, edgeLat, 0.06, edgeRGB);
+          if (isOneWay) {
+            // MUTCD divided/one-way edge lines: solid yellow on left (median) edge, solid white on right (curb) edge.
+            pushPaintRibbon(ax, az, tx, tz, rx, rz, d0, d1, -travelDir * edgeLat, 0.06, yellowRGB);
+            pushPaintRibbon(ax, az, tx, tz, rx, rz, d0, d1, travelDir * edgeLat, 0.06, edgeRGB);
+          } else {
+            // Crisp 0.12m white shoulder/edge lines inset 0.35m from road edges.
+            pushPaintRibbon(ax, az, tx, tz, rx, rz, d0, d1, -edgeLat, 0.06, edgeRGB);
+            pushPaintRibbon(ax, az, tx, tz, rx, rz, d0, d1, edgeLat, 0.06, edgeRGB);
+          }
         }
         if (wantDashedLanes) {
-          // 3.0m dash / 5.5m gap white lane dividers on wide multi-lane arterials.
+          // 3.0m dash / 5.5m gap white lane dividers.
           const dashLen = 3.0, period = 8.5;
-          const laneLat = 2.40;
           let pos = Math.ceil(d0 / period) * period;
           if (pos - period + dashLen > d0 + 0.6) pos -= period;
           while (pos < d1 - 0.4) {
             const a = Math.max(d0, pos);
             const b = Math.min(d1, pos + dashLen);
             if (b - a >= 0.7) {
-              pushPaintRibbon(ax, az, tx, tz, rx, rz, a, b, -laneLat, 0.055, edgeRGB);
-              pushPaintRibbon(ax, az, tx, tz, rx, rz, a, b, laneLat, 0.055, edgeRGB);
+              if (isOneWay) {
+                const nDiv = Math.min(3, laneCount - 1);
+                const lw = usableW / (nDiv + 1);
+                for (let d = 1; d <= nDiv; d++) {
+                  const lat = -usableW * 0.5 + lw * d;
+                  pushPaintRibbon(ax, az, tx, tz, rx, rz, a, b, lat, 0.055, edgeRGB);
+                }
+              } else {
+                const laneLat = Math.min(2.6, Math.max(1.9, usableW * 0.25));
+                pushPaintRibbon(ax, az, tx, tz, rx, rz, a, b, -laneLat, 0.055, edgeRGB);
+                pushPaintRibbon(ax, az, tx, tz, rx, rz, a, b, laneLat, 0.055, edgeRGB);
+              }
             }
             pos += period;
           }
