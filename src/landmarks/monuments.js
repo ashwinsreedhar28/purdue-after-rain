@@ -796,23 +796,215 @@ function buildAmeliaEarhartStatue(scene, world, material) {
   freezeStatic(model);
 }
 
+let cachedAmericanFlagTexture = null;
+function americanFlagTexture() {
+  if (cachedAmericanFlagTexture || typeof document === 'undefined') return cachedAmericanFlagTexture;
+  const W = 512, H = 270;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+
+  const hoistW = 11;
+  const fieldW = W - hoistW;
+  const stripeH = H / 13;
+
+  // 13 alternating Old Glory red & warm fabric white stripes
+  for (let i = 0; i < 13; i++) {
+    ctx.fillStyle = i % 2 === 0 ? '#a92334' : '#f2efe7';
+    ctx.fillRect(hoistW, i * stripeH, fieldW, stripeH + .6);
+    if (i > 0) {
+      ctx.fillStyle = 'rgba(0,0,0,0.08)';
+      ctx.fillRect(hoistW, i * stripeH, fieldW, 1);
+    }
+  }
+
+  // Navy blue canton (40% of field width, top 7 stripes high)
+  const cantonW = fieldW * .40;
+  const cantonH = stripeH * 7;
+  ctx.fillStyle = '#1b345d';
+  ctx.fillRect(hoistW, 0, cantonW, cantonH);
+
+  // Official 50 five-pointed stars in 9 staggered rows (5x6 + 4x5)
+  const drawStar = (cx, cy, outerR, innerR) => {
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 === 0 ? outerR : innerR;
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      const px = cx + Math.cos(a) * r;
+      const py = cy + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+  };
+
+  ctx.fillStyle = '#f6f4ee';
+  const outerR = stripeH * .36;
+  const innerR = outerR * .39;
+  for (let row = 0; row < 9; row++) {
+    const isSix = row % 2 === 0;
+    const cols = isSix ? 6 : 5;
+    const startCol = isSix ? 1 : 2;
+    const cy = ((row + 1) / 10) * cantonH;
+    for (let c = 0; c < cols; c++) {
+      const cx = hoistW + ((startCol + c * 2) / 12) * cantonW;
+      drawStar(cx, cy, outerR, innerR);
+    }
+  }
+
+  // White canvas hoist heading, stitch line, and top/bottom brass grommets
+  ctx.fillStyle = '#e0dac8';
+  ctx.fillRect(0, 0, hoistW, H);
+  ctx.fillStyle = '#bfb7a4';
+  ctx.fillRect(0, 0, 2, H);
+  ctx.fillRect(hoistW - 1.5, 0, 1.5, H);
+  for (const gy of [14, H - 14]) {
+    ctx.fillStyle = '#9e8247';
+    ctx.beginPath();
+    ctx.arc(hoistW * .5, gy, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#4e483d';
+    ctx.beginPath();
+    ctx.arc(hoistW * .5, gy, 1.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Subtle woven fabric grain & stitched fly hem
+  ctx.fillStyle = 'rgba(0,0,0,0.035)';
+  for (let x = hoistW; x < W; x += 6) ctx.fillRect(x, 0, 1, H);
+  ctx.fillStyle = 'rgba(255,255,255,0.03)';
+  for (let y = 0; y < H; y += 6) ctx.fillRect(hoistW, y, fieldW, 1);
+  ctx.fillStyle = 'rgba(0,0,0,0.10)';
+  ctx.fillRect(W - 4, 0, 1, H);
+
+  cachedAmericanFlagTexture = new T.CanvasTexture(canvas);
+  cachedAmericanFlagTexture.colorSpace = T.SRGBColorSpace;
+  cachedAmericanFlagTexture.anisotropy = 4;
+  return cachedAmericanFlagTexture;
+}
+
+// Animated 50-star U.S. Flag flying from the John Purdue Gravesite flagpole (96 tris, 1 draw call, zero per-frame allocs)
+function createAmericanFlag(parent, world) {
+  const flagH = 1.42;
+  const flagW = 2.70;
+  const geo = new T.PlaneGeometry(flagW, flagH, 12, 4);
+  geo.translate(flagW * .5, 0, 0);
+
+  const posAttr = geo.attributes.position;
+  const normAttr = geo.attributes.normal;
+  const count = posAttr.count;
+  const baseX = new Float32Array(count);
+  const baseY = new Float32Array(count);
+  const uNorm = new Float32Array(count);
+  const vNorm = new Float32Array(count);
+  for (let i = 0; i < count; i++) {
+    const bx = posAttr.getX(i);
+    const by = posAttr.getY(i);
+    baseX[i] = bx;
+    baseY[i] = by;
+    uNorm[i] = bx / flagW;
+    vNorm[i] = by / (flagH * .5);
+  }
+
+  const tex = americanFlagTexture();
+  const mat = new T.MeshStandardMaterial({
+    map: tex,
+    emissiveMap: tex,
+    emissive: new T.Color('#ffe8c2'),
+    emissiveIntensity: 0,
+    roughness: .80,
+    metalness: .02,
+    side: T.DoubleSide,
+  });
+
+  const mesh = new T.Mesh(geo, mat);
+  mesh.name = 'American Flag';
+  mesh.position.set(.042, 9.15 - flagH * .5, 0);
+  mesh.updateMatrix();
+  mesh.matrixAutoUpdate = false;
+  geo.boundingSphere = new T.Sphere(new T.Vector3(flagW * .5, 0, 0), flagW * .85);
+  parent.add(mesh);
+
+  const applyWave = t => {
+    const pos = posAttr.array;
+    const norm = normAttr.array;
+    const gust = .84 + .20 * Math.sin(t * .58) + .09 * Math.sin(t * 1.37);
+    const invW = 1 / flagW;
+    const invHalfH = 2 / flagH;
+    for (let i = 0; i < count; i++) {
+      const u = uNorm[i];
+      const v = vNorm[i];
+      const sqrtU = Math.sqrt(u);
+      const pin = u * sqrtU;
+      const dPinDu = 1.5 * sqrtU;
+
+      const p1 = u * 5.4 - t * 3.9;
+      const p2 = u * 10.2 + v * 1.85 - t * 6.1;
+      const s1 = Math.sin(p1), c1 = Math.cos(p1);
+      const s2 = Math.sin(p2), c2 = Math.cos(p2);
+
+      const wave = .165 * s1 + .052 * s2;
+      const z = pin * gust * wave;
+      const droop = -.13 * pin * (1.14 - .24 * gust) + .022 * pin * Math.sin(u * 4.2 - t * 3.1 + v);
+      const dx = -.052 * pin * (.55 + .45 * s1 * s1);
+
+      pos[i * 3] = baseX[i] + dx;
+      pos[i * 3 + 1] = baseY[i] + droop;
+      pos[i * 3 + 2] = z;
+
+      const dzdu = gust * (dPinDu * wave + pin * (.165 * 5.4 * c1 + .052 * 10.2 * c2));
+      const dzdv = gust * pin * (.052 * 1.85 * c2);
+      const nx = -dzdu * invW;
+      const ny = -dzdv * invHalfH;
+      const invLen = 1 / Math.hypot(nx, ny, 1);
+      norm[i * 3] = nx * invLen;
+      norm[i * 3 + 1] = ny * invLen;
+      norm[i * 3 + 2] = invLen;
+    }
+    posAttr.needsUpdate = true;
+    normAttr.needsUpdate = true;
+
+    const ev = world.evening ? world.evening.value : 0;
+    const dusk = Math.max(0, Math.min(1, (ev - .22) / .50));
+    mat.emissiveIntensity = dusk * .42;
+  };
+
+  applyWave(0);
+  let clock = 0;
+  return dt => {
+    clock += dt;
+    applyWave(clock);
+  };
+}
+
 export function buildMonuments(scene, world, material) {
   body(scene, world, monuments.armstrong, material, 'Neil Armstrong Statue', false);
   body(scene, world, monuments.john, material, 'John Purdue Statue', true);
   footprints(scene, world, material);
 
-  // John Purdue Gravesite
+  // John Purdue Gravesite & Historic Memorial Mall Flagpole
   const { x, z, yaw } = monuments.grave;
   const b = landmarkBuilder(scene, { x, y: world.ground(x, z) + .30, z }, material);
   b.model.rotation.y = yaw;
   b.add(new T.CylinderGeometry(2.36, 2.36, .10, 32).translate(0, .095, 0), '#464941');
   b.add(new T.RingGeometry(2.12, 2.40, 32).rotateX(-Math.PI / 2).translate(0, .149, 0), stone, 3);
+  b.add(new T.CylinderGeometry(.11, .16, .16, 10).translate(0, .22, 0), '#9ca09c');
   b.add(new T.CylinderGeometry(.036, .064, 9.2, 10).translate(0, 4.71, 0), '#a3a6a3');
+  b.add(new T.CylinderGeometry(.068, .056, .11, 8).translate(0, 9.22, 0), '#9a9e9a');
   b.add(new T.SphereGeometry(.10, 10, 8).translate(0, 9.35, 0), '#a48757');
+  b.add(new T.CylinderGeometry(.008, .008, 7.55, 5).translate(.044, 5.425, 0), '#dcd8ce');
+  b.box(.045, .14, .035, .068, 1.65, 0, '#7d807d');
+  b.box(.035, .035, .035, .042, 9.08, 0, goldBronze);
+  b.box(.035, .035, .035, .042, 7.80, 0, goldBronze);
+  b.add(new T.CylinderGeometry(.08, .095, .14, 8).rotateZ(-.32).translate(-.42, .20, .38), bronzeDark);
+  b.add(new T.CylinderGeometry(.06, .06, .02, 8).rotateZ(-.32).translate(-.39, .265, .38), '#f5d28c', 5);
   b.box(.91, .21, .50, .63, .21, 1.26, '#898980', 3);
   b.add(new T.BoxGeometry(.84, .09, .49).rotateX(.28).translate(.63, .343, 1.26), '#969488', 3);
   const monument = b.finish('John Purdue Gravesite');
   plaque(monument, ['CLASS OF 1946', 'MEMORIAL GIFTS'], .64, .26, .63, .392, 1.26, -1.28);
+  const updateFlag = createAmericanFlag(monument, world);
   freezeStatic(monument);
 
   // New Purdue campus monuments & memorial fountains
@@ -825,6 +1017,7 @@ export function buildMonuments(scene, world, material) {
   buildAmeliaEarhartStatue(scene, world, material);
 
   return dt => {
+    updateFlag(dt);
     updateLoeb(dt);
     updateJohnFountain(dt);
   };
