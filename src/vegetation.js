@@ -241,16 +241,24 @@ export function vegetation(scene,world,library){
   for(const [x,z] of world.trees){
     const hox=x+54.30, hoz=z-40.05, hu=hox*.64475+hoz*.76439, hv=-hox*.76439+hoz*.64475;
     const hovdeElliottAlley=hu>-34&&hu<34&&hv>9&&hv<24;
-    const shape=hash(x,z,48), conifer=!hovdeElliottAlley&&shape>.84, ornamental=hovdeElliottAlley||shape<.11;
-    const trimmed=(x>96&&x<123&&z>490&&z<523)||(x>-353&&x<-325&&z>-375&&z<-325)||(x>-14&&x<24&&z>105&&z<160);
+    const bellGrove=!hovdeElliottAlley&&Math.hypot(x+22.7,z-145.9)<92;
+    const centennialSpine=!hovdeElliottAlley&&x>-7&&x<24&&z>62&&z<235;
+    const shape=hash(x,z,48);
+    const conifer=!hovdeElliottAlley&&!bellGrove&&!centennialSpine&&shape>.84;
+    const ornamental=hovdeElliottAlley||(!bellGrove&&shape<.11);
+    const trimmed=(x>96&&x<123&&z>490&&z<523)||(x>-353&&x<-325&&z>-375&&z<-325);
     const urbanCurb=x>290&&x<630&&z>275&&z<565;
-    const bellGrove=Math.hypot(x+22.7,z-145.9)<82;
     const newChaunceyMature=x>120&&x<1240&&z>-1025&&z<195;
-    const baseScale=hovdeElliottAlley?.44:trimmed?.56:urbanCurb?.66:ornamental?.68:bellGrove?1.08:newChaunceyMature?1.06:1.0;
-    const r=hovdeElliottAlley?baseScale*(.88+hash(x,z,333)*.22):baseScale*(.80+hash(x,z,333)*.62);
+    const baseScale=hovdeElliottAlley?.44:trimmed?.56:urbanCurb?.66:centennialSpine?.90:ornamental?.68:bellGrove?1.18:newChaunceyMature?1.06:1.0;
+    const r=hovdeElliottAlley?baseScale*(.88+hash(x,z,333)*.22)
+      :centennialSpine?baseScale*(.88+hash(x,z,333)*.24)
+      :bellGrove?baseScale*(.88+hash(x,z,333)*.34)
+      :baseScale*(.80+hash(x,z,333)*.62);
+    const tall=conifer?1.0:hovdeElliottAlley?1.0:bellGrove&&!centennialSpine?1.24:centennialSpine?1.16:ornamental?1.05:1.12;
+    const spread=conifer?1.0:hovdeElliottAlley?1.0:bellGrove&&!centennialSpine?1.14:1.0;
     const palette=conifer?coniferColors:ornamental?ornamentalColors:deciduousColors;
     const color=palette[Math.floor(hash(x,z,1777)*(palette.length-.001))];
-    collect(trees,x,z,130,{x,z,y:world.ground(x,z)+.30,r,conifer,ornamental,spin:hash(x,z,27)*tau,color});
+    collect(trees,x,z,130,{x,z,y:world.ground(x,z)+.30,r,tall,spread,conifer,ornamental,spin:hash(x,z,27)*tau,color});
   }
 
   function cardBatch(list,close){
@@ -266,8 +274,8 @@ export function vegetation(scene,world,library){
     const mesh=new T.InstancedMesh(planes,leaf,total);
 
     for(let group=0;group<list.length;group++){
-      const {x,y,z,r,conifer,ornamental,spin,color}=list[group];
-      const crownCenterY=y+(conifer?4.8:ornamental?3.7:4.9)*r;
+      const {x,y,z,r,tall=1,spread=1,conifer,ornamental,spin,color}=list[group];
+      const crownCenterY=y+(conifer?4.8:ornamental?3.7*tall:5.1*tall)*r;
 
       for(let i=0;i<count;i++){
         const index=group*count+i;
@@ -275,8 +283,8 @@ export function vegetation(scene,world,library){
 
         if(!close){
           const a=spin+i*Math.PI*.5;
-          cw=(conifer?7.6:ornamental?7.0:9.2)*r;
-          ch=(conifer?9.4:ornamental?6.8:8.6)*r;
+          cw=(conifer?7.6:ornamental?7.0:9.2*spread)*r;
+          ch=(conifer?9.4:ornamental?6.8*tall:8.6*tall)*r;
           px=x; py=y+ch*.49; pz=z;
           rx=0; ry=a; rz=0;
           lift=.56;
@@ -330,41 +338,42 @@ export function vegetation(scene,world,library){
           dirTmp.set(px-x,(py-crownCenterY)*.9+.45*r,pz-z).normalize();
         }else{
           // Broad-crowned Indiana oak / maple / elm / ornamental volumetric dome
-          const hScale=ornamental?.78:1.0, wScale=ornamental?.85:1.0;
+          const hScale=ornamental?.78:1.0, wScale=(ornamental?.85:1.0)*spread;
+          const hLift=hScale*tall, cH=hScale*Math.sqrt(tall);
           if(i<3){
             // Inner self-shadowed core volume (prevents hollow center gaps from any viewing angle)
             const a=spin+i*(tau/3)+.30;
             const rad=(.26+(i%2)*.18)*r*wScale;
             px=x+Math.cos(a)*rad; pz=z+Math.sin(a)*rad;
-            py=y+(4.30+i*.50)*hScale*r;
+            py=y+(4.50+i*.48)*hLift*r;
             rx=i===0?.84:.44*Math.sin(a); ry=a; rz=.24*Math.cos(a);
-            cw=5.0*wScale*r; ch=4.5*hScale*r;
+            cw=5.0*wScale*r; ch=4.35*cH*r;
             lift=.10+i*.07; shade=.60+i*.04;
           }else if(i<9){
-            // Full spreading lower-mid bough skirt (6 layered cards)
+            // Full spreading lower-mid bough skirt (6 layered cards, lifted for clean walk-under clearance)
             const k=i-3, a=spin+k*(tau/6)+(k%2?.15:-.12);
-            const rad=(1.58+(k%3)*.24)*r*wScale;
+            const rad=(1.60+(k%3)*.24)*r*wScale;
             px=x+Math.cos(a)*rad; pz=z+Math.sin(a)*rad;
-            py=y+(3.80+(k%2)*.42+(k%3)*.16)*hScale*r;
+            py=y+(4.18+(k%2)*.38+(k%3)*.15)*hLift*r;
             rx=.42+(k%2)*.18; ry=a+Math.PI*.5; rz=.20*Math.cos(a);
-            cw=(4.88+(k%2)*.36)*wScale*r; ch=(4.20+(k%3)*.18)*hScale*r;
+            cw=(4.95+(k%2)*.36)*wScale*r; ch=(3.90+(k%3)*.16)*cH*r;
             lift=.38+(k%3)*.09; shade=.82+(k%3)*.05;
           }else if(i<14){
-            // Sunlit upper-mid crown shoulder tufts (5 layered cards)
+            // Sunlit upper-mid crown shoulder tufts (5 layered cards, broad rounded oak/maple shoulders)
             const k=i-9, a=spin+.42+k*(tau/5);
-            const rad=(1.04+(k%2)*.34)*r*wScale;
+            const rad=(1.16+(k%2)*.34)*r*wScale;
             px=x+Math.cos(a)*rad; pz=z+Math.sin(a)*rad;
-            py=y+(5.42+(k%3)*.36)*hScale*r;
+            py=y+(5.60+(k%3)*.34)*hLift*r;
             rx=-.34-(k%2)*.18; ry=a+Math.PI*.5; rz=.18*Math.sin(a);
-            cw=(4.60+(k%2)*.32)*wScale*r; ch=(4.05+(k%2)*.24)*hScale*r;
+            cw=(4.78+(k%2)*.32)*wScale*r; ch=(3.92+(k%2)*.22)*cH*r;
             lift=.70+(k%3)*.08; shade=.96+(k%3)*.05;
           }else{
             // Rounded sunlit crown dome cap
             const a=spin+1.1;
             px=x+Math.cos(a)*.18*r*wScale; pz=z+Math.sin(a)*.18*r*wScale;
-            py=y+6.72*hScale*r;
+            py=y+6.68*hLift*r;
             rx=.62; ry=a; rz=.15;
-            cw=4.70*wScale*r; ch=4.15*hScale*r;
+            cw=5.05*wScale*r; ch=3.85*cH*r;
             lift=.98; shade=1.08;
           }
           dirTmp.set(px-x,(py-crownCenterY)*1.15+.55*r,pz-z).normalize();
@@ -393,10 +402,10 @@ export function vegetation(scene,world,library){
     const {list}=chunk;
     const bark=new T.InstancedMesh(branch,trunk,list.length);
     for(let i=0;i<list.length;i++){
-      const {x,y,z,r,spin,conifer}=list[i];
+      const {x,y,z,r,tall=1,spin,conifer}=list[i];
       pose.position.set(x,y,z);
       pose.rotation.set(0,spin,0);
-      pose.scale.set(r*(conifer?.88:1),r*(conifer?1.15:1),r*(conifer?.88:1));
+      pose.scale.set(r*(conifer?.88:1),r*(conifer?1.15:tall),r*(conifer?.88:1));
       pose.updateMatrix();
       bark.setMatrixAt(i,pose.matrix);
     }
@@ -483,11 +492,8 @@ export function vegetation(scene,world,library){
     }
   }
 
-  // Ornamental landscaped shrub beds framing Bell Tower lawn corners, WALC west gardens, and State Street beds
+  // Ornamental landscaped shrub beds framing WALC west gardens, Engineering Mall corners, and State Street beds
   const ornamentalBeds=[
-    // Bell Tower grove lawn corners (outside the 4 archway walkways)
-    [-26.2,137.4,.3],[-19.0,137.2,-.3],[-26.4,154.6,-.3],[-18.8,154.5,.3],
-    [-31.2,141.0,1.4],[-31.2,150.6,1.6],[-14.0,141.2,1.5],[-14.2,150.8,1.5],
     // WALC west garden beds facing Bell Tower & Centennial Mall
     [18.2,140.2,1.57],[18.2,143.4,1.57],[18.2,146.2,1.57],
     [18.2,124.8,1.57],[18.2,128.0,1.57],[18.2,131.0,1.57],

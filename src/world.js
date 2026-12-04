@@ -579,7 +579,12 @@ export function buildWorld(scene, data, rawHeight, materials) {
   }
   const treePoints=data.trees.map(meters)
     .filter(([x,z])=>Math.hypot(x+10,z-22)>7)
-    .map(([x,z])=>Math.hypot(x-401.9,z-505.4)<1.5?[399.8,505.9]:[x,z]);
+    .map(([x,z])=>{
+      if(Math.hypot(x-401.9,z-505.4)<1.5)return [399.8,505.9];
+      if(Math.hypot(x+20.9,z-159.3)<1.2)return [-30.2,155.8];
+      if(Math.hypot(x+12.2,z-153.3)<1.2)return [-8.6,153.5];
+      return [x,z];
+    });
   const treeCells=new Map();
   function indexTree(x,z){
     const key=Math.floor(x/12)+','+Math.floor(z/12);
@@ -622,15 +627,15 @@ export function buildWorld(scene, data, rawHeight, materials) {
   }
   function inSpecialTreeExclusion(x,z){
     if(x<bounds[0]+8||x>bounds[2]-8||z<bounds[1]+8||z>bounds[3]-8)return true;
-    if(x>-9&&x<24&&z>105&&z<160)return true; // WALC plaza
-    if(Math.hypot(x+22.7,z-146)<10.5||Math.hypot(x-3,z-174)<7.5)return true; // Bell Tower & camera
+    if(x>2&&x<24&&z>108&&z<160)return true; // WALC west entry hardscape plaza
+    if(Math.hypot(x+22.7,z-146)<15.0||Math.hypot(x-3,z-174)<7.5)return true; // Bell Tower plaza & camera
     if(Math.hypot(x+64.6,z-117.8)<7.5)return true; // Hail Purdue Wall plaza & sightline
     {
       const ox=x+54.30, oz=z-40.05, c=.64475, s=-.76439;
       const hu=ox*c-oz*s, hv=ox*s+oz*c;
       if(hu>-36&&hu<35&&hv>9&&hv<24.5)return true; // Hovde-Elliott paved breezeway courtyard
     }
-    if(Math.hypot(x+31.15,z-168.85)<10.5)return true; // Sinninger Pond
+    if(Math.hypot(x+31.15,z-168.85)<14.5)return true; // Sinninger Reflecting Pool ring
     if(Math.hypot(x-.8,z+4.7)<18.5||Math.hypot(x+10,z-22)<9)return true; // Engineering Fountain
     if(Math.hypot(x+173,z-397.1)<13||Math.hypot(x+76.3,z-367.5)<8||Math.hypot(x+65.3,z-367.5)<7)return true; // Loeb & John Purdue fountains
     if(Math.hypot(x+237.2,z+294.2)<11||Math.hypot(x-56.9,z-321.6)<9||Math.hypot(x-162.8,z-310.7)<13)return true; // Gateway, Block P, Clapping Circle
@@ -658,7 +663,7 @@ export function buildWorld(scene, data, rawHeight, materials) {
     const t=Math.max(bounds[1]+10,Math.min(...zs)), b=Math.min(bounds[3]-10,Math.max(...zs));
     if(r<=l+4||b<=t+4)continue;
     const cx=(l+r)/2, cz=(t+b)/2;
-    const nearBellTower=Math.hypot(cx+22.7,cz-146)<175;
+    const nearBellTower=Math.hypot(cx+22.7,cz-146)<115;
     const inCampusLawnZone=cx>-1240&&cx<640&&cz>-840&&cz<1060;
     const isWood=type==='wood'||type==='forest';
     const isPark=type==='park'||type==='garden';
@@ -666,10 +671,10 @@ export function buildWorld(scene, data, rawHeight, materials) {
     if(!isWood&&!isPark&&!isCampusLawn)continue;
     const area=(r-l)*(b-t);
     const isTapawingo=cx>1150&&cx<1410&&cz>720&&cz<1090;
-    const densityDiv=nearBellTower?105:isWood?295:isTapawingo?950:isPark?380:320;
-    const cap=nearBellTower?180:isWood?640:isTapawingo?115:isPark?620:90;
+    const densityDiv=nearBellTower?155:isWood?295:isTapawingo?950:isPark?380:320;
+    const cap=nearBellTower?115:isWood?640:isTapawingo?115:isPark?620:90;
     const tries=Math.min(cap,Math.ceil(area/densityDiv));
-    const spacing=nearBellTower?5.8:isWood?9.4:8.8;
+    const spacing=nearBellTower?8.6:isWood?9.4:8.8;
     for(let i=0;i<tries;i++){
       const x=l+random()*(r-l),z=t+random()*(b-t);
       if(inRing(x,z,ring))tryPlantTree(x,z,spacing);
@@ -753,6 +758,7 @@ export function buildWorld(scene, data, rawHeight, materials) {
     [483.5,442,7.5,0.8],[498.2,434,7.5,0.8],[483.2,414,7.5,0.8],[498.5,396,7.5,0.8],[483.5,376,7.5,0.8],[498.5,368,7.5,0.8],[482.5,342,7.5,0.8],[498.2,336,7.5,0.8],[474,296,8.0,0.85],[494,292,8.0,0.85], // Northwestern Ave 121-240 block parkway strips
     [25,492,9.0,0.9],[54,492.5,9.0,0.9],[84,493,9.0,0.9],[112,493.5,9.0,0.9],[204,496.5,9.0,0.9],[232,497,9.0,0.9],[258,497.5,9.0,0.9], // Mitch Daniels Blvd landscaped north strip west of Grant St
     [542,511,9.0,0.9],[566,511,9.0,0.9],[596,511,9.0,0.9],[626,511,9.0,0.9],[575,546,9.0,0.9],[590,492,9.0,0.9],[590,462,9.0,0.9], // Chauncey Hill / South St / Chauncey Ave
+    [-2.4,82,10.5,0.85],[-2.4,98,10.5,0.85],[-2.4,114,10.5,0.85],[-2.4,130,10.5,0.85],[-2.4,146,10.5,0.85],[-2.4,162,10.5,0.85],[-2.4,178,10.5,0.85],[-2.4,194,10.5,0.85],[-2.4,210,10.5,0.85], // Centennial Mall planter-bed tree spine east of Bell Tower
   ]){
     tryPlantTree(tx,tz,sp,1.15,wp);
   }
