@@ -21,6 +21,7 @@ import { centralCoreIds, centralCoreHeights } from './landmarks/central-core.js'
 import { engineeringIconIds, engineeringIconHeights } from './landmarks/engineering-icons.js';
 import { campusLifeIds, campusLifeHeights } from './landmarks/campus-life-icons.js';
 import { athleticsIds, athleticsHeights } from './landmarks/athletics.js';
+import { riverfrontIds, riverfrontHeights } from './landmarks/riverfront.js';
 import { residentialDesign, hippedRoof } from './residences.js';
 import { facadeAttributes, facadeMaterial, facadeStyle, gable } from './facades.js';
 import * as T from 'three';
@@ -520,8 +521,8 @@ export function buildWorld(scene, data, rawHeight, materials) {
   const chunks=new Map(), collision=new Map();
   const buildings=[];
   const residenceStyle=residentialDesign(roads,data.places);
-  const laboratoryHeights={...chemistryHeights,...chaneyHaleHeights,...woodStreetHeights,...skybridgeHeights,...centralCoreHeights,...engineeringIconHeights,...campusLifeHeights,...standaloneRestaurantHeights,...athleticsHeights,[MATH_ID]:MATH_HEIGHT};
-  const custom=new Set([parkShelterId,saintTomsId,...Object.keys(laboratoryHeights).map(Number),...academicIds,...chapterIds,...woodStreetIds,...skybridgeIds,...centralCoreIds,...engineeringIconIds,...campusLifeIds,...standaloneRestaurantIds,...athleticsIds,MATH_ID,...mcdonaldBranches.map(branch=>branch.id),COREC_ID,HICKS_ID,STEWART_ID,WALC_ID,EDGE_ID,VERVE_ID,301837711,128488704,117396592,74144839,195521218,116427236,230052563,-3001]);
+  const laboratoryHeights={...chemistryHeights,...chaneyHaleHeights,...woodStreetHeights,...skybridgeHeights,...centralCoreHeights,...engineeringIconHeights,...campusLifeHeights,...standaloneRestaurantHeights,...athleticsHeights,...riverfrontHeights,[MATH_ID]:MATH_HEIGHT};
+  const custom=new Set([parkShelterId,saintTomsId,...Object.keys(laboratoryHeights).map(Number),...academicIds,...chapterIds,...woodStreetIds,...skybridgeIds,...centralCoreIds,...engineeringIconIds,...campusLifeIds,...standaloneRestaurantIds,...athleticsIds,...riverfrontIds,MATH_ID,...mcdonaldBranches.map(branch=>branch.id),COREC_ID,HICKS_ID,STEWART_ID,WALC_ID,EDGE_ID,VERVE_ID,301837711,128488704,117396592,74144839,195521218,116427236,230052563,-3001]);
   const dinerIds=new Set(mcdonaldBranches.map(branch=>branch.id));
   for(const [id,name,type,height,raw,rawHoles,roofShape] of data.buildings){
     const ring=raw.map(meters), holes=rawHoles.map(h=>h.map(meters));
@@ -646,6 +647,15 @@ export function buildWorld(scene, data, rawHeight, materials) {
     if(Math.hypot(x+765,z+565)<52)return true; // Slayter Hill central grassy amphitheater bowl
     if(x>172&&x<290&&z>430&&z<472)return true; // PMU Union Terraces
     if(x>-355&&x<-312&&z>-375&&z<-320)return true; // Phi Delta Theta grounds
+    if(Math.hypot(x-1255.2,z-883.5)<23||Math.hypot(x-1220,z-932.2)<13.5)return true; // Riverside Skating Oval & Tapawingo Fountain Plaza
+    {
+      const mx=x-1238.6, mz=z-941.8, dx=198.5, dz=95.4, l2=dx*dx+dz*dz;
+      const t=Math.max(0,Math.min(1,(mx*dx+mz*dz)/l2));
+      if(Math.hypot(mx-dx*t,mz-dz*t)<9.5)return true; // John T. Myers Pedestrian Bridge corridor
+    }
+    if(x>1310&&x<1384&&z>570&&z<638)return true; // Purdue Crew Boathouse launch yard & apron
+    if(Math.hypot(x-865,z-404)<8.5)return true; // Sigma Chi front portico sightline
+    if(x>830&&x<886&&z>292&&z<324)return true; // Littleton cul-de-sac / north chapter parking loop
     if(x<-1000&&z>1050)return true; // Purdue Airport open approach
     return false;
   }
@@ -687,14 +697,18 @@ export function buildWorld(scene, data, rawHeight, materials) {
     const mid=points[points.length>>1];
     const inNewChauncey=mid[0]>105&&mid[0]<1260&&mid[1]>-1030&&mid[1]<210;
     const inChaunceyVillage=mid[0]>275&&mid[0]<635&&mid[1]>=210&&mid[1]<565;
+    const inEastLittleton=mid[0]>=630&&mid[0]<980&&mid[1]>=205&&mid[1]<545;
     const inSouthChauncey=mid[0]>150&&mid[0]<960&&mid[1]>=545&&mid[1]<1180;
     const inNWResidential=mid[0]>-1260&&mid[0]<140&&mid[1]>-1030&&mid[1]<-440;
     let step=0, prob=0, minSp=9.2;
-    if(/Mitch Daniels Boulevard|State Street|Northwestern Avenue|Grant Street|University Street|Stadium Avenue|Harrison Street|Martin Jischke Drive|Russell Street|Waldron Street|MacArthur Drive|David Ross Road|Tower Drive|Hilltop Drive|South Street|Chauncey Avenue|Tapawingo Drive|North River Road/.test(n)){
+    if(/Mitch Daniels Boulevard|State Street|Northwestern Avenue|Grant Street|University Street|Stadium Avenue|Harrison Street|Martin Jischke Drive|Russell Street|Waldron Street|MacArthur Drive|David Ross Road|Tower Drive|Hilltop Drive|South Street|Chauncey Avenue|Tapawingo Drive|North River Road|Littleton Street|Salisbury Street|Wiggins Street|Fowler Avenue|Columbia Street|North Street|Quincy Street|Howard Avenue/.test(n)){
       if(inChaunceyVillage){ step=20; prob=.72; minSp=10.2; }
+      else if(/Littleton Street/.test(n)){ step=16; prob=.80; minSp=8.8; }
       else { step=19; prob=.76; minSp=8.8; }
     }else if(inNewChauncey&&(type==='residential'||type==='tertiary'||type==='unclassified'||type==='secondary')){
       step=15; prob=.84; minSp=8.8;
+    }else if(inEastLittleton&&(type==='residential'||type==='tertiary'||type==='unclassified')){
+      step=18; prob=.74; minSp=9.2;
     }else if(inSouthChauncey&&(type==='residential'||type==='tertiary'||type==='unclassified')){
       step=21; prob=.68; minSp=10.0;
     }else if(inNWResidential&&(type==='residential'||type==='tertiary'||type==='unclassified')){
@@ -722,17 +736,19 @@ export function buildWorld(scene, data, rawHeight, materials) {
       }
     }
   }
-  // 3) Mature residential yard canopy (New Chauncey & Hills and Dales dense Midwest urban forest; South Chauncey lighter)
+  // 3) Mature residential yard canopy (New Chauncey & Hills and Dales dense Midwest urban forest; East Littleton & South Chauncey)
   for(const b of buildings){
     const w=b.box[2]-b.box[0], h=b.box[3]-b.box[1];
-    if(w>32||h>32||w<4||h<4)continue;
+    if(w>48||h>48||w<4||h<4)continue;
     const inNewChauncey=b.x>120&&b.x<1240&&b.z>-1025&&b.z<195;
     const inHillsNorth=b.x>-180&&b.x<=120&&b.z>-1025&&b.z<-575;
+    const inEastLittleton=b.x>=635&&b.x<=1040&&b.z>=195&&b.z<=545;
     const inSouthChauncey=b.x>180&&b.x<920&&b.z>545&&b.z<1160;
-    if(!inNewChauncey&&!inHillsNorth&&!inSouthChauncey)continue;
+    if(!inNewChauncey&&!inHillsNorth&&!inEastLittleton&&!inSouthChauncey)continue;
+    if(!inEastLittleton&&(w>32||h>32))continue;
     if(b.x>275&&b.x<635&&b.z>195&&b.z<545)continue; // keep tight Chauncey Village urban blocks realistic
-    const attempts=inSouthChauncey?1:3;
-    const prob=inSouthChauncey?.56:.86;
+    const attempts=inSouthChauncey?1:inEastLittleton?2:3;
+    const prob=inSouthChauncey?.56:inEastLittleton?.78:.86;
     const minSp=inSouthChauncey?11.2:9.2;
     for(let k=0;k<attempts;k++){
       if(random()>prob)continue;
@@ -741,15 +757,57 @@ export function buildWorld(scene, data, rawHeight, materials) {
       tryPlantTree(b.x+Math.cos(ang)*rad,b.z+Math.sin(ang)*rad,minSp);
     }
   }
-  // 4) Wooded ridges & groves around Slayter Hill ridge, Hilltop/Tower Acres, and Street-View-verified frontage alcoves
+  // 4) Wooded ridges & groves around Slayter Hill, Tower Acres, Littleton/Sigma Chi Wabash bluffs & Tapawingo Park
   for(const [rx,rz,rad,count,minSp] of [
     [-810,-630,95,42,8.8],  // Slayter Hill west/north wooded ridge (amphitheater bowl excluded)
     [-895,-505,85,32,9.2],  // Hilltop Drive / Tower Acres wooded ravine
     [-645,-720,90,34,9.2],  // Tower Acres / David Ross Rd Greek woodlots
+    [920,344,46,34,8.2],    // Steep wooded bluff directly east/SE behind Sigma Chi & Phi Kappa Sigma down to River Rd
+    [896,426,54,26,8.6],    // Sigma Chi south lawn & historic Littleton hillside bluff overlooking River Rd
+    [862,488,44,16,9.4],    // Beta Theta Pi / Devonshire east hillside park-like lawn
+    [820,232,46,18,9.2],    // Wiggins St / Fowler Ave wooded embankment above Littleton row
+    [1005,32,54,26,8.8],    // Sigma Alpha Epsilon (406 Littleton) wooded bluff overlooking Quincy St & River Rd
+    [1308,882,52,26,8.4],   // Tapawingo Park riparian woodland north of Myers Pedestrian Bridge
+    [1225,992,48,28,8.2],   // Tapawingo Park south riparian woodland between Myers & Columbia Bridges
   ]){
     for(let i=0;i<count;i++){
       const ang=random()*Math.PI*2, dist=Math.sqrt(random())*rad;
       tryPlantTree(rx+Math.cos(ang)*dist,rz+Math.sin(ang)*dist,minSp);
+    }
+  }
+  // 5) Continuous Wabash River riparian canopy (both riverbanks, North & South Ponds) & riverfront trail shade trees
+  for(const [type,ring] of areas){
+    if(type!=='water'||ring.length<12)continue;
+    let maxX=-Infinity;
+    for(const p of ring)if(p[0]>maxX)maxX=p[0];
+    if(maxX<980)continue; // eastern Wabash River & levee ponds only
+    for(let i=0;i<ring.length;i++){
+      const [ax,az]=ring[i],[bx,bz]=ring[(i+1)%ring.length];
+      const len=Math.hypot(bx-ax,bz-az);
+      if(len<6)continue;
+      const nx=(bz-az)/len, nz=-(bx-ax)/len;
+      for(let d=4;d<len;d+=14){
+        const px=ax+(bx-ax)*d/len, pz=az+(bz-az)*d/len;
+        if(px<bounds[0]+14||px>bounds[2]-14||pz<bounds[1]+14||pz>bounds[3]-14)continue;
+        for(const side of [-1,1]){
+          const off=5.2+random()*8.5;
+          if(random()<.82)tryPlantTree(px+nx*off*side,pz+nz*off*side,8.6,2.2,1.6);
+        }
+      }
+    }
+  }
+  for(const [type,name,,points] of roads){
+    if(!name||!/Wabash Heritage Trail|Happy Hollow Tail/.test(name)||points.length<2)continue;
+    for(let i=1;i<points.length;i++){
+      const [ax,az]=points[i-1],[bx,bz]=points[i],len=Math.hypot(bx-ax,bz-az);
+      if(len<10)continue;
+      const nx=(bz-az)/len, nz=-(bx-ax)/len;
+      for(let d=8;d<len-4;d+=22){
+        const px=ax+(bx-ax)*d/len, pz=az+(bz-az)*d/len;
+        for(const side of [-1,1]){
+          if(random()<.68)tryPlantTree(px+nx*(4.2+random()*4.5)*side,pz+nz*(4.2+random()*4.5)*side,9.4,2.0,1.45);
+        }
+      }
     }
   }
   // Street-View-verified micro-spots: MSEE/Northwestern skybridge alcoves, Northwestern 121-240 block, Mitch Daniels frontage

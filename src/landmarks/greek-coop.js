@@ -162,12 +162,27 @@ const HOUSES = [
   { id: 955677970, dist: 'littleton', kind: 'coop', arch: 'craftsman', face: [-1, 0], roofRise: 3.3,
     name: 'Devonshire Cooperative', letters: 'DEVONSHIRE', sub: 'COOPERATIVE HOUSE', addr: '171 LITTLETON ST',
     accent: '#59293e', brick: '#977459', trim: '#e5ddcc' },
-  { id: 1497291150, dist: 'littleton', kind: 'frat', arch: 'colonial', face: [-1, 0], roofRise: 3.5,
+  { id: 1497291150, dist: 'littleton', kind: 'frat', arch: 'georgian', face: [-1, 0], roofRise: 3.5,
+    name: 'Phi Kappa Sigma', letters: 'ΦΚΣ', sub: 'PHI KAPPA SIGMA · SKULLS', addr: '234 LITTLETON ST',
+    accent: '#232529', brick: '#8d4c3e', trim: '#e5ddce' },
+  { id: 955677971, dist: 'littleton', kind: 'frat', arch: 'tudor', face: [-1, 0], roofRise: 3.9,
     name: 'Sigma Chi', letters: 'ΣΧ', sub: 'SIGMA CHI · DELTA DELTA', addr: '202 LITTLETON ST',
-    accent: '#1b476e', brick: '#cfc6b6', trim: '#ece6da' },
+    accent: '#1b476e', brick: '#8c4d3e', trim: '#ece6da' },
+  { id: 955677968, dist: 'littleton', kind: 'frat', arch: 'tudor', face: [-1, 0], roofRise: 3.7,
+    name: 'Beta Theta Pi', letters: 'ΒΘΠ', sub: 'BETA THETA PI · THE CASTLE', addr: '150 LITTLETON ST',
+    accent: '#782230', brick: '#bcb09a', trim: '#e8e0cf' },
+  { id: 955677969, dist: 'littleton', kind: 'frat', arch: 'tudor', face: [-1, 0], roofRise: 3.8,
+    name: 'Littleton Bluff Manor', letters: '175', sub: 'LITTLETON BLUFF MANOR', addr: '175 LITTLETON ST',
+    accent: '#3e2d25', brick: '#8e4f40', trim: '#e6ded0' },
+  { id: 955677973, dist: 'littleton', kind: 'frat', arch: 'craftsman', face: [-1, 0], roofRise: 3.4,
+    name: 'River Bluff Lodge', letters: 'BLUFF', sub: 'LITTLETON BLUFF HOUSE', addr: '230 LITTLETON ST',
+    accent: '#2b4437', brick: '#977459', trim: '#e5ddcc' },
   { id: 955677976, dist: 'littleton', kind: 'frat', arch: 'georgian', face: [1, 0], roofRise: 3.5,
     name: 'Sigma Nu', letters: 'ΣΝ', sub: 'SIGMA NU · BETA ZETA', addr: '268 LITTLETON ST',
     accent: '#232529', brick: '#8d5444', trim: '#e2dacb' },
+  { id: 970743900, dist: 'littleton-north', kind: 'frat', arch: 'tudor', face: [-1, 0], roofRise: 3.8,
+    name: 'Sigma Alpha Epsilon', letters: 'ΣΑΕ', sub: 'SIGMA ALPHA EPSILON · IN BETA', addr: '406 LITTLETON ST',
+    accent: '#4a2868', brick: '#844b3e', trim: '#e4dccb' },
   { id: 1093265928, dist: 'littleton', kind: 'coop', arch: 'craftsman', face: [1, 0], roofRise: 3.3,
     name: 'Ann Tweedale Cooperative', letters: 'ANN TWEEDALE', sub: 'COOPERATIVE HOUSE', addr: '40 N SALISBURY ST',
     accent: '#234b35', brick: '#967258', trim: '#e4dccb' },
@@ -177,12 +192,13 @@ const HOUSES = [
 ];
 
 const DISTRICTS = {
-  'tower-acres':  { x: -1015, z: -605, radius: 345 },
-  'island-north': { x: -375,  z: -155, radius: 265 },
-  'island-south': { x: -385,  z:  255, radius: 260 },
-  'east-campus':  { x:  415,  z:  185, radius: 235 },
-  'north-coop':   { x:  -44,  z: -388, radius: 210 },
-  'littleton':    { x:  725,  z:  515, radius: 320 },
+  'tower-acres':     { x: -1015, z: -605, radius: 345 },
+  'island-north':    { x: -375,  z: -155, radius: 265 },
+  'island-south':    { x: -385,  z:  255, radius: 260 },
+  'east-campus':     { x:  415,  z:  185, radius: 235 },
+  'north-coop':      { x:  -44,  z: -388, radius: 210 },
+  'littleton':       { x:  785,  z:  485, radius: 335 },
+  'littleton-north': { x:  960,  z:  100, radius: 320 },
 };
 
 // Flagship Greek Life & Cooperative destinations for map search & quick travel
@@ -194,7 +210,10 @@ export const greekCoopLandmarks = [
   ['Twin Pines Cooperative', 'Twin Pines Cooperative', -320.3, 60.8, [-346.5, 61.0, 0.04], '322 Waldron St.', null, [-332.0, 61.0]],
   ['Fairway Cooperative', 'Fairway Cooperative', -1123.7, -375.7, [-1093.0, -376.0, 0.05], '1320 David Ross Rd.', null, [-1108.0, -376.0]],
   ['Phi Gamma Delta (FIJI)', 'Phi Gamma Delta', -421.5, -276.2, [-450.0, -276.0, 0.05], '640 N. Russell St.', null, [-434.0, -276.0]],
-  ['Sigma Chi', 'Sigma Chi', 856.7, 335.7, [826.0, 336.0, 0.05], '202 Littleton St.', null, [840.0, 336.0]],
+  ['Sigma Chi', 'Sigma Chi', 888.0, 401.0, [834.0, 402.0, 0.06], '202 Littleton St.', null, [878.0, 401.0]],
+  ['Beta Theta Pi', 'Beta Theta Pi', 819.0, 530.0, [790.0, 518.0, 0.06], '150 Littleton St.', null, [818.0, 530.0]],
+  ['Phi Kappa Sigma', 'Phi Kappa Sigma', 856.7, 335.7, [826.0, 336.0, 0.05], '234 Littleton St.', null, [850.0, 336.0]],
+  ['Sigma Alpha Epsilon', 'Sigma Alpha Epsilon', 1008.0, 58.0, [956.0, 74.0, 0.06], '406 Littleton St.', null, [1002.0, 58.0]],
 ];
 
 const PALETTE = {

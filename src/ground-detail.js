@@ -169,7 +169,16 @@ export function groundDetail(materials,side,snow,features){
             floorColor=mix(floorColor,trailCol,.80);
             tone=grv;
           }else if(sId<7.5){
-            // 7: Water
+            // 7: Living Wabash River & Campus Ponds (flowing southward current, river depth & winter edge frost)
+            vec2 flow=xz+vec2(0.09,-0.78)*groundTime;
+            float wA=sin(flow.x*.34+sin(flow.y*.22+groundTime*.55)*1.4)*cos(flow.y*.28-groundTime*.42);
+            float wB=sin(flow.x*.85-flow.y*.72+groundTime*1.35)*.5+.5;
+            vec3 riverDeep=vec3(.105,.175,.185);
+            vec3 riverMid=vec3(.165,.245,.242);
+            vec3 riverTone=mix(riverDeep,riverMid,.42+.34*wA+.24*wB);
+            // Subtle shoreline silting / bank darkening near edges
+            riverTone*=mix(.84,1.06,clamp(groundAO,0.,1.));
+            floorColor=mix(floorColor,riverTone,.86);
             tone=1.;
           }else{
             // 8: Campus Staircase Treads (0.32m limestone/concrete steps with crisp riser shadows & nosing)
@@ -195,15 +204,18 @@ export function groundDetail(materials,side,snow,features){
         float wetDarken=coat*(.20+.17*asphaltMask+.12*paverMask)+puddle*.19;
         float gutterDarken=curbEdge*(.14+.10*asphaltMask);
         floorColor*=mix(1.,tone,.86)*groundAO*(1.-wetDarken)*(1.-gutterDarken);
-        // Clean snow accumulation: soft snowy blanket on turf, legible dusted paths/roads.
-        float snowMask=snowCover*(.06+.32*grass+.04*concreteMask);
+        // Clean snow accumulation: soft snowy blanket on turf, legible dusted paths/roads (keep rivers open w/ faint winter slush).
+        float isWater=step(6.5,sId)*step(sId,7.5);
+        float snowMask=snowCover*(1.-isWater*.82)*(.06+.32*grass+.04*concreteMask);
         vec3 snowTint=mix(vec3(.68,.75,.82),vec3(.78,.84,.90),grass);
         diffuseColor.rgb=mix(floorColor,snowTint,clamp(snowMask,0.,.52));
       `)
       .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+        float isWaterR=step(6.5,sId)*step(sId,7.5);
         float wetSmooth=clamp(coat*(.56+.22*asphaltMask+.16*paverMask),0.,1.);
         roughnessFactor=mix(roughnessFactor,.22,wetSmooth);
         roughnessFactor=mix(roughnessFactor,.06,clamp(puddle*1.15,0.,1.));
+        roughnessFactor=mix(roughnessFactor,.09,isWaterR);
       `)
       .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
         vec3 toCam=cameraPosition-floorPosition;
@@ -213,10 +225,11 @@ export function groundDetail(materials,side,snow,features){
         float gleam=1.-ndotv;
         float fresnel=gleam*gleam*gleam;
         float puddleFresnel=.14+.86*fresnel;
+        float isWaterE=step(6.5,sId)*step(sId,7.5);
         float ripple=0.;
-        if(rainStrength>.05&&puddle>.03&&camDist<54.){
-          float distFade=1.-smoothstep(14.,52.,camDist);
-          ripple=rainRipples(floorPosition.xz,groundTime)*rainStrength*puddle*distFade;
+        if(rainStrength>.05&&(puddle>.03||isWaterE>.5)&&camDist<62.){
+          float distFade=1.-smoothstep(16.,60.,camDist);
+          ripple=rainRipples(floorPosition.xz,groundTime)*rainStrength*max(puddle,isWaterE*.75)*distFade;
         }
         vec3 reflected=mix(wetSky,wetHorizon,clamp(gleam*.88+.12+ripple*.22,0.,1.));
         // Warm amber dusk/streetlamp reflection bounce on wet pavement and puddles.
@@ -227,6 +240,21 @@ export function groundDetail(materials,side,snow,features){
         float surfaceSheen=(.09+.06*asphaltMask+.04*paverMask)*coat*fresnel;
         float puddleSheen=puddle*puddleFresnel*(.64+.24*groundWetness);
         totalEmissiveRadiance+=reflected*(surfaceSheen+puddleSheen)*groundAO;
+        if(isWaterE>.5){
+          // Animated Wabash River flowing Fresnel sky reflection, sun glitter & evening bridge/city shimmer
+          vec2 wf=floorPosition.xz+vec2(.10,-.82)*groundTime;
+          float wWave=sin(wf.x*.52+sin(wf.y*.31+groundTime*.7)*1.3)*cos(wf.y*.44-groundTime*.58);
+          float wFine=sin(wf.x*1.35-wf.y*1.12+groundTime*1.9)*cos(wf.x*.92+wf.y*1.45-groundTime*1.4);
+          float riverF=clamp(.12+.84*pow(clamp(gleam+wWave*.09+wFine*.04,0.,1.),2.6),0.,1.);
+          vec3 riverRefl=mix(wetSky,wetHorizon,clamp(gleam*.82+.18+wWave*.12,0.,1.));
+          if(warmAmount>.01){
+            float bridgeRibbon=.52+.48*sin(floorPosition.x*.045+sin(floorPosition.z*.028)*2.0+wWave*1.2);
+            riverRefl=mix(riverRefl,warmGlow,warmAmount*(.28+.44*bridgeRibbon)*(.42+.58*riverF));
+          }
+          // Subtle sparkling daytime/golden-hour sun crests across the flowing water
+          float sunGlint=pow(max(0.,wFine*.5+.5),7.)*smoothstep(.15,.78,gleam)*(1.-warmAmount*.45)*(1.-rainStrength*.7);
+          totalEmissiveRadiance+=riverRefl*riverF*.72+mix(wetHorizon,vec3(1.,.96,.86),.65)*sunGlint*.28;
+        }
         totalEmissiveRadiance+=mix(wetHorizon,vec3(.88,.93,1.),.45)*ripple*.26*groundAO;
         if(snowCover>.12&&camDist<34.){
           vec2 sp=floorPosition.xz*30.;

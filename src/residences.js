@@ -39,6 +39,8 @@ const chapters=[
   {walls:buffMasonry,roof:'#514d49',floors:3.12,bay:2.72,type:8,hip:true,roofRise:3.3},
   // 4: Stately Southern Colonial Whitewashed / Ivory Brick & Dark Slate (Sorority Mansions)
   {walls:['#cfc6b6','#c7beae','#d6cebf'],roof:'#454a52',floors:3.22,bay:2.88,type:8,hip:true,roofRise:3.8},
+  // 5: Historic Collegiate Red-Tiled Roof Bluff Manor (Sigma Chi 202 Littleton & East Bluff)
+  {walls:['#8c4d3e','#965545'],roof:'#7c3f34',floors:3.22,bay:2.85,type:8,hip:true,roofRise:3.9},
 ];
 // Verified Purdue Greek Life (Fraternity / Sorority) & Cooperative House building IDs -> palette index
 const greekCoopStyleById=new Map([
@@ -54,8 +56,8 @@ const greekCoopStyleById=new Map([
   [301840872,4],[301934836,3],
   // East Campus & North Co-op (Northwestern / Grant / Wiggins / Fowler)
   [860826642,3],[860826643,0],[860903228,0],[558268041,3],[970736993,3],[1034040098,3],
-  // Littleton / Salisbury / South Chauncey Row
-  [955889851,3],[955889855,3],[955677970,3],[1497291150,4],[955677976,2],[1093265928,3],[970455240,3],
+  // Littleton / Salisbury / South Chauncey / Wabash Bluff Row
+  [955889851,3],[955889855,3],[955677970,3],[1497291150,2],[955677971,5],[955677968,1],[955677969,5],[955677973,3],[955677976,2],[970743900,0],[1093265928,3],[970455240,3],
 ]);
 const neighborhoodHouses=[
   // Historic New Chauncey / Wood St bungalows (warm cream, sage, muted cedar, heritage tan)
