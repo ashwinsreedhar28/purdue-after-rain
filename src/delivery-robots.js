@@ -30,45 +30,41 @@ function robotModel(){
     flat.forEach((geometry,i)=>{if(geometry!==parts[i])geometry.dispose();parts[i].dispose();});
   }
   const matte=color=>new T.MeshStandardMaterial({color,roughness:.82});
+  const sides=[-.257,.257], axles=[-.253,0,.253];
   batch([
-    rounded(0,.486,0,.558,.355,.702,.048),
-    rounded(0,.674,-.025,.522,.060,.560,.025),
-  ],matte('#e5e6e4'));
+    rounded(0,.425,0,.554,.315,.746,.065),
+    rounded(0,.596,-.023,.525,.12,.632,.053),
+  ],matte('#f1efea'));
   batch([
-    rounded(0,.254,0,.456,.22,.588,.035),
-    rounded(0,.496,.352,.421,.228,.019,.008),
-    cylinder(-.143,.729,.089,.049,.084),
-    ...[-.252,.252].flatMap(x=>[-.249,.245].map(z=>cylinder(x,.138,z,.138,.088,true))),
-  ],matte('#21242b'));
+    rounded(0,.267,0,.457,.23,.665,.05),
+    rounded(0,.408,.356,.367,.083,.045,.014),
+    rounded(0,.384,-.357,.310,.079,.042,.014),
+    ...sides.flatMap(x=>axles.map(z=>cylinder(x,.112,z,.113,.061,true))),
+    cylinder(.16,.950,-.253,.007,.672),
+  ],matte('#23262a'));
   batch([
-    cylinder(.16,1.006,-.187,.008,.651),
-    ...[-.302,.302].flatMap(x=>[-.249,.245].map(z=>cylinder(x,.138,z,.059,.013,true))),
-  ],matte('#666970'));
-  batch([box(.22,1.281,-.19,.126,.125,.012)],matte('#e73123'));
+    ...[-.289,.289].flatMap(x=>axles.map(z=>cylinder(x,.112,z,.057,.012,true))),
+    ...[-.139,0,.139].map(x=>box(x,.412,.380,.026,.018,.005)),
+  ],matte('#535a61'));
+  batch([
+    new T.BoxGeometry(.123,.123,.009).rotateZ(Math.PI*.25).translate(.16,1.266,-.254),
+  ],new T.MeshStandardMaterial({color:'#fa711f',roughness:.9,emissive:'#f5691c',emissiveIntensity:.15}));
 
   const side=document.createElement('canvas');
-  side.width=512;side.height=256;
+  side.width=512;side.height=240;
   const paint=side.getContext('2d');
-  paint.font='900 82px system-ui';paint.fillStyle='#c6261c';paint.textAlign='center';
-  paint.fillText('GRUBHUB',256,104,473);
-  paint.font='600 35px system-ui';paint.fillStyle='#51565d';
-  paint.fillText('AVRIDE',256,208,420);
+  paint.textAlign='center';paint.fillStyle='#29323a';paint.font='800 68px system-ui';
+  paint.fillText('STARSHIP',256,96,458);
+  paint.font='650 39px system-ui';
+  paint.fillText('I deliver to Boilermakers',256,172,453);
   const wrap=new T.CanvasTexture(side);
   wrap.colorSpace=T.SRGBColorSpace;
   batch([
-    new T.PlaneGeometry(.49,.255).rotateY(halfTurn).translate(.281,.48,-.019),
-    new T.PlaneGeometry(.49,.255).rotateY(-halfTurn).translate(-.281,.48,-.019),
+    new T.PlaneGeometry(.49,.214).rotateY(halfTurn).translate(.279,.447,-.021),
+    new T.PlaneGeometry(.49,.214).rotateY(-halfTurn).translate(-.279,.447,-.021),
   ],new T.MeshBasicMaterial({map:wrap,transparent:true,depthWrite:false,toneMapped:false}));
-
-  const pixels=[];
-  for(const pupil of [-.106,.106]){
-    for(let row=0;row<5;row++){
-      for(let column=-row;column<=row;column++){
-        pixels.push(box(pupil+column*.010,.54-row*.014,.363,.006,.008,.003));
-      }
-    }
-  }
-  batch(pixels,new T.MeshBasicMaterial({color:'#ffdda0',toneMapped:false}));
+  batch([box(-.111,.397,-.380,.052,.018,.005),box(.111,.397,-.380,.052,.018,.005)],
+    new T.MeshBasicMaterial({color:'#e94135',toneMapped:false}));
   return model;
 }
 
@@ -85,7 +81,7 @@ export function deliveryRobots(scene,world){
     const [x,z]=path[first], [toX,toZ]=path[first+1];
     root.position.set(x,world.ground(x,z)+.30,z);
     root.rotation.y=Math.atan2(toX-x,toZ-z);
-    root.name='Grubhub Avride delivery robot';
+    root.name='Starship delivery robot';
     root.visible=false;
     scene.add(root);
     fleet.push({root,path,next:first+1,direction:1,pause:0,speed:1.16+index%4*.09});

@@ -285,7 +285,7 @@ async function boot(){
   const phiDoor=$('#phi-door'), phiEntry=$('#phi-entry'), phiForm=$('#phi-entry-form');
   const storeDoor=$('#ampm-door'), checkoutButton=$('#ampm-checkout'), shopDialog=$('#ampm-shop');
   const policeAlert=$('#police-alert'), ampmRun=$('#ampm-run');
-  const phiAnswer=$('#phi-answer'), phiFeedback=$('#phi-entry-feedback');
+  const phiAnswer=$('#phi-answer'), phiSubmit=$('#phi-submit'), phiFeedback=$('#phi-entry-feedback');
   const paintDialog=$('#paint-dialog'), igniteButton=$('#ignite-button');
   const paintSetting=$('#show-player-paint'), worldMessage=$('#world-message');
   const healthStatus=$('#health-status'), healthMeter=$('#health-meter');
@@ -642,17 +642,27 @@ async function boot(){
     if(indoors){crossDoor(phi,false);return;}
     if(phiEntry.open)return;
     phiForm.reset();
+    phiAnswer.disabled=phiSubmit.disabled=true;
     phiFeedback.textContent='';
     velocity.set(0,0,0);
     open(phiEntry);
   }
+  phiForm.addEventListener('change',event=>{
+    if(event.target.name!=='question')return;
+    phiAnswer.value='';
+    phiAnswer.disabled=phiSubmit.disabled=false;
+    phiFeedback.textContent='';
+    phiAnswer.focus();
+  });
   phiAnswer.addEventListener('input',()=>{phiFeedback.textContent='';});
   phiForm.addEventListener('submit',event=>{
     event.preventDefault();
     if(!phiEntry.open||indoors||!nearDoor())return;
+    const question=new FormData(phiForm).get('question');
+    const answers={password:'morrison',immortal:'varun rao'};
     const answer=phiAnswer.value.trim().replace(/\s+/g,' ').toLowerCase();
-    if(answer!=='varun rao'){
-      phiFeedback.textContent='That answer is incorrect. Try again.';
+    if(!Object.hasOwn(answers,question)||answer!==answers[question]){
+      phiFeedback.textContent='That answer is incorrect. Try again or choose the other question.';
       phiAnswer.focus();phiAnswer.select();
       return;
     }
@@ -1579,7 +1589,7 @@ async function boot(){
         const {root}=deliveries.fleet[0];
         const {x,z}=root.position;
         const side=root.rotation.y+Math.PI*.68;
-        travel({name:'Grubhub delivery robot',x,z,arrival:[x+Math.sin(side)*3,z+Math.cos(side)*3,.18]});
+        travel({name:'Starship delivery robot',x,z,arrival:[x+Math.sin(side)*3,z+Math.cos(side)*3,.18]});
       },
       approachSquirrel(){
         const target=squirrels.spots.find(spot=>!spot.collected);

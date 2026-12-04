@@ -39,9 +39,9 @@ Purdue Pete can ambush you while you roam. Listen for the locomotive horn and wa
 
 The campus clock completes a day every 36 real minutes. Rain and snow roll through between dry periods. In snow, aim with the camera and press X or tap **Snowball**. Walkers and online players react when hit. The toolbar cycles through day, sunset, night, and the running clock. The Settings time slider sets a local preview. **Resume running clock** restores the running clock, which uses shared time in online play.
 
-## Grubhub delivery robots
+## Starship delivery robots
 
-Avride delivery robots run simulated pickup and drop-off routes along mapped walkways near Shreve, Earhart, Windsor, Meredith, and other residence halls. They pause at pickup points and yield when a player is directly ahead. [Purdue’s Grubhub and Avride announcement](https://www.purdue.edu/operations/blog/2026/11/13/purdue-food-co-brings-delivery-robots-back-to-campus/)
+The older six-wheel Starship delivery robots run simulated pickup and drop-off routes along mapped walkways near Shreve, Earhart, Windsor, Meredith, and other residence halls. They pause at pickup points and yield when a player is directly ahead. [Purdue’s Starship launch announcement](https://www.purdue.edu/uns/PurdueToday/archive/2019/09-September/190910PurdueToday.htm)
 
 ## Campus squirrels
 
@@ -117,7 +117,7 @@ Fast-travel destinations include the Wetherill and Brown chemistry laboratories,
 
 Press **P** or tap **Paint** while aiming at a nearby surface. Draw freehand, choose a color and brush, then select **Spray**. Marks last one in-game day (36 real minutes) and Purdue Pete clears your paint if he catches you. Online marks are visible to the room. Use **Show other players’ paint** in Settings to hide them.
 
-Walk to the front steps of **Phi Delta Theta** and press **I** or tap **Enter Phi Delta Theta**, then answer the “7th immortal phi” question. The walkable lounge, dining room, and Armstrong exhibit are modeled from public chapter material with an adapted common-area layout. [Armstrong Library photo](https://www.phideltathetaarchive.com/wp-content/uploads/2017/08/SummerScroll17Archive.pdf#page=13) · [Dining room renovation](https://purdue-phi.net/wp-content/uploads/sites/125/datadriven/images/newsletters/2016_November.pdf#page=2)
+Walk to the front steps of **Phi Delta Theta** and press **I** or tap **Enter Phi Delta Theta**, then choose either door question and enter the answer. The walkable lounge, dining room, and Armstrong exhibit are modeled from public chapter material with an adapted common-area layout. [Armstrong Library photo](https://www.phideltathetaarchive.com/wp-content/uploads/2017/08/SummerScroll17Archive.pdf#page=13) · [Dining room renovation](https://purdue-phi.net/wp-content/uploads/sites/125/datadriven/images/newsletters/2016_November.pdf#page=2)
 
 Find the lettered benches on Phi Delta Theta’s front lawn and the half-court in the parking lot west of the house. Search the campus map for **Phi Delta Theta Basketball Court** or **Purdue Memorial Union Terraces** to fast-travel. The Union terraces follow the university’s renovation photos. Nearby St. Thomas Aquinas has a modeled red-brick bell tower, glazed upper windows, and street entrance. [Purdue Memorial Union renovation](https://stories.purdue.edu/renovations-modernize-pmu-dining-level-while-celebrating-purdues-history/) · [St. Thomas Aquinas](https://www.homeofpurdue.com/listing/st-thomas-aquinas-center/218/)
 
