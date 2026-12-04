@@ -49,8 +49,8 @@ function kit(scene, name, surfaces) {
   function box(x,y,z,w,h,d,color,yaw=0,tilt=0) {
     add(new T.BoxGeometry(w,h,d).rotateX(tilt).rotateY(yaw).translate(x,y,z),color);
   }
-  function sign(x,y,z,w,h,yaw,painter,roll=0) {
-    signs.push([x,y,z,w,h,yaw,painter,roll]);
+  function sign(x,y,z,w,h,yaw,painter,roll=0,tilt=0,rows=1) {
+    signs.push([x,y,z,w,h,yaw,painter,roll,tilt,rows]);
   }
   function finish() {
     const body = new T.Mesh(mergeGeometries(parts), surfaces);
@@ -60,17 +60,29 @@ function kit(scene, name, surfaces) {
     if (!signs.length) return;
     const canvas = document.createElement('canvas');
     const row = 160;
+    const totalRows = signs.reduce((sum, item) => sum + (item[9] || 1), 0);
     canvas.width = 768;
-    canvas.height = row * signs.length;
+    canvas.height = row * totalRows;
     const ctx = canvas.getContext('2d');
-    const geometry = signs.map(([x,y,z,w,h,yaw,paint,roll=0],i) => {
+    let rowCursor = 0;
+    const geometry = signs.map(([x,y,z,w,h,yaw,paint,roll=0,tilt=0,rows=1]) => {
+      const span = rows || 1;
+      const yPx = rowCursor * row;
+      const hPx = span * row;
       ctx.save();
-      ctx.translate(0, i*row);
-      paint(ctx);
+      ctx.beginPath();
+      ctx.rect(0, yPx, 768, hPx);
+      ctx.clip();
+      ctx.translate(0, yPx);
+      paint(ctx, 768, hPx);
       ctx.restore();
-      const plane = new T.PlaneGeometry(w,h).rotateZ(roll).rotateY(yaw).translate(x,y,z);
+      const plane = new T.PlaneGeometry(w,h).rotateX(tilt).rotateZ(roll).rotateY(yaw).translate(x,y,z);
       const uv = plane.attributes.uv;
-      for (let v = 0; v < uv.count; v++) uv.setY(v, 1 - (i + (1 - uv.getY(v)))/signs.length);
+      const pad = 0.5 / canvas.height;
+      const vTop = 1 - rowCursor / totalRows - pad;
+      const vBot = 1 - (rowCursor + span) / totalRows + pad;
+      for (let v = 0; v < uv.count; v++) uv.setY(v, vBot + uv.getY(v) * (vTop - vBot));
+      rowCursor += span;
       return plane;
     });
     const texture = new T.CanvasTexture(canvas);
@@ -91,11 +103,11 @@ function wall(model, x, y, z, yaw) {
     box(u,v,d,w,h,depth,color,tilt=0) {
       model.box(...point(u,v,d),w,h,depth,color,yaw,tilt);
     },
-    sign(u,v,d,w,h,painter,roll=0) {
-      model.sign(...point(u,v,d),w,h,yaw,painter,roll);
+    sign(u,v,d,w,h,painter,roll=0,tilt=0,rows=1) {
+      model.sign(...point(u,v,d),w,h,yaw,painter,roll,tilt,rows);
     },
-    sideSign(u,v,d,w,h,side,painter,roll=0) {
-      model.sign(...point(u,v,d),w,h,yaw + side * Math.PI / 2,painter,roll);
+    sideSign(u,v,d,w,h,side,painter,roll=0,tilt=0,rows=1) {
+      model.sign(...point(u,v,d),w,h,yaw + side * Math.PI / 2,painter,roll,tilt,rows);
     }
   };
 }
@@ -130,19 +142,83 @@ function buildHarrys(scene, b, surfaces, world) {
   const neonBlue = '#48b8ff';
   const neonAmber = '#f7bc54';
 
-  // Split slab: full sharp 90° corner on 2nd floor overhanging a flush recessed NW corner vestibule on 1st floor
-  const fullRing = b.ring;
-  const groundRing = [
+  // 3-section stepped massing matching Esri satellite & Google Street View (315–329 W State St):
+  // 1) West 3-story cream-brick block (x=398.3..418.7): Harry's + Von's Posters/Fashions w/ recessed NW vestibule
+  // 2) Middle-East taller 3-story cream-brick block (x=418.7..431.5): Von's Cards/Jewelry/Beads w/ dark membrane roof & red-brick east end wall
+  // 3) Far-East 1-story red-brown brick wing (x=431.5..441.7): Von's Rocks & Gems / Books w/ white flat TPO roof
+  const vonsBrick = '#84483b';
+  const vonsBrickDark = '#6e3a2f';
+  const vonsBrickLight = '#985849';
+  const vonsCream = '#cfc3af';
+  const vonsCoping = '#bfb6a8';
+  const silverFrame = '#b9bec3';
+
+  const westGroundRing = [
     [400.65, 520.48],
     [400.65, 522.80],
     [398.29, 522.80],
-    ...fullRing.slice(1),
+    [398.2, 540.4],
+    [418.7, 540.9],
+    [418.7, 521.11],
   ];
-  m.slab(groundRing, y - 1.5, 4.60, hCream);
-  m.slab(fullRing, y + 3.10, 5.50, hCream);
+  const westUpperRing = [
+    [398.3, 520.4],
+    [398.2, 540.4],
+    [418.7, 540.9],
+    [418.7, 521.11],
+  ];
+  const midRing = [
+    [418.7, 521.11],
+    [418.6, 546.4],
+    [431.5, 547.33],
+    [431.5, 521.55],
+  ];
+  const eastRing = [
+    [431.5, 521.55],
+    [431.5, 547.33],
+    [439.4, 547.9],
+    [441.7, 521.9],
+  ];
+
+  // West 3-story Harry's + Von's Posters/Fashions
+  m.slab(westGroundRing, y - 1.5, 4.60, hCream);
+  m.slab(westUpperRing, y + 3.10, 5.50, hCream);
+
+  // Middle-East taller 3-story Von's Cards/Jewelry/Beads (+1.85m step-up) + dark charcoal membrane roof
+  m.slab(midRing, y - 1.5, 11.95, vonsCream);
+  m.slab([
+    [419.1, 521.55],
+    [419.0, 545.95],
+    [431.05, 546.85],
+    [431.05, 521.95],
+  ], y + 10.12, 0.14, '#34383d');
+  // Parapet coping + unpainted red-brown brick east end wall skin above the 1-story wing
+  m.box(425.1, y + 10.50, 521.35, 12.9, 0.16, 0.42, hWood, -0.0345);
+  m.box(425.05, y + 10.50, 546.86, 13.0, 0.16, 0.36, vonsCoping, -0.072);
+  m.box(418.85, y + 10.50, 533.8, 0.34, 0.16, 25.4, vonsCoping);
+  m.box(431.36, y + 10.50, 534.4, 0.34, 0.16, 25.8, vonsCoping);
+  m.box(431.48, y + 7.78, 534.44, 0.14, 5.32, 25.65, vonsBrick);
+
+  // Far-East 1-story unpainted red-brown brick wing (Von's Rocks & Gems / Books) + white TPO roof + HVAC
+  m.slab(eastRing, y - 1.5, 6.65, vonsBrick);
+  m.slab([
+    [431.95, 522.05],
+    [431.95, 546.88],
+    [439.0, 547.42],
+    [441.2, 522.38],
+  ], y + 4.92, 0.12, '#e0e2e4');
+  // Coping cap along 1-story red-brick parapet
+  m.box(436.6, y + 5.20, 521.74, 10.3, 0.14, 0.38, vonsCoping, -0.0345);
+  m.box(435.45, y + 5.20, 547.62, 8.2, 0.14, 0.36, vonsCoping, -0.072);
+  m.box(440.55, y + 5.20, 534.9, 0.36, 0.14, 26.1, vonsCoping, 0.088);
+  // White rooftop HVAC unit matching satellite imagery
+  m.box(436.5, y + 5.45, 534.2, 2.2, 0.85, 2.6, '#d6d8da', 0.04);
+  m.box(436.5, y + 5.90, 534.2, 1.9, 0.08, 2.3, '#aeb4ba', 0.04);
 
   const front = wall(m, 420.0, y, 521.15, Math.PI - 0.0345);
   const side = wall(m, 398.25, y, 530.4, -Math.PI / 2);
+  const midEast = wall(m, 431.55, y, 534.4, Math.PI / 2);
+  const eastWall = wall(m, 440.55, y, 534.9, Math.atan2(26.0, 2.3));
 
   // Buffed 1-over-1 double-hung window helper with proud lintel, projecting sill & recessed warm glass
   function doubleHung(frame, u, v, w, h, glazing = warmGlassDeep, lintel = true) {
@@ -163,9 +239,15 @@ function buildHarrys(scene, b, surfaces, world) {
     frame.box(u + w * 0.42, vTop + 0.06, 0.14, 0.22, 0.14, 0.17, hWood);
   }
 
-  // Upper cornice, west gable, drainage, TV antenna & rear chimney
-  front.box(0, 8.64, 0.24, 43.9, 0.48, 0.66, hWood);
-  front.box(0, 7.82, 0.16, 43.8, 0.19, 0.28, hWood);
+  // Upper cornice, west gable, drainage, TV antenna & rear chimney (West 3-story half: u = +21.7..+1.3)
+  front.box(11.45, 8.64, 0.24, 20.6, 0.48, 0.66, hWood);
+  front.box(11.45, 7.82, 0.16, 20.5, 0.19, 0.28, hWood);
+  // Taller middle-east 3-story bracketed dark-brown cornice (Von's Cards/Jewelry/Beads: u = +1.3..-11.5)
+  front.box(-5.10, 10.34, 0.26, 13.05, 0.50, 0.68, hWood);
+  front.box(-5.10, 9.52, 0.17, 12.95, 0.18, 0.28, hWood);
+  for (let bu = 1.0; bu >= -11.2; bu -= 1.22) {
+    front.box(bu, 9.98, 0.24, 0.14, 0.36, 0.34, darkWood);
+  }
   side.box(0, 8.70, 0.18, 20.5, 0.30, 0.34, hWood);
   side.box(-9.92, 5.88, 0.14, 0.34, 5.45, 0.26, hWood);
   side.box(9.88, 4.42, 0.14, 0.34, 8.55, 0.26, hWood);
@@ -196,30 +278,172 @@ function buildHarrys(scene, b, surfaces, world) {
   m.box(399.3, y + 9.25, 539.7, 1.35, 1.55, 1.15, brickWear);
   m.box(399.3, y + 10.08, 539.7, 1.48, 0.14, 1.28, '#a69887');
 
-  // State Street front (Harry's West Half + Von's East Half)
-  for (let u = -18; u <= 18; u += 3) {
-    const isHarrysBay = u >= 6;
-    const upperWarm = isHarrysBay || u === -12;
-    doubleHung(front, u, 5.75, 1.16, 2.34, upperWarm ? warmGlassDeep : coolGlass, false);
+  // State Street front — (A) West 3-story upper facade (Harry's + Von's Posters/Fashions, u = +18..+3)
+  for (let u = 3; u <= 18; u += 3) {
+    const isHarrysBay = u >= 9;
+    const upperGlass = isHarrysBay ? warmGlassDeep : (u === 6 ? '#7b8a88' : '#736f79');
+    doubleHung(front, u, 5.75, 1.16, 2.34, upperGlass, false);
+    // Colorful illustrated character posters visible in 2nd-floor windows above Von's Posters/Fashions
+    if (!isHarrysBay) {
+      front.box(u - 0.24, 5.52, 0.15, 0.44, 0.72, 0.02, u === 6 ? '#d96c52' : '#c988b8');
+      front.box(u + 0.24, 5.56, 0.15, 0.40, 0.66, 0.02, u === 6 ? '#e5c158' : '#6cb4c8');
+    }
     front.box(u + 1.5, 6.08, 0.19, 0.22, 3.44, 0.30, hWood);
     front.box(u, 7.26, 0.16, 0.36, 0.36, 0.12, hWood);
     front.box(u, 7.26, 0.21, 0.18, 0.18, 0.06, '#a8967c');
     front.box(u, 8.18, 0.14, 1.12, 0.42, 0.10, '#363d42');
+  }
+  // Harry's ground-floor bays (u = +18, +15, +12, +9 — untouched signature look)
+  for (let u = 9; u <= 18; u += 3) {
+    const gl = u % 6 ? warmGlass : warmGlassDeep;
     front.box(u + 1.5, 1.62, 0.17, 0.22, 2.88, 0.24, hWood);
-    const gl = u >= 6 ? (u % 6 ? warmGlass : warmGlassDeep) : (u % 6 ? '#6b5c50' : warmGlassDeep);
-    if (u >= 6) {
-      front.box(u, 1.68, 0.10, 2.74, 2.46, 0.12, darkWood);
-      front.box(u, 1.72, 0.18, 2.54, 2.24, 0.04, gl);
-      front.box(u, 2.24, 0.22, 2.56, 0.065, 0.05, creamSoft);
-      front.box(u, 1.14, 0.22, 2.56, 0.065, 0.05, creamSoft);
-      for (const mu of [-0.62, 0.62]) front.box(u + mu, 1.72, 0.22, 0.06, 2.26, 0.05, creamSoft);
-    } else {
-      window(front, u, 1.68, 2.62, 2.44, gl);
-    }
+    front.box(u, 1.68, 0.10, 2.74, 2.46, 0.12, darkWood);
+    front.box(u, 1.72, 0.18, 2.54, 2.24, 0.04, gl);
+    front.box(u, 2.24, 0.22, 2.56, 0.065, 0.05, creamSoft);
+    front.box(u, 1.14, 0.22, 2.56, 0.065, 0.05, creamSoft);
+    for (const mu of [-0.62, 0.62]) front.box(u + mu, 1.72, 0.22, 0.06, 2.26, 0.05, creamSoft);
   }
   front.box(17.6, 1.92, 0.21, 0.84, 0.28, 0.03, neonAmber);
-  front.box(-1.2, 0.30, 0.16, 41.3, 0.60, 0.22, darkWood);
-  front.box(0, 4.24, 0.15, 43.8, 0.16, 0.24, '#a99c8c');
+
+  // (B) Middle-East taller 3-story upper facade (Von's Cards/Jewelry/Beads, u = +1.3..-11.5)
+  // Unpainted red-brown brick quoined pilasters (westernmost transition pilaster has dark-brown painted trim)
+  const midPilasters = [
+    [1.18, hWood, darkWood],
+    [-1.65, vonsBrick, vonsBrickDark],
+    [-7.85, vonsBrick, vonsBrickDark],
+    [-11.35, vonsBrick, vonsBrickDark],
+  ];
+  for (const [pu, col, qCol] of midPilasters) {
+    front.box(pu, 6.72, 0.18, 0.56, 6.45, 0.28, col);
+    for (let qv = 4.1; qv <= 9.2; qv += 0.58) {
+      front.box(pu, qv, 0.20, 0.68, 0.24, 0.26, qCol);
+    }
+  }
+  // Two full rows of tall 2-pane windows (2nd floor v=5.35, 3rd floor v=8.05) grouped 1 + 3 + 1
+  const midWinU = [-0.24, -3.25, -4.75, -6.25, -9.60];
+  for (let i = 0; i < midWinU.length; i++) {
+    const wu = midWinU[i];
+    doubleHung(front, wu, 5.35, 1.06, 2.18, i % 2 === 0 ? '#505c63' : '#5e5650', true);
+    doubleHung(front, wu, 8.05, 1.06, 2.08, i === 2 ? warmGlassDeep : '#48555d', true);
+    front.box(wu, 9.76, 0.13, 0.88, 0.30, 0.08, '#363d42');
+  }
+  front.box(-5.10, 6.82, 0.14, 12.85, 0.16, 0.22, '#a99c8c');
+
+  // (C) Far-East 1-story unpainted red-brown brick parapet trim (Von's Rocks & Gems / Books, u = -11.5..-21.7)
+  front.box(-16.6, 4.46, 0.12, 10.2, 0.16, 0.18, vonsBrickLight);
+  front.box(-21.55, 2.55, 0.14, 0.32, 5.10, 0.24, vonsBrickDark);
+
+  // (D) Authentic Ground-Floor Von's Storefronts, Entry Doors & Colorful Window Displays (West to East, u = +8.5..-21.5)
+  function vonsDisplayBay(uCenter, w, items) {
+    // Low dark-brown paneled wood bulkhead
+    front.box(uCenter, 0.36, 0.15, w + 0.12, 0.72, 0.22, darkWood);
+    front.box(uCenter, 0.38, 0.23, w - 0.18, 0.44, 0.06, '#3a2720');
+    // Dark-brown window surround + warm shop interior glass
+    front.box(uCenter, 1.82, 0.11, w + 0.12, 2.26, 0.14, darkWood);
+    front.box(uCenter, 1.82, 0.18, w - 0.10, 2.06, 0.04, '#5a4e47');
+    // Interior warm shelf glow & colorful merchandise accents visible through glass
+    front.box(uCenter, 1.20, 0.195, w - 0.22, 0.62, 0.03, '#b88e58');
+    for (const [du, dv, iw, ih, col] of items) {
+      front.box(uCenter + du, dv, 0.205, iw, ih, 0.03, col);
+    }
+    // Thin dark-brown vertical mullions dividing the showcase panes
+    const panes = Math.max(2, Math.round(w / 1.05));
+    for (let k = 1; k < panes; k++) {
+      const mu = uCenter - w * 0.5 + (w * k) / panes;
+      front.box(mu, 1.82, 0.22, 0.055, 2.08, 0.05, darkWood);
+    }
+    front.box(uCenter, 2.48, 0.22, w - 0.06, 0.055, 0.05, darkWood);
+  }
+
+  // 1. Von's Posters bay (u = +6.95, w = 3.5): dreamcatchers, posters, hats & plush
+  vonsDisplayBay(6.95, 3.50, [
+    [-1.15, 2.10, 0.42, 0.55, '#d86e54'],
+    [-0.40, 2.15, 0.36, 0.50, '#e3c05c'],
+    [0.45, 2.08, 0.44, 0.58, '#5aa2b8'],
+    [1.15, 1.18, 0.42, 0.42, '#e28aa8'],
+    [-0.80, 1.16, 0.38, 0.38, '#95c984'],
+    [0.10, 1.18, 0.48, 0.40, '#f0d9a8'],
+  ]);
+
+  // 2. West Entry Door (silver anodized-aluminum glass door with Welcome decal & green hours flyer, u = +4.50)
+  front.box(4.50, 1.48, 0.14, 1.18, 2.86, 0.16, silverFrame);
+  front.box(4.50, 1.56, 0.19, 0.94, 2.26, 0.05, '#46545a');
+  front.box(4.50, 1.18, 0.23, 0.88, 0.07, 0.06, '#d8dce0');
+  front.box(4.50, 0.24, 0.19, 0.98, 0.42, 0.06, '#9fa5ab');
+  front.box(4.78, 0.92, 0.22, 0.20, 0.26, 0.02, '#a7e063');
+  front.sign(4.50, 2.08, 0.24, 0.88, 0.34, ctx => {
+    label(ctx, 'Welcome', 384, 82, 96, '#f6f3ea', 'Georgia', 'italic bold');
+  });
+
+  // 3. Von's Fashions bay (u = +1.90, w = 3.65): costumed mannequins, plushies, dreamcatchers
+  vonsDisplayBay(1.90, 3.65, [
+    [-1.25, 1.24, 0.34, 0.58, '#e8789e'],
+    [-0.65, 1.28, 0.32, 0.64, '#a27fd6'],
+    [0.00, 1.22, 0.38, 0.54, '#f2e4ec'],
+    [0.72, 1.30, 0.34, 0.66, '#d94854'],
+    [1.30, 1.20, 0.34, 0.48, '#66b8c4'],
+    [-0.95, 2.16, 0.34, 0.44, '#e6d4b5'],
+    [0.45, 2.18, 0.36, 0.42, '#d8a862'],
+  ]);
+
+  // 4. Central Recessed Double Dark-Brown Wood-and-Glass Doors (under Von's CARDS, u = -1.60)
+  front.box(-1.60, 1.48, 0.04, 2.28, 2.92, 0.28, darkWood);
+  front.box(-1.60, 1.48, -0.02, 1.98, 2.74, 0.10, '#2a1d17');
+  for (const du of [-0.47, 0.47]) {
+    front.box(-1.60 + du, 1.32, 0.06, 0.88, 2.42, 0.08, hWood);
+    front.box(-1.60 + du, 1.54, 0.11, 0.64, 1.62, 0.04, warmGlassDeep);
+    front.box(-1.60 + du * 0.18, 1.22, 0.16, 0.05, 0.36, 0.06, silverFrame);
+  }
+  front.box(-1.60, 2.66, 0.10, 1.90, 0.34, 0.05, warmGlass);
+
+  // 5. Von's Cards, Jewelry & Beads bays (u = -4.55, -7.55, -10.15)
+  vonsDisplayBay(-4.55, 3.25, [
+    [-1.05, 1.24, 0.38, 0.56, '#e2b254'],
+    [-0.30, 1.20, 0.42, 0.48, '#c9565c'],
+    [0.50, 1.26, 0.40, 0.60, '#5ea694'],
+    [1.15, 1.22, 0.36, 0.50, '#d888b4'],
+  ]);
+  vonsDisplayBay(-7.55, 2.55, [
+    [-0.72, 1.28, 0.36, 0.60, '#9b7ec4'],
+    [0.02, 1.22, 0.40, 0.52, '#e4c47a'],
+    [0.74, 1.26, 0.38, 0.58, '#589ab8'],
+  ]);
+  vonsDisplayBay(-10.15, 2.45, [
+    [-0.68, 1.55, 0.34, 0.85, '#4b98b8'],
+    [0.00, 1.52, 0.36, 0.80, '#d46b5e'],
+    [0.68, 1.56, 0.34, 0.84, '#7fb86c'],
+  ]);
+
+  // 6. East Recessed Single Entry Door (between Beads & Rocks/Gems, u = -12.30)
+  front.box(-12.30, 1.48, 0.08, 1.22, 2.86, 0.22, darkWood);
+  front.box(-12.30, 1.54, 0.16, 0.88, 2.08, 0.05, warmGlassDeep);
+  front.box(-12.02, 1.20, 0.21, 0.05, 0.32, 0.06, silverFrame);
+
+  // 7. Von's Rocks & Gems windowless red-brown brick section (u = -14.70)
+  front.box(-14.70, 1.48, 0.11, 3.25, 2.84, 0.14, vonsBrick);
+  front.box(-14.70, 1.48, 0.17, 2.75, 2.34, 0.06, vonsBrickDark);
+
+  // 8. Von's Books bay (3-pane silver/aluminum-framed display window over red-brick knee wall, u = -18.85)
+  front.box(-18.85, 0.42, 0.15, 4.55, 0.84, 0.22, vonsBrick);
+  front.box(-18.85, 0.86, 0.19, 4.62, 0.10, 0.28, vonsCoping);
+  front.box(-18.85, 1.92, 0.12, 4.55, 2.04, 0.14, silverFrame);
+  front.box(-18.85, 1.92, 0.18, 4.32, 1.84, 0.04, '#6a5b4e');
+  // Warm backlit stepped wooden bookshelves & colorful book spines inside Von's Books window
+  for (const sy of [1.28, 1.66, 2.04]) {
+    front.box(-18.85, sy, 0.195, 4.10, 0.07, 0.04, '#8a5d3b');
+  }
+  const bookColors = ['#b83b36', '#33628a', '#d8a648', '#467a52', '#824b7c', '#c8683a', '#e2d2b0', '#38506b'];
+  for (let i = 0; i < 12; i++) {
+    const bu = -20.65 + i * 0.33;
+    front.box(bu, 1.47, 0.205, 0.22, 0.28, 0.03, bookColors[i % bookColors.length]);
+    front.box(bu + 0.04, 1.85, 0.205, 0.20, 0.26, 0.03, bookColors[(i + 3) % bookColors.length]);
+    front.box(bu - 0.02, 2.22, 0.205, 0.22, 0.26, 0.03, bookColors[(i + 5) % bookColors.length]);
+  }
+  for (const mu of [-17.40, -20.30]) front.box(mu, 1.92, 0.22, 0.07, 1.88, 0.06, silverFrame);
+
+  // Horizontal masonry belt course across west + Harry's front
+  front.box(11.45, 4.24, 0.15, 20.6, 0.16, 0.24, '#a99c8c');
+  front.box(14.5, 0.30, 0.16, 13.8, 0.60, 0.22, darkWood);
 
   // Recessed NW corner vestibule & angled wood corner door (State St & Pierce St corner)
   m.box(399.5, y + 0.22, 521.65, 2.45, 0.34, 2.45, '#8f8b84');
@@ -386,17 +610,148 @@ function buildHarrys(scene, b, surfaces, world) {
     label(ctx, 'SINCE 1919', 384, 140, 19, '#e7c980', 'Georgia', 'bold');
   });
 
-  // Von's signboard mounted cleanly above the awning lip
-  for (const bu of [-15.8, -10.2]) front.box(bu, 3.44, 1.74, 0.10, 0.68, 0.08, hBlack);
-  front.box(-13, 3.88, 1.78, 8.8, 1.24, 0.08, '#492622');
-  front.sign(-13, 3.88, 1.84, 8.5, 1.18, ctx => {
-    ctx.fillStyle = '#492622'; ctx.fillRect(0, 0, 768, 160);
-    ctx.strokeStyle = '#dec07e'; ctx.lineWidth = 5; ctx.strokeRect(18, 12, 732, 136);
-    ctx.strokeStyle = '#967846'; ctx.lineWidth = 2; ctx.strokeRect(28, 22, 712, 116);
-    ctx.shadowColor = 'rgba(0,0,0,0.42)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 2;
-    label(ctx, 'Von’s', 384, 80, 108, '#faf0d4', 'Georgia', 'italic bold');
+  // 7 Iconic Scalloped Oval Von's Mansard Plaques (West to East, flush-tilted on brown shingle mansard)
+  function drawVonsPlaque(ctx, ovalColor, dept, sub) {
+    // Scalloped cream/off-white backing scroll
+    ctx.fillStyle = '#efe7d6';
+    ctx.strokeStyle = '#33251e';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.ellipse(384, 86, 336, 56, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Upper scalloped crest behind cursive "Von's"
+    ctx.beginPath();
+    ctx.ellipse(292, 42, 134, 34, -0.06, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Colored center department pill/oval
+    ctx.fillStyle = ovalColor;
+    ctx.beginPath();
+    ctx.ellipse(384, 88, 312, 42, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#efe7d6';
+    ctx.stroke();
+    // Cream dot accents on both ends of the pill
+    ctx.fillStyle = '#efe7d6';
+    for (const dx of [104, 664]) {
+      ctx.beginPath(); ctx.arc(dx, 88, 7, 0, Math.PI * 2); ctx.fill();
+    }
+    // Lower cream subtext ribbon bar
+    ctx.fillStyle = '#efe7d6';
+    ctx.beginPath();
+    ctx.roundRect(142, 126, 484, 28, 12);
+    ctx.fill();
+    ctx.strokeStyle = '#3a2b22';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    // Cursive "Von's" overlapping top-left crest with crisp dark outline matching real plaques
+    ctx.font = 'italic bold 58px Georgia';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 11;
+    ctx.strokeStyle = '#3b201b';
+    ctx.strokeText('Von’s', 292, 42);
+    ctx.fillStyle = '#fffaf0';
+    ctx.fillText('Von’s', 292, 42);
+    // Main department title inside colored oval
+    ctx.shadowColor = 'rgba(0,0,0,0.48)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 2;
+    const titleSize = dept.length > 10 ? 44 : 52;
+    label(ctx, dept, 384, 92, titleSize, '#fffbf2', 'Georgia', 'bold');
     ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
-  });
+    // Subtext ribbon
+    label(ctx, sub, 384, 141, 18, '#362720', 'system-ui', '800');
+  }
+
+  const vonsPlaques = [
+    [6.95,  3.25, '#984336', 'POSTERS',      '• MUSIC • VIDEOS • COMICS •'],
+    [2.65,  3.25, '#6e938a', 'FASHIONS',     '• APPAREL • ACCESSORIES •'],
+    [-1.65, 3.25, '#782835', 'CARDS',        '• CARDS • NOVELTIES •'],
+    [-5.75, 3.20, '#74566a', 'JEWELRY',      '• STERLING • TRENDS •'],
+    [-9.80, 3.15, '#34536f', 'BEADS',        '• STONE • GLASS • METAL •'],
+    [-14.30, 3.30, '#889a90', 'ROCKS & GEMS', '• CRYSTALS • FOSSILS •'],
+    [-18.75, 3.20, '#2c4b6a', 'BOOKS',       '• NEW & USED • RECORDS •'],
+  ];
+  for (const [pu, pw, col, dept, sub] of vonsPlaques) {
+    // Dark mounting struts + gooseneck spotlight projecting above each mansard sign
+    for (const du of [-0.95, 0.95]) front.box(pu + du, 3.55, 1.32, 0.08, 0.56, 0.08, hBlack);
+    front.box(pu, 4.18, 0.72, 0.06, 0.06, 1.15, hBlack, 0.12);
+    front.box(pu, 4.08, 1.30, 0.24, 0.14, 0.24, hBlack);
+    front.box(pu, 4.01, 1.30, 0.16, 0.04, 0.16, '#ffe09b');
+    front.sign(pu, 3.74, 1.42, pw, 0.96, ctx => drawVonsPlaque(ctx, col, dept, sub), 0, -0.36, 1);
+  }
+
+  // East Exterior Red-Brick Wall Murals (facing east parking lot & westbound W State St)
+  // 1) Upper 3-story east brick wall: large dark charcoal-brown oval "Von's Shops" mural
+  midEast.sign(4.8, 7.85, 0.09, 6.2, 2.75, (ctx, cw, ch) => {
+    ctx.fillStyle = '#382a24';
+    ctx.beginPath(); ctx.ellipse(cw * 0.5, ch * 0.5, cw * 0.46, ch * 0.43, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.lineWidth = 10; ctx.strokeStyle = '#efe6d2'; ctx.stroke();
+    ctx.lineWidth = 3; ctx.strokeStyle = '#9e845c';
+    ctx.beginPath(); ctx.ellipse(cw * 0.5, ch * 0.5, cw * 0.425, ch * 0.37, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 5; ctx.shadowOffsetY = 3;
+    label(ctx, 'Von’s', cw * 0.5, ch * 0.38, 118, '#faf2df', 'Georgia', 'italic bold');
+    label(ctx, 'Shops', cw * 0.5, ch * 0.72, 82, '#efe3c6', 'Georgia', 'italic bold');
+    ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+  }, 0, 0, 2);
+
+  // 2) Ground-story east brick wall: large cursive "Von's" above 6 stacked colored department pill banners
+  eastWall.sign(5.2, 2.65, 0.12, 5.2, 3.55, (ctx, cw, ch) => {
+    ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 2;
+    label(ctx, 'Von’s', cw * 0.5, 66, 108, '#faf2df', 'Georgia', 'italic bold');
+    ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+    // Cursive underline swash
+    ctx.strokeStyle = '#efe6d2'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(155, 116); ctx.quadraticCurveTo(384, 104, 615, 118); ctx.stroke();
+    const banners = [
+      ['BOOKS',            '#5d6b3b'],
+      ['RECORDS',          '#9e4437'],
+      ['GIFTS • CARDS',    '#586d7a'],
+      ['BEADS • JEWELRY',  '#7e6d5f'],
+      ['T-SHIRTS • COMICS','#4f382e'],
+      ['POSTERS • VIDEO',  '#782936'],
+    ];
+    banners.forEach(([text, bg], idx) => {
+      const by = 136 + idx * 54;
+      ctx.fillStyle = bg;
+      ctx.beginPath(); ctx.roundRect(116, by, 536, 44, 22); ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = '#efe6d2'; ctx.stroke();
+      label(ctx, text, cw * 0.5, by + 23, 30, '#fffaf0', 'Georgia', 'bold');
+    });
+  }, 0, 0, 3);
+
+  // Sidewalk props along Von's W State St frontage (multi-loop bike rack + 3 round black metal pedestal tables)
+  const frontCos = Math.cos(Math.PI - 0.0345);
+  const frontSin = Math.sin(Math.PI - 0.0345);
+  const frontPt = (u, d) => [420.0 + frontCos * u + frontSin * d, 521.15 - frontSin * u + frontCos * d];
+  // Black multi-loop bike rack along curb railing in front of Von's CARDS / JEWELRY
+  const [rx0, rz0] = frontPt(-3.55, 3.15);
+  const ry0 = world ? world.ground(rx0, rz0) : y;
+  m.box(rx0, ry0 + 0.04, rz0, 4.1, 0.05, 0.58, '#23262a', Math.PI - 0.0345);
+  for (let i = 0; i < 6; i++) {
+    const bu = -1.75 - i * 0.72;
+    const [bx, bz] = frontPt(bu, 3.15);
+    const by = world ? world.ground(bx, bz) : y;
+    m.box(bx, by + 0.42, bz, 0.06, 0.78, 0.06, '#22252a', Math.PI - 0.0345);
+    m.box(bx + frontSin * 0.40, by + 0.42, bz + frontCos * 0.40, 0.06, 0.78, 0.06, '#22252a', Math.PI - 0.0345);
+    m.box(bx + frontSin * 0.20, by + 0.80, bz + frontCos * 0.20, 0.06, 0.06, 0.46, '#22252a', Math.PI - 0.0345);
+  }
+  // 3 small round black metal pedestal sidewalk tables with attached stools inside curb railing
+  for (const tu of [5.8, -9.2, -16.8]) {
+    const [tx, tz] = frontPt(tu, 2.95);
+    const ty = world ? world.ground(tx, tz) : y;
+    m.add(new T.CylinderGeometry(0.42, 0.42, 0.05, 10).translate(tx, ty + 0.76, tz), '#23272c');
+    m.add(new T.CylinderGeometry(0.05, 0.06, 0.74, 8).translate(tx, ty + 0.37, tz), '#1d2024');
+    m.add(new T.CylinderGeometry(0.24, 0.26, 0.04, 8).translate(tx, ty + 0.02, tz), '#1d2024');
+    for (const sideS of [-0.62, 0.62]) {
+      const [sx, sz] = frontPt(tu + sideS, 2.95);
+      const sy = world ? world.ground(sx, sz) : y;
+      m.add(new T.CylinderGeometry(0.19, 0.19, 0.04, 8).translate(sx, sy + 0.46, sz), '#272b30');
+      m.add(new T.CylinderGeometry(0.035, 0.04, 0.45, 6).translate(sx, sy + 0.22, sz), '#1d2024');
+    }
+  }
 
   m.finish();
 }

@@ -101,6 +101,7 @@ const landmarks=[
   ['Engineering Fountain','Engineering Fountain',.8,-4.7],
   ['Purdue Memorial Union','Purdue Student Union',220.2,412],
   ['Harry’s Chocolate Shop',"Harry's Chocolate Shop",401,529.5,[395,504,.05]],
+  ['Von’s Shops',"Von's Shops",425,531,[425,512.0,.08],'315 W. State St.'],
   ['Mackey Arena','Mackey Arena',-196.9,-522.1],
   ['Shreve Hall','Shreve Hall',-947.8,204.5],
   ['Target','Target',479.3,499.2],
@@ -337,7 +338,10 @@ async function boot(){
     if(place)Object.assign(place,{...branch,buildingId:branch.id});
   }
   shops.sort((a,b)=>a.x-b.x);
-  for(const place of poi)if(['Harry’s Chocolate Shop','Target','Neon Cactus','VERVE West Lafayette','Campus Edge on Pierce','RISE on Chauncey'].includes(place.name))place.storefront=storefrontIdentity(place);
+  for(const place of poi){
+    if(['Harry’s Chocolate Shop','Target','Neon Cactus','VERVE West Lafayette','Campus Edge on Pierce','RISE on Chauncey'].includes(place.name))place.storefront=storefrontIdentity(place);
+    if(place.name==='Von’s Shops')place.storefront={background:'#2c4b6a',color:'#faf2df',name:'VON’S SHOPS',subtitle:'BOOKS · RECORDS · GIFTS · BEADS'};
+  }
   const updateStorefronts=buildStorefronts(scene,world,shops);
   if(touch)compactMobileScene(scene);
   const ampm=shops.find(shop=>shop.name==='ampm');
