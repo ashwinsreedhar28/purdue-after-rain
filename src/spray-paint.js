@@ -140,6 +140,10 @@ export function sprayPaint(scene,exterior,interior){
   }
   function setOnline(value){enabled=value;}
   function setVisible(value){showRemote=value;}
+  function saveLocal(){
+    localStorage.setItem(storageKey,JSON.stringify([...local.values()]));
+    dirty=false;
+  }
   function addLocal(target,ink,now){
     if(local.size>=paintOwnerLimit){
       const first=local.keys().next().value;
@@ -147,7 +151,7 @@ export function sprayPaint(scene,exterior,interior){
     }
     const id=crypto.randomUUID();
     local.set(id,{id,...target,ink,until:now+paintLifetime});
-    dirty=true;
+    saveLocal();
   }
   function saveOwned(){localStorage.setItem(ownedKey,JSON.stringify([...ownedRemote]));}
   function receive([type,value]){
@@ -168,7 +172,7 @@ export function sprayPaint(scene,exterior,interior){
   function clearOwn(){
     for(const id of local.keys())eraseMesh(id);
     local.clear();
-    dirty=true;
+    saveLocal();
     for(const id of ownedRemote){remote.delete(id);eraseMesh(id);}
     ownedRemote.clear();saveOwned();
   }
@@ -190,10 +194,7 @@ export function sprayPaint(scene,exterior,interior){
       materialize(record);
       break;
     }
-    if(dirty){
-      localStorage.setItem(storageKey,JSON.stringify([...local.values()]));
-      dirty=false;
-    }
+    if(dirty)saveLocal();
   }
   return {own,aim,addLocal,setOnline,setVisible,receive,clearOwn,update,count:()=>enabled?remote.size:local.size,rendered:()=>[...meshes.values()].filter(mesh=>mesh!==true&&mesh.visible).length};
 }
