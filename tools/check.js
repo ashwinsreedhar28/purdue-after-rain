@@ -1,0 +1,452 @@
+import * as T from 'three';
+import { makePete, hammerImpactPhase } from '../src/pete-model.js';
+import { chromium, devices } from 'playwright';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { crouchFlag, punchFlag, waveFlag } from '../src/emotes.js';
+import { majors, studentProfile } from '../src/majors.js';
+import { roomMessage, roomPlayer } from '../server/room.js';
+import { campusWeather } from '../src/climate.js';
+const port=5188;
+const {model:mascot,aimStrike,strike}=makePete(new T.Scene());
+const hammer=mascot.getObjectByName('Pete’s hammer');
+mascot.position.set(6,.4,11);
+mascot.rotation.y=1.7;
+const cap=()=>hammer.localToWorld(new T.Vector3(.498,.86,.04));
+for(const [height,distance] of [[.7,2.27],[1.36,1.92],[1.36,2.27],[2.78,2.27]]){
+  const target=new T.Vector3(-.12,height,distance);
+  aimStrike(target);
+  strike(hammerImpactPhase-.05);
+  const before=cap();
+  strike(hammerImpactPhase);
+  const contact=cap();
+  const opposite=hammer.localToWorld(new T.Vector3(-.498,.86,.04));
+  const normal=contact.clone().sub(opposite).normalize();
+  assert.ok(contact.distanceTo(mascot.localToWorld(target.clone()))<.10,'The flat hammer cap should meet the player');
+  assert.ok(contact.y<before.y&&normal.y<-.85,'The end cap should face down toward the strike');
+}
+
+const roster=Array.from({length:96},(_,i)=>studentProfile(i));
+assert.equal(new Set(roster.map(student=>student.major.id)).size,majors.length);
+assert.equal(roster.filter(student=>student.major.name.endsWith('Engineering')).length,68);
+assert.equal(roster.filter(student=>student.major.id==='cm').length,4);
+const sender=roomPlayer(), broadcasts=[], echoes=[];
+const send=(packet,now)=>roomMessage(JSON.stringify(packet),sender,msg=>broadcasts.push(msg),now,msg=>echoes.push(msg));
+assert.equal(send(['chat',' ','me'],1000),false);
+assert.equal(send(['chat','x'.repeat(161),'me'],1000),false);
+assert.equal(send(['chat','hello','invalid'],1000),false);
+assert.equal(send(['chat','WALC <3','me'],1000),true);
+assert.deepEqual(broadcasts,[['chat',sender.id,'WALC <3','me']]);
+assert.deepEqual(echoes,broadcasts);
+assert.equal(send(['chat','duplicate','me'],1100),false);
+assert.deepEqual(echoes.at(-1),['chat-wait']);
+assert.equal(send(['chat','next','cs'],2400),true);
+assert.equal(send(['pose',0,0,0,0,0,0,0,7],2600),false);
+assert.equal(send(['pose',0,0,0,0,0,0,0],2600),true);
+assert.equal(broadcasts.at(-1)[2].at(-1),0);
+assert.equal(send(['pose',0,0,0,0,0,0,0,crouchFlag|waveFlag],2800),true);
+assert.equal(broadcasts.at(-1)[2].at(-1),crouchFlag|waveFlag);
+assert.equal(send(['pose',0,0,0,0,0,1,0,punchFlag],3000),true);
+assert.equal(broadcasts.at(-1)[2].at(-1),0);
+
+
+let snowyTime=Math.ceil(Date.now()/150000)*150000+14000;
+while(campusWeather(snowyTime).kind!=='snow')snowyTime+=150000;
+const server=spawn(process.execPath,['tools/serve.js',...(process.env.CHECK_DIST?['dist']:[])],{env:{...process.env,PORT:String(port),CAMPUS_TEST_TIME:String(snowyTime)},stdio:['ignore','pipe','inherit']});
+let browser;
+try{
+  await once(server.stdout,'data');
+  browser=await chromium.launch({channel:process.env.PLAYWRIGHT_BUNDLED?undefined:'chrome',args:['--enable-webgl','--ignore-gpu-blocklist','--enable-unsafe-swiftshader']});
+  await mkdir('labs',{recursive:true});
+  for(const mobile of [false,true]){
+    const context=await browser.newContext(mobile?devices['iPhone 13']:{viewport:{width:1440,height:900},deviceScaleFactor:1});
+    const page=await context.newPage(),errors=[];
+    page.on('pageerror',error=>errors.push(error.message));
+    page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text());});
+    if(!mobile&&!process.env.CHECK_DIST)await page.addInitScript(()=>{
+      window.chaseTones=0;
+      const create=AudioContext.prototype.createOscillator;
+      AudioContext.prototype.createOscillator=function(){
+        window.chaseTones++;
+        return create.call(this);
+      };
+    });
+    await page.goto('http://127.0.0.1:'+port);
+    await page.waitForFunction(()=>!document.querySelector('#play').disabled||document.querySelector('#loading span').textContent?.includes('could not'),{},{timeout:45000});
+    assert.equal(await page.locator('#loading span').textContent(),'Campus ready',errors.join('\n'));
+    const mode=mobile?'phone':'desktop';
+    await page.screenshot({path:`labs/${mode}-title.png`});
+    await page.locator('#title-major').selectOption('cm');
+    await page.reload();
+    await page.locator('#play:not(:disabled)').waitFor({timeout:45000});
+    assert.equal(await page.locator('#title-major').inputValue(),'cm');
+    await page.locator('#play').click();
+    assert.equal(await page.locator('#hud-major').textContent(),'Construction Management');
+    assert.ok(await page.locator('#hud').isVisible());
+    await page.locator('#emote-menu summary').click();
+    await page.locator('#emote-crouch').click();
+    assert.equal(await page.locator('#emote-crouch').getAttribute('aria-pressed'),'true');
+    if(!process.env.CHECK_DIST){
+      await page.locator('#emote-wave').click();
+      assert.equal(await page.evaluate(()=>campusDebug.emotes().local),crouchFlag|waveFlag);
+      await page.screenshot({path:`labs/${mode}-emotes.png`});
+    }
+    await page.locator('#emote-crouch').click();
+    assert.equal(await page.locator('#emote-crouch').getAttribute('aria-pressed'),'false');
+    await page.locator('#emote-menu summary').click();
+    if(!mobile&&!process.env.CHECK_DIST){
+      const initial=await page.evaluate(()=>window.campusDebug.position());
+      await page.keyboard.down('KeyW');await page.waitForTimeout(750);await page.keyboard.up('KeyW');
+      const after=await page.evaluate(()=>window.campusDebug.position());
+      assert.ok(Math.hypot(after[0]-initial[0],after[2]-initial[2])>.5);
+      const metrics=await page.evaluate(()=>{window.campusDebug.travel('Engineering Fountain');window.campusDebug.step(2);return window.campusDebug.bench();});
+      assert.equal(metrics.error,0);
+      console.log('Desktop ground-level GPU-synced benchmark',metrics);
+      const population=await page.evaluate(()=>window.campusDebug.population());
+      assert.ok(population.students>=90&&population.stops>=80&&population.signals>=50&&population.cars>=15&&population.scooters>=8);
+      console.log('Campus population and traffic controls',population);
+      const moving=await page.evaluate(()=>{
+        const before=campusDebug.movingTraffic();
+        campusDebug.step(30);
+        return campusDebug.movingTraffic().some(([x,z],i)=>Math.hypot(x-before[i][0],z-before[i][1])>1);
+      });
+      assert.ok(moving,'Street vehicles should move along their routes');
+      const places=await page.evaluate(()=>window.campusDebug.places());
+      assert.ok(places.shops.length>=10);
+      for(const name of ["Henni's Hair Shop",'Eclectic Massage Studio','Shen Ye @ Harrison Grill']){
+        assert.ok(places.shops.find(place=>place.name===name)?.arrival,name+' should have an exterior approach');
+      }
+      assert.ok(places.shops.filter(place=>place.name==='Starbucks').length>=2);
+      console.log('Mapped storefronts and dining destinations',places.shops.length);
+      await page.screenshot({path:'labs/desktop-walk.png'});
+      const student=await page.evaluate(()=>campusDebug.approachStudent());
+      assert.ok(student?.major.name);
+      await page.locator('#student-talk').waitFor({state:'visible'});
+      await page.keyboard.press('KeyC');
+      await page.locator('#student-dialog').waitFor({state:'visible'});
+      assert.equal(await page.locator('#student-major').textContent(),student.major.name);
+      assert.equal(await page.locator('#student-line').textContent(),student.complaint);
+      await page.screenshot({path:'labs/student-dialogue.png'});
+      await page.locator('#student-reply').click();
+      assert.equal(await page.locator('#student-line').textContent(),student.reply);
+      await page.locator('#student-dialog [data-close]').click();
+      await page.evaluate(()=>window.campusDebug.travel('Purdue Bell Tower'));
+      await page.waitForTimeout(320);
+      const heading=await page.evaluate(()=>window.campusDebug.heading());
+      await page.mouse.move(720,430);
+      await page.mouse.down();
+      await page.mouse.move(756,430,{steps:5});
+      await page.waitForTimeout(260);
+      assert.equal(await page.locator('#activity').textContent(),'');
+      await page.mouse.up();
+      assert.ok(Math.abs(await page.evaluate(()=>window.campusDebug.heading())-heading)>.05);
+      await page.evaluate(()=>window.campusDebug.travel('Purdue Bell Tower'));
+      await page.waitForTimeout(320);
+      await page.keyboard.down('KeyQ');
+      await page.waitForFunction(()=>document.querySelector('#activity').textContent==='Web attached');
+      await page.screenshot({path:'labs/desktop-swing.png'});
+      await page.keyboard.up('KeyQ');
+      await page.evaluate(()=>{window.campusDebug.goToBus();window.campusDebug.step(2);});
+      await page.waitForFunction(()=>document.querySelector('#bus-prompt').textContent.includes('to board'));
+      await page.keyboard.press('KeyE');
+      await page.waitForFunction(()=>document.querySelector('#activity').textContent.includes('Campus Loop'));
+      await page.evaluate(()=>window.campusDebug.advance(17));
+      await page.locator('#bus-party').waitFor({state:'visible',timeout:20000});
+      await page.locator('#bus-party').click();
+      await page.waitForFunction(()=>document.querySelector('#bus-prompt').textContent.includes('44-ounce cup with'));
+      await page.screenshot({path:'labs/desktop-bus.png'});
+    }
+    if(mobile&&!process.env.CHECK_DIST){
+      const before=await page.evaluate(()=>window.campusDebug.position());
+      await page.evaluate(()=>{
+        const pad=document.querySelector('#stick'), rect=pad.getBoundingClientRect();
+        const capture=pad.setPointerCapture;
+        pad.setPointerCapture=()=>{};
+        pad.dispatchEvent(new PointerEvent('pointerdown',{pointerId:8,clientX:rect.x+rect.width/2,clientY:rect.y+8}));
+        pad.setPointerCapture=capture;
+      });
+      await page.waitForTimeout(850);
+      await page.evaluate(()=>document.querySelector('#stick').dispatchEvent(new PointerEvent('pointerup')));
+      const after=await page.evaluate(()=>window.campusDebug.position());
+      assert.ok(Math.hypot(after[0]-before[0],after[2]-before[2])>.5);
+    }
+    await page.locator('#map-button').click();
+    assert.ok(await page.locator('#map').isVisible());
+    for(const name of ['Neon Cactus','Target','Harry’s Chocolate Shop','Shreve Hall','Hicks Undergraduate Library','Stewart Center','CoRec','Red Wok','VERVE West Lafayette','Campus Edge on Pierce','RISE on Chauncey',"Henni's Hair Shop",'Eclectic Massage Studio','Neil Armstrong Statue','John Purdue Statue','John Purdue Gravesite',
+      'Tommy Johnston Neighborhood Park','Wetherill Laboratory of Chemistry','Brown Laboratory of Chemistry',
+      'Chaney-Hale Hall of Science','Forney Hall of Chemical Engineering','Grissom Hall','Physics Building',
+      'Mechanical Engineering Building','Brown Family Hall of Electrical Engineering','AM:PM General Store','Delta Tau Delta','Kappa Sigma','Historic Alpha Tau Omega House',
+      "McDonald's · Stadium Avenue","McDonald's · State Street"]){
+      assert.equal(await page.locator('#destinations').getByRole('button',{name,exact:true}).count(),1);
+    }
+    const mapSize=await page.locator('#map').boundingBox();
+    assert.ok(mapSize.width>(await page.evaluate(()=>innerWidth))*.89);
+    await page.getByRole('searchbox',{name:'Search places'}).fill('University Hall');
+    assert.ok(await page.locator('#destinations').getByRole('button',{name:/University Hall/}).isVisible());
+    await page.getByRole('button',{name:'Zoom in',exact:true}).click();
+    await page.getByRole('button',{name:'My location',exact:true}).click();
+    await page.getByRole('searchbox',{name:'Search places'}).fill('Neon Cactus');
+    assert.equal(await page.locator('#destinations button:visible').count(),1);
+    await page.locator('#destinations').getByRole('button',{name:'Neon Cactus',exact:true}).click();
+    assert.match(await page.locator('#map-summary').textContent(),/walking route/);
+    assert.equal(await page.locator('#map-sign').textContent(),'NEON CACTUS');
+    await page.screenshot({path:`labs/${mode}-map.png`});
+    await page.getByRole('button',{name:'Start directions'}).click();
+    assert.equal(await page.locator('#map').isVisible(),false);
+    await page.waitForFunction(()=>document.querySelector('#nav-place').textContent==='Neon Cactus');
+    assert.match(await page.locator('#nav-step').textContent(),/· [\d.]+ (m|km)/);
+    await page.getByRole('button',{name:'Stop directions'}).click();
+    await page.locator('#nav-guide').waitFor({state:'hidden'});
+    await page.locator('#map-button').click();
+    await page.getByRole('searchbox',{name:'Search places'}).fill('Target');
+    await page.locator('#destinations').getByRole('button',{name:'Target',exact:true}).click();
+    await page.getByRole('button',{name:'Fast travel'}).click();
+    assert.equal(await page.locator('#map').isVisible(),false);
+    await page.waitForFunction(()=>document.querySelector('#place').textContent==='Target');
+    await page.locator('#settings-button').click();
+    assert.equal(await page.locator('#settings-major').inputValue(),'cm');
+    await page.locator('#settings-major').selectOption('aae');
+    assert.equal(await page.locator('#hud-major').textContent(),'Aeronautical and Astronautical Engineering');
+    await page.locator('#time').fill('12');
+    await page.locator('#settings [data-close]').click();
+    await page.waitForFunction(()=>document.querySelector('#weather').textContent==='12:00');
+    if(!mobile&&!process.env.CHECK_DIST){
+      for(const [name,slug] of [['Hicks Undergraduate Library','hicks'],['Stewart Center','stewart'],['CoRec','corec']]){
+        await page.evaluate(name=>{campusDebug.travel(name);campusDebug.step(2);},name);
+        await page.waitForFunction(name=>document.querySelector('#place').textContent===name,name);
+        await page.screenshot({path:'labs/'+slug+'.png'});
+      }
+      const movement=await page.evaluate(()=>{
+        function pace(run){
+          campusDebug.travel('Engineering Mall');
+          campusDebug.aim(0);
+          const press=type=>{
+            window.dispatchEvent(new KeyboardEvent(type,{code:'KeyW'}));
+            if(run)window.dispatchEvent(new KeyboardEvent(type,{code:'ShiftLeft'}));
+          };
+          const before=campusDebug.position();
+          press('keydown');campusDebug.advance(1);press('keyup');
+          const after=campusDebug.position();
+          return Math.hypot(after[0]-before[0],after[2]-before[2]);
+        }
+        return {walk:pace(false),run:pace(true)};
+      });
+      assert.ok(movement.run>9&&movement.run>movement.walk*2.4,JSON.stringify(movement));
+      await page.evaluate(()=>{campusDebug.travel('Engineering Mall');campusDebug.aim(0);});
+      await page.keyboard.press('KeyZ');
+      const lowPace=await page.evaluate(()=>{
+        const before=campusDebug.position();
+        window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyW'}));
+        campusDebug.advance(1);
+        window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyW'}));
+        const after=campusDebug.position();
+        return Math.hypot(after[0]-before[0],after[2]-before[2]);
+      });
+      assert.ok(lowPace>1&&lowPace<movement.walk*.6,JSON.stringify({lowPace,walk:movement.walk}));
+      await page.keyboard.press('KeyZ');
+
+      assert.ok(await page.evaluate(()=>{
+        campusDebug.travel('Engineering Mall');return campusDebug.encounter();
+      }));
+      await page.waitForFunction(()=>document.querySelector('#pete-alert').textContent==='Purdue Pete is chasing you');
+      await page.evaluate(()=>campusDebug.advance(1.55));
+      assert.equal(await page.evaluate(()=>window.chaseTones),10,'The proximity horn should schedule two five-tone blasts');
+      await page.keyboard.press('KeyM');
+      await page.getByRole('button',{name:'Center map on Purdue Pete'}).click();
+      const hunter=await page.evaluate(()=>campusDebug.threat().position);
+      await page.evaluate(()=>campusDebug.step(5));
+      assert.deepEqual(await page.evaluate(()=>campusDebug.threat().position),hunter);
+      await page.screenshot({path:'labs/pete-map.png'});
+      await page.locator('#map [data-close]').click();
+      assert.ok(await page.evaluate(()=>campusDebug.encounter(true)));
+      await page.waitForFunction(()=>campusDebug.threat().phase==='caught');
+      await page.evaluate(()=>campusDebug.advance(.32));
+      await page.screenshot({path:'labs/pete-catch.png'});
+      await page.evaluate(()=>campusDebug.advance(2.4));
+      await page.locator('#pete-caught').waitFor({state:'visible'});
+      assert.equal(await page.evaluate(()=>window.chaseTones),16,'Three hammer strikes should schedule two impact tones each');
+      await page.locator('#pete-retry').click();
+      assert.equal(await page.evaluate(()=>campusDebug.threat().phase),'quiet');
+      await page.locator('#pete-alert').waitFor({state:'hidden'});
+      await page.waitForFunction(()=>document.querySelector('#place').textContent==='Engineering Mall');
+
+      await page.evaluate(()=>campusDebug.setWeather('rain'));
+      await page.locator('#conditions').getByText('Rain').waitFor();
+      await page.screenshot({path:'labs/rain.png'});
+      await page.keyboard.press('KeyX');
+      assert.equal(await page.evaluate(()=>campusDebug.snowballs()),0);
+
+      await page.evaluate(()=>campusDebug.setWeather('snow'));
+      await page.locator('#throw-hint').waitFor();
+      await page.keyboard.press('KeyR');
+      await page.waitForFunction(()=>document.querySelector('#activity').textContent.startsWith('Scooter ·'));
+      const scooterRun=await page.evaluate(()=>{
+        const before=campusDebug.position();
+        window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyW'}));
+        campusDebug.advance(1.2);
+        window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyW'}));
+        const after=campusDebug.position();
+        return Math.hypot(after[0]-before[0],after[2]-before[2]);
+      });
+      assert.ok(scooterRun>9);
+      await page.screenshot({path:'labs/snow-scooter.png'});
+      await page.keyboard.press('KeyR');
+      await page.waitForFunction(()=>document.querySelector('#activity').textContent==='');
+      await page.evaluate(()=>{
+        campusDebug.travel('Engineering Mall');
+        campusDebug.aim(0);
+        if(!campusDebug.encounter())throw Error('Could not start Pete chase');
+        campusDebug.advance(2.4);
+      });
+      for(let hit=1;hit<=3;hit++){
+        await page.evaluate(()=>{
+          const [x,,z]=campusDebug.position(),[tx,,tz]=campusDebug.threat().position;
+          campusDebug.aim(Math.atan2(tx-x,z-tz),.14);
+        });
+        await page.keyboard.press('KeyX');
+        await page.evaluate(()=>campusDebug.advance(1));
+        const message=hit===3?'Purdue Pete backed off':'Purdue Pete staggered · '+hit+'/3';
+        await page.getByText(message,{exact:true}).waitFor({timeout:4500});
+        if(hit===1)await page.screenshot({path:'labs/pete-snowball.png'});
+      }
+      assert.equal(await page.evaluate(()=>campusDebug.threat().phase),'quiet');
+    }
+    if(!mobile&&!process.env.CHECK_DIST){
+      await page.evaluate(()=>campusDebug.setWeather('clear'));
+      for(const [name,file] of [
+        ['Neil Armstrong Statue','armstrong-statue'],['John Purdue Statue','john-purdue-statue'],
+        ['John Purdue Gravesite','john-purdue-gravesite'],['Stadium Avenue','stadium-mcdonalds'],
+        ['Delta Tau Delta','delta-tau-delta'],['Tommy Johnston Neighborhood Park','tommy-johnston-cookout'],
+        ['Wetherill Laboratory of Chemistry','wetherill'],['Brown Laboratory of Chemistry','brown-chemistry'],
+        ['Chaney-Hale Hall of Science','chaney-hale'],['Forney Hall of Chemical Engineering','forney'],
+        ['Grissom Hall','grissom'],['Physics Building','physics'],['Mechanical Engineering Building','mechanical-engineering'],
+        ['Brown Family Hall of Electrical Engineering','electrical-engineering'],
+      ]){
+        await page.evaluate(name=>{campusDebug.travel(name);campusDebug.step(2);},name);
+        await page.screenshot({path:'labs/'+file+'.png'});
+      }
+      await page.evaluate(()=>campusDebug.travel('Tommy Johnston Neighborhood Park'));
+      await page.evaluate(()=>campusDebug.advance(2));
+      assert.equal(await page.evaluate(()=>campusDebug.neighborhood().dancers),48);
+      assert.equal(await page.locator('#ampm-offer').isVisible(),false);
+      assert.equal(await page.evaluate(()=>campusDebug.neighborhood().arrest),false);
+      const approachAmpm=async()=>{
+        await page.evaluate(()=>{
+          campusDebug.travel('AM:PM General Store');
+          window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyW'}));
+          campusDebug.advance(1.36);
+          window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyW'}));
+        });
+        await page.locator('#ampm-offer').waitFor({state:'visible'});
+      };
+      await approachAmpm();
+      await page.screenshot({path:'labs/ampm-offer.png'});
+      await page.keyboard.press('KeyH');
+      await page.locator('#ampm-offer').waitFor({state:'hidden'});
+      await page.evaluate(()=>campusDebug.advance(5));
+      assert.equal(await page.locator('#ampm-arrest').isVisible(),false);
+      assert.equal(await page.locator('#ampm-offer').isVisible(),false);
+
+      await approachAmpm();
+      await page.locator('#ampm-accept').click();
+      await page.locator('#ampm-offer').waitFor({state:'hidden'});
+      await page.evaluate(()=>campusDebug.advance(3.7));
+      await page.screenshot({path:'labs/ampm-officers.png'});
+      await page.evaluate(()=>campusDebug.advance(1));
+      await page.getByRole('dialog',{name:'Arrested outside AM:PM'}).waitFor({state:'visible'});
+      await page.locator('#ampm-retry').click();
+      await page.waitForFunction(()=>document.querySelector('#place').textContent==='Engineering Mall');
+      await page.evaluate(()=>campusDebug.travel('VERVE West Lafayette'));
+      await page.locator('#settings-button').click();
+      await page.locator('#time').fill('1');
+      await page.locator('#settings [data-close]').click();
+      await page.waitForFunction(()=>document.querySelector('#weather').textContent==='01:00'&&campusDebug.neighborhood().arrest);
+      await page.evaluate(()=>campusDebug.advance(7));
+      const night=await page.evaluate(()=>campusDebug.neighborhood());
+      assert.ok(night.arrest&&night.elapsed>=7&&night.elapsed<17);
+      await page.screenshot({path:'labs/verve-1am.png'});
+      await page.locator('#settings-button').click();
+      await page.locator('#time').fill('2');
+      await page.locator('#settings [data-close]').click();
+      await page.waitForFunction(()=>!campusDebug.neighborhood().arrest);
+    }
+    assert.deepEqual(errors,[]);
+    await context.close();
+    console.log(mode+' interaction checks passed');
+  }
+
+  const first=await browser.newContext({viewport:{width:1040,height:700}});
+  const second=await browser.newContext({viewport:{width:1040,height:700}});
+  const [a,b]=await Promise.all([first.newPage(),second.newPage()]);
+  const errors=[];
+  for(const tab of [a,b]){
+    tab.on('pageerror',error=>errors.push(error.message));
+    tab.on('console',message=>{if(message.type()==='error')errors.push(message.text());});
+    await tab.addInitScript(time=>{
+      const system=Date.now;
+      const start=system();
+      Date.now=()=>time+system()-start;
+    },snowyTime);
+  }
+  try {
+    await a.goto('http://127.0.0.1:'+port);
+    await a.locator('#title-major').selectOption('cm');
+    await a.getByRole('button',{name:'Play online'}).click({timeout:45000});
+    await b.goto('http://127.0.0.1:'+port);
+    await b.getByRole('button',{name:'Play online'}).click({timeout:45000});
+    await Promise.all([a,b].map(tab=>tab.getByText('Online · 2 players').waitFor()));
+    if(!process.env.CHECK_DIST){
+      const initial=await b.evaluate(()=>campusDebug.climate().clock);
+      await b.evaluate(()=>{
+        campusDebug.aim(0);
+        window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyW'}));
+        campusDebug.advance(1.35);
+        window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyW'}));
+      });
+      await b.waitForFunction(start=>campusDebug.climate().clock>start+.003,initial);
+      await a.evaluate(()=>campusDebug.aim(0,0));
+      await a.getByText('Snow',{exact:true}).waitFor();
+      await a.keyboard.press('KeyX');
+      await b.getByText('You got hit by a snowball',{exact:true}).waitFor({timeout:10000});
+      await a.getByText('Snowball hit!',{exact:true}).waitFor();
+      await a.screenshot({path:'labs/snowball-multiplayer.png'});
+    }
+    if(!process.env.CHECK_DIST){
+      await a.keyboard.press('KeyZ');
+      await b.waitForFunction(flag=>campusDebug.emotes().remote[0]===flag,crouchFlag);
+      await a.keyboard.press('KeyJ');
+      await b.waitForFunction(flag=>campusDebug.emotes().remote[0]===flag,crouchFlag|punchFlag);
+      await b.waitForFunction(flag=>campusDebug.emotes().remote[0]===flag,crouchFlag);
+      await a.keyboard.press('KeyZ');
+      await b.waitForFunction(()=>campusDebug.emotes().remote[0]===0);
+    }
+    await a.keyboard.press('KeyT');
+    await b.locator('#chat-button').click();
+    const sample='<b>Meet at WALC?</b>';
+    await a.locator('#chat-draft').fill(sample);
+    await a.locator('#chat-draft').press('Enter');
+    await b.locator('#chat-log').getByText(sample,{exact:true}).waitFor();
+    await a.locator('#chat-log').getByText(sample,{exact:true}).waitFor();
+    assert.equal(await b.locator('#chat-log .chat-body b').count(),0);
+    assert.match(await b.locator('#chat-log strong').textContent(),/Boiler [a-f0-9]+ · Construction Management/);
+    await b.locator('#chat-draft').fill('At the front doors.');
+    await b.getByRole('button',{name:'Send',exact:true}).click();
+    await a.locator('#chat-log').getByText('At the front doors.',{exact:true}).waitFor();
+    await a.screenshot({path:'labs/campus-chat.png'});
+    await b.getByRole('button',{name:/Mute Boiler/}).click();
+    await b.locator('#chat-log').getByText(sample,{exact:true}).waitFor({state:'hidden'});
+    await b.getByRole('button',{name:'Unmute players'}).waitFor();
+    await a.locator('#chat [data-close]').click();
+    await second.close();
+    await a.getByText('Online · waiting for players',{exact:true}).waitFor();
+    assert.deepEqual(errors,[]);
+    console.log('Two-browser multiplayer checks passed');
+  } finally {
+    await Promise.all([first.close(),second.close()]);
+  }
+} finally {
+  await browser?.close();
+  server.kill();
+}

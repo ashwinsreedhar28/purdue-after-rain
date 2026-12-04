@@ -1,0 +1,38 @@
+import { build } from 'esbuild';
+import { createHash } from 'node:crypto';
+import { mkdir, readFile, writeFile, rm, readdir } from 'node:fs/promises';
+await rm('dist',{recursive:true,force:true});
+await mkdir('dist/data',{recursive:true});
+const packs={};
+for(const name of ['world.json','terrain.bin']){
+  const data=await readFile('data/'+name+'.gz');
+  const hash=createHash('sha256').update(data).digest('hex').slice(0,12);
+  packs[name]=name+'.'+hash;
+  await writeFile('dist/data/'+packs[name]+'.gz',data);
+}
+const materials={};
+await mkdir('dist/assets/materials',{recursive:true});
+let textureBytes=0;
+for(const file of (await readdir('assets/materials')).filter(name=>name.endsWith('.webp'))){
+  const data=await readFile('assets/materials/'+file);
+  if(data.length>=40000)throw Error(file+' exceeds the material budget.');
+  textureBytes+=data.length;
+  const name=file.slice(0,-5), hash=createHash('sha256').update(data).digest('hex').slice(0,10);
+  materials[name]=name+'-'+hash+'.webp';
+  await writeFile('dist/assets/materials/'+materials[name],data);
+}
+if(textureBytes>1500000)throw Error('Material payload exceeds 1.5 MB.');
+const result=await build({
+  entryPoints:['src/main.js','src/style.css'],
+  format:'esm',bundle:true,minify:true,metafile:true,outdir:'dist/assets',entryNames:'[name]-[hash]',
+  define:{'import.meta.env.PROD':'true','import.meta.env.PACKS':JSON.stringify(packs),'import.meta.env.MATERIALS':JSON.stringify(materials)},legalComments:'linked',
+});
+let html=(await readFile('index.html','utf8')).replace(/<script type="importmap">.*?<\/script>/,'');
+for(const [file,meta] of Object.entries(result.metafile.outputs)){
+  if(meta.entryPoint)html=html.replace('./'+meta.entryPoint,'./'+file.replace('dist/',''));
+  if(Object.keys(meta.inputs).some(input=>/^(labs|tools)\//.test(input)))throw Error('Development files entered the build.');
+  if((await readFile(file,'utf8')).includes('campusDebug'))throw Error('Development controls entered the build.');
+}
+await writeFile('dist/index.html',html);
+await writeFile('dist/.nojekyll','');
+await writeFile('dist/_headers','/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n/data/*\n  Cache-Control: public, max-age=31536000, immutable\n');

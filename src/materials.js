@@ -1,0 +1,62 @@
+import * as T from 'three';
+
+export const materialNames=['brick','limestone','concrete','slate','asphalt','pavers','turf','bark','hedge','leaf-spray','conifer-needles'];
+
+export function materialLibrary(renderer){
+  const loader=new T.TextureLoader();
+  const opaque=materialNames.slice(0,-2);
+  const max=Math.max(1,renderer.capabilities.getMaxAnisotropy());
+  let anisotropy=Math.min(4,max), pending;
+  const color=new T.DataTexture(new Uint8Array([171,171,171,255]),1,1);
+  const alpha=new T.DataTexture(new Uint8Array([171,171,171,0]),1,1);
+  for(const texture of [color,alpha]){
+    texture.colorSpace=T.SRGBColorSpace;texture.needsUpdate=true;
+  }
+  const maps=Object.fromEntries(materialNames.map(name=>[name,{value:opaque.includes(name)?color:alpha}]));
+  const listeners=[];
+  const tier={value:1};
+
+  function quality(mode){
+    tier.value=mode==='Low'?0:mode==='High'?2:1;
+    const next=Math.min(tier.value===2?8:tier.value===1?4:1,max);
+    if(next===anisotropy)return;
+    anisotropy=next;
+    for(const {value} of Object.values(maps)){
+      value.anisotropy=anisotropy;value.needsUpdate=true;
+    }
+  }
+  function load(){
+    pending??=Promise.all(materialNames.map(async name=>{
+      const file=import.meta.env?.MATERIALS?.[name]??name+'.webp';
+      try{
+        const texture=await loader.loadAsync('./assets/materials/'+file);
+        texture.colorSpace=T.SRGBColorSpace;
+        texture.wrapS=texture.wrapT=T.RepeatWrapping;
+        texture.minFilter=T.LinearMipmapLinearFilter;
+        texture.magFilter=T.LinearFilter;
+        texture.generateMipmaps=true;
+        texture.anisotropy=anisotropy;
+        texture.needsUpdate=true;
+        maps[name].value=texture;
+        for(const use of listeners)use(name,texture);
+      }catch{
+        // The neutral tile keeps the scene usable if an asset cannot load.
+      }
+    }));
+    return pending;
+  }
+  function bind(shader,names){
+    shader.uniforms.materialTier=tier;
+    for(const name of names)shader.uniforms[name+'Tile']=maps[name];
+    return 'uniform float materialTier;\n'+names.map(name=>'uniform sampler2D '+name+'Tile;').join('\n')+`
+      float surfaceDetail(sampler2D tex,vec2 st){
+        return clamp(texture2D(tex,st).r/.407,.66,1.28);
+      }
+    `;
+  }
+  function map(name,onLoad){
+    listeners.push((key,texture)=>{if(name===key)onLoad(texture);});
+    return maps[name].value;
+  }
+  return {quality,load,bind,map,tier};
+}

@@ -1,0 +1,24 @@
+{
+  "name": "purdue-after-rain",
+  "version": "1.0.0",
+  "scripts": {
+    "test": "node tools/check.js",
+    "dev": "node tools/serve.js",
+    "build": "node tools/build.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "UNLICENSED",
+  "description": "",
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright": "1.65.2",
+    "sharp": "0.35.6",
+    "ws": "8.23.1"
+  },
+  "type": "module",
+  "private": true
+}

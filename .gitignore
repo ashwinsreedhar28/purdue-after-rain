@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.DS_Store
+.Rhistory
+data/raw.*
+labs/*.png
+
+__pycache__/
+.wrangler/
+labs/visual-review/

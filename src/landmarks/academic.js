@@ -1,0 +1,297 @@
+import * as T from 'three';
+import { landmarkBuilder } from '../landmark-builder.js';
+
+export const academicIds=[75498146,74151922,117146481,159752222,117146497,117146493];
+export const academicHeights={117146497:17.25,117146493:12.6};
+const mortar='#a49a88', limestone='#b7ae99', brick='#87574a', glass='#344d59', mullion='#737c7d';
+
+function front(m,x,z,angle){
+  function box(w,h,d,px,y,pz,color,finish=0){
+    m.box(w,h,d,x+px*Math.cos(angle)+pz*Math.sin(angle),y,z-px*Math.sin(angle)+pz*Math.cos(angle),color,finish,angle);
+  }
+  function shape(points,depth,px,y,pz,color,finish=0){
+    const profile=new T.Shape(points.map(([u,v])=>new T.Vector2(u,v)));
+    m.add(new T.ExtrudeGeometry(profile,{depth,bevelEnabled:false})
+      .translate(px,y,pz).rotateY(angle).translate(x,0,z),color,finish);
+  }
+  function column(radius,height,px,y,pz,color){
+    m.add(new T.CylinderGeometry(radius*.85,radius,height,10).translate(px,y,pz)
+      .rotateY(angle).translate(x,0,z),color,3);
+  }
+  function label(text,width,height,px,y,pz,color='#564a3a'){
+    const canvas=document.createElement('canvas');
+    canvas.width=1024;canvas.height=128;
+    const ctx=canvas.getContext('2d');
+    ctx.font='600 75px Georgia';
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=color;
+    ctx.fillText(text,512,66,986);
+    const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
+    const face=new T.Mesh(new T.PlaneGeometry(width,height),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}));
+    face.position.set(x+px*Math.cos(angle)+pz*Math.sin(angle),y,z-px*Math.sin(angle)+pz*Math.cos(angle));
+    face.rotation.y=angle;
+    m.model.add(face);
+  }
+  return {box,shape,column,label};
+}
+
+function frontage(m,b,visit){
+  const ring=b.ring;
+  const winding=ring.reduce((area,[x,z],i)=>area+x*ring[(i+1)%ring.length][1]-z*ring[(i+1)%ring.length][0],0);
+  for(let i=0;i<ring.length;i++){
+    const [x,z]=ring[i],[ex,ez]=ring[(i+1)%ring.length];
+    const dx=ex-x,dz=ez-z, span=Math.hypot(dx,dz);
+    if(span<2.2)continue;
+    const angle=Math.atan2(dz,-dx)+(winding<0?Math.PI:0);
+    visit(front(m,(x+ex)/2-b.x,(z+ez)/2-b.z,angle),span,i);
+  }
+}
+
+function stairs(m,width,pitch,steps,x=0){
+  for(let i=0;i<steps;i++)m.box(width,(steps-i)*.17,1.1+i*pitch,x,(steps-i)*.085,.48+i*pitch/2,'#8e8a81',4);
+}
+
+function stoneWindow(m,x,y,w,h){
+  m.box(w+.22,h+.21,.085,x,y,.065,mortar,3);
+  m.box(w,h,.055,x,y,.124,'#3d494e');
+  m.box(.08,h,.034,x,y,.168,'#a29d8b');
+  m.box(w,.07,.035,x,y+.23,.168,'#918d80');
+  m.box(w+.37,.14,.19,x,y-h/2-.09,.10,limestone,3);
+}
+
+function hovde(m,b){
+  m.footprint(13.4,brick,1,-.18);
+  m.footprint(.12,'#5c5550',2,13.40);
+  frontage(m,b,(wall,span)=>{
+    wall.box(span+.08,1.34,.15,0,.62,.025,mortar,3);
+    wall.box(span+.12,.42,.36,0,12.86,.12,limestone,3);
+    wall.box(span+.08,.30,.25,0,13.28,.065,mortar,3);
+    const bays=Math.floor(span/3.15);
+    for(let i=0;i<bays;i++)for(const y of [2.85,6.25,9.7]){
+      stoneWindow(wall,(i+.5-bays/2)*3.13,y,1.28,2.03);
+    }
+  });
+  const entry=front(m,-42.1-b.x,36.2-b.z,2.24);
+  entry.box(13.5,10.7,1.0,0,5.5,-.54,limestone,3);
+  stairs(entry,14.2,.50,7);
+  entry.box(13.7,.38,3.3,0,1.23,1.22,limestone,3);
+  entry.box(14.2,1.02,3.7,0,10.68,1.20,limestone,3);
+  entry.shape([[-6.95,0],[6.95,0],[0,3.11]],3.84,0,11.18,-.72,'#9b917c',3);
+  entry.shape([[-7.21,0],[7.21,0],[0,3.35],[0,3.11]],.25,0,11.18,3.12,limestone,3);
+  for(let i=0;i<6;i++){
+    const x=(i-2.5)*2.05;
+    entry.column(.43,8.4,x,5.74,2.16,limestone);
+    entry.box(1,.22,1,x,1.52,2.16,mortar,3);
+    entry.box(1.02,.29,1,x,9.96,2.16,limestone,3);
+  }
+  for(const x of [-3.2,0,3.2])entry.box(1.6,3.06,.15,x,2.8,.042,'#302a24');
+}
+
+function elliott(m,b){
+  m.footprint(15.3,'#805045',1,-.25);
+  m.footprint(.15,'#625654',2,15.27);
+  frontage(m,b,(wall,span)=>{
+    wall.box(span+.06,1.57,.15,0,.84,.025,'#8f8577',3);
+    wall.box(span+.12,.34,.26,0,14.91,.10,mortar,3);
+    wall.box(span+.14,.20,.31,0,15.31,.12,'#795d4f',2);
+    const bays=Math.max(1,Math.ceil(span/5.8));
+    for(let i=0;i<bays;i++){
+      const x=(i+.5-bays/2)*span/bays;
+      wall.box(.31,11.2,.26,x,8.61,.145,'#8d5e50',1);
+      if(span>6)stoneWindow(wall,x+1,2.71,1.24,1.1);
+    }
+  });
+  const entry=front(m,-61.7-b.x,70-b.z,1.05);
+  entry.box(13,18.2,3.5,0,9.02,-1.15,'#86574a',1);
+  entry.box(7.6,13.1,.54,0,8.0,.68,limestone,3);
+  entry.shape([[-3,0],[3,0],[3,4],[2.6,5.3],[1.6,6.24],[0,6.65],[-1.6,6.24],[-2.6,5.3],[-3,4]],.08,0,1.67,.97,'#445258');
+  for(const x of [-1.9,-.96,0,.96,1.9])entry.box(.075,6,.03,x,4.68,1.07,mortar);
+  for(const y of [3.5,5.5,7.1])entry.box(5.8,.09,.035,0,y,1.11,mortar);
+  entry.box(8,.36,.75,0,14.65,.72,mortar,3);
+  stairs(entry,8.25,.47,6);
+}
+
+function curtain(wall,span,h,base,frame=mullion){
+  wall.box(span,h,.13,0,base+h/2,.05,glass);
+  const bays=Math.max(1,Math.ceil(span/2.2));
+  for(let i=0;i<=bays;i++){
+    const x=(i/bays-.5)*span;
+    wall.box(.10,h+.13,.16,x,base+h/2,.115,frame);
+    if(i<bays&&i%3===0)wall.box(span/bays-.14,h-.37,.08,x+span/bays*.5,base+h/2,.13,'#43616b');
+  }
+  for(let y=base;y<=base+h+.04;y+=2.6)wall.box(span,.09,.14,0,y,.14,frame);
+}
+
+function armstrong(m,b){
+  m.footprint(14.5,'#87554a',1,-.25);
+  m.footprint(.14,'#545a59',2,14.50);
+  frontage(m,b,(wall,span)=>{
+    if(span<7)return;
+    wall.box(span+.10,.83,.24,0,.46,.08,'#9b9385',3);
+    curtain(wall,span*.89,2.7,3.55);
+    curtain(wall,span*.89,2.7,7.0);
+    wall.box(span,.39,.31,0,14.6,.1,'#6c6861',2);
+  });
+  const entry=front(m,-52-b.x,-239-b.z,.62);
+  curtain(entry,20,12,1.1);
+  entry.box(22,.71,3.6,0,13.8,1.3,'#777068',4);
+  entry.shape([[-12,0],[12,0],[8,3.2]],6,0,13.9,-2.6,'#88483c',1);
+  stairs(entry,16.4,.48,5);
+  entry.box(10,.30,3.8,0,3.15,1.4,'#6f6c63',4);
+  for(const x of [-7.8,7.8])entry.column(.19,3,x,1.65,2.35,'#a2988a');
+}
+
+function lawson(m,b){
+  m.footprint(15.55,'#995f50',1,-.15);
+  m.footprint(.14,'#565955',2,15.55);
+  frontage(m,b,(wall,span,i)=>{
+    wall.box(span+.12,.83,.23,0,.43,.06,'#989384',3);
+    wall.box(span+.13,.32,.31,0,14.93,.105,'#ab9f8d',3);
+    if(i>=6&&i<=17)curtain(wall,span-.08,10.4,1.32,'#828b8e');
+    else if(span>5)for(const y of [2.4,6.3,10.2])curtain(wall,span*.82,2.08,y);
+  });
+  const entry=front(m,-263-b.x,127.5-b.z,-.6);
+  curtain(entry,11.25,4.4,.78);
+  entry.box(13.2,.48,3.7,0,5.23,1.34,'#9d9386',4);
+  entry.box(11,.36,2.3,0,.99,1.4,'#938b7e',3);
+  stairs(entry,10.7,.42,5);
+}
+
+function mappedEntry(m,b,x,z){
+  const ring=b.ring;
+  const area=ring.reduce((sum,[ax,az],i)=>sum+ax*ring[(i+1)%ring.length][1]-az*ring[(i+1)%ring.length][0],0);
+  let nearest=Infinity,entry;
+  for(let i=0;i<ring.length;i++){
+    const [ax,az]=ring[i],[bx,bz]=ring[(i+1)%ring.length],dx=bx-ax,dz=bz-az;
+    const t=T.MathUtils.clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz),0,1);
+    const px=ax+t*dx,pz=az+t*dz,distance=Math.hypot(x-px,z-pz);
+    if(distance>=nearest)continue;
+    nearest=distance;
+    entry=[px-b.x,pz-b.z,Math.atan2(dz,-dx)+(area<0?Math.PI:0)];
+  }
+  return front(m,...entry);
+}
+
+function doorway(wall,x,base,w,h,front=.21){
+  wall.box(w,h,.054,x,base+h/2,front,'#34454b');
+  for(const dx of [-w/2,0,w/2])wall.box(.07,h+.11,.07,x+dx,base+h/2,front+.043,'#9d9e91');
+  for(const y of [base+.10,base+h*.72,base+h])wall.box(w,.065,.065,x,y,front+.046,'#9d9e91');
+  for(const dx of [-.12,.12])wall.box(.04,.27,.082,x+dx,base+1.04,front+.055,'#a59d84');
+}
+
+function arch(wall,rx,rz,base,depth,z,color){
+  const steps=12,thickness=.31;
+  for(let i=0;i<steps;i++){
+    const a=Math.PI*i/steps+.014,b=Math.PI*(i+1)/steps-.014;
+    const polar=(theta,rise)=>[(rx+rise)*Math.cos(theta),(rz+rise)*Math.sin(theta)];
+    wall.shape([polar(a,0),polar(b,0),polar(b,thickness),polar(a,thickness)],depth,0,base,z,color,3);
+  }
+}
+
+function forney(m,b){
+  m.footprint(17.75,'#8c5849',1,-.5);
+  m.footprint(.12,'#57615a',2,17.13);
+  frontage(m,b,(wall,span)=>{
+    wall.box(span+.10,.46,.27,0,16.96,.10,'#50665c',2);
+    for(const [y,h] of [[.44,.56],[2.95,.31],[12.86,.27],[13.28,.15]])wall.box(span+.14,h,.19,0,y,.066,limestone,3);
+    const count=Math.floor(span/3.1);
+    for(let i=0;i<count;i++){
+      const x=(i+.5-count/2)*span/count;
+      for(const [y,w,h] of [[1.55,1.05,1.16],[5.06,1.47,2.58],[9.36,1.47,2.67],[15.22,1.24,2.08]]){
+        stoneWindow(wall,x,y,w,h);
+      }
+      wall.box(.26,9.54,.17,x-span/count/2,8,.08,'#905e50',1);
+    }
+  });
+  const entry=mappedEntry(m,b,-40,-84.9);
+  entry.box(5.6,12.25,.27,0,6.14,.21,'#89574b',1);
+  for(const x of [-1.88,1.88])entry.box(.51,3.51,.34,x,2.05,.40,limestone,3);
+  arch(entry,1.62,1.29,3.79,.31,.32,limestone);
+  stairs(entry,5.1,.45,5);
+  doorway(entry,0,.65,2.69,3.14,.38);
+  entry.box(4.17,.40,.24,0,5.62,.37,limestone,3);
+  entry.label('CHEMICAL ENGINEERING',4.02,.43,0,5.62,.503);
+  entry.shape(Array.from({length:18},(_,i)=>[Math.cos(i*Math.PI/9)*.93,Math.sin(i*Math.PI/9)*.93]),
+    .10,0,9.08,.40,limestone,3);
+  for(const side of [-1,1])entry.box(.28,1.13,.29,side*2.43,3.1,.38,'#a49b85',3);
+}
+
+function grissom(m,b){
+  m.footprint(13.03,'#9b6050',1,-.43);
+  m.footprint(.10,'#665c54',2,12.5);
+  frontage(m,b,(wall,span)=>{
+    for(const [y,h,depth] of [[.45,.60,.21],[1.07,.20,.26],[9.05,.72,.35],[9.68,.24,.50],[12.38,.33,.43]]){
+      wall.box(span+.11,h,depth,0,y,depth*.36,limestone,3);
+    }
+    const count=Math.floor(span/3.8);
+    for(let i=0;i<count;i++){
+      const x=(i+.5-count/2)*span/count;
+      for(const [y,w,h] of [[2.86,1.67,2.42],[6.75,1.77,2.70],[11.02,1.48,1.52]])stoneWindow(wall,x,y,w,h);
+    }
+  });
+  const entry=mappedEntry(m,b,266.0,240.3);
+  entry.box(12.7,.36,1.47,0,8.85,.74,limestone,3);
+  entry.box(13.2,.57,1.60,0,9.24,.74,limestone,3);
+  entry.box(13.4,.17,1.80,0,9.61,.77,'#c7baa2',3);
+  for(const x of [-5.08,-1.69,1.69,5.08]){
+    entry.column(.43,7.32,x,4.98,.77,'#c5b9a2');
+    entry.box(1.15,.24,1.17,x,1.28,.73,limestone,3);
+    entry.box(1.02,.28,.96,x,8.58,.77,limestone,3);
+    for(const side of [-1,1])entry.shape(Array.from({length:10},(_,i)=>[Math.cos(i*Math.PI/5)*.145,Math.sin(i*Math.PI/5)*.145]),
+      .14,x+side*.39,8.49,1.14,limestone,3);
+  }
+  entry.box(3.12,3.41,.32,0,1.97,.15,limestone,3);
+  doorway(entry,0,.31,2.32,2.77,.34);
+  entry.label('GRISSOM HALL',4.9,.56,0,9.26,1.57);
+}
+
+const entryDetails=[
+  [74340895,[60.8,-167.8],(entry)=>{
+    for(const x of [-2.58,0,2.58]){
+      entry.box(2.49,3.16,.30,x,1.89,.16,limestone,3);
+      doorway(entry,x,.42,1.90,2.53,.34);
+    }
+    entry.box(8.13,.48,.42,0,3.50,.22,limestone,3);
+    entry.label('PHYSICS',4.85,.49,0,3.50,.46);
+    stairs(entry,8.0,.42,3);
+  }],
+  [158307862,[24.3,49.4],(entry)=>{
+    for(const x of [-1.73,1.73])entry.box(.48,3.01,.32,x,1.62,.23,limestone,3);
+    arch(entry,1.50,1.19,3.14,.35,.12,'#caac89');
+    doorway(entry,0,.18,2.86,2.85);
+    entry.box(3.36,.38,.40,0,3.15,.31,'#c2ad8f',3);
+    entry.label('MECHANICAL ENGINEERING',3.30,.39,0,3.15,.525);
+  }],
+  [158307860,[189.3,38.2],(entry)=>{
+    for(const x of [-2.53,0,2.53]){
+      entry.box(2.43,3.44,.27,x,1.97,.12,limestone,3);
+      doorway(entry,x,.31,1.89,2.79,.29);
+      entry.box(2.62,.26,.44,x,3.68,.17,'#cec1a8',3);
+    }
+    entry.label('MAX W AND MAILEEN BROWN FAMILY HALL',9.5,.57,0,4.40,.19,'#e5ddca');
+    entry.box(13.5,.67,.24,0,13.03,.15,limestone,3);
+    entry.label('ELECTRICAL ENGINEERING',12.9,.61,0,13.03,.29);
+  }],
+  [117147170,[141.7,143.8],(entry)=>{
+    entry.box(7.8,.64,3.71,0,3.33,1.63,'#b1a693',4);
+    doorway(entry,0,.56,5.7,2.51);
+    stairs(entry,7.2,.43,4);
+    entry.label('A. A. POTTER ENGINEERING CENTER',7.14,.60,0,3.34,3.50);
+  }],
+];
+
+export function buildAcademic(scene,world,material){
+  const recipes=[hovde,elliott,armstrong,lawson,forney,grissom];
+  for(let i=0;i<academicIds.length;i++){
+    const b=world.buildings.find(item=>item.id===academicIds[i]);
+    if(!b)continue;
+    const m=landmarkBuilder(scene,b,material);
+    recipes[i](m,b);m.finish(b.name);
+  }
+  for(const [id,[x,z],build] of entryDetails){
+    const b=world.buildings.find(item=>item.id===id);
+    if(!b)continue;
+    const m=landmarkBuilder(scene,{...b,y:world.ground(x,z)+.28},material);
+    build(mappedEntry(m,b,x,z));
+    m.finish(b.name+' entrance');
+  }
+}

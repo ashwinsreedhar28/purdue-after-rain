@@ -1,0 +1,882 @@
+import { crouchFlag, punchFlag, waveFlag, emoteDuration } from './emotes.js';
+import { majors, majorById, undeclared } from './majors.js';
+import { roomChat } from './chat.js';
+import { buildRiseSigns } from './landmarks/rise-sign.js';
+import { buildEdge } from './landmarks/edge.js';
+import { buildVerve } from './landmarks/verve.js';
+import { buildWalc } from './landmarks/walc.js';
+import * as T from 'three';
+import { buildWorld, unpack } from './world.js';
+import { materialLibrary } from './materials.js';
+import { vegetation } from './vegetation.js';
+import { buildProps } from './campus-props.js';
+import { scooterModel, streetLife } from './street-life.js';
+import { buildTraffic } from './traffic.js';
+import { atmosphere } from './atmosphere.js';
+import { campusHour, campusWeather } from './climate.js';
+import { precipitation } from './precipitation.js';
+import { snowballContact, snowballs } from './snowballs.js';
+import { onlineCampus } from './online.js';
+import { peteEncounter, peteSound } from './pete.js';
+import { jacketColors, person, students, campusBuses } from './people.js';
+import { campusMap, corridorShops } from './map.js';
+import { distanceLabel, navigation } from './navigation.js';
+import { buildStorefronts, storefrontIdentity } from './storefronts.js';
+import { buildMall } from './landmarks/mall.js';
+import { buildAcademic } from './landmarks/academic.js';
+import { buildChemistry } from './landmarks/chemistry.js';
+import { buildChaneyHale } from './landmarks/chaney-hale.js';
+import { buildMonuments, monuments } from './landmarks/monuments.js';
+import { buildChapters } from './landmarks/chapters.js';
+import { buildMcDonalds, mcdonaldBranches } from './landmarks/dining.js';
+import { neighborhoodScenes,parkCenter,ampmOfficerPoint,ampmOfferDistance,distanceToAmpmGuest } from './neighborhood.js';
+import { landmarkMaterialLibrary } from './landmark-builder.js';
+import { buildHicks } from './landmarks/hicks.js';
+import { buildStewart } from './landmarks/stewart.js';
+import { buildCorec } from './landmarks/corec.js';
+import { buildCampus } from './landmarks/campus.js';
+import { addStateFootprints, buildState } from './landmarks/state.js';
+
+const $=selector=>document.querySelector(selector);
+const canvas=$('#scene'), play=$('#play'), playOnline=$('#play-online'), progress=$('progress'), status=$('#loading span');
+const touch=matchMedia('(pointer:coarse)').matches;
+const landmarks=[
+  ['Purdue Bell Tower','Purdue Bell Tower',-22.7,146],
+  ['Phi Delta Theta','Phi Delta Theta',108.8,530,[108.8,502,.12]],
+  ['Engineering Fountain','Engineering Fountain',.8,-4.7],
+  ['Purdue Memorial Union','Purdue Student Union',220.2,412],
+  ['Harry’s Chocolate Shop',"Harry's Chocolate Shop",401,529.5,[395,504,.05]],
+  ['Mackey Arena','Mackey Arena',-196.9,-522.1],
+  ['Shreve Hall','Shreve Hall',-947.8,204.5],
+  ['Target','Target',479.3,499.2],
+  ['Neon Cactus','Neon Cactus',1129,584.7],
+  ['WALC','Wilmeth Active Learning Center (WALC)',48,130,[2,135,.12]],
+  ['Earhart Hall','Earhart Hall',-947.4,304.5],
+  ['Cary Quadrangle','Cary Quadrangle South (CQS)',-344,-363.5,[-349,-316,.10]],
+  ['Windsor Halls','Windsor Halls',-607.2,220.5],
+  ['South Hall','South Hall',-1091,291.8,[-1006,322,.14]],
+  ['Waldron Street','Waldron Street',-350,77,[-350,87]],
+  ['Tower Acres','Tower Acres',-1022,-570,[-1028,-535,.05]],
+  ['VERVE West Lafayette','Verve',557,716,[535,731,.23],'150 S. Chauncey Ave.',[540,723]],
+  ['Campus Edge on Pierce','Campus Edge',401,625,[389,581,.46],'134 Pierce St.',[397,646]],
+  ['RISE on Chauncey','Rise on Chauncey',580,639,[541,634,.45],'100 S. Chauncey Ave.',[570,642]],
+  ['Hicks Undergraduate Library','Hicks Undergraduate Library (HIKS)',96.8,450.2,[72,450.2,.01],null,null,[84,450.2]],
+  ['Stewart Center','Stewart Center (STEW)',94.4,388.7,[10.1,395.6,.11],null,null,[28.5,396]],
+  ['CoRec','France A. Córdova Recreational Sports Center',-735.9,15,[-642,15,.17],'355 N. Martin Jischke Drive',[-675.2,.4],[-686,19.62]],
+  ['Neil Armstrong Statue','Neil Armstrong Statue',monuments.armstrong.x,monuments.armstrong.z,[-44.5,-218.5,-.10]],
+  ['John Purdue Statue','John Purdue Statue',monuments.john.x,monuments.john.z,[-67.9,384.9,-.11]],
+  ['John Purdue Gravesite','John Purdue Gravesite',monuments.grave.x,monuments.grave.z,[-76.8,374.7,-.15]],
+  ['Tommy Johnston Neighborhood Park','Tommy Johnston Park',parkCenter.x,parkCenter.z,[500,743,.02],'W Wood St. and S Chauncey Ave.'],
+  ['Delta Tau Delta','Delta Tau Delta',330.55,51.25,[322.8,92.8,.05],'400 Northwestern Ave.',null,[332.8,71.25]],
+  ['Kappa Sigma','Kappa Sigma',382.45,274.7,[384,306,.02],'308 North St.',null,[380.7,284.65]],
+  ['Wetherill Laboratory of Chemistry','R. B. Wetherill Laboratory of Chemistry (WTHR)',59,236,[70,287,-.04],null,[59.1,272.4],[58.8,264]],
+  ['Brown Laboratory of Chemistry','Brown Laboratory of Chemistry (BRWN)',159.7,224.3,[163,271,-.04],null,[162,245.1],[161.8,240]],
+  ['Chaney-Hale Hall of Science','Chaney-Hale Hall of Science (CHAS)',-148.3,11.3,[-106,-12,.12],null,[-113,-9],[-120,-2]],
+  ['Forney Hall of Chemical Engineering','Forney Hall of Chemical Engineering (FRNY)',-17.65,-101.6,[-64.1,-68.2,.12],null,[-42,-83],[-40,-84.9]],
+  ['Grissom Hall','Grissom Hall',244.3,238.95,[283,235,.14],null,[267,240.3],[266,240.3]],
+  ['Physics Building','Physics Building (PHYS)',22.5,-165.1,[85,-183,.10],null,[64,-170],[61,-167]],
+  ['Mechanical Engineering Building','Mechanical Engineering (ME)',83,51.4,[-3,61,.11],null,[22,47],[24.3,49.4]],
+  ['Brown Family Hall of Electrical Engineering','Max W & Maileen Brown Family Hall of Electrical Engineering (BHEE)',151.7,8.1,[209,63,.1],null,[191,40],[189.3,38.2]],
+  ['Historic Alpha Tau Omega House','Alpha Tau Omega Fraternity - Gamma Omicron',-488.6,-108.35,[-456.7,-99.9,.03],'314 Russell St.',null,[-476.2,-97.4]],
+];
+const timeout=setTimeout(()=>status.textContent='Still preparing the campus…',12000);
+
+async function boot(){
+  if(!canvas.getContext('webgl2'))throw Error('This browser needs WebGL 2 to render the campus.');
+  const renderer=new T.WebGLRenderer({canvas,antialias:!touch,powerPreference:'low-power'});
+  renderer.outputColorSpace=T.SRGBColorSpace;
+  renderer.setClearColor('#6f7b88');
+  const scene=new T.Scene();
+  const camera=new T.PerspectiveCamera(57,1,.18,2600);
+  status.textContent='Loading streets and elevation…';progress.value=22;
+  const [data,terrain]=await Promise.all([unpack('world.json','json'),unpack('terrain.bin','arrayBuffer')]);
+  status.textContent='Building campus…';progress.value=73;
+  await new Promise(requestAnimationFrame);
+  addStateFootprints(data);
+  const materials=materialLibrary(renderer);
+  const world=buildWorld(scene,data,terrain,materials);
+  const updateVegetation=vegetation(scene,world,materials);
+  const updateProps=buildProps(scene,world);
+  const poi=landmarks.map(([name,osm,x,z,arrival,address,approach,lookAt])=>({...world.places.find(p=>p.name===osm),name,x,z,arrival,address,approach,lookAt,osmName:osm}));
+  const finishMaterial=landmarkMaterialLibrary(materials);
+  const updateMall=buildMall(scene,finishMaterial,world);buildCampus(scene,world);buildState(scene,world);buildWalc(scene,world);
+  buildHicks(scene,world,finishMaterial);buildStewart(scene,world,finishMaterial);
+  buildAcademic(scene,world,finishMaterial);buildChemistry(scene,world,finishMaterial);
+  buildChaneyHale(scene,world,finishMaterial);buildCorec(scene,world);
+  buildMonuments(scene,world,finishMaterial);buildChapters(scene,world,finishMaterial);
+  buildMcDonalds(scene,world,finishMaterial);
+  const neighborhood=neighborhoodScenes(scene,world,finishMaterial);
+  buildVerve(scene,world);buildEdge(scene,world);buildRiseSigns(scene,world);
+  const sky=atmosphere(scene,renderer,materials.tier), updatePrecipitation=precipitation(scene);
+  const scooter=scooterModel();scooter.visible=false;scene.add(scooter);
+  const avatar=person('#d4b782');
+  scene.add(avatar.model);
+  const pedestrians=students(scene,world,poi), transit=campusBuses(scene,world,poi);
+  const traffic=buildTraffic(scene,world), vehicles=streetLife(scene,world,traffic);
+  const guide=navigation(world);
+  const shops=corridorShops(world,poi);
+  shops.push({name:'Red Wok',x:399.4,z:603.8,type:'restaurant',shop:true,buildingId:1040689750,address:'128 Pierce St.'});
+  for(const branch of mcdonaldBranches){
+    const place=shops.find(shop=>shop.name==="McDonald's"&&
+      (branch.branch==='Stadium Avenue'?shop.z<0:shop.z>0));
+    if(place)Object.assign(place,{...branch,buildingId:branch.id});
+  }
+  shops.sort((a,b)=>a.x-b.x);
+  for(const place of poi)if(['Harry’s Chocolate Shop','Target','Neon Cactus','VERVE West Lafayette','Campus Edge on Pierce','RISE on Chauncey'].includes(place.name))place.storefront=storefrontIdentity(place);
+  const updateStorefronts=buildStorefronts(scene,world,shops);
+  const ampm=shops.find(shop=>shop.name==='ampm');
+  if(ampm)Object.assign(ampm,{name:'AM:PM General Store',address:'208 South St.',arrival:[548.7,514.7,.04],
+    approach:[554.6,507.3],lookAt:[554.9,509.0]});
+  const map=campusMap(world,poi,shops,guide,{walk:follow,visit:travel});
+  const position=avatar.model.position, velocity=new T.Vector3();
+  const peteAlert=$('#pete-alert'), peteImpact=$('#pete-impact'), caught=$('#pete-caught');
+  const ampmPrompt=$('#ampm-offer'), ampmResult=$('#ampm-arrest');
+  let ampmArrest=null, declinedAmpmOffer=false;
+  const chaseSetting=$('#pete-enabled'), soundSetting=$('#pete-sound');
+  const sound=peteSound();
+  const onlineSetting=$('#network-enabled'), onlineStatus=$('#online-status');
+  const timeResume=$('#time-resume'), throwButton=$('#touch-throw');
+  const projectiles=snowballs(scene,world,(a,b,sender)=>{
+    const find=target=>snowballContact(target,a,b);
+    if(sender&&avatar.model.visible&&find(position)){
+      snowHit=.7;showSnowMessage('You got hit by a snowball');return true;
+    }
+    const peteHit=!sender&&pete.snowHit(a,b);
+    if(peteHit){
+      if(peteHit===3){escapeUntil=runtime+3;sound.silence();}
+      showSnowMessage(peteHit===3?'Purdue Pete backed off':'Purdue Pete staggered · '+peteHit+'/3');
+      nextHud=0;
+      return true;
+    }
+    if(online.hit(find,sender)||pedestrians.hit(find)){
+      if(!sender)showSnowMessage('Snowball hit!');
+      return true;
+    }
+    return false;
+  });
+  const chatDialog=$('#chat'), studentDialog=$('#student-dialog');
+  const chatButton=$('#chat-button'), talkButton=$('#student-talk'), studentReply=$('#student-reply');
+  const titleMajor=$('#title-major'), settingsMajor=$('#settings-major'), hudMajor=$('#hud-major');
+  let selectedMajor=majorById(localStorage.getItem('purdue-major'))??undeclared;
+  for(const select of [titleMajor,settingsMajor]){
+    for(const major of [undeclared,...majors])select.add(new Option(major.name,major.id));
+    select.addEventListener('change',()=>{
+      selectedMajor=majorById(select.value)??undeclared;
+      localStorage.setItem('purdue-major',selectedMajor.id);
+      syncMajor();
+    });
+  }
+  function syncMajor(){
+    titleMajor.value=settingsMajor.value=selectedMajor.id;
+    hudMajor.hidden=selectedMajor===undeclared;
+    hudMajor.textContent=selectedMajor.name;
+  }
+  syncMajor();
+  let talking=null;
+  const chat=roomChat({
+    log:$('#chat-log'),form:$('#chat-form'),draft:$('#chat-draft'),status:$('#chat-status'),
+    join:$('#chat-join'),unmute:$('#chat-unmute'),
+  },draft=>online.chat(draft,selectedMajor.id));
+  const online=onlineCampus(scene,{
+    status(label){
+      onlineStatus.textContent=label;
+      chat.connection(online.enabled,online.connected,label);
+    },
+    chat:chat.append,
+    chatWait:chat.wait,
+    toss(...args){projectiles.toss(...args);},
+  });
+  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  chaseSetting.checked=localStorage.getItem('purdue-pete')!=='off';
+  soundSetting.checked=localStorage.getItem('purdue-pete-sound')!=='off';
+  let impact=0, escapeUntil=0, sprinting=false;
+  const pete=peteEncounter(scene,world,guide.plan,{
+    horn(distance,pan){if(soundSetting.checked)sound.horn(distance,pan);},
+    hit(){impact=1;if(soundSetting.checked)sound.impact();},
+    caught(){
+      closeConversations();resetEmotes();dismount();clear();velocity.set(0,0,0);guide.clear();
+      document.exitPointerLock?.();nextHud=0;
+    },
+    down(){caught.showModal();},
+    escape(){escapeUntil=runtime+3;nextHud=0;},
+  });
+  const look=new T.Vector3(), aim=new T.Vector3(), camOffset=new T.Vector3(), temp=new T.Vector3(), webVector=new T.Vector3();
+  const ropePositions=new Float32Array(6);
+  const ropeGeometry=new T.BufferGeometry();
+  ropeGeometry.setAttribute('position',new T.BufferAttribute(ropePositions,3));
+  const rope=new T.Line(ropeGeometry,new T.LineBasicMaterial({color:'#e6e8e5'}));
+  rope.frustumCulled=false;rope.visible=false;scene.add(rope);
+  const pressed=new Set(), stick={x:0,z:0}, dialogMap=$('#map'), settings=$('#settings');
+  const quality=$('#quality'), time=$('#time'), jacket=$('#jacket');
+  quality.value=localStorage.getItem('purdue-quality')||'Auto';
+  jacket.value=localStorage.getItem('purdue-jacket')||'#d4b782';
+  avatar.coat.color.set(jacket.value);
+  let playing=false,yaw=0,pitch=-.08,walking=0,clock=campusHour(),grounded=false,touchWebHeld=false,jump=false;
+  let clockPreview=null, weather=campusWeather(), weatherOverride=null, nextClimate=0;
+  let riding=false, driveHeading=0, driveSpeed=0, snowHit=0, nextThrow=0, snowMessageUntil=0;
+  let anchor=null, ropeLength=0, bus=null, focus=null, face=null, last=performance.now(), runtime=0, nextHud=0, nextAnchor=0;
+  let busParty=0;
+  const crouchButton=$('#emote-crouch'), emoteMenu=$('#emote-menu');
+  let crouching=false,crouch=0,handAction=0,handAt=-Infinity;
+  function setCrouching(value){
+    crouching=value;
+    crouchButton.setAttribute('aria-pressed',String(value));
+  }
+  function resetEmotes(){
+    setCrouching(false);
+    crouch=handAction=0;handAt=-Infinity;
+    avatar.relaxed();
+  }
+  function emote(flag){
+    if(!playing||!grounded||anchor||riding||bus||isCaught()||ampmArrest!==null)return;
+    if(flag===crouchFlag){setCrouching(!crouching);return;}
+    if(runtime-handAt<emoteDuration(handAction)+.28)return;
+    handAction=flag;
+    handAt=runtime;
+    if(Math.hypot(velocity.x,velocity.z)<.18)avatar.model.rotation.y=Math.PI-yaw;
+  }
+  const currentGesture=()=>runtime-handAt<emoteDuration(handAction)?handAction:0;
+  crouchButton.addEventListener('click',()=>emote(crouchFlag));
+  $('#emote-punch').addEventListener('click',()=>emote(punchFlag));
+  $('#emote-wave').addEventListener('click',()=>emote(waveFlag));
+  let frameAvg=16, qualityScale=1, nextQuality=5, pointer=null;
+  const [west,north,east,south]=world.bounds;
+  const clockText=h=>String(Math.floor(h)).padStart(2,'0')+':'+String(Math.floor((h%1)*60)).padStart(2,'0');
+  const spawn={x:-9,z:18,name:'Engineering Mall'};
+  function resize(){
+    const mode=quality.value;
+    const selected=mode==='Auto'?(touch?'Medium':'High'):mode;
+    materials.quality(selected);
+    const cap={Low:880000,Medium:1650000,High:2850000}[selected];
+    const ratio=Math.min(devicePixelRatio,selected==='Low'?1:2,Math.sqrt(cap/(innerWidth*innerHeight)))*(mode==='Auto'?qualityScale:1);
+    renderer.setPixelRatio(ratio);
+    renderer.setSize(innerWidth,innerHeight,false);
+    camera.aspect=innerWidth/innerHeight;camera.fov=camera.aspect<.8?71:57;camera.updateProjectionMatrix();
+  }
+  function clear(){
+    pressed.clear();stick.x=stick.z=0;sprinting=false;touchWebHeld=false;anchor=null;pointer=null;jump=false;
+    $('#stick i').style.transform='';
+  }
+  function closeConversations(){
+    if(chatDialog.open)chatDialog.close();
+    if(studentDialog.open)studentDialog.close();
+    talking=null;
+  }
+  function travel(p){
+    closeConversations();resetEmotes();
+    emoteMenu.open=false;
+    if(!playing)start();
+    if(dialogMap.open)dialogMap.close();
+    if(settings.open)settings.close();
+    if(caught.open)caught.close();
+    if(ampmResult.open)ampmResult.close();
+    ampmArrest=null;declinedAmpmOffer=false;ampmPrompt.hidden=true;
+    pete.reset(true);sound.silence();impact=escapeUntil=0;
+    dismount();bus=null;anchor=null;face=null;guide.clear();velocity.set(0,0,0);
+    const direct=p===spawn;
+    const arrival=p.arrival;
+    let candidate=direct?[p.x,p.z]:arrival&&!blocked(arrival[0],arrival[1],world.ground(arrival[0],arrival[1])+.3)?arrival:null;
+    for(const radius of [13,22,34,47,65]){
+      if(candidate)break;
+      for(let i=0;i<16;i++){
+        const angle=(i/16)*Math.PI*2;
+        const x=p.x+Math.sin(angle)*radius,z=p.z+Math.cos(angle)*radius;
+        if(!blocked(x,z,world.ground(x,z)+.3)){candidate=[x,z];break;}
+      }
+    }
+    const [x,z]=candidate||[spawn.x,spawn.z];
+    position.set(x,world.ground(x,z)+.3,z);
+    const [lookX,lookZ]=p.lookAt||[p.x,p.z];
+    yaw=direct?.32:Math.atan2(lookX-x,z-lookZ);pitch=candidate===arrival?arrival[2]??-.02:-.02;
+    avatar.model.rotation.y=Math.PI-yaw;
+    grounded=true;focus=p.name;nextHud=0;
+  }
+  function follow(place){
+    if(!playing)start();
+    if(!guide.start(position,place))return;
+    dialogMap.close();
+    nextHud=0;
+  }
+  $('#nav-stop').addEventListener('click',()=>{guide.clear();nextHud=0;});
+  function blocked(x,z,y){
+    const b=world.buildingAt(x,z,y+1.58);
+    return b&&y<b.top-.1;
+  }
+  function start(join=false){
+    if(playing)return;
+    playing=true;if(soundSetting.checked)sound.unlock();document.body.classList.add('playing');
+    $('#title').hidden=true;$('#hud').hidden=false;chatButton.hidden=false;avatar.model.visible=true;
+    travel(spawn);
+    if(join){onlineSetting.checked=true;online.setEnabled(true);}
+  }
+  play.addEventListener('click',()=>start(onlineSetting.checked));
+  playOnline.addEventListener('click',()=>start(true));
+  onlineSetting.checked=false;
+  onlineSetting.addEventListener('change',()=>{
+    if(playing)online.setEnabled(onlineSetting.checked);
+  });
+  $('#reset').addEventListener('click',()=>travel(spawn));
+  $('#pete-retry').addEventListener('click',()=>{if(soundSetting.checked)sound.unlock();travel(spawn);});
+  caught.addEventListener('cancel',event=>event.preventDefault());
+  chaseSetting.addEventListener('change',()=>{
+    localStorage.setItem('purdue-pete',chaseSetting.checked?'on':'off');
+    pete.reset(true);sound.silence();impact=escapeUntil=nextHud=0;
+  });
+  soundSetting.addEventListener('change',()=>{
+    localStorage.setItem('purdue-pete-sound',soundSetting.checked?'on':'off');
+    if(soundSetting.checked)sound.unlock();else sound.silence();
+  });
+  $('#settings-button').addEventListener('click',()=>open(settings));
+  $('#map-button').addEventListener('click',()=>open(dialogMap));
+  chatButton.addEventListener('click',()=>open(chatDialog));
+  $('#chat-join').addEventListener('click',()=>{
+    onlineSetting.checked=true;
+    online.setEnabled(true);
+  });
+  function studentNearby(){
+    if(!playing||!grounded||riding||bus||anchor||isCaught()||ampmArrest!==null||
+        dialogMap.open||settings.open||chatDialog.open||studentDialog.open||canAcceptAmpmOffer())return null;
+    const walking=pedestrians.nearby(position);
+    const range=walking?position.distanceToSquared(walking.position):4.5**2;
+    return neighborhood.nearby(position,range)??walking;
+  }
+  function talk(){
+    const student=studentNearby();
+    if(!student)return;
+    const {name,major,complaint}=student.profile;
+    $('#student-heading').textContent=name;
+    $('#student-major').textContent=major.name;
+    $('#student-line').textContent=complaint;
+    studentReply.hidden=false;
+    talking=student;
+    open(studentDialog);
+    velocity.set(0,0,0);
+  }
+  talkButton.addEventListener('click',talk);
+  studentDialog.addEventListener('close',()=>{if(!studentDialog.open)talking=null;});
+  studentReply.addEventListener('click',()=>{
+    if(!talking)return;
+    $('#student-line').textContent=talking.profile.reply;
+    studentReply.hidden=true;
+    studentDialog.querySelector('[data-close]').focus();
+  });
+  function open(dialog){
+    if(isCaught()||ampmArrest!==null)return;
+    if(dialog.open){dialog.close();return;}
+    document.exitPointerLock?.();
+    clear();
+    dialog.showModal();
+    if(dialog===dialogMap)map.open(position,pete.marker());
+    if(dialog===settings)time.value=clock;
+    if(dialog===chatDialog){
+      const log=$('#chat-log');
+      log.scrollTop=log.scrollHeight;
+      if(online.connected)$('#chat-draft').focus();
+    }
+  }
+  for(const button of document.querySelectorAll('[data-close]'))button.addEventListener('click',()=>button.closest('dialog').close());
+  time.addEventListener('input',()=>{
+    clockPreview=Number(time.value);
+    timeResume.hidden=false;
+  });
+  timeResume.addEventListener('click',()=>{
+    clockPreview=null;time.value=campusHour(online.whoseTime());
+    timeResume.hidden=true;
+  });
+  quality.addEventListener('change',()=>{localStorage.setItem('purdue-quality',quality.value);qualityScale=1;resize();});
+  jacket.addEventListener('change',()=>{avatar.coat.color.set(jacket.value);localStorage.setItem('purdue-jacket',jacket.value);});
+  addEventListener('resize',resize);
+  addEventListener('blur',clear);
+  document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==canvas)clear();});
+  addEventListener('keydown',event=>{
+    if(dialogMap.open||settings.open||chatDialog.open||studentDialog.open||isCaught()||ampmArrest!==null)return;
+    if(event.code==='KeyM'){event.preventDefault();open(dialogMap);return;}
+    if(!playing)return;
+    if(event.code==='KeyT'&&!event.repeat){event.preventDefault();open(chatDialog);return;}
+    if(event.code==='KeyC'&&!event.repeat){talk();return;}
+    if(event.code==='KeyZ'&&!event.repeat)emote(crouchFlag);
+    if(event.code==='KeyJ'&&!event.repeat)emote(punchFlag);
+    if(event.code==='KeyV'&&!event.repeat)emote(waveFlag);
+    if(event.code==='Space'&&event.target.closest?.('#emote-menu'))return;
+    if(['KeyQ','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.code))event.preventDefault();
+    pressed.add(event.code);
+    if(event.code==='Space'&&!event.repeat)jump=true;
+    if(event.code==='KeyE'&&!event.repeat)ride();
+    if(event.code==='KeyF'&&!event.repeat)joinParty();
+    if(event.code==='KeyR'&&!event.repeat)toggleScooter();
+    if(event.code==='KeyX'&&!event.repeat)throwSnowball();
+    if(event.code==='KeyG'&&!event.repeat)acceptAmpmOffer();
+    if(event.code==='KeyH'&&!event.repeat)declineAmpmOffer();
+  });
+  addEventListener('keyup',event=>pressed.delete(event.code));
+  function turn(dx,dy){yaw+=dx*.003;pitch=T.MathUtils.clamp(pitch-dy*.0028,-.72,.72);}
+  canvas.addEventListener('pointerdown',e=>{
+    if(!playing||isCaught()||ampmArrest!==null||e.button!==0||document.pointerLockElement===canvas)return;
+    canvas.setPointerCapture(e.pointerId);
+    pointer={id:e.pointerId,x:e.clientX,y:e.clientY,distance:0};
+  });
+  document.addEventListener('mousemove',e=>{if(playing&&document.pointerLockElement===canvas)turn(e.movementX,e.movementY);});
+  canvas.addEventListener('pointermove',e=>{
+    if(isCaught()||!pointer||pointer.id!==e.pointerId||document.pointerLockElement===canvas)return;
+    const dx=e.clientX-pointer.x,dy=e.clientY-pointer.y;
+    pointer.distance+=Math.hypot(dx,dy);
+    turn(dx,dy);pointer.x=e.clientX;pointer.y=e.clientY;
+  });
+  canvas.addEventListener('pointerup',e=>{
+    if(pointer?.id!==e.pointerId)return;
+    const lock=e.pointerType==='mouse'&&pointer.distance<5;
+    pointer=null;
+    if(lock)canvas.requestPointerLock?.()?.catch(()=>{});
+  });
+  for(const event of ['pointercancel','lostpointercapture'])canvas.addEventListener(event,e=>{
+    if(pointer?.id===e.pointerId)pointer=null;
+  });
+  const stickNode=$('#stick');
+  function steer(e){
+    const r=stickNode.getBoundingClientRect();
+    stick.x=T.MathUtils.clamp((e.clientX-r.left-r.width/2)/35,-1,1);
+    stick.z=T.MathUtils.clamp((e.clientY-r.top-r.height/2)/35,-1,1);
+    $('#stick i').style.transform='translate('+stick.x*25+'px,'+stick.z*25+'px)';
+  }
+  stickNode.addEventListener('pointerdown',e=>{stickNode.setPointerCapture(e.pointerId);steer(e);});
+  stickNode.addEventListener('pointermove',e=>{if(stickNode.hasPointerCapture(e.pointerId))steer(e);});
+  for(const event of ['pointerup','pointercancel','lostpointercapture'])stickNode.addEventListener(event,()=>{
+    stick.x=stick.z=0;$('#stick i').style.transform='';
+  });
+  $('#touch-jump').addEventListener('pointerdown',()=>jump=true);
+  $('#touch-bus').addEventListener('pointerdown',ride);
+  $('#touch-scooter').addEventListener('click',toggleScooter);
+  throwButton.addEventListener('click',throwSnowball);
+  const webButton=$('#touch-web');
+  webButton.addEventListener('pointerdown',e=>{webButton.setPointerCapture(e.pointerId);touchWebHeld=true;});
+  for(const event of ['pointerup','pointercancel','lostpointercapture'])webButton.addEventListener(event,()=>{touchWebHeld=false;});
+  $('#bus-party').addEventListener('click',joinParty);
+  function joinParty(){
+    if(bus?.leg===2&&bus.wait===0){
+      busParty=1;
+      nextHud=0;
+    }
+  }
+  function closestBus(){
+    return transit.buses.find(b=>b.wait>0&&Math.hypot(b.x-position.x,b.z-position.z)<15);
+  }
+  function ride(){
+    if(isCaught()||ampmArrest!==null)return;
+    if(bus){
+      if(bus.wait<=0)return;
+      const stop=poi.find(p=>p.name===transit.destinations[bus.arrived]);
+      travel(stop);
+    }else{
+      bus=closestBus();
+      if(bus){dismount();resetEmotes();anchor=null;busParty=0;velocity.set(0,0,0);nextHud=0;}
+    }
+  }
+  function dismount(){
+    if(!riding)return;
+    riding=false;scooter.visible=false;document.body.classList.remove('riding');
+    position.y-=.24;
+    avatar.relaxed();driveSpeed=0;
+    $('#touch-jump').textContent='Jump';
+    $('#touch-scooter').textContent='Scooter';
+    nextHud=0;
+  }
+  function toggleScooter(){
+    if(!playing||isCaught()||ampmArrest!==null||bus)return;
+    if(riding){dismount();return;}
+    if(!grounded||position.y-world.ground(position.x,position.z)>1.4)return;
+    resetEmotes();riding=true;anchor=null;document.body.classList.add('riding');driveHeading=avatar.model.rotation.y;driveSpeed=0;
+    position.y+=.24;
+    $('#reticle').classList.remove('ready');
+    velocity.set(0,0,0);
+    $('#touch-jump').textContent='Brake';
+    $('#touch-scooter').textContent='Dismount';
+    nextHud=0;
+  }
+  function canAcceptAmpmOffer(){
+    return playing&&ampmArrest===null&&!declinedAmpmOffer&&!isCaught()&&
+      !bus&&!riding&&!anchor&&grounded&&!dialogMap.open&&!settings.open&&!chatDialog.open&&!studentDialog.open&&
+      distanceToAmpmGuest(position)<ampmOfferDistance&&
+      position.y-world.ground(position.x,position.z)<1.5;
+  }
+  function declineAmpmOffer(){
+    if(ampmPrompt.hidden)return;
+    declinedAmpmOffer=true;ampmPrompt.hidden=true;
+  }
+  function acceptAmpmOffer(){
+    if(ampmPrompt.hidden||!canAcceptAmpmOffer())return;
+    resetEmotes();ampmArrest=runtime;
+    ampmPrompt.hidden=true;clear();guide.clear();velocity.set(0,0,0);
+    pete.reset(true);sound.silence();escapeUntil=0;
+    document.exitPointerLock?.();
+    yaw=Math.atan2(ampmOfficerPoint.x-position.x,position.z-ampmOfficerPoint.z);
+    pitch=-.08;avatar.model.rotation.y=Math.PI-yaw;nextHud=0;
+  }
+  $('#ampm-accept').addEventListener('click',acceptAmpmOffer);
+  $('#ampm-decline').addEventListener('click',declineAmpmOffer);
+  $('#ampm-retry').addEventListener('click',()=>travel(spawn));
+  ampmResult.addEventListener('cancel',event=>event.preventDefault());
+
+  function snowing(){return weather.kind==='snow'&&weather.strength>.04;}
+  function showSnowMessage(text){
+    $('#snow-message').textContent=text;snowMessageUntil=runtime+1.9;
+  }
+  function throwSnowball(){
+    if(!playing||!snowing()||bus||isCaught()||ampmArrest!==null||dialogMap.open||settings.open||runtime<nextThrow)return;
+    nextThrow=runtime+.56;
+    const heading=Math.atan2(Math.sin(yaw),Math.cos(yaw));
+    const lift=T.MathUtils.clamp(pitch+.095,-.37,.78);
+    const origin=[position.x+.63*Math.sin(heading),position.y+1.47,position.z-.63*Math.cos(heading)];
+    projectiles.toss(origin,heading,lift);
+    online.toss(origin,heading,lift);
+  }
+  function climate(){
+    const wall=online.whoseTime();
+    clock=clockPreview??campusHour(wall);
+    if(runtime>=nextClimate){
+      nextClimate=runtime+.12;
+      weather=weatherOverride??campusWeather(wall);
+    }
+  }
+  function scooterPhysics(dt,forward,strafe){
+    const brake=jump||pressed.has('Space');
+    jump=false;
+    const throttle=T.MathUtils.clamp(forward,-1,1);
+    const goal=brake?0:throttle*(throttle<0?4.3:15.5);
+    const grip=weather.kind==='snow'?1.8:weather.kind==='rain'?2.4:3.1;
+    driveSpeed=T.MathUtils.lerp(driveSpeed,goal,Math.min(1,dt*(brake?8:grip)));
+    const steer=T.MathUtils.clamp(strafe,-1,1)*dt*(Math.abs(driveSpeed)>1.6?1.72:2.5);
+    driveHeading-=steer * (driveSpeed<-.7?-1:1);
+    yaw+=steer * (driveSpeed<-.7?-1:1);
+    const x=T.MathUtils.clamp(position.x+Math.sin(driveHeading)*driveSpeed*dt,west+2,east-2);
+    const z=T.MathUtils.clamp(position.z+Math.cos(driveHeading)*driveSpeed*dt,north+2,south-2);
+    const floor=world.ground(x,z)+.30;
+    if(blocked(x,z,floor)||Math.abs(floor-position.y+.24)>1.35)driveSpeed=0;
+    else position.set(x,floor+.24,z);
+    velocity.set(Math.sin(driveHeading)*driveSpeed,0,Math.cos(driveHeading)*driveSpeed);
+    avatar.model.rotation.y=driveHeading;
+    scooter.visible=true;
+    scooter.position.copy(position);scooter.position.y-=.24;
+    scooter.rotation.y=driveHeading;
+    walking+=Math.abs(driveSpeed)*dt;avatar.ride(walking);
+    if(Math.abs(driveSpeed)>1)focus=null;
+    sprinting=Math.abs(driveSpeed)>8;
+  }
+  const webTargets=world.buildings.filter(b=>b.top-b.y>7);
+  function findAnchor(){
+    let best=null,score=Infinity;
+    for(const building of webTargets){
+      const dx=building.x-position.x,dz=building.z-position.z,dy=building.top-position.y;
+      const d=Math.hypot(dx,dz);
+      if(d<7||d>110||dy<3||dy>65)continue;
+      const dot=(dx*look.x+dz*look.z)/d;
+      if(dot<.53)continue;
+      const rank=(1-dot)*75+d*.30;
+      if(rank<score){score=rank;best=building;}
+    }
+    return best&&new T.Vector3(best.x,best.top+1,best.z);
+  }
+  function physics(dt){
+    look.set(Math.sin(yaw),0,-Math.cos(yaw));
+    if(bus){
+      sprinting=false;position.copy(bus.model.position);
+      position.y+=2.35;
+      position.x+=Math.cos(bus.heading)*.92;position.z-=Math.sin(bus.heading)*.92;
+      avatar.model.visible=false;
+      return;
+    }
+    avatar.model.visible=true;
+    const forward=Number(pressed.has('KeyW')||pressed.has('ArrowUp'))-Number(pressed.has('KeyS')||pressed.has('ArrowDown'))-stick.z;
+    const strafe=Number(pressed.has('KeyD')||pressed.has('ArrowRight'))-Number(pressed.has('KeyA')||pressed.has('ArrowLeft'))+stick.x;
+    if(riding){scooterPhysics(dt,forward,strafe);return;}
+    const webHeld=touchWebHeld||pressed.has('KeyQ');
+    if(!webHeld)anchor=null;
+    if(runtime>=nextAnchor){
+      nextAnchor=runtime+.13;
+      face=anchor||findAnchor();
+      $('#reticle').classList.toggle('ready',!!face);
+    }
+    if(webHeld&&!anchor&&face){
+      resetEmotes();
+      anchor=face.clone();
+      ropeLength=position.distanceTo(anchor)*.89;
+      velocity.y=Math.max(velocity.y,5);
+      velocity.addScaledVector(look,8);
+    }
+    sprinting=!crouching&&(pressed.has('ShiftLeft')||pressed.has('ShiftRight')||Math.hypot(stick.x,stick.z)>=.94);
+    const speed=crouching?1.8:sprinting?11.5:4.2;
+    const limit=Math.max(1,Math.hypot(forward,strafe));
+    aim.set((look.x*forward-look.z*strafe)/limit,0,(look.z*forward+look.x*strafe)/limit);
+    if(grounded&&!anchor){
+      velocity.x=T.MathUtils.lerp(velocity.x,aim.x*speed,Math.min(1,dt*11));
+      velocity.z=T.MathUtils.lerp(velocity.z,aim.z*speed,Math.min(1,dt*11));
+    }else velocity.addScaledVector(aim,dt*(anchor?13:4));
+    if(jump&&grounded){resetEmotes();velocity.y=6.2;}
+    jump=false;
+    velocity.y-=dt*14.5;
+    if(anchor){
+      webVector.copy(anchor).sub(position);
+      const length=webVector.length();
+      webVector.divideScalar(length||1);
+      const tension=Math.max(0,length-ropeLength);
+      const retract=Math.max(0,-velocity.dot(webVector));
+      velocity.addScaledVector(webVector,dt*Math.min(110,tension*17+retract*4.5));
+      velocity.clampLength(0,36);
+    }
+    const x=T.MathUtils.clamp(position.x+velocity.x*dt,west+2,east-2);
+    const z=T.MathUtils.clamp(position.z+velocity.z*dt,north+2,south-2);
+    const y=position.y+velocity.y*dt;
+    if(!blocked(x,position.z,Math.max(y,position.y)))position.x=x;else velocity.x*=.05;
+    if(!blocked(position.x,z,Math.max(y,position.y)))position.z=z;else velocity.z*=.05;
+    const building=world.buildingAt(position.x,position.z);
+    const roof=building&&position.y>=building.top-.14?building.top+.02:-Infinity;
+    const min=Math.max(roof,world.ground(position.x,position.z)+.30);
+    position.y=Math.max(y,min);grounded=position.y<=min+.015;
+    if(grounded&&velocity.y<0)velocity.y=0;
+    const pace=Math.hypot(velocity.x,velocity.z);
+    walking+=pace*dt;
+    if(pace>.18)avatar.model.rotation.y=Math.atan2(velocity.x,velocity.z);
+    crouch=T.MathUtils.lerp(crouch,Number(crouching),Math.min(1,dt*14));
+    avatar.pose(walking,pace>.18,!grounded,crouch,currentGesture(),runtime-handAt);
+    if(pace>1)focus=null;
+  }
+  function isCaught(){return pete.phase==='caught'||pete.phase==='down';}
+  let reviewView=null;
+  const reviewViews={
+    fountain:[-7,26,3,.8,-6,4],
+    wetherill:[66,298,2.2,59,264,8],
+    'brown-chemistry':[155,266,2.2,162,240,8],
+    'chaney-hale':[-107,-17,2.4,-125,-4,7.2],
+    forney:[-60,-65,2.7,-40,-85,8],
+    grissom:[293,256,2.3,261,239,6],
+    physics:[87,-187,2.4,61,-167,8],
+    'mechanical-engineering':[3,39,2.3,24.3,49.4,5.2],
+    'electrical-engineering':[209,63,2.3,187,37,7],
+    'bell-tower':[3,174,4.5,-22.7,145,19],
+    'memorial-union':[228,484,4.1,228.45,444,11],
+    'state-street':[389,510,3.2,468,547,4.8],
+  };
+  function view(dt){
+    if(!import.meta.env?.PROD&&reviewView){camera.position.copy(reviewView.eye);camera.lookAt(reviewView.target);return;}
+
+    const baseFov=camera.aspect<.8?71:57;
+    const field=baseFov+(sprinting&&!reducedMotion?5:0);
+    if(Math.abs(camera.fov-field)>.02){
+      camera.fov=T.MathUtils.lerp(camera.fov,field,Math.min(1,dt*9));camera.updateProjectionMatrix();
+    }
+    if(isCaught()){
+      rope.visible=false;
+      const threat=pete.marker();
+      aim.copy(position).sub(threat).setY(0).normalize();
+      camOffset.set(aim.x*3.45+aim.z*.95,1.54,aim.z*3.45-aim.x*.95).add(position);
+      for(let i=1;i<=7;i++){
+        temp.copy(position).lerp(camOffset,i/7);temp.y+=.35;
+        if(blocked(temp.x,temp.z,temp.y)){camOffset.lerp(position,1-(i-.76)/7);break;}
+      }
+      camOffset.y=Math.max(world.ground(camOffset.x,camOffset.z)+.6,camOffset.y);
+      const shake=reducedMotion?0:impact*.15;
+      camera.position.copy(camOffset);
+      camera.position.y-=shake;
+      camera.lookAt(threat.x,threat.y+2.30+shake,threat.z);
+      return;
+    }
+    if(playing){
+      look.set(Math.sin(yaw),0,-Math.cos(yaw));
+      if(bus){
+        rope.visible=false;
+        const heading=bus.heading;
+        camera.position.set(position.x-Math.sin(heading)*12+Math.cos(heading)*4,position.y+6,position.z-Math.cos(heading)*12-Math.sin(heading)*4);
+        camera.lookAt(position.x+Math.sin(heading)*6,position.y-.35,position.z+Math.cos(heading)*6);
+        return;
+      }
+      const ampmScene=ampmArrest!==null;
+      const distance=ampmScene?3.5:anchor?7.8:riding?6.1:5.5;
+      const shoulder=ampmScene?2.55:.65;
+      camOffset.set(-look.x*distance+Math.cos(yaw)*shoulder,2.4-pitch*distance,-look.z*distance+Math.sin(yaw)*shoulder);
+      aim.copy(position).add(camOffset);
+      for(let i=1;i<=7;i++){
+        temp.copy(position).lerp(aim,i/7);temp.y+=.4;
+        if(blocked(temp.x,temp.z,temp.y)){aim.copy(position).lerp(aim,(i-.55)/7);break;}
+      }
+      aim.y=Math.max(aim.y,world.ground(aim.x,aim.z)+.65);
+      camera.position.copy(aim);
+      const ahead=ampmScene?1.6:7;
+      camera.lookAt(position.x+look.x*ahead,position.y+(ampmScene?1.12:1.65+pitch*9),position.z+look.z*ahead);
+    }else{
+      const sequence=[0,9,2,3,4,8,5,6];
+      const p=poi[sequence[Math.floor(runtime/20)%sequence.length]];
+      const a=runtime*.037-.12, y=world.ground(p.x,p.z);
+      const high=p.name==='Purdue Bell Tower'?28:18;
+      camera.position.set(p.x+Math.sin(a)*63,y+high,p.z+Math.cos(a)*63);
+      camera.lookAt(p.x-16,y+high*.60,p.z);
+    }
+    rope.visible=playing&&!!anchor&&!bus;
+    if(rope.visible){
+      position.toArray(ropePositions);ropePositions[1]+=1.48;
+      anchor.toArray(ropePositions,3);ropeGeometry.attributes.position.needsUpdate=true;
+    }
+  }
+  function hud(){
+    const nearest=poi.reduce((best,p)=>{
+      const d=Math.hypot(p.x-position.x,p.z-position.z);
+      return d<best.d?{p,d}:best;
+    },{d:Infinity});
+    $('#place').textContent=focus||(distanceToAmpmGuest(position)<13?'AM:PM General Store':nearest.d<115?nearest.p.name:position.z>420&&position.x>120?'State Street':'West Lafayette');
+    $('#weather').textContent=clockText(clock);
+    $('#conditions').textContent=weather.kind==='snow'?'Snow':weather.kind==='rain'?'Rain':'Overcast';
+    const snowReady=snowing()&&!bus&&!isCaught()&&ampmArrest===null;
+    if(declinedAmpmOffer&&distanceToAmpmGuest(position)>8)declinedAmpmOffer=false;
+    ampmPrompt.hidden=!canAcceptAmpmOffer();
+    const nearby=studentNearby();
+    talkButton.hidden=!nearby;
+    if(nearby&&$('#student-name').textContent!==nearby.profile.name)$('#student-name').textContent=nearby.profile.name;
+    throwButton.hidden=!snowReady;
+    $('#throw-hint').hidden=!snowReady;
+    if(runtime>=snowMessageUntil)$('#snow-message').textContent='';
+    $('#activity').textContent=anchor?'Web attached':bus?'Campus Loop · '+transit.destinations[(bus.leg+1)%transit.destinations.length]:riding?'Scooter · '+Math.round(Math.abs(driveSpeed)*3.6)+' km/h':'';
+    const party=bus?.leg===2&&bus.wait===0;
+    $('#bus-party').hidden=!party||busParty>0;
+    $('#bus-prompt').textContent=bus?(bus.wait>0?'Stop · '+transit.destinations[bus.arrived]+' · '+(touch?'Tap Bus':'Press E')+' to get off':'Campus Loop · '+(bus.leg===2?(busParty?'You raise a 44-ounce cup with the Levee crew.':'The Levee crew passes around 44-ounce cups.'):'Next stop '+transit.destinations[(bus.leg+1)%transit.destinations.length])):closestBus()?(touch?'Tap Bus':'Press E')+' to board the Campus Loop':'';
+    updateStorefronts(position.x,position.z,playing);
+    const mapYaw=bus?Math.PI-bus.heading:yaw;
+    const route=guide.update(position,mapYaw,runtime);
+    $('#nav-guide').hidden=!route;
+    if(route){
+      $('#nav-place').textContent=route.name;
+      $('#nav-step').textContent=route.arrived?'Arrived':route.direction+' · '+distanceLabel(route.remaining);
+      $('#nav-arrow').textContent=route.arrived?'✓':'↑';
+      $('#nav-arrow').style.transform='rotate('+(route.angle??0)+'rad)';
+    }
+    const threat=pete.marker();
+    const danger=threat?(isCaught()?'Purdue Pete caught you':pete.stunned?'Purdue Pete is staggered':'Purdue Pete is chasing you'):runtime<escapeUntil?'You lost Purdue Pete':'';
+    if(peteAlert.textContent!==danger)peteAlert.textContent=danger;
+    map.renderMini(position,mapYaw,transit.buses,route?.path,threat);
+  }
+  props();
+  function props(){
+    resize();avatar.model.visible=false;
+    position.set(spawn.x,world.ground(spawn.x,spawn.z)+.3,spawn.z);
+  }
+  function updatePlayer(dt){
+    if(!playing||caught.open||ampmResult.open)return;
+    if(ampmArrest!==null){
+      const elapsed=runtime-ampmArrest;
+      avatar.pose(0,false);
+      if(elapsed<1.18)avatar.gesture(-1.39,-.22,-.22,-.11);
+      else if(elapsed>2.9)avatar.gesture(.81,.84,.17,-.17);
+      if(elapsed>=4.5)ampmResult.showModal();
+      return;
+    }
+    if(!isCaught())physics(dt);
+    snowHit=Math.max(0,snowHit-dt);
+    avatar.model.rotation.z=reducedMotion?0:Math.sin(snowHit*14)*snowHit*.19;
+    projectiles.update(dt);
+    if(chaseSetting.checked)pete.update(dt,position,yaw,!!bus);
+  }
+  function render(dt){
+    runtime+=dt;climate();
+    if((import.meta.env?.PROD||!reviewView)&&!dialogMap.open&&!settings.open){
+      transit.update(dt);pedestrians.update(dt,clock,position,talking);vehicles.update(dt,runtime,position);
+      if(!studentDialog.open)updatePlayer(dt);
+    }
+    if(playing)online.update(dt,position,avatar.model.rotation.y,
+      Math.min(38,Math.hypot(velocity.x,velocity.z)),bus?2:riding?1:0,Math.max(0,jacketColors.indexOf(jacket.value)),(crouching?crouchFlag:0)|currentGesture());
+    if(impact>0){
+      impact=Math.max(0,impact-dt*3.6);
+      peteImpact.style.opacity=impact*(reducedMotion?.24:.66);
+    }else if(peteImpact.style.opacity!=='0')peteImpact.style.opacity=0;
+    traffic.update(runtime);updateMall(dt);view(dt);neighborhood.update(clock,runtime,camera.position,position,ampmArrest===null?null:runtime-ampmArrest);updateVegetation(camera);sky(clock,camera,world,weather,position);updateProps();
+    world.snowCover.value=weather.kind==='snow'?weather.strength:0;
+    updatePrecipitation(weather,camera,runtime,1-world.evening.value);
+    renderer.render(scene,camera);
+    if(playing&&runtime>nextHud){nextHud=runtime+.16;hud();}
+  }
+  function loop(now){
+    const interval=now-last;last=now;
+    frameAvg+=(Math.min(100,interval)-frameAvg)*.04;
+    if(quality.value==='Auto'&&runtime>nextQuality){
+      nextQuality=runtime+5;
+      const next=T.MathUtils.clamp(qualityScale+(frameAvg>23?-.10:frameAvg<17?.05:0),.58,1);
+      if(next!==qualityScale){qualityScale=next;resize();}
+    }
+    render(Math.min(.037,interval/1000));
+    requestAnimationFrame(loop);
+  }
+  render(0);
+  await new Promise(requestAnimationFrame);
+  world.detailsReady=new Promise(resolve=>requestAnimationFrame(()=>setTimeout(()=>{world.prepareGround();resolve(materials.load().then(()=>{world.shadowNeedsRefresh=true;}));},0)));
+  progress.value=100;status.textContent='Campus ready';play.disabled=false;playOnline.disabled=false;clearTimeout(timeout);
+  canvas.addEventListener('webglcontextlost',event=>{
+    event.preventDefault();
+    document.body.classList.remove('playing','riding');
+    closeConversations();chatButton.hidden=true;
+    $('#title').hidden=false;$('#hud').hidden=true;
+    status.textContent='Graphics paused. Reload to continue.';
+    playOnline.hidden=true;play.textContent='Reload';play.onclick=()=>location.reload();
+  });
+  if(!import.meta.env?.PROD){
+    window.campusDebug={
+      async visual(name,hour,mode='Medium'){
+        const [x,z,h,tx,tz,th]=reviewViews[name];
+        position.set(x,world.ground(x,z)+.30,z);
+        reviewView={eye:new T.Vector3(x,world.ground(x,z)+h,z),target:new T.Vector3(tx,world.ground(tx,tz)+th,tz)};
+        quality.value=mode;resize();clockPreview=hour;
+        weatherOverride={kind:'clear',strength:0};nextClimate=-1;
+        transit.update(0);pedestrians.update(0,clock,position);vehicles.update(0,0,position);
+        updateStorefronts(x,z,true);
+        await (world.detailsReady??Promise.resolve());
+        const frames=[];
+        await new Promise(resolve=>{
+          function measure(now){
+            frames.push(now);
+            if(frames.length<42)requestAnimationFrame(measure);else resolve();
+          }
+          requestAnimationFrame(measure);
+        });
+        const png=window.campusDebug.snap();
+        const elapsed=frames.at(-1)-frames[5];
+        return {png,fps:+((frames.length-6)*1000/elapsed).toFixed(1),...window.campusDebug.bench(24)};
+      },
+      travel:name=>travel(poi.find(p=>p.name===name)||shops.find(p=>p.name===name||p.branch===name)||spawn),
+      neighborhood:()=>neighborhood.state(),
+      step:n=>{for(let i=0;i<n;i++) render(1/60);},
+      advance(seconds){for(let i=0;i<seconds*60;i++){runtime+=1/60;transit.update(1/60);updatePlayer(1/60);}render(0);},
+      snap:()=>{render(0);return canvas.toDataURL();},
+      position:()=>position.toArray(),
+      climate:()=>({clock,weather:weather.kind}),
+      setWeather(kind){weatherOverride=kind?{kind,strength:kind==='clear'?0:1}:null;nextClimate=-1;nextHud=-1;render(0);},
+      snowballs:()=>projectiles.count,
+      players:()=>online.count,
+      encounter(close=false){const started=pete.begin(position,yaw,close);nextHud=-1;render(0);return started;},
+      threat:()=>({phase:pete.phase,stunned:pete.stunned,position:pete.marker()?.toArray()}),
+      emotes:()=>({local:(crouching?crouchFlag:0)|currentGesture(),remote:online.peerEmotes()}),
+      approachStudent(){
+        const student=pedestrians.nearby(position,Infinity);
+        if(!student)return null;
+        position.copy(student.position);
+        nextHud=0;
+        return student.profile;
+      },
+      population:()=>({students:pedestrians.count,...traffic.stats,...vehicles.stats}),
+      movingTraffic:vehicles.poses,
+      places:()=>({landmarks:poi,shops:map.shops}),
+      goToBus(index=1){const b=transit.buses[index];position.set(b.x+6,world.ground(b.x+6,b.z)+.3,b.z);nextHud=0;},
+      buses:()=>transit.buses.map(({x,z,wait,arrived})=>({x,z,wait,stop:transit.destinations[arrived]})),
+      heading:()=>yaw,
+      aim:(angle,tilt=0)=>{yaw=angle;pitch=tilt;},
+      bench(n=30){
+        const gl=renderer.getContext(),pixels=new Uint8Array(4);
+        renderer.render(scene,camera);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+        const start=performance.now();
+        for(let i=0;i<n;i++)renderer.render(scene,camera);
+        gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+        return {ms:(performance.now()-start)/n,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,error:gl.getError()};
+      },
+    };
+  }
+  requestAnimationFrame(loop);
+}
+boot().catch(error=>{
+  clearTimeout(timeout);
+  status.textContent=error.message;
+  console.error(error);
+});

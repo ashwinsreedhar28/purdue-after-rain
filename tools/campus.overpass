@@ -1,0 +1,9 @@
+[out:json][timeout:120][bbox:40.4165,-86.9300,40.4380,-86.8950];
+(
+way["building"]; relation["building"];
+way["highway"]; way["landuse"]; way["leisure"]; way["natural"]; way["waterway"]; way["amenity"="parking"];
+node["shop"]; way["shop"]; node["amenity"~"cafe|restaurant|bar|pub|fast_food|nightclub|fountain"];
+node["natural"="tree"]; node["highway"~"street_lamp|bus_stop|stop|traffic_signals"];
+node["name"]; way["name"];
+);
+out geom;
