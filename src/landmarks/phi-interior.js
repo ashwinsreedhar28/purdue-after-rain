@@ -82,11 +82,11 @@ function graphics(model){
 
 function wallSitters(builder,solids){
   const outfits=[
-    ['#667b8b','#233744','#a77555'],
-    ['#ac8754','#38383c','#bd8f71'],
-    ['#805f68','#2b3038','#79523c'],
-    ['#598578','#424048','#95664c'],
-    ['#a3a4a3','#304153','#cc9b7c'],
+    ['#323b4d','#29303e','#a77555'],
+    ['#343439','#303035','#bd8f71'],
+    ['#263748','#23313e','#79523c'],
+    ['#38424c','#303942','#95664c'],
+    ['#43434b','#373744','#cc9b7c'],
   ];
   function segment(start,end,radius,color){
     const a=new T.Vector3(...start),b=new T.Vector3(...end);
@@ -95,10 +95,24 @@ function wallSitters(builder,solids){
     const leg=new T.CapsuleGeometry(radius,Math.max(.05,direction.length()-radius),3,8);
     builder.add(leg.applyQuaternion(rotation).translate(...a.lerp(b,.5).toArray()),color);
   }
-  const wall=7.73;
+  function lapel(points,px,py,pz,color){
+    const outline=new T.Shape(points.map(([x,y])=>new T.Vector2(x,y)));
+    builder.add(new T.ShapeGeometry(outline).rotateY(Math.PI).translate(px,py,pz),color);
+  }
+  const wall=7.73, azure='#007fff';
   for(const [i,[shirt,pants,skin]] of outfits.entries()){
     const px=.82+i*.895, hip=.49+(i%3)*.018;
     builder.add(new T.CapsuleGeometry(.18,.30,3,8).translate(px,hip+.29,wall),shirt);
+    const front=wall-.171;
+    lapel([[-.105,.466],[.105,.466],[.056,.231],[0,.156],[-.056,.231]],px,hip,front,'#e7e2da');
+    for(const side of [-1,1]){
+      const profile=[[.11,.472],[.145,.385],[.089,.352],[.122,.313],[.024,.153]];
+      lapel(profile.map(([x,y])=>[side*x,y]),px,hip,front-.022,shirt);
+    }
+    lapel([[-.036,.435],[0,.463],[.036,.435],[.017,.401],[-.017,.401]],px,hip,front-.024,azure);
+    lapel([[-.019,.405],[.019,.405],[.030,.227],[0,.196],[-.030,.227]],px,hip,front-.024,azure);
+    builder.box(.025,.025,.015,px,hip+.115,front-.006,'#202126');
+
     builder.add(new T.IcosahedronGeometry(.136,2).translate(px,hip+.72,wall-.025),skin);
     builder.add(new T.SphereGeometry(.137,9,6).scale(1,.41,1).translate(px,hip+.809,wall-.012),
       i===1?'#795739':'#30272b');

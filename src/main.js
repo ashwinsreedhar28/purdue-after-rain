@@ -1,6 +1,7 @@
 import { campusFires } from './bonfires.js';
 import { paintEditor, sprayPaint } from './spray-paint.js';
 import { buildPhiInterior } from './landmarks/phi-interior.js';
+import { buildPhiGrounds } from './landmarks/phi-grounds.js';
 import { crouchFlag, punchFlag, waveFlag, emoteDuration } from './emotes.js';
 import { majors, majorById, undeclared } from './majors.js';
 import { roomChat } from './chat.js';
@@ -26,6 +27,7 @@ import { campusMap, corridorShops } from './map.js';
 import { distanceLabel, navigation } from './navigation.js';
 import { buildStorefronts, storefrontIdentity } from './storefronts.js';
 import { buildMall } from './landmarks/mall.js';
+import { buildUnionTerraces } from './landmarks/union-terraces.js';
 import { buildAcademic } from './landmarks/academic.js';
 import { buildChemistry } from './landmarks/chemistry.js';
 import { buildChaneyHale } from './landmarks/chaney-hale.js';
@@ -80,6 +82,8 @@ const landmarks=[
   ['Physics Building','Physics Building (PHYS)',22.5,-165.1,[85,-183,.10],null,[64,-170],[61,-167]],
   ['Mechanical Engineering Building','Mechanical Engineering (ME)',83,51.4,[-3,61,.11],null,[22,47],[24.3,49.4]],
   ['Brown Family Hall of Electrical Engineering','Max W & Maileen Brown Family Hall of Electrical Engineering (BHEE)',151.7,8.1,[209,63,.1],null,[191,40],[189.3,38.2]],
+  ['Purdue Memorial Union Terraces','Purdue Memorial Union Terraces',226.0,452.0,[214,470,.01],null,[211,460],[207,451]],
+  ['Phi Delta Theta Basketball Court','Phi Delta Theta Basketball Court',59.7,557.8,[61,545,.035],null,[61,548],[59.7,561]],
   ['Historic Alpha Tau Omega House','Alpha Tau Omega Fraternity - Gamma Omicron',-488.6,-108.35,[-456.7,-99.9,.03],'314 Russell St.',null,[-476.2,-97.4]],
 ];
 const timeout=setTimeout(()=>status.textContent='Still preparing the campus…',12000);
@@ -108,6 +112,7 @@ async function boot(){
   buildChaneyHale(scene,world,finishMaterial);buildCorec(scene,world);
   buildMonuments(scene,world,finishMaterial);buildChapters(scene,world,finishMaterial);
   buildMcDonalds(scene,world,finishMaterial);
+  buildPhiGrounds(scene,world,finishMaterial);buildUnionTerraces(scene,world,finishMaterial);
   buildVerve(scene,world);buildEdge(scene,world);buildRiseSigns(scene,world);
   const fires=campusFires(scene,world);
   const paintable=scene.children.slice();
@@ -745,6 +750,10 @@ async function boot(){
   let reviewView=null;
   const reviewViews={
     fountain:[-7,26,3,.8,-6,4],
+    'phi-lawn':[108,508,2.2,108.8,524,3.3],
+    'phi-court':[65,544,2.2,59.7,562,.5],
+    'union-west':[188,474,2.4,193,450,1.1],
+    'union-east':[255,472,2.4,245,449,1.3],
     wetherill:[66,298,2.2,59,264,8],
     'brown-chemistry':[155,266,2.2,162,240,8],
     'chaney-hale':[-107,-17,2.4,-125,-4,7.2],
