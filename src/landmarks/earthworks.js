@@ -79,13 +79,13 @@ function classifyArea(type, ring, box, area, engineeringTerraces) {
   const cx = (minX + maxX) * 0.5;
   const cz = (minZ + maxZ) * 0.5;
 
-  // 1. Hicks Undergraduate Library hugging embankments (North, SW, SE berms)
+  // 1. Hicks Undergraduate Library upper terrace lawn beds (gentle crowned beds framing buttresses above the sunken State St pit)
   if (type === 'grass' && minX > 70 && maxX < 124 && minZ > 437 && maxZ < 466 && area > 65) {
-    return { kind: 'hicks-berm', maxLift: 2.52, maxEdge: 2.6 };
+    return { kind: 'hicks-berm', maxLift: 0.42, maxEdge: 2.6 };
   }
   // 1b. Hicks West landscaped mound (immediately west of Hicks courtyard)
   if (type === 'grass' && minX > 43 && maxX < 72 && minZ > 439 && maxZ < 463 && area > 90) {
-    return { kind: 'hicks-knoll', maxLift: 1.48, maxEdge: 3.2 };
+    return { kind: 'hicks-knoll', maxLift: 0.65, maxEdge: 3.2 };
   }
 
   // 2. Clapping Circle 6 radial amphitheater embankments (Academy Park)
@@ -347,26 +347,7 @@ export function createEarthworks(areas, baseGround, inRing, engineeringTerraces 
       }
     }
 
-    // --- C. Hicks Undergraduate Library Sloped Retaining Cheek Walls at Entrances ---
-    const hicksCheeks = [
-      // West entrance north & south sloped retaining walls
-      [[74.2, 448.1], [84.0, 448.9], 0.26, 2.25],
-      [[74.3, 452.7], [81.4, 451.6], 0.26, 2.25],
-      // East entrance north & south sloped retaining walls
-      [[120.0, 447.7], [109.7, 448.7], 0.26, 2.25],
-      [[119.3, 452.1], [112.5, 451.1], 0.26, 2.25],
-      // South entrance west & east sloped retaining walls
-      [[86.8, 464.0], [91.5, 458.9], 0.24, 2.10],
-      [[107.4, 463.7], [102.1, 458.8], 0.24, 2.10],
-    ];
-    for (const [pA, pB, hA, hB] of hicksCheeks) {
-      const yA = baseGround(pA[0], pA[1]) + 0.15;
-      const yB = baseGround(pB[0], pB[1]) + 0.15;
-      const body = makeWallRibbon(pA, pB, yA, yB, hA, hB, 0.42);
-      if (body) addColoredPart(stoneParts, body, '#7c5548');
-      const cap = makeWallRibbon(pA, pB, yA + hA, yB + hB, 0.13, 0.13, 0.50);
-      if (cap) addColoredPart(stoneParts, cap, '#c6bca8');
-    }
+    // (Hicks retaining walls and sunken State St light-well are built in src/landmarks/hicks-pit.js)
 
     const stoneMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.02 });
     const plazaMat = new T.MeshStandardMaterial({

@@ -32,10 +32,10 @@ export const campusLifeLandmarks = [
     'Union Club Hotel',
     266.6,
     355.1,
-    [294.5, 401.6, 0.10],
+    [296.5, 412.0, 0.10],
     '201 N. Grant St.',
-    [290.5, 401.6],
-    [274.4, 395.0],
+    [292.5, 408.0],
+    [279.5, 401.5],
   ],
   [
     'Rawls Hall',
@@ -407,27 +407,59 @@ function buildSignMesh(scene, b, name, cfg, placements) {
 //    Attached seamlessly to Purdue Memorial Union along Grant Street.
 // ============================================================================
 function buildUnionClubHotel(scene, b, material) {
-  const m = landmarkBuilder(scene, b, material);
+  // Exclude the 2 OSM porte-cochere roof overhang vertices (x>280, z in [397.5..405.5])
+  // so the 5-story brick tower stops cleanly at x=273.9 while pmu-east-portecochere.js builds
+  // the authentic drive-through canopy over the raised drop-off pad.
+  const hotelRing = b.ring.filter(([px, pz]) => !(px > 280.0 && pz >= 397.5 && pz <= 405.5));
+  const hb = { ...b, ring: hotelRing };
+  const m = landmarkBuilder(scene, hb, material);
   const wallTop = 15.1;
   const roofRise = 4.95; // ridge peaks ~20.05m; chimneys/finials up to 20.5m
   const base = -1.6;
 
-  // Main brick body + Bedford limestone water-table plinth on exact OSM footprint
+  // Main brick body + Bedford limestone water-table plinth on exact tower footprint
   m.footprint(wallTop - 1.92, P.pmuBrick, 1, 1.92);
   m.footprint(1.92 - base, P.pmuStone, 3, base);
 
   // Steep pitched dark-slate roof matching PMU's Collegiate Gothic silhouette
-  addPitchedRoof(m, b, wallTop - 0.06, roofRise, 0.72, P.pmuSlate, 7.6, 2);
+  addPitchedRoof(m, hb, wallTop - 0.06, roofRise, 0.72, P.pmuSlate, 7.6, 2);
 
-  const signPlacements = [];
+  const signPlacements = [
+    { x: 284.48, y: 5.78, z: 401.55, w: 5.5, h: 0.46, angle: Math.PI / 2 },
+  ];
 
-  visitEdges(m, b, 3.0, (wall, e) => {
+  // Explicit Union Club Hotel East Entrance portal seated cleanly on the +0.78m drop-off pad
+  {
+    const entryWall = wallFrame(m, 273.92 - hb.x, 401.55 - hb.z, 1, 0);
+    const padY = 0.78;
+    entryWall.box(6.2, 4.9, 0.32, 0, padY + 2.45, 0.14, P.pmuStone, 3);
+    for (const sx of [-2.85, 2.85]) {
+      entryWall.box(0.82, 5.8, 0.56, sx, padY + 2.9, 0.24, P.pmuBand, 3);
+      entryWall.box(0.94, 0.24, 0.66, sx, padY + 5.85, 0.26, P.pmuBand, 3);
+    }
+    entryWall.extrude(
+      [[-2.25, 0], [2.25, 0], [2.25, 2.55], [1.5, 3.45], [0, 3.95], [-1.5, 3.45], [-2.25, 2.55]],
+      0.16,
+      0,
+      padY + 0.18,
+      0.22,
+      P.pmuBand,
+      3,
+    );
+    entryWall.quad(3.6, 3.05, 0, padY + 1.85, 0.40, P.glassWarmB, 5);
+    for (const dx of [-1.15, 0, 1.15]) {
+      entryWall.quad(0.08, 3.05, dx, padY + 1.85, 0.43, P.bronzeDark, 0);
+    }
+    entryWall.quad(3.6, 0.09, 0, padY + 2.50, 0.43, P.bronzeDark, 0);
+  }
+
+  visitEdges(m, hb, 3.0, (wall, e) => {
     const { span, mx, mz, nx, nz } = e;
     // South wall z = 407.5 abuts Purdue Memorial Union directly — keep flush without clutter
     const abutsPmu = mz > 406.8 && mx < 266.0 && nz > 0.7;
     if (abutsPmu) return;
 
-    const isPorteCochereFront = mx > 284.0 && nx > 0.85 && mz > 397.0 && mz < 406.0;
+    const isPorteCochereFront = mx > 273.0 && mx < 275.0 && nx > 0.85 && mz > 397.5 && mz < 405.5;
     const isGrantFace = nx > 0.85 && span >= 9.0;
     const isMajorWing = span >= 14.0;
 
@@ -450,50 +482,8 @@ function buildUnionClubHotel(scene, b, material) {
       }
     }
 
-    // Grand Grant Street Porte-Cochere & Arched Hotel Entrance Pavilion (east face x = 285.0)
+    // Upper Gothic guestroom windows & battlemented stone crest above the East Entrance pavilion
     if (isPorteCochereFront) {
-      // Limestone entrance pavilion surround & flanking Gothic piers
-      wall.box(6.4, 5.1, 0.34, 0, 2.55, 0.14, P.pmuStone, 3);
-      for (const sx of [-2.85, 2.85]) {
-        wall.box(0.86, 6.2, 0.62, sx, 3.1, 0.26, P.pmuBand, 3);
-        wall.box(0.98, 0.24, 0.72, sx, 6.25, 0.28, P.pmuBand, 3);
-      }
-      // Pointed Gothic limestone arch & warm glowing hotel lobby portal
-      wall.extrude(
-        [[-2.25, 0], [2.25, 0], [2.25, 2.6], [1.5, 3.55], [0, 4.1], [-1.5, 3.55], [-2.25, 2.6]],
-        0.16,
-        0,
-        0.38,
-        0.24,
-        P.pmuBand,
-        3,
-      );
-      wall.quad(3.6, 3.1, 0, 2.0, 0.42, P.glassWarmB, 5);
-      for (const dx of [-1.15, 0, 1.15]) {
-        wall.quad(0.08, 3.1, dx, 2.0, 0.45, P.bronzeDark, 0);
-      }
-      wall.quad(3.6, 0.09, 0, 2.65, 0.45, P.bronzeDark, 0);
-
-      // Grounded Indiana limestone entry steps & low curb cheeks
-      for (let s = 0; s < 3; s++) {
-        wall.box(5.6 + s * 0.4, 0.38, 1.2 + s * 0.65, 0, 0.22 - s * 0.24, 0.55 + s * 0.30, P.pmuBand, 3);
-      }
-      wall.box(6.8, 1.2, 3.1, 0, -0.55, 1.55, P.pmuStone, 3);
-
-      // Cast-bronze & glass porte-cochere canopy projecting cleanly toward Grant St (3.1m)
-      wall.box(6.1, 0.44, 3.15, 0, 4.58, 1.65, P.bronzeDark, 0);
-      wall.box(6.22, 0.08, 3.24, 0, 4.78, 1.68, P.goldTrim, 0);
-      wall.box(6.22, 0.08, 3.24, 0, 4.38, 1.68, P.goldTrim, 0);
-      // Canopy skylight glass top & warm hospitality soffit glow underneath
-      wall.box(5.3, 0.08, 2.35, 0, 4.82, 1.65, P.glassCoolB, 6);
-      wall.box(4.8, 0.06, 2.1, 0, 4.34, 1.65, P.glassWarmB, 5);
-      // Support bronze corner columns grounded cleanly on entry apron
-      for (const sx of [-2.75, 2.75]) {
-        wall.box(0.24, 4.35, 0.24, sx, 2.25, 2.95, P.bronzeDark, 0);
-        wall.box(0.42, 0.55, 0.42, sx, 0.32, 2.95, P.pmuStone, 3);
-      }
-
-      // Upper Gothic guestroom windows & battlemented stone crest above the entrance pavilion
       addGothicWindow(wall, -1.65, 8.2, 1.45, 2.1, true, { stone: P.pmuBand, sill3d: true });
       addGothicWindow(wall, 1.65, 8.2, 1.45, 2.1, false, { stone: P.pmuBand, sill3d: true });
       addGothicWindow(wall, 0, 12.6, 2.2, 2.15, true, { stone: P.pmuBand, thirds: true, sill3d: true });
@@ -501,10 +491,6 @@ function buildUnionClubHotel(scene, b, material) {
         wall.box(0.92, 0.72, 0.36, bx, wallTop + 0.46, 0.14, P.pmuBrick, 1);
         wall.box(1.04, 0.16, 0.44, bx, wallTop + 0.88, 0.15, P.pmuBand, 3);
       }
-
-      // Plaque on bronze porte-cochere fascia facing Grant Street
-      const [sx, sz] = wall.worldPoint(0, 3.28);
-      signPlacements.push({ x: sx + b.x, y: 4.58, z: sz + b.z, w: 5.5, h: 0.46, angle: wall.angle });
       return;
     }
 

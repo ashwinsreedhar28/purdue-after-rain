@@ -3,13 +3,21 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { landmarkBuilder } from '../landmark-builder.js';
 
 // Exact MSEE (id 158307858) local coordinate frame derived from data/world.json.gz:
-// Center (95.7, -82.0), u-axis NW->SE along length (75.3m), v-axis SW->NE (Engineering Mall -> Northwestern Ave, 35.1m).
+// Center (95.73, -81.98), u-axis NW->SE along length (75.4m), v-axis SW->NE (Engineering Mall -> Northwestern Ave, 35.1m).
+// Calibrated to Tippecanoe Spring 2025 4cm/px aerial (`mounds_grid_2025.jpg`) & IndianaMap 0.5m LiDAR DEM:
+//  - MSEE SW wall sits at v = -17.57; upper promenade retaining edge at v = -19.8; lower mall road at v = -35.6.
+//  - Center semicircular concrete patio (radius 6.8m) sits at u = -0.1, v = -24.4 with 6 umbrella cafe tables.
 const CX = 95.73;
 const CZ = -81.98;
 const UX = 0.63596;
 const UZ = 0.77172;
 const VX = 0.77172;
 const VZ = -0.63596;
+
+const PATIO_U = -0.1;
+const PATIO_V = -24.4;
+const PATIO_R = 6.7;
+const PATIO_LIFT = 0.62;
 
 function fromUV(u, v) {
   return [CX + u * UX + v * VX, CZ + u * UZ + v * VZ];
@@ -26,45 +34,47 @@ const smoothstep = (e0, e1, x) => {
   return t * t * (3 - 2 * t);
 };
 
-// Sloped earth-berm embankment zones around MSEE (strictly clear of all OSM walkways, ramps, stairs, and building walls).
-// SW (Engineering Mall side): sweeping iconic grass embankments flanking the central atrium walkway & steps (u = -0.1).
-// NE (Northwestern Ave side): tiered architectural grass embankments between the upper MSEE promenade (v = 22.7)
-// and Northwestern Ave sidewalk (v = 31.5), framed by twin staircases (u = -4.9, +5.1) and outer curved ramps.
+// Sloped architectural grass embankments flanking MSEE's SW semicircular umbrella patio & NE Northwestern Ave terrace.
 const swBerms = [
-  { u0: -35.8, u1: -2.8, vOuter: -32.6, vInner: -18.0, low: 0.14, peak: 2.05 },
-  { u0: 2.8, u1: 35.8, vOuter: -32.6, vInner: -18.0, low: 0.14, peak: 2.05 },
+  { u0: -34.8, u1: -4.4, vOuter: -32.2, vInner: -19.8, low: 0.18, peak: 1.24, side: -1 },
+  { u0: 4.2, u1: 35.6, vOuter: -32.2, vInner: -19.8, low: 0.18, peak: 1.24, side: 1 },
 ];
 
 const neBerms = [
-  // Center raised planter embankment directly between the twin Northwestern Ave staircases
   { u0: -3.2, u1: 3.4, vInner: 24.3, vOuter: 30.1, low: 0.28, peak: 1.55, taperSide: 0 },
-  // Outer north wing grass embankment along the NW curved ramp & Northwestern Ave
   { u0: -36.0, u1: -24.1, vInner: 24.4, vOuter: 30.0, low: 0.22, peak: 1.65, taperSide: -1 },
-  // Outer south wing grass embankment along the SE curved ramp & Northwestern Ave
   { u0: 24.4, u1: 36.2, vInner: 24.4, vOuter: 30.0, low: 0.22, peak: 1.65, taperSide: 1 },
-  // Inner upper & lower terraced planter berms framing the switchback ramps
   { u0: -20.2, u1: -13.6, vInner: 24.2, vOuter: 25.9, low: 0.85, peak: 1.38, taperSide: 0 },
   { u0: 13.8, u1: 20.1, vInner: 24.2, vOuter: 25.9, low: 0.85, peak: 1.38, taperSide: 0 },
   { u0: -20.5, u1: -6.9, vInner: 28.6, vOuter: 30.1, low: 0.26, peak: 0.82, taperSide: 0 },
   { u0: 7.0, u1: 20.7, vInner: 28.6, vOuter: 30.1, low: 0.26, peak: 0.82, taperSide: 0 },
 ];
 
+function inPatioFootprint(u, v, pad = 0) {
+  const r = Math.hypot(u - PATIO_U, v - PATIO_V);
+  if (r < PATIO_R + pad && v <= -18.8) return true;
+  if (Math.abs(u - PATIO_U) < 3.4 + pad * 0.4 && v >= -31.2 && v <= -18.0) return true;
+  return false;
+}
+
 function evalSwBerm(b, u, v) {
   if (u < b.u0 || u > b.u1 || v < b.vOuter || v > b.vInner) return 0;
-  // Slope rises cleanly from Engineering Mall walk (vOuter) toward MSEE wall (vInner)
-  const sv = smoothstep(b.vOuter, b.vInner - 1.2, v);
-  // Gentle tapered end on the outer building corner, crisp retained cheek wall on the atrium side
-  const outerEnd = b.u0 < 0
-    ? smoothstep(b.u0, b.u0 + 4.4, u)
-    : smoothstep(b.u1, b.u1 - 4.4, u);
-  const edgeSoft = smoothstep(b.vOuter, b.vOuter + 1.1, v);
-  const crown = b.low + (b.peak - b.low) * (0.12 + 0.88 * sv) * (0.28 + 0.72 * outerEnd);
-  return crown * (0.35 + 0.65 * edgeSoft);
+  if (inPatioFootprint(u, v, 0.25)) return 0;
+  // Crisp upward slope from low concrete mall curb (vOuter) up to MSEE upper terrace wall (vInner)
+  const sv = smoothstep(b.vOuter, b.vInner - 0.8, v);
+  // Gentle rounded corner taper on outer ends, clean patio-wall hug on inner semicircular notch
+  const outerEnd = b.side < 0
+    ? smoothstep(b.u0, b.u0 + 3.2, u)
+    : smoothstep(b.u1, b.u1 - 3.2, u);
+  const patioDist = Math.hypot(u - PATIO_U, v - PATIO_V) - PATIO_R;
+  const patioHug = smoothstep(0.1, 1.4, patioDist);
+  const edgeSoft = smoothstep(b.vOuter, b.vOuter + 0.9, v);
+  const crown = b.low + (b.peak - b.low) * (0.14 + 0.86 * sv) * (0.45 + 0.55 * outerEnd);
+  return crown * (0.52 + 0.48 * edgeSoft) * (0.65 + 0.35 * patioHug);
 }
 
 function evalNeBerm(b, u, v) {
   if (u < b.u0 || u > b.u1 || v < b.vInner || v > b.vOuter) return 0;
-  // High toward MSEE upper promenade (vInner), sloping smoothly down toward Northwestern Ave (vOuter)
   const sv = smoothstep(b.vOuter, b.vInner + 0.4, v);
   let endFade = 1;
   if (b.taperSide < 0) endFade = 0.35 + 0.65 * smoothstep(b.u0, b.u0 + 5.2, u);
@@ -72,32 +82,35 @@ function evalNeBerm(b, u, v) {
   return (b.low + (b.peak - b.low) * sv) * endFade;
 }
 
-// Walkable elevation lift integrated into world.ground(x, z) so players & NPCs can climb the embankments & stairs.
+// Walkable elevation lift integrated into world.ground(x, z) so players & NPCs climb the embankments, patio, & stairs.
 export function mseeEmbankmentLift(x, z) {
   if (x < 34 || x > 158 || z < -144 || z > -24) return 0;
   const [u, v] = toUV(x, z);
   if (u < -38 || u > 38 || v < -34 || v > 32) return 0;
 
-  // SW Engineering Mall embankments
-  if (v < -17.5 && v >= -33) {
+  // SW Engineering Mall semicircular umbrella patio, central steps, & flanking grass embankments
+  if (v <= -17.4 && v >= -32.8) {
+    // Central SW steps rising cleanly from Engineering Mall walk (-30.7) up to semicircular patio (-27.4)
+    if (Math.abs(u - PATIO_U) <= 2.4 && v >= -30.8 && v <= -27.2) {
+      return PATIO_LIFT * smoothstep(-30.7, -27.4, v);
+    }
+    // Semicircular MSEE patio deck & upper atrium entry walkway
+    if (inPatioFootprint(u, v, 0.1) && v >= -29.2) {
+      return PATIO_LIFT;
+    }
     for (let i = 0; i < swBerms.length; i++) {
       const h = evalSwBerm(swBerms[i], u, v);
       if (h > 0) return h;
     }
-    // Central SW atrium walkway & steps (gentle climb from Engineering Mall up to atrium landing)
-    if (Math.abs(u + 0.1) <= 2.4 && v >= -30.8 && v <= -17.6) {
-      return 0.58 * smoothstep(-30.7, -27.4, v);
-    }
     return 0;
   }
 
-  // NE Northwestern Ave embankments
+  // NE Northwestern Ave embankments & twin staircases
   if (v > 23.6 && v <= 30.8) {
     for (let i = 0; i < neBerms.length; i++) {
       const h = evalNeBerm(neBerms[i], u, v);
       if (h > 0) return h;
     }
-    // Twin NE staircases rising smoothly from lower sidewalk to upper MSEE terrace
     if (Math.abs(u + 4.9) <= 1.35 && v >= 22.8 && v <= 30.1) {
       return 0.72 * smoothstep(30.0, 23.4, v);
     }
@@ -108,11 +121,73 @@ export function mseeEmbankmentLift(x, z) {
   return 0;
 }
 
-const stoneWall = '#a89f90';
-const stoneCap = '#c8bfb0';
+const stoneWall = '#ada495';
+const stoneCap = '#ccc4b5';
+const concreteDeck = '#bdb7aa';
 const concreteStep = '#b3ada1';
-const concreteTread = '#c6c0b4';
+const concreteTread = '#c8c2b6';
 const bronzeRail = '#33383a';
+const umbrellaGreen = '#2d4739';
+const umbrellaRim = '#243a2e';
+const tableTop = '#d2cbc0';
+
+function buildSwBermPatch(b, segU, segV, baseGround) {
+  const cols = segU + 1, rows = segV + 1;
+  const positions = new Float32Array(cols * rows * 3);
+  const colors = new Float32Array(cols * rows * 3);
+  const baseGrass = new T.Color('#475c3e');
+  const midGrass = new T.Color('#5a7149');
+  const sunGrass = new T.Color('#6b8254');
+  const c = new T.Color();
+
+  for (let r = 0; r < rows; r++) {
+    const tv = r / segV;
+    const v = b.vOuter + (b.vInner - b.vOuter) * tv;
+    // Clip the patio-facing u edge cleanly along the semicircular retaining wall arc
+    let uStart = b.u0, uEnd = b.u1;
+    const dv = v - PATIO_V;
+    if (Math.abs(dv) < PATIO_R + 0.35) {
+      const arcHalf = Math.sqrt(Math.max(0, (PATIO_R + 0.35) ** 2 - dv * dv));
+      if (b.side < 0) uEnd = Math.min(uEnd, PATIO_U - arcHalf);
+      else uStart = Math.max(uStart, PATIO_U + arcHalf);
+    }
+    for (let k = 0; k < cols; k++) {
+      const tu = k / segU;
+      const u = uStart + (uEnd - uStart) * tu;
+      const [wx, wz] = fromUV(u, v);
+      const lift = evalSwBerm(b, u, v);
+      const by = baseGround(wx, wz);
+      const onRim = r === 0 || r === segV || k === 0 || k === segU;
+      const y = by + 0.28 + (onRim ? Math.max(-0.14, lift - 0.10) : lift);
+      const idx = (r * cols + k) * 3;
+      positions[idx] = wx;
+      positions[idx + 1] = y;
+      positions[idx + 2] = wz;
+
+      const lush = clamp(lift / 1.25, 0, 1);
+      const wave = 0.06 * Math.sin(wx * 0.24 + wz * 0.19);
+      c.copy(baseGrass).lerp(midGrass, clamp(lush * 1.15 + wave, 0, 1)).lerp(sunGrass, clamp((lush - 0.45) * 1.1, 0, 0.7));
+      if (onRim) c.multiplyScalar(0.88);
+      c.toArray(colors, idx);
+    }
+  }
+
+  const indices = [];
+  for (let r = 0; r < segV; r++) {
+    for (let k = 0; k < segU; k++) {
+      const a = r * cols + k, b1 = a + 1, d = (r + 1) * cols + k, e = d + 1;
+      indices.push(a, b1, e, a, e, d);
+    }
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.BufferAttribute(positions, 3));
+  geo.setAttribute('color', new T.BufferAttribute(colors, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const nonIdx = geo.toNonIndexed();
+  geo.dispose();
+  return nonIdx;
+}
 
 function buildGrassPatch(u0, u1, v0, v1, segU, segV, heightFn, baseGround) {
   const cols = segU + 1, rows = segV + 1;
@@ -132,7 +207,6 @@ function buildGrassPatch(u0, u1, v0, v1, segU, segV, heightFn, baseGround) {
       const [wx, wz] = fromUV(u, v);
       const lift = heightFn(u, v);
       const by = baseGround(wx, wz);
-      // Skirt outer boundary vertices slightly down into the terrain so no gap ever shows on hills.
       const onRim = r === 0 || r === segV || k === 0 || k === segU;
       const y = by + 0.28 + (onRim ? Math.max(-0.18, lift - 0.14) : lift);
       const idx = (r * cols + k) * 3;
@@ -151,16 +225,10 @@ function buildGrassPatch(u0, u1, v0, v1, segU, segV, heightFn, baseGround) {
   const indices = [];
   for (let r = 0; r < segV; r++) {
     for (let k = 0; k < segU; k++) {
-      const a = r * cols + k;
-      const b = a + 1;
-      const d = (r + 1) * cols + k;
-      const e = d + 1;
-      // Ensure +Y upward normals in MSEE (u, v) right-handed orientation:
-      // cross(du, dv) has y = ux*vz - uz*vx = -1, so (a, b, e) / (a, e, d) points +Y.
+      const a = r * cols + k, b = a + 1, d = (r + 1) * cols + k, e = d + 1;
       indices.push(a, b, e, a, e, d);
     }
   }
-
   const geo = new T.BufferGeometry();
   geo.setAttribute('position', new T.BufferAttribute(positions, 3));
   geo.setAttribute('color', new T.BufferAttribute(colors, 3));
@@ -173,13 +241,13 @@ function buildGrassPatch(u0, u1, v0, v1, segU, segV, heightFn, baseGround) {
 
 export function buildMseeEmbankments(scene, world, finishMaterial) {
   const baseGround = (x, z) => world.ground(x, z) - mseeEmbankmentLift(x, z);
-  const yaw = Math.atan2(-UZ, UX); // Aligns local +X with u-axis, local +Z with -v-axis
+  const yaw = Math.atan2(-UZ, UX);
   const originY = baseGround(CX, CZ);
 
   // 1. Batched sloped grass embankments mesh (1 draw call)
   const grassParts = [];
   for (const b of swBerms) {
-    grassParts.push(buildGrassPatch(b.u0, b.u1, b.vOuter, b.vInner, 18, 10, (u, v) => evalSwBerm(b, u, v), baseGround));
+    grassParts.push(buildSwBermPatch(b, 14, 8, baseGround));
   }
   for (const b of neBerms) {
     const segU = Math.max(6, Math.round((b.u1 - b.u0) / 1.8));
@@ -202,7 +270,7 @@ export function buildMseeEmbankments(scene, world, finishMaterial) {
   grassMesh.updateMatrix();
   scene.add(grassMesh);
 
-  // 2. Batched architectural concrete & Indiana limestone retaining walls, seat caps, and staircases (1 draw call)
+  // 2. Batched architectural concrete & Indiana limestone retaining walls, semicircular patio, umbrellas, and stairs (1 draw call)
   const builder = landmarkBuilder(scene, { x: CX, y: originY, z: CZ }, finishMaterial);
 
   function uvBox(u, v, yBottom, yTop, lenU, thickV, color, finish = 3) {
@@ -233,26 +301,73 @@ export function buildMseeEmbankments(scene, world, finishMaterial) {
     }
   }
 
-  // SW Engineering Mall stepped wing retaining walls flanking the central atrium approach (u = ±2.75)
-  // plus low limestone curb seat walls along the Engineering Mall edge (v = -32.6)
+  // SW Engineering Mall embankments: concrete front curbs, outer end walls, & upper MSEE promenade backing walls
   for (const b of swBerms) {
-    const innerU = b.u0 < 0 ? b.u1 : b.u0;
-    // Stepped cheek retaining wall rising from Engineering Mall toward MSEE atrium
-    wallRun(innerU, b.vOuter, innerU, b.vInner, 0.42, 0.48, b.peak + 0.16, 6, true);
-    // Low architectural seat-wall curb framing the base of the grass embankment along Engineering Mall
-    wallRun(b.u0 + 0.4, b.vOuter, b.u1 - 0.4, b.vOuter, 0.34, 0.34, 0.34, 5, true);
+    const outerU = b.side < 0 ? b.u0 : b.u1;
+    const innerEdgeU = b.side < 0 ? PATIO_U - 4.3 : PATIO_U + 4.3;
+    // Low crisp architectural concrete curb framing the Engineering Mall promenade edge (v = -32.2)
+    wallRun(outerU, b.vOuter, innerEdgeU, b.vOuter, 0.34, 0.36, 0.42, 4, true);
+    // Outer rounded-corner return curb connecting the lower walk up to MSEE upper terrace wall
+    wallRun(outerU, b.vOuter, outerU, b.vInner, 0.34, 0.38, b.peak * 0.72, 3, true);
+    // Upper architectural concrete retaining wall along MSEE SW promenade (v = -19.8)
+    const upperInnerU = b.side < 0 ? PATIO_U - 6.8 : PATIO_U + 6.8;
+    wallRun(outerU, b.vInner, upperInnerU, b.vInner, 0.38, b.peak + 0.08, b.peak + 0.12, 4, true);
   }
 
-  // NE Northwestern Ave retaining walls along the upper MSEE promenade & lower sidewalk seat curbs
+  // Semicircular MSEE SW patio deck + sweeping curved concrete retaining walls + 6 umbrella café tables
+  {
+    const [pcx, pcz] = fromUV(PATIO_U, PATIO_V);
+    const pgy = baseGround(pcx, pcz);
+    const deckTop = pgy + 0.29 + PATIO_LIFT;
+    // Circular concrete patio floor pad (blends seamlessly into atrium entry landing)
+    const patioDisk = new T.CylinderGeometry(PATIO_R + 0.15, PATIO_R + 0.35, PATIO_LIFT + 0.36, 12)
+      .translate(pcx - CX, deckTop - (PATIO_LIFT + 0.36) * 0.5 - originY, pcz - CZ);
+    builder.add(patioDisk, concreteDeck, 4);
+    // Entry deck bridging patio to MSEE atrium doors
+    uvBox(PATIO_U, -20.2, pgy - 0.08, deckTop, 10.6, 5.2, concreteDeck, 4);
+
+    // Twin sweeping curved C-shaped concrete retaining walls wrapping NW & SE sides of the semicircular patio
+    const arcSegs = 5;
+    for (const side of [-1, 1]) {
+      const a0 = side < 0 ? Math.PI * 0.62 : Math.PI * 0.38;
+      const a1 = side < 0 ? Math.PI * 1.24 : -Math.PI * 0.24;
+      for (let i = 0; i < arcSegs; i++) {
+        const t0 = i / arcSegs, t1 = (i + 1) / arcSegs;
+        const th0 = a0 + (a1 - a0) * t0, th1 = a0 + (a1 - a0) * t1;
+        const u0 = PATIO_U + Math.cos(th0) * (PATIO_R + 0.22);
+        const v0 = PATIO_V - Math.sin(th0) * (PATIO_R + 0.22);
+        const u1 = PATIO_U + Math.cos(th1) * (PATIO_R + 0.22);
+        const v1 = PATIO_V - Math.sin(th1) * (PATIO_R + 0.22);
+        const h0 = 0.56 + 0.64 * t0;
+        const h1 = 0.56 + 0.64 * t1;
+        wallRun(u0, v0, u1, v1, 0.40, h0, h1, 1, true);
+      }
+      // Short cheek return walls flanking the central staircase opening (u = ±2.55)
+      wallRun(PATIO_U + side * 2.55, -30.7, PATIO_U + side * 2.55, -27.2, 0.38, 0.44, 0.78, 2, true);
+    }
+
+    // 6 stylized outdoor café tables + dark charcoal-green patio umbrellas (matching mounds_4cm_2025.jpg!)
+    const tables = [
+      [-4.2, -23.0], [-4.5, -25.6], [-2.5, -21.2],
+      [4.0, -23.0], [4.3, -25.6], [2.4, -21.2],
+    ];
+    for (const [tu, tv] of tables) {
+      const [tx, tz] = fromUV(tu, tv);
+      const ty = baseGround(tx, tz) + 0.29 + PATIO_LIFT;
+      const lx = tx - CX, ly = ty - originY, lz = tz - CZ;
+      builder.add(new T.CylinderGeometry(0.038, 0.045, 2.38, 4).translate(lx, ly + 1.19, lz), bronzeRail, 0);
+      builder.add(new T.CylinderGeometry(0.56, 0.56, 0.06, 6).translate(lx, ly + 0.76, lz), tableTop, 4);
+      builder.add(new T.ConeGeometry(1.42, 0.54, 6).translate(lx, ly + 2.32, lz), umbrellaGreen, 0);
+    }
+  }
+
+  // NE Northwestern Ave retaining walls along the upper MSEE promenade & lower sidewalk seat curbs (preserved intact)
   for (const b of neBerms) {
     const segs = Math.max(2, Math.round((b.u1 - b.u0) / 5.5));
     const hInner0 = b.taperSide < 0 ? b.peak * 0.48 : b.peak;
     const hInner1 = b.taperSide > 0 ? b.peak * 0.48 : b.peak;
-    // Upper retaining wall backing the MSEE promenade edge
     wallRun(b.u0, b.vInner, b.u1, b.vInner, 0.38, hInner0 + 0.08, hInner1 + 0.08, segs, true);
-    // Lower curb wall along Northwestern Ave sidewalk
     wallRun(b.u0, b.vOuter, b.u1, b.vOuter, 0.30, b.low + 0.16, b.low + 0.16, segs, true);
-    // Crisp side cheek walls on the center & terraced planter embankments
     if (b.taperSide === 0) {
       wallRun(b.u0, b.vInner, b.u0, b.vOuter, 0.34, b.peak + 0.08, b.low + 0.16, 2, true);
       wallRun(b.u1, b.vInner, b.u1, b.vOuter, 0.34, b.peak + 0.08, b.low + 0.16, 2, true);
@@ -273,7 +388,6 @@ export function buildMseeEmbankments(scene, world, finishMaterial) {
       const topLift = startLift + (endLift - startLift) * ((i + 1) / stepsCount);
       uvBox(uCenter, vm, gy - 0.05, gy + 0.29 + topLift, widthU, run, i % 2 ? concreteStep : concreteTread, 4);
     }
-    // Twin dark-bronze handrail stanchions & sloping rail bars
     const span = Math.abs(vEnd - vStart);
     const [sx, sz] = fromUV(uCenter, vStart);
     const [ex, ez] = fromUV(uCenter, vEnd);
@@ -297,13 +411,8 @@ export function buildMseeEmbankments(scene, world, finishMaterial) {
     }
   }
 
-  // SW Engineering Mall central atrium steps + raised atrium entry landing pad
-  addStaircase(-0.1, -30.7, -27.4, 4.1, 6, 0.0, 0.58);
-  {
-    const [wx, wz] = fromUV(-0.1, -22.5);
-    const gy = baseGround(wx, wz);
-    uvBox(-0.1, -22.5, gy - 0.08, gy + 0.29 + 0.56, 4.8, 9.7, concreteStep, 4);
-  }
+  // SW Engineering Mall central atrium steps up to semicircular patio
+  addStaircase(PATIO_U, -30.7, -27.4, 4.4, 6, 0.0, PATIO_LIFT);
 
   // NE Northwestern Ave twin staircases flanking the center embankment
   addStaircase(-4.9, 30.0, 23.4, 2.35, 8, 0.0, 0.72);

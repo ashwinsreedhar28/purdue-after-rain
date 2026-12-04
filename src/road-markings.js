@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { isPmuGrantFlushCurb } from './landmarks/pmu-east-portecochere.js';
 
 const CELL_SIZE = 250;
 const VEHICLE_STREET_TYPES = new Set([
@@ -204,6 +205,7 @@ export function buildRoadMarkings(scene, world) {
     const steps = Math.max(1, Math.ceil(span / 6.5));
     const mx = ax + tx * ((s0 + s1) * 0.5) + rx * (side * halfRoadW);
     const mz = az + tz * ((s0 + s1) * 0.5) + rz * (side * halfRoadW);
+    if (isPmuGrantFlushCurb(mx, mz)) return;
     const buf = getCellBuf(curbCells, mx, mz, true);
 
     // Orient ribbon so `out` always points to the RIGHT of travel (ut), giving consistent outward CCW normals.

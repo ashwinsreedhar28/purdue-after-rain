@@ -434,18 +434,18 @@ function buildUnion(scene, material, b) {
 
   // Clean continuous limestone ashlar wing cladding behind arched bays so OSM rectangular
   // facade windows never clip or fight with PMU's Gothic arched bays.
-  // Left wing (-49.2 .. -12.1)
-  box(37.2, 18.9, .30, -30.65, 9.45, -3.50, limestone, 3);
-  for (const sy of [.75, 4.85, 12.55, 18.65]) box(37.4, .24, .42, -30.65, sy, -3.38, band, 3);
+  // Left wing (-49.2 .. -12.1) — extended down to y = -2.0m for sunken West Terrace
+  box(37.2, 20.9, .30, -30.65, 8.45, -3.50, limestone, 3);
+  for (const sy of [1.25, 4.85, 12.55, 18.65]) box(37.4, .24, .42, -30.65, sy, -3.38, band, 3);
   for (const px of [-48.2, -40, -32, -24, -15.8]) box(.56, 18.6, .34, px, 9.35, -3.34, band, 3);
   for (const x of [-44, -36, -28, -20]) {
-    windows(x, 1.15, 2.75, 1.85, -3.32, 3);
+    windows(x, 1.48, 2.75, 1.68, -3.32, 3);
     windows(x, 5.35, 3.25, 4.18, -3.32, 3);
     windows(x, 13.0, 2.48, 2.12, -3.33, 2);
   }
-  // Inner right wing (12.1 .. 25.1)
-  box(13.0, 18.9, .30, 18.6, 9.45, -8.52, limestone, 3);
-  for (const sy of [.75, 4.85, 12.55, 18.65]) box(13.2, .24, .42, 18.6, sy, -8.40, band, 3);
+  // Inner right wing (12.1 .. 25.1) — extended down to y = -2.0m for sunken East Terrace
+  box(13.0, 20.9, .30, 18.6, 8.45, -8.52, limestone, 3);
+  for (const sy of [1.25, 4.85, 12.55, 18.65]) box(13.2, .24, .42, 18.6, sy, -8.40, band, 3);
   for (const px of [12.9, 18.7, 24.5]) box(.52, 18.6, .34, px, 9.35, -8.36, band, 3);
   // Outer right wing (34.9 .. 44.8)
   box(10.0, 18.9, .30, 39.85, 9.45, -7.48, limestone, 3);
@@ -453,7 +453,7 @@ function buildUnion(scene, material, b) {
   for (const px of [35.1, 39.75, 44.6]) box(.50, 18.6, .34, px, 9.35, -7.32, band, 3);
   for (const x of [15.9, 21.5, 37.5, 42]) {
     const z = x < 25 ? -8.34 : -7.30;
-    windows(x, 1.15, 2.75, 1.85, z, 3);
+    windows(x, x < 25 ? 1.48 : 1.15, 2.75, x < 25 ? 1.68 : 1.85, z, 3);
     windows(x, 5.35, 3.25, 4.18, z, 3);
     windows(x, 13.0, 2.48, 2.12, z, 2);
   }

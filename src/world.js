@@ -15,7 +15,11 @@ import { woodStreetIds, woodStreetHeights } from './landmarks/wood-street.js';
 import { skybridgeIds, skybridgeHeights, belowSkybridge } from './landmarks/skybridges.js';
 import { MATH_ID, MATH_HEIGHT, belowMathColonnade } from './landmarks/math.js';
 import { createEarthworks } from './landmarks/earthworks.js';
+import { createEngineeringMallTerraces } from './landmarks/eng-mall-terraces.js';
 import { mseeEmbankmentLift } from './landmarks/msee-embankments.js';
+import { isUnionTerracePit, isUnionTerraceSurface, unionTerraceOffset } from './landmarks/union-terraces.js';
+import { pmuDrivewayLift, belowPmuPorteCochere, isPmuGrantIslandCycleway } from './landmarks/pmu-east-portecochere.js';
+import { isInHicksPit, isHicksPitSurface, hicksPitOffset } from './landmarks/hicks-pit.js';
 import { isSinningerPondRing } from './landmarks/sinninger-pond.js';
 import { centralCoreIds, centralCoreHeights } from './landmarks/central-core.js';
 import { engineeringIconIds, engineeringIconHeights } from './landmarks/engineering-icons.js';
@@ -94,47 +98,12 @@ export function buildWorld(scene, data, rawHeight, materials) {
     return ((samples[p]*(1-u)+samples[p+1]*u)*(1-v)+(samples[p+w]*(1-u)+samples[p+w+1]*u)*v)*.01;
   }
   const areas=data.areas.map(([type,r])=>[type,r.map(meters)]);
-  function distToEdge(x,z,ring){
-    let best=Infinity;
-    for(let i=0;i<ring.length;i++){
-      const [ax,az]=ring[i],[bx,bz]=ring[(i+1)%ring.length];
-      const dx=bx-ax,dz=bz-az,l2=dx*dx+dz*dz||1;
-      const t=T.MathUtils.clamp(((x-ax)*dx+(z-az)*dz)/l2,0,1);
-      const d=Math.hypot(x-(ax+dx*t),z-(az+dz*t));
-      if(d<best)best=d;
-    }
-    return best;
-  }
-  const mallTerraces=[];
-  const terraceRings=new Set();
-  for(const [type,ring] of areas){
-    if(type!=='grass'||ring.length<4)continue;
-    let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity,area=0;
-    for(let i=0;i<ring.length;i++){
-      const [ax,az]=ring[i],[bx,bz]=ring[(i+1)%ring.length];
-      if(ax<minX)minX=ax;if(ax>maxX)maxX=ax;if(az<minZ)minZ=az;if(az>maxZ)maxZ=az;
-      area+=ax*bz-bx*az;
-    }
-    if(minX>-48&&maxX<52&&minZ>-62&&maxZ<52&&Math.abs(area)*.5>=50){
-      mallTerraces.push({ring,minX,maxX,minZ,maxZ});
-      terraceRings.add(ring);
-    }
-  }
-  function terraceLift(x,z){
-    if(x<-48||x>52||z<-62||z>52)return 0;
-    for(let i=0;i<mallTerraces.length;i++){
-      const t=mallTerraces[i];
-      if(x<t.minX||x>t.maxX||z<t.minZ||z>t.maxZ||!inRing(x,z,t.ring))continue;
-      const d=distToEdge(x,z,t.ring);
-      const u=T.MathUtils.clamp((d-.25)/3.4,0,1);
-      return .42+.24*(u*u*(3-2*u));
-    }
-    return 0;
-  }
+  const engMall=createEngineeringMallTerraces(areas,baseGround,inRing);
+  const {terraceRings,terraceByRing,evalTerrace,terraceLift}=engMall;
   const earthworks=createEarthworks(areas,baseGround,inRing,terraceRings);
   function ground(x,z){
     const tLift=terraceLift(x,z);
-    return baseGround(x,z)+(tLift>0?tLift:earthworks.groundLift(x,z))+mseeEmbankmentLift(x,z);
+    return baseGround(x,z)+(tLift>0?tLift:earthworks.groundLift(x,z))+mseeEmbankmentLift(x,z)+unionTerraceOffset(x,z)+pmuDrivewayLift(x,z)+hicksPitOffset(x,z);
   }
   const snowCover={value:0};
   const groundFX=groundFeatures();
@@ -160,6 +129,18 @@ export function buildWorld(scene, data, rawHeight, materials) {
     const tCount=position.count;
     terrain.setAttribute('aSurface',new T.BufferAttribute(new Float32Array(tCount),1));
     terrain.setAttribute('aPathUV',new T.BufferAttribute(new Float32Array(tCount*3),3));
+    const overPmuPit=tx+cols*2.5>=172&&tx-cols*2.5<=258&&tz+rows*2.5>=440&&tz-rows*2.5<=461;
+    const overHicksPit=tx+cols*2.5>=22&&tx-cols*2.5<=123&&tz+rows*2.5>=465&&tz-rows*2.5<=491;
+    if(overPmuPit||overHicksPit){
+      const idx=terrain.index.array, keep=[];
+      for(let t=0;t<idx.length;t+=3){
+        const a=idx[t],b=idx[t+1],c=idx[t+2];
+        const cx=(position.getX(a)+position.getX(b)+position.getX(c))/3;
+        const cz=(position.getZ(a)+position.getZ(b)+position.getZ(c))/3;
+        if((!overPmuPit||!isUnionTerracePit(cx,cz))&&(!overHicksPit||!isInHicksPit(cx,cz)))keep.push(a,b,c);
+      }
+      terrain.setIndex(keep);
+    }
     terrain.computeVertexNormals();
     const tile=new T.Mesh(terrain,terrainMaterial);
     tile.receiveShadow=true;tile.matrixAutoUpdate=false;tile.updateMatrix();
@@ -214,42 +195,8 @@ export function buildWorld(scene, data, rawHeight, materials) {
     scene.add(mesh);
     return mesh;
   })();
-  // Raised Indiana limestone retaining walls & seat caps framing the iconic Engineering Mall grass terraces.
-  const terraceCurbMesh=(()=>{
-    const parts=[];
-    const wallBox=new T.BoxGeometry(1,1,1).toNonIndexed();
-    wallBox.deleteAttribute('uv');
-    function pushBox(len,h,thick,x,y,z,theta,color){
-      const g=wallBox.clone().scale(len,h,thick).rotateY(theta).translate(x,y,z);
-      parts.push(paint(g,color));
-    }
-    for(const {ring} of mallTerraces){
-      for(let i=0;i<ring.length;i++){
-        const [ax,az]=ring[i],[bx,bz]=ring[(i+1)%ring.length];
-        const dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz);
-        if(len<.35)continue;
-        const mx=(ax+bx)/2, mz=(az+bz)/2, theta=Math.atan2(-dz,dx);
-        let nx=-dz/len, nz=dx/len;
-        if(!inRing(mx+nx*.25,mz+nz*.25,ring)){nx=-nx;nz=-nz;}
-        const baseY=Math.min(baseGround(ax,az),baseGround(bx,bz));
-        const topY=(baseGround(ax,az)+baseGround(bx,bz))/2+.29+.42;
-        const wallH=Math.max(.52,topY-(baseY-.12));
-        // Inset limestone retaining wall & overhanging seat coping
-        pushBox(len+.22,wallH,.34,mx+nx*.14,topY-wallH/2,mz+nz*.14,theta,'#a69e8f');
-        pushBox(len+.30,.11,.44,mx+nx*.13,topY+.02,mz+nz*.13,theta,'#c2b9aa');
-      }
-    }
-    wallBox.dispose();
-    const merged=parts.length?mergeGeometries(parts):null;
-    parts.forEach(g=>g.dispose());
-    if(!merged)return null;
-    const mesh=new T.Mesh(merged,horizonMaterial);
-    mesh.name='Engineering Mall terraces';
-    mesh.castShadow=true;mesh.receiveShadow=true;
-    mesh.matrixAutoUpdate=false;mesh.updateMatrix();
-    scene.add(mesh);
-    return mesh;
-  })();
+  // Raised Indiana limestone retaining walls, pineapple-finial piers & seat caps on Engineering Mall.
+  const disposeTerraces=engMall.buildStructures(scene).dispose;
   const disposeEarthworks=earthworks.buildStructures(scene);
   function tagSurface(geo,surfId){
     const count=geo.attributes.position.count;
@@ -263,7 +210,8 @@ export function buildWorld(scene, data, rawHeight, materials) {
   const cover={water:'#334753',wood:'#414b40',forest:'#414b40',park:'#525d4b',pitch:'#556552',parking:'#555961',garden:'#626951',grass:'#59634c',grassland:'#535f4f',wetland:'#455a50',meadow:'#566251',recreation_ground:'#586055'};
   for(const [type,ring] of areas){
     if(type==='water'&&isSinningerPondRing(ring))continue;
-    const isTerrace=terraceRings.has(ring);
+    const terraceSpec=terraceByRing.get(ring)||null;
+    const isTerrace=!!terraceSpec;
     const isSculpted=!isTerrace&&earthworks.isSculptedRing(ring);
     const ewSpec=isSculpted?earthworks.ringSpec(ring):null;
     const geo = new T.ShapeGeometry(shapeOf(ring)).rotateX(-Math.PI/2);
@@ -273,7 +221,7 @@ export function buildWorld(scene, data, rawHeight, materials) {
     const f=flat.attributes.position;
     const coords=[], colors=(isTerrace||isSculpted)?[]:null;
     const edgeGrass=new T.Color('#4d5b44'), crownGrass=new T.Color('#667452'), vGrass=new T.Color();
-    const maxEdgeSq=isTerrace?3.8**2:isSculpted?ewSpec.maxEdge**2:30**2;
+    const maxEdgeSq=isTerrace?terraceSpec.maxEdge**2:isSculpted?ewSpec.maxEdge**2:30**2;
     function triangle(a,b,c,depth=0){
       const d=(u,v)=>(u[0]-v[0])**2+(u[1]-v[1])**2;
       if(depth<8&&Math.max(d(a,b),d(b,c),d(c,a))>maxEdgeSq){
@@ -282,9 +230,8 @@ export function buildWorld(scene, data, rawHeight, materials) {
         triangle(a,ab,ca,depth+1);triangle(ab,b,bc,depth+1);triangle(ca,bc,c,depth+1);triangle(ab,bc,ca,depth+1);
       }else for(const [x,z] of [a,b,c]){
         if(isTerrace){
-          const dEdge=distToEdge(x,z,ring);
-          const u=T.MathUtils.clamp((dEdge-.25)/3.4,0,1);
-          const lift=.42+.24*(u*u*(3-2*u));
+          const lift=evalTerrace(terraceSpec,x,z);
+          const u=T.MathUtils.clamp((lift-terraceSpec.edgeH)/(terraceSpec.crownH||.01),0,1);
           coords.push(x,baseGround(x,z)+.29+lift,z);
           vGrass.copy(edgeGrass).lerp(crownGrass,u);
           colors.push(vGrass.r,vGrass.g,vGrass.b);
@@ -438,13 +385,16 @@ export function buildWorld(scene, data, rawHeight, materials) {
       const sax=ax-tx*e0, saz=az-tz*e0, sbx=bx+tx*e1, sbz=bz+tz*e1;
       const segLen=rawLen+e0+e1;
       const mx=(ax+bx)*.5, mz=(az+bz)*.5;
+      if(narrow&&(isUnionTerraceSurface(mx,mz)||isHicksPitSurface(mx,mz))){along+=rawLen;continue;}
+      if(type==='cycleway'&&isPmuGrantIslandCycleway(mx,mz)){along+=rawLen;continue;}
       const {surf,yOff}=classifySegment(type,name,mx,mz);
       const roadColor=surfPalette[surf];
 
-      const n=Math.ceil(segLen/5), ox=tz*halfW, oz=-tx*halfW;
+      const inPmuDrive=mx>=273&&mx<=286&&mz>=374&&mz<=445;
+      const n=Math.ceil(segLen/(inPmuDrive?2:5)), ox=tz*halfW, oz=-tx*halfW;
       const coords=[], tint=[], surfs=[], puvs=[];
       const push=(x,z,c,uAlong,uCross)=>{
-        coords.push(x,baseGround(x,z)+yOff,z);
+        coords.push(x,baseGround(x,z)+(inPmuDrive?pmuDrivewayLift(x,z):0)+yOff,z);
         tint.push(c.r,c.g,c.b);
         surfs.push(surf);
         puvs.push(uAlong,uCross,halfW);
@@ -546,7 +496,7 @@ export function buildWorld(scene, data, rawHeight, materials) {
         ? (pitched?gable(ring,top-rise,top):null)??(style.hip?hippedRoof(shape,ring,top-rise,rise):null)
         : null;
       const wallTop=roof?top-rise:top;
-      const bottom=levels[0]-.5;
+      const bottom=id===117146490?levels[0]-2.3:levels[0]-.5;
       const geometry=new T.ExtrudeGeometry(shape,{depth:wallTop-bottom,bevelEnabled:false})
         .rotateX(-Math.PI/2).translate(0,bottom,0);
       const key=cell(x,z,250);
@@ -564,7 +514,7 @@ export function buildWorld(scene, data, rawHeight, materials) {
   }
   batches(scene,chunks,buildingMaterial,true,buildingChunks,250);
   function buildingAt(x,z,y){
-    return collision.get(cell(x,z,24))?.find(b=>x>=b.box[0]&&x<=b.box[2]&&z>=b.box[1]&&z<=b.box[3]&&(y===undefined||(!belowChemistryBridge(b,x,y,z)&&!belowSkybridge(b,x,y,z)&&!belowMathColonnade(b,x,y,z)&&!belowFriedaParkerBridge(b,x,y,z)))&&inRing(x,z,b.ring)&&!b.holes.some(h=>inRing(x,z,h)));
+    return collision.get(cell(x,z,24))?.find(b=>x>=b.box[0]&&x<=b.box[2]&&z>=b.box[1]&&z<=b.box[3]&&(y===undefined||(!belowChemistryBridge(b,x,y,z)&&!belowSkybridge(b,x,y,z)&&!belowMathColonnade(b,x,y,z)&&!belowFriedaParkerBridge(b,x,y,z)&&!belowPmuPorteCochere(b,x,y,z)))&&inRing(x,z,b.ring)&&!b.holes.some(h=>inRing(x,z,h)));
   }
   let seed=92;
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;
@@ -649,7 +599,9 @@ export function buildWorld(scene, data, rawHeight, materials) {
     if(x>-812&&x<-692&&z>-306&&z<-104)return true; // Dave Rankin Track & Field Complex
     if(x>110&&x<275&&z>-875&&z<-740)return true; // WLHS Gordon Straley Track & Field
     if(Math.hypot(x+765,z+565)<52)return true; // Slayter Hill central grassy amphitheater bowl
-    if(x>172&&x<290&&z>430&&z<472)return true; // PMU Union Terraces
+    if(x>172&&x<290&&z>430&&z<472)return true; // PMU Union Terraces & PURDUE topiary hedge
+    if(x>273&&x<292&&z>372&&z<450)return true; // PMU East driveway, porte-cochere & flush Grant St bike-path island
+    if(x>264&&x<284&&z>480&&z<502)return true; // Purdue University Gateway Arch (State & Grant)
     if(x>-355&&x<-312&&z>-375&&z<-320)return true; // Phi Delta Theta grounds
     if(Math.hypot(x-1255.2,z-883.5)<23||Math.hypot(x-1220,z-932.2)<13.5)return true; // Riverside Skating Oval & Tapawingo Fountain Plaza
     {
@@ -860,7 +812,7 @@ export function buildWorld(scene, data, rawHeight, materials) {
     }
     terrainMaterial.dispose();
     horizonSkirt.geometry.dispose();
-    if(terraceCurbMesh)terraceCurbMesh.geometry.dispose();
+    disposeTerraces?.();
     disposeEarthworks?.();
     horizonMaterial.dispose();
     surfaceMaterial.dispose();
