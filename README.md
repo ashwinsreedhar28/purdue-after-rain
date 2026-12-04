@@ -37,6 +37,10 @@ Purdue Pete can ambush you while you roam. Listen for the locomotive horn and wa
 
 The campus clock completes a day every 36 real minutes. Rain and snow roll through between dry periods. In snow, aim with the camera and press X or tap **Snowball**. Walkers and online players react when hit. The Settings time slider previews lighting locally and **Resume running clock** restores the shared time.
 
+## Campus squirrels
+
+In **Explore campus** and **Play online**, find 100 squirrels near trees and paths. Press **K** or tap **Meet squirrel** when you get close. Ten squirrels carry a **Get Out of Pete** card. If Pete catches you, a card is spent automatically to end the chase. The counter and card inventory are personal to each player for their current session.
+
 ## Story Mode
 
 Choose **Story Mode** from the title screen, then enter your character’s name and choose a gender, one of 17 majors, and a residence hall. Open the **Journal** with L to see your class schedule, grades, and next stop. Walk there with the campus guide or use fast travel. Choose **Attend lecture** to enter a 3D classroom and answer a question based on the lesson. Get it right to unlock the assignment at WALC and the short final. Pass eight courses over four condensed semesters, earn 24 in-game credits with at least a 2.0 GPA, and attend commencement at Elliott Hall of Music. A failed final lets you retake the course. The schedule combines real course names and fictional classes, with all grades and credit rules simplified for the game. [Purdue First-Year Engineering](https://engineering.purdue.edu/Engr/Academics/Undergraduate/first-year-engineering/First-Year-Engineering-Students/required-course-descriptions) · [Purdue Computer Science](https://cs.purdue.edu/undergraduate/curriculum/bachelor.html) · [Purdue Construction Management](https://polytechnic.purdue.edu/academics/construction-management)

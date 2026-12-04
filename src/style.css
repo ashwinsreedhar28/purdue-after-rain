@@ -187,3 +187,6 @@ body.inside #minimap,body.inside #touch-web,body.inside #touch-bus,body.inside #
 #story-lecture-source{font-size:.8rem;padding:8px;color:var(--gold)}
 @media(max-width:680px){#story-lecture{inset:auto 0 max(10px,env(safe-area-inset-bottom));margin:auto;max-height:76dvh;padding:14px}#story-lecture p{margin:.55rem 0;font-size:.91rem}#story-lecture::backdrop{background:#090e1726}}
 body:has(#story-lecture[open]) :is(header,footer,#hud){visibility:hidden}
+
+#squirrel-score{display:block;color:#e3c59b;font-size:.74rem}
+#squirrel-collect{color:#f2d6ad;border-color:#d4b7828a}

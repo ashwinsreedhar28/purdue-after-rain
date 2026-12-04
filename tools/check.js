@@ -676,6 +676,9 @@ try{
     await b.goto('http://127.0.0.1:'+port);
     await b.getByRole('button',{name:'Play online'}).click({timeout:45000});
     await Promise.all([a,b].map(tab=>tab.getByText('Online · 2 players').waitFor()));
+    for(const tab of [a,b]){
+      await tab.getByText('Squirrels 0/100 · Pete cards 0',{exact:true}).waitFor();
+    }
     if(!process.env.CHECK_DIST){
       const initial=await b.evaluate(()=>campusDebug.climate().clock);
       await b.evaluate(()=>{
@@ -726,6 +729,27 @@ try{
     await b.locator('#chat-log').getByText(sample,{exact:true}).waitFor({state:'hidden'});
     await b.getByRole('button',{name:'Unmute players'}).waitFor();
     await a.locator('#chat [data-close]').click();
+    await b.locator('#chat [data-close]').click();
+    if(!process.env.CHECK_DIST){
+      const inventory=await a.evaluate(()=>campusDebug.squirrels());
+      assert.deepEqual(inventory,{total:100,carriers:10,found:0,cards:0});
+      await a.evaluate(()=>campusDebug.approachSquirrel(true));
+      await a.locator('#squirrel-collect').waitFor();
+      await a.screenshot({path:'labs/campus-squirrel.png'});
+      await a.keyboard.press('KeyK');
+      await a.getByText('Squirrels 1/100 · Pete cards 1',{exact:true}).waitFor();
+      assert.equal(await b.locator('#squirrel-score').textContent(),'Squirrels 0/100 · Pete cards 0');
+      assert.equal(await a.evaluate(()=>{
+        campusDebug.travel('Engineering Mall');
+        const began=campusDebug.encounter(true);
+        campusDebug.advance(.1);
+        return began;
+      }),true);
+      await a.getByText('Get Out of Pete card used. You escaped!',{exact:true}).waitFor();
+      assert.equal(await a.evaluate(()=>campusDebug.threat().phase),'quiet');
+      assert.equal(await a.evaluate(()=>campusDebug.squirrels().cards),0);
+      assert.ok(await a.locator('#pete-caught').isHidden());
+    }
     await second.close();
     await a.getByText('Online · waiting for players',{exact:true}).waitFor();
     assert.deepEqual(errors,[]);

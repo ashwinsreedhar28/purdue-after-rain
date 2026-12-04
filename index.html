@@ -16,7 +16,7 @@
 <div id="loading" role="status"><progress max="100" value="5"></progress><span>Preparing campus…</span></div>
 </main>
 <section id="hud" hidden aria-label="Campus status">
-<div class="location"><div class="location-meta"><small id="weather"></small><small id="conditions"></small></div><strong id="place">Engineering Mall</strong><span id="hud-major" hidden></span><span id="activity"></span><span id="online-status" role="status"></span><button id="story-hint" type="button" hidden></button></div>
+<div class="location"><div class="location-meta"><small id="weather"></small><small id="conditions"></small></div><strong id="place">Engineering Mall</strong><span id="hud-major" hidden></span><span id="activity"></span><span id="online-status" role="status"></span><span id="squirrel-score" hidden></span><button id="story-hint" type="button" hidden></button></div>
 <aside id="nav-guide" aria-label="Walking directions" hidden><span id="nav-arrow" aria-hidden="true">↑</span><div><strong id="nav-place"></strong><span id="nav-step"></span></div><button id="nav-stop" aria-label="Stop directions">×</button></aside>
 <canvas id="minimap" width="180" height="180" aria-label="Local map"></canvas>
 <div id="reticle" aria-hidden="true"></div>
@@ -28,6 +28,7 @@
 </aside>
 <div id="world-tools">
   <button id="paint-button" type="button">Paint <kbd>P</kbd></button>
+  <button id="squirrel-collect" type="button" hidden>Meet squirrel <kbd>K</kbd></button>
   <button id="ignite-button" type="button" hidden>Ignite <kbd>B</kbd></button>
   <button id="ampm-door" type="button" hidden>Enter AM:PM <kbd>I</kbd></button>
   <button id="ampm-checkout" type="button" hidden>Checkout <kbd>E</kbd></button>

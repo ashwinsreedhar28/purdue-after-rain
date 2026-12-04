@@ -7,6 +7,7 @@ import { crouchFlag, punchFlag, waveFlag, emoteDuration } from './emotes.js';
 import { majors, majorById, undeclared } from './majors.js';
 import { campusStory } from './story-ui.js';
 import { lectureRoom } from './lecture-room.js';
+import { campusSquirrels, squirrelCount } from './squirrels.js';
 import { roomChat } from './chat.js';
 import { buildRiseSigns } from './landmarks/rise-sign.js';
 import { buildEdge } from './landmarks/edge.js';
@@ -133,6 +134,7 @@ async function boot(){
   buildVerve(scene,world);buildEdge(scene,world);buildRiseSigns(scene,world);
   const fires=campusFires(scene,world);
   const paintable=scene.children.slice();
+  const squirrels=campusSquirrels(scene,world);
   const phi=buildPhiInterior(scene,finishMaterial);
   const store=buildAmpmInterior(scene,finishMaterial);
   const paint=sprayPaint(scene,paintable,[phi.model,store.model]);
@@ -257,6 +259,12 @@ async function boot(){
         queuedCleanup=true;sendPaintCleanup();
       }velocity.set(0,0,0);guide.clear();
       document.exitPointerLock?.();nextHud=0;
+    },
+    protect(){
+      if(story.active||!squirrels.protect())return false;
+      sound.silence();nextHud=0;
+      worldNotice('Get Out of Pete card used. You escaped!');
+      return true;
     },
     down(){caught.showModal();},
     escape(){escapeUntil=runtime+3;nextHud=0;},
@@ -400,6 +408,19 @@ async function boot(){
     worldMessage.textContent=label;nextWorldMessage=runtime+2.7;
   }
   const distanceTo=point=>Math.hypot(position.x-point[0],position.z-point[1]);
+  const squirrelButton=$('#squirrel-collect'), squirrelScore=$('#squirrel-score');
+  function squirrelNearby(){
+    return playing&&!story.active&&!indoors&&grounded&&!riding&&!bus&&!anchor&&!isCaught()&&
+      !policeChase&&ampmArrest===null&&squirrels.nearby(position);
+  }
+  function meetSquirrel(){
+    if(!squirrelNearby())return;
+    const squirrel=squirrels.collect(position);
+    if(!squirrel)return;
+    worldNotice(squirrel.card?'Found a Get Out of Pete card. It will be used if Pete catches you.':'You met a campus squirrel.');
+    nextHud=0;
+  }
+  squirrelButton.addEventListener('click',meetSquirrel);
   function nearDoor(room=phi){
     if(indoorRoom&&indoorRoom!==room)return false;
     const point=indoors?room.exit:room===phi?phiExterior:ampmDoorPoint;
@@ -621,6 +642,7 @@ async function boot(){
     if(event.code==='KeyL'&&story.active&&!event.repeat){event.preventDefault();story.show();return;}
     if(event.code==='KeyT'&&!story.active&&!event.repeat){event.preventDefault();open(chatDialog);return;}
     if(event.code==='KeyC'&&!event.repeat){talk();return;}
+    if(event.code==='KeyK'&&!event.repeat){meetSquirrel();return;}
     if(event.code==='KeyP'&&!event.repeat){openPaint();return;}
     if(event.code==='KeyB'&&!event.repeat){ignite();return;}
     if(event.code==='KeyI'&&!event.repeat){if(nearDoor(store))useStoreDoor();else useDoor();return;}
@@ -995,6 +1017,10 @@ async function boot(){
     healthStatus.hidden=percent===100;
     healthMeter.value=percent;
     if(runtime>=nextWorldMessage)worldMessage.textContent='';
+    squirrelButton.hidden=!squirrelNearby();
+    squirrelScore.hidden=story.active;
+    const squirrelText='Squirrels '+squirrels.found+'/'+squirrelCount+' · Pete cards '+squirrels.cards;
+    if(squirrelScore.textContent!==squirrelText)squirrelScore.textContent=squirrelText;
     const nearby=studentNearby();
     talkButton.hidden=!nearby;
     if(nearby&&$('#student-name').textContent!==nearby.profile.name)$('#student-name').textContent=nearby.profile.name;
@@ -1080,6 +1106,7 @@ async function boot(){
       health=Math.max(0,health-dt*29);lastHeat=runtime;
       if(health===0){travel(spawn);worldNotice('You passed out and returned to Engineering Mall.');}
     }else if(runtime-lastHeat>3)health=Math.min(100,health+dt*14);
+    squirrels.update(runtime,position,playing&&!story.active&&!indoors,reducedMotion);
     traffic.update(runtime);updateMall(dt);view(dt);neighborhood.update(clock,runtime,camera.position,position,ampmArrest===null?null:runtime-ampmArrest);updateVegetation(camera);sky(clock,camera,world,weather,position);updateProps();
     world.snowCover.value=weather.kind==='snow'?weather.strength:0;
     updatePrecipitation(indoors?{kind:'clear',strength:0}:weather,camera,runtime,1-world.evening.value);
@@ -1178,6 +1205,11 @@ async function boot(){
       encounter(close=false){const started=pete.begin(position,yaw,close);nextHud=-1;render(0);return started;},
       threat:()=>({phase:pete.phase,stunned:pete.stunned,position:pete.marker()?.toArray()}),
       emotes:()=>({local:(crouching?crouchFlag:0)|currentGesture(),remote:online.peerEmotes()}),
+      squirrels:()=>({total:squirrels.spots.length,carriers:squirrels.spots.filter(spot=>spot.card).length,found:squirrels.found,cards:squirrels.cards}),
+      approachSquirrel(card){
+        const target=squirrels.spots.find(spot=>!spot.collected&&spot.card===card);
+        travel({name:'Campus squirrel',x:target.x,z:target.z,arrival:[target.x,target.z+1.7,.30]});
+      },
       approachStudent(){
         const student=pedestrians.nearby(position,Infinity);
         if(!student)return null;
