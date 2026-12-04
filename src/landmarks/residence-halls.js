@@ -109,7 +109,7 @@ export const residenceHallHeights = {
 
 // New map destinations (skipping Earhart, Shreve, Cary, Windsor, South Hall already in main.js)
 export const residenceHallLandmarks = [
-  ['Hawkins Hall', 'Hawkins Hall', 182.7, 640.0, [142.0, 654.0, 0.22], '400 N. Wood St.', [155.0, 650.0], [188.0, 646.0]],
+  ['Hawkins Hall', 'Hawkins Hall', 182.7, 640.0, [160.5, 661.5, 0.24], '430 W. Wood St.', [167.0, 654.0], [183.5, 642.0]],
   ['Hillenbrand Hall', 'Hillenbrand Hall', -1093.0, 210.7, [-1044.0, 174.0, 0.14], '1301 Third St.', [-1058.0, 184.0], [-1088.0, 206.0]],
   ['Harrison Hall', 'Harrison Hall', -1098.7, 391.9, [-1154.0, 392.0, 0.13], '400 N. MacArthur Dr.', [-1140.0, 392.0], [-1104.0, 392.0]],
   ['McCutcheon Hall', 'McCutcheon Hall', -1208.8, 392.6, [-1156.0, 392.0, 0.13], '400 N. McCutcheon Dr.', [-1168.0, 392.0], [-1204.0, 392.0]],
@@ -679,65 +679,268 @@ function buildHillenbrandHall(scene, b, material) {
 }
 
 // ============================================================================
-// 5. GEORGE A. HAWKINS HALL (117396585)
-//    Iconic 1968 split-height high-rise: 13-story East Wing (42.7m + crown penthouse),
-//    9-story West Wing (30.5m) + central elevator bridge (30.5m),
-//    and 1-story curved SW glass lobby porch (5.4m)! Ultra-lean (< 2.4k tris).
+// 5. GEORGE A. HAWKINS HALL (117396585 — 430 W. Wood St., Walter Scholer 1968)
+//    Iconic split-height mid-century high-rise: 13-story East Wing (42.7m),
+//    9-story West Wing (30.5m), taller central elevator tower (36.2m),
+//    recessed floor-to-ceiling glass lobby, and open-air curved cantilevered
+//    concrete porte-cochere canopy on sculptural flared piers wrapping Hawkins Circle Drive!
 // ============================================================================
+export function belowHawkinsCanopy(building, x, y, z) {
+  if (building.id !== HAWKINS_ID || y >= building.y + 3.92) return false;
+  // Exempt the open-air curved SW crescent canopy (pt[2]..pt[15]) while keeping the solid
+  // East Wing (x >= 191.1), West Wing (z <= 638.6), and Central Lobby Core (z <= 639.7) solid.
+  if (x >= 191.0 && z >= 623.5) return false;
+  if (z <= 639.7) return false;
+  return true;
+}
+
+// Mid-century Hawkins Hall brick-pilaster window grid + top-floor square limestone relief plaques
+function addHawkinsWindowGrid(wf, span, firstY, floors, floorH, seed, opts = {}) {
+  const {
+    bayStep = 4.05,
+    winW = 2.05,
+    winH = 1.68,
+    pilasterW = 0.42,
+    plaqueY = null,
+    groundWindows = false,
+  } = opts;
+  const cols = Math.max(2, Math.floor((span - 1.4) / bayStep));
+  const used = (cols - 1) * bayStep;
+  const x0 = -used * 0.5;
+  const topY = firstY + (floors - 1) * floorH + winH * 0.5 + 1.0;
+
+  // Crisp vertical projecting brick pilasters framing every window column (matches hawkins_hero.jpg)
+  for (let c = 0; c <= cols; c++) {
+    const ux = x0 - bayStep * 0.5 + c * bayStep;
+    if (Math.abs(ux) > span * 0.5 - 0.15) continue;
+    wf.box(pilasterW, topY - 4.65, 0.20, ux, (topY + 4.65) * 0.5, 0.10, '#8d5342', 1);
+  }
+
+  for (let c = 0; c < cols; c++) {
+    const ux = x0 + c * bayStep;
+    for (let fl = 0; fl < floors; fl++) {
+      const wy = firstY + fl * floorH;
+      const hash = ((c * 13 + fl * 7 + seed * 11) & 15);
+      const warm = hash % 4 === 0;
+      const col = warm
+        ? (hash % 2 === 0 ? P.glassWarmA : P.glassWarmB)
+        : (hash % 2 === 0 ? P.glassCoolA : P.glassCoolB);
+      // Dark bronze/aluminum casement surround + twin panes + center mullion + crisp limestone sill
+      wf.quad(winW + 0.14, winH + 0.12, ux, wy, 0.05, P.bronzeDark, 0);
+      wf.quad(winW, winH, ux, wy, 0.09, col, warm ? 5 : 6);
+      wf.quad(0.08, winH, ux, wy, 0.11, '#8c949a', 4);
+      wf.box(winW + 0.24, 0.14, 0.20, ux, wy - winH * 0.5 - 0.08, 0.10, P.stoneLight, 3);
+    }
+    // Signature top-floor recessed square limestone/concrete relief plaques (clearly visible in hawkins_hero.jpg!)
+    if (plaqueY !== null) {
+      wf.box(1.55, 1.38, 0.16, ux, plaqueY, 0.08, P.stoneMid, 3);
+      wf.box(1.18, 1.02, 0.18, ux, plaqueY, 0.12, P.stoneLight, 3);
+    }
+    // Ground-floor lounge/office dark-framed windows tucked beneath the y = 4.55m limestone belt
+    if (groundWindows && c % 2 === 0) {
+      wf.quad(winW + 0.22, 2.05, ux, 2.35, 0.05, P.bronzeDark, 0);
+      wf.quad(winW + 0.06, 1.92, ux, 2.35, 0.09, c % 4 === 0 ? P.glassWarmB : P.glassCoolA, c % 4 === 0 ? 5 : 6);
+      wf.box(winW + 0.30, 0.16, 0.22, ux, 1.30, 0.10, P.stoneLight, 3);
+    }
+  }
+}
+
 function buildHawkinsHall(scene, b, material) {
   const group = new T.Group();
   group.name = 'Hawkins Hall';
   group.position.set(b.x, b.y, b.z);
   const m = makeBatch(b.x, b.z);
   const base = -1.6;
-  const lobbyTop = 5.4;
+  const plinthH = 0.95;
+  const canopyBot = 3.98;
+  const canopyTop = 4.55;
   const westTop = 30.5;
+  const bridgeTop = 36.2; // Taller central elevator core visible between West & East towers in hawkins_hero.jpg!
   const eastTop = 42.7;
+  const brickColor = '#9b5c49';
 
-  const eastWing = clipRect(b.ring, 191.2, Infinity, -Infinity, Infinity);
-  const westCore = clipRect(b.ring, -Infinity, 191.2, -Infinity, 639.6);
+  // Split OSM footprint cleanly into enclosed brick towers vs open-air curved SW canopy arcade
+  const eastWing = clipRect(b.ring, 191.1, Infinity, -Infinity, Infinity);
+  const westWing = clipRect(b.ring, -Infinity, 175.85, -Infinity, 638.6);
+  const centerCore = clipRect(b.ring, 175.75, 191.2, -Infinity, 639.7);
+  // Exact OSM curved crescent canopy + connecting neck to the front lobby (pt[2]..pt[15]!)
+  const canopyRing = b.ring.length >= 16 ? b.ring.slice(2, 16) : [];
 
-  // Full footprint up to 1-story curved SW lobby canopy (5.4m)
-  m.extrudeRing(b.ring, base, 1.8 - base, P.stoneMid, 3);
-  m.extrudeRing(b.ring, 1.8, lobbyTop - 1.8, P.hawkinsConcrete, 4);
-  // 9-story West Wing + Central Elevator Core (5.4 -> 30.5m)
-  m.extrudeRing(westCore, lobbyTop, westTop - lobbyTop, P.hawkinsBrick, 1);
-  // 13-story East Wing (5.4 -> 42.7m)
-  m.extrudeRing(eastWing, lobbyTop, eastTop - lobbyTop, P.hawkinsBrick, 1);
+  // 1. Enclosed Towers & Central Lobby Core — brick goes cleanly down to a crisp limestone plinth (NO solid concrete bunker!)
+  for (const [ring, topY] of [
+    [eastWing, eastTop],
+    [westWing, westTop],
+    [centerCore, westTop],
+  ]) {
+    m.extrudeRing(ring, base, plinthH - base, P.stoneMid, 3);
+    m.extrudeRing(ring, plinthH, topY - plinthH, brickColor, 1);
+    // Continuous limestone water-table sill & canopy-height belt course tying the towers to the curved canopy
+    m.extrudeRing(ring, plinthH - 0.12, 0.20, P.stoneLight, 3);
+    m.extrudeRing(ring, canopyTop - 0.16, 0.26, P.stoneLight, 3);
+  }
 
-  // Rooftop mechanical crown & 13th-floor panoramic observation lounge band on East Wing
+  // Central Elevator Penthouse Tower rising between the 9-story West Wing & 13-story East Wing (y = 30.5..36.2m)
+  const cx = 183.5 - b.x;
+  const cz = 630.5 - b.z;
+  m.box(15.0, bridgeTop - westTop, 16.5, cx, (bridgeTop + westTop) * 0.5, cz, brickColor, 1);
+  m.box(15.5, 0.45, 17.0, cx, bridgeTop + 0.18, cz, P.stoneLight, 3);
+  m.box(8.8, 2.0, 9.6, cx, bridgeTop + 1.35, cz, P.roofDark, 2);
+
+  // Rooftop mechanical crown & limestone parapet coping on East Wing (13 stories) & West Wing (9 stories)
   const ex = 198.9 - b.x;
   const ez = 655.6 - b.z;
   m.box(16.1, 0.55, 64.4, ex, eastTop + 0.20, ez, P.stoneLight, 3);
-  m.box(10.6, 3.4, 34.0, ex, eastTop + 2.15, ez, P.roofDark, 2);
-  // 13th-floor panoramic glass wrap (y = 39.2 .. 41.9)
-  for (const side of [-1, 1]) {
-    m.quad(58.0, 2.35, ex + side * 7.82, 40.5, ez, P.glassWarmB, 5, side * Math.PI * 0.5);
-  }
-  // West Wing parapet coping & stair penthouse
+  m.box(10.6, 3.2, 34.0, ex, eastTop + 2.05, ez, P.roofDark, 2);
+
   const wx = 167.3 - b.x;
   const wz = 615.3 - b.z;
-  m.box(18.0, 0.50, 46.8, wx, westTop + 0.18, wz, P.stoneLight, 3);
-  m.box(10.0, 2.4, 18.0, wx, westTop + 1.60, wz, P.roofDark, 2);
+  m.box(17.8, 0.50, 46.8, wx, westTop + 0.18, wz, P.stoneLight, 3);
+  m.box(10.0, 2.2, 18.0, wx, westTop + 1.48, wz, P.roofDark, 2);
 
-  // Ultra-lean vertical concrete/limestone fin rhythm + stacked window ribbons on East (12 floors) & West (8 floors)
+  // 2. ICONIC OPEN-AIR CURVED MID-CENTURY CONCRETE CANOPY ARCADE (pt[2]..pt[15], y = 3.98..4.55m)
+  //    Completely open underneath (y = 0..3.98m) along Hawkins Circle Drive's curved sidewalk!
+  if (canopyRing.length >= 6) {
+    m.extrudeRing(canopyRing, canopyBot, canopyTop - canopyBot, P.stoneLight, 3);
+    m.extrudeRing(canopyRing, canopyTop, 0.10, P.bronzeDark, 2);
+  }
+  // Sculptural mid-century flared T-capital concrete piers supporting the curved canopy (matches hawkins_hero.jpg!)
+  const canopyPiers = [
+    [167.4, 643.5, 0.08],
+    [173.4, 643.9, 0.26],
+    [179.1, 646.4, 0.62],
+    [183.5, 650.4, 0.98],
+    [185.8, 655.8, 1.36],
+    [186.1, 661.4, 1.54],
+  ];
+  for (const [px, pz, yaw] of canopyPiers) {
+    const lx = px - b.x;
+    const lz = pz - b.z;
+    // Grounded limestone plinth pad
+    m.box(0.86, 0.42, 0.86, lx, 0.12, lz, P.stoneMid, 3, yaw);
+    // Slender fluted mid-century concrete column shaft
+    m.box(0.46, 3.15, 0.52, lx, 1.85, lz, P.hawkinsConcrete, 4, yaw);
+    // Iconic flared T-capital haunch spreading cleanly into the underside of the cantilevered canopy slab
+    m.box(0.54, 0.44, 1.35, lx, 3.55, lz, P.stoneLight, 3, yaw);
+    m.box(0.62, 0.28, 2.35, lx, 3.85, lz, P.stoneLight, 3, yaw);
+  }
+  // Two sleek entry bridge columns flanking the connecting canopy neck into the glass lobby
+  for (const px of [180.7, 186.4]) {
+    const lx = px - b.x;
+    const lz = 643.2 - b.z;
+    m.box(0.42, 3.95, 0.42, lx, 1.98, lz, P.hawkinsConcrete, 4);
+    m.box(0.68, 0.28, 0.68, lx, 3.86, lz, P.stoneLight, 3);
+  }
+  // Warm recessed architectural soffit downlights glowing softly along the curved canopy underside!
+  const soffitLights = [
+    [167.4, 643.5], [170.5, 643.7], [173.4, 643.9], [176.4, 644.9],
+    [179.1, 646.4], [181.5, 648.2], [183.5, 650.4], [185.0, 653.0],
+    [185.8, 655.8], [186.0, 658.6], [186.1, 661.4],
+    [183.5, 644.4], [183.5, 641.8],
+  ];
+  for (const [lxW, lzW] of soffitLights) {
+    m.box(0.55, 0.05, 0.55, lxW - b.x, canopyBot - 0.02, lzW - b.z, P.glassWarmB, 5);
+  }
+
+  // 3. RECESSED FLOOR-TO-CEILING MID-CENTURY GLASS LOBBY & MAIN ENTRANCE DOORS (z = 639.6)
+  const lobbyWf = m.wallFrame(183.5 - b.x, 639.65 - b.z, 0, 1);
+  // Dark architectural mullion backdrop & warm inviting interior lobby glow
+  lobbyWf.quad(14.4, 3.85, 0, 2.02, 0.06, P.bronzeDark, 0);
+  const lobbyBays = 6;
+  const bayW = 14.2 / lobbyBays;
+  for (let i = 0; i < lobbyBays; i++) {
+    const u = -7.1 + (i + 0.5) * bayW;
+    const isDoor = i === 2 || i === 3;
+    lobbyWf.quad(bayW - 0.14, isDoor ? 2.55 : 3.45, u, isDoor ? 1.38 : 2.02, 0.12, isDoor ? P.glassWarmB : P.glassWarmA, 5);
+    if (isDoor) {
+      // Transom glass above entry doors + brushed aluminum door push bars
+      lobbyWf.quad(bayW - 0.14, 0.92, u, 3.30, 0.12, P.glassWarmA, 5);
+      lobbyWf.box(bayW - 0.10, 0.12, 0.14, u, 2.74, 0.14, '#c2c7cc', 4);
+      lobbyWf.box(0.85, 0.06, 0.08, u, 1.15, 0.18, '#d4d8dc', 4);
+    }
+  }
+  for (let i = 0; i <= lobbyBays; i++) {
+    lobbyWf.box(0.11, 3.88, 0.22, -7.1 + i * bayW, 2.02, 0.16, '#c0c5ca', 4);
+  }
+  // Low concrete entry threshold apron & warm lobby planters flanking the doors
+  lobbyWf.box(14.8, 0.20, 1.85, 0, 0.08, 0.85, P.stoneLight, 3);
+  for (const side of [-1, 1]) {
+    lobbyWf.box(3.4, 0.68, 0.95, side * 5.2, 0.42, 0.65, P.stoneMid, 3);
+    lobbyWf.box(3.1, 0.52, 0.72, side * 5.2, 0.96, 0.65, '#3b5832', 0);
+  }
+  // Brick & limestone landscaping beds softening the ground-floor bases of both wings facing Circle Drive
+  m.box(13.8, 0.62, 1.45, 167.2 - b.x, 0.35, 639.2 - b.z, P.stoneMid, 3);
+  m.box(13.2, 0.55, 1.05, 167.2 - b.x, 0.86, 639.2 - b.z, '#3e5c34', 0);
+  m.box(1.45, 0.62, 16.5, 190.4 - b.x, 0.35, 673.5 - b.z, P.stoneMid, 3);
+  m.box(1.05, 0.55, 15.8, 190.4 - b.x, 0.86, 673.5 - b.z, '#3e5c34', 0);
+
+  // 4. AUTHENTIC MID-CENTURY BRICK TOWER FACADES ON ALL SIDES (no blank brick cliffs!)
+  // East Wing West (facing Circle Drive) & East (facing Grant St Garage): 12 residential stories + 13th-floor plaques
   for (const side of [-1, 1]) {
     const eFace = m.wallFrame(ex + side * 7.75, ez, side, 0);
-    addTowerWindows(eFace, 60.5, 7.6, 10, 3.05, side > 0 ? 3 : 4, { bayStep: 4.8, winW: 1.4, winH: 1.75, stripW: 1.72, stoneColor: P.hawkinsConcrete });
+    addHawkinsWindowGrid(eFace, 62.0, 6.4, 11, 3.08, side > 0 ? 3 : 4, {
+      bayStep: 3.95,
+      winW: 2.02,
+      winH: 1.66,
+      plaqueY: 41.2,
+      groundWindows: true,
+    });
   }
+  // East Wing South (facing W Wood St) & North end walls: 3 window columns + top plaques
   for (const side of [-1, 1]) {
-    const wFace = m.wallFrame(wx + side * 8.75, wz, side, 0);
-    addTowerWindows(wFace, 43.0, 7.6, 7, 3.10, side > 0 ? 5 : 6, { bayStep: 4.8, winW: 1.4, winH: 1.75, stripW: 1.72, stoneColor: P.hawkinsConcrete });
+    const eEnd = m.wallFrame(ex, ez + side * 31.95, 0, side);
+    addHawkinsWindowGrid(eEnd, 14.2, 6.4, 11, 3.08, side > 0 ? 7 : 8, {
+      bayStep: 4.1,
+      winW: 2.0,
+      winH: 1.66,
+      plaqueY: 41.2,
+      groundWindows: side > 0,
+    });
   }
+  // West Wing West (facing Sheetz St) & East walls: 8 residential stories + 9th-floor plaques
+  for (const side of [-1, 1]) {
+    const wFace = m.wallFrame(wx + side * 8.65, wz, side, 0);
+    addHawkinsWindowGrid(wFace, 44.5, 6.4, 7, 3.10, side > 0 ? 5 : 6, {
+      bayStep: 4.0,
+      winW: 2.02,
+      winH: 1.66,
+      plaqueY: 28.9,
+      groundWindows: side < 0,
+    });
+  }
+  // West Wing SOUTH END WALL (facing Hawkins Circle Drive — fixes the blank brick cliff on the left of user's screenshot!)
+  // & North end wall: 4 full vertical window columns + top plaques matching hawkins_hero.jpg!
+  for (const side of [-1, 1]) {
+    const wEnd = m.wallFrame(wx, wz + side * 23.15, 0, side);
+    addHawkinsWindowGrid(wEnd, 16.4, 6.4, 7, 3.10, side > 0 ? 9 : 10, {
+      bayStep: 3.85,
+      winW: 1.98,
+      winH: 1.64,
+      plaqueY: 28.9,
+      groundWindows: side > 0,
+    });
+  }
+  // Central Elevator Bridge South Wall (above the glass lobby, facing Circle Drive): 3 columns up to the elevator penthouse!
+  const bridgeSouth = m.wallFrame(cx, 639.62 - b.z, 0, 1);
+  addHawkinsWindowGrid(bridgeSouth, 13.8, 6.4, 9, 3.10, 11, {
+    bayStep: 4.0,
+    winW: 1.96,
+    winH: 1.64,
+    plaqueY: null,
+    groundWindows: false,
+  });
 
-  // Curved SW 1-story lobby warm glass ribbon & cantilevered stone roof edge
-  const lobbyFace = m.wallFrame(179.5 - b.x, 650.5 - b.z, -0.707, 0.707);
-  lobbyFace.quad(18.0, 3.1, 0, 3.3, 0.18, P.glassWarmB, 5);
-  lobbyFace.box(19.6, 0.34, 1.4, 0, lobbyTop + 0.10, 0.55, P.stoneLight, 3);
+  // 5. PURDUE UNIVERSITY RESIDENCES MONUMENT SIGN BESIDE HAWKINS CIRCLE DRIVE ENTRY
+  const monX = 162.8 - b.x;
+  const monZ = 647.2 - b.z;
+  const monYaw = -0.52;
+  m.box(3.45, 0.34, 0.82, monX, 0.14, monZ, P.stoneMid, 3, monYaw);
+  m.box(3.15, 1.38, 0.56, monX, 0.96, monZ, brickColor, 1, monYaw);
+  m.box(3.35, 0.16, 0.68, monX, 1.72, monZ, P.stoneLight, 3, monYaw);
 
   group.add(m.build(material, 'Hawkins Hall Structure', true));
 
-  const [sx, sz] = lobbyFace.worldPoint(0, 1.28);
+  // Crisp backlit-legible "HAWKINS HALL" signage flush on the curved canopy chord pt[10](174.0,646.4)->pt[9](179.6,650.0) + monument sign
+  const canopySignAngle = Math.atan2(-0.541, 0.841); // Exact outward SW normal of front canopy chord
   const sign = buildSignMesh(
     b,
     'Hawkins Hall signage',
@@ -753,7 +956,12 @@ function buildHawkinsHall(scene, b, material) {
       subColor: '#d7c496',
       subFont: '600 18px system-ui, sans-serif',
     },
-    [{ x: sx + b.x, y: lobbyTop + 0.12, z: sz + b.z, w: 6.4, h: 0.50, angle: lobbyFace.angle }],
+    [
+      // Mounted flush on the outer curved canopy fascia facing Hawkins Circle Drive
+      { x: 176.55, y: 4.26, z: 648.58, w: 4.6, h: 0.46, angle: canopySignAngle },
+      // Mounted on the front face of the brick monument sign by the circle drive entrance
+      { x: 162.66, y: 1.02, z: 647.46, w: 2.65, h: 0.56, angle: monYaw },
+    ],
   );
   if (sign) group.add(sign);
 

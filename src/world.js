@@ -35,7 +35,7 @@ import { campusLifeIds, campusLifeHeights } from './landmarks/campus-life-icons.
 import { athleticsIds, athleticsHeights } from './landmarks/athletics.js';
 import { riverfrontIds, riverfrontHeights } from './landmarks/riverfront.js';
 import { diningCourtIds, diningCourtHeights } from './landmarks/dining-courts.js';
-import { residenceHallIds, residenceHallHeights, belowFriedaParkerBridge } from './landmarks/residence-halls.js';
+import { residenceHallIds, residenceHallHeights, belowFriedaParkerBridge, belowHawkinsCanopy } from './landmarks/residence-halls.js';
 import { discoveryParkIds, discoveryParkHeights } from './landmarks/discovery-park.js';
 import { EVER_ID, EVER_HEIGHT, isDemolishedEverWay } from './landmarks/ever.js';
 import { isChaunceyPodiumZone } from './landmarks/chauncey-podiums.js';
@@ -451,7 +451,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
   }
   batches(scene,chunks,buildingMaterial,true,buildingChunks,250);
   function buildingAt(x,z,y){
-    return collision.get(cell(x,z,24))?.find(b=>x>=b.box[0]&&x<=b.box[2]&&z>=b.box[1]&&z<=b.box[3]&&(y===undefined||(!belowChemistryBridge(b,x,y,z)&&!belowSkybridge(b,x,y,z)&&!belowMathColonnade(b,x,y,z)&&!belowFriedaParkerBridge(b,x,y,z)&&!belowPmuPorteCochere(b,x,y,z)&&!belowArmstrongAwning(b,x,y,z)))&&inRing(x,z,b.ring)&&!b.holes.some(h=>inRing(x,z,h)));
+    return collision.get(cell(x,z,24))?.find(b=>x>=b.box[0]&&x<=b.box[2]&&z>=b.box[1]&&z<=b.box[3]&&(y===undefined||(!belowChemistryBridge(b,x,y,z)&&!belowSkybridge(b,x,y,z)&&!belowMathColonnade(b,x,y,z)&&!belowFriedaParkerBridge(b,x,y,z)&&!belowPmuPorteCochere(b,x,y,z)&&!belowArmstrongAwning(b,x,y,z)&&!belowHawkinsCanopy(b,x,y,z)))&&inRing(x,z,b.ring)&&!b.holes.some(h=>inRing(x,z,h)));
   }
 
   function classifySegment(type,name,mx,mz){
