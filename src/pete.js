@@ -10,15 +10,44 @@ const steerTurns = [0, .38, -.38, .82, -.82, 1.42, -1.42];
 const spawnAngles = [0, .42, -.42, .90, -.90, 1.5, -1.5, 2.2, -2.2];
 const nearDistances = [2.1, 4];
 const farDistances = [32, 39, 46, 27];
+const coilDuration = .18;
+const landDuration = .18;
 
 export function peteEncounter(scene, world, plan, events, random = Math.random) {
-  const { model, run, aimStrike, strike, stagger } = makePete(scene);
+  const { model, run, leap, aimStrike, strike, stagger, setAirHeight } = makePete(scene);
   const [west,north,east,south] = world.bounds;
+  let difficulty = 'normal';
   let phase = 'quiet', remaining = 0, travelled = 0, elapsed = 0;
   let route = [], replan = 0, hornWait = 0, hitCount = 0;
   let snowHits=0, stunLeft=0;
+  // Hard-mode athletic leap state (zero per-frame allocations)
+  let leapStage = 0, leapTimer = 0, leapDuration = 1, leapPeak = 6;
+  let leapStartX = 0, leapStartY = 0, leapStartZ = 0;
+  let leapEndX = 0, leapEndY = 0, leapEndZ = 0;
+  let leapCooldown = 0, airY = 0, fallVel = 0;
   const point = model.position, strikeTarget = new T.Vector3();
 
+  function clearLeap(snapGround = true) {
+    leapStage = 0;
+    leapTimer = 0;
+    fallVel = 0;
+    if (snapGround) {
+      airY = 0;
+      point.y = world.ground(point.x, point.z) + .31;
+      setAirHeight(0);
+    }
+  }
+  function setDifficulty(mode) {
+    const next = mode === 'hard' ? 'hard' : 'normal';
+    if (next === difficulty) return;
+    difficulty = next;
+    if (difficulty === 'normal') {
+      clearLeap(true);
+      leapCooldown = 0;
+    } else {
+      leapCooldown = Math.min(leapCooldown, 1.0);
+    }
+  }
   function walkable(x, z) {
     if (x < west + 2 || x > east - 2 || z < north + 2 || z > south - 2) return false;
     // Clearance around the shoulders prevents the model from clipping corners.
@@ -40,6 +69,8 @@ export function peteEncounter(scene, world, plan, events, random = Math.random) 
   function reset(first=false) {
     phase='quiet';
     snowHits=stunLeft=0;
+    clearLeap(true);
+    leapCooldown=0;
     remaining=first?35+random()*45:58+random()*74;
     model.visible=false;
     route=[];
@@ -59,17 +90,57 @@ export function peteEncounter(scene, world, plan, events, random = Math.random) 
         point.set(x,world.ground(x,z)+.31,z);
         face(player.x,player.z);
         travelled=elapsed=replan=hornWait=hitCount=snowHits=stunLeft=0;
+        clearLeap(true);
+        leapCooldown=difficulty==='hard'?.75+random()*.65:0;
         route=path.slice(1);
         phase='chase';
         model.visible=true;
-        run(0);
+        run(0,difficulty==='hard');
         return true;
       }
     }
     return false;
   }
 
+  function tryStartLeap(targetX, targetZ, dist) {
+    if (dist < 8.5) return false;
+    const dx = targetX - point.x, dz = targetZ - point.z;
+    const dirX = dx / dist, dirZ = dz / dist;
+    // Land dramatically near the target in one huge 10-26m bound without clipping buildings
+    const maxSpan = Math.min(26, Math.max(10, dist - 1.35));
+    for (let span = maxSpan; span >= 8.5; span -= 1.5) {
+      const lx = point.x + dirX * span;
+      const lz = point.z + dirZ * span;
+      if (!walkable(lx, lz) || !clearLine(point.x, point.z, lx, lz)) continue;
+      leapStartX = point.x;
+      leapStartY = world.ground(point.x, point.z) + .31;
+      leapStartZ = point.z;
+      leapEndX = lx;
+      leapEndY = world.ground(lx, lz) + .31;
+      leapEndZ = lz;
+      leapPeak = Math.min(8.4, 3.8 + span * .19);
+      leapDuration = T.MathUtils.clamp(.76 + span * .022, .88, 1.32);
+      leapStage = 1;
+      leapTimer = 0;
+      face(lx, lz);
+      return true;
+    }
+    return false;
+  }
+
+  function catchPlayer(player, distance) {
+    clearLeap(true);
+    phase='caught';
+    elapsed=0;
+    face(player.x,player.z);
+    events.caught();
+    strikeTarget.set(-.12,T.MathUtils.clamp(player.y-point.y+1.36,.70,2.78),Math.max(.40,distance-.18));
+    aimStrike(strikeTarget);
+    strike(0);
+  }
+
   function update(dt, player, yaw, sheltered) {
+    const hard = difficulty === 'hard';
     if(phase==='quiet'){
       if(sheltered||player.y-world.ground(player.x,player.z)>4)return;
       remaining-=dt;
@@ -94,27 +165,31 @@ export function peteEncounter(scene, world, plan, events, random = Math.random) 
     if(phase==='down')return;
     elapsed+=dt;
     const distance=Math.hypot(player.x-point.x,player.z-point.z);
-    if(sheltered||distance>105||elapsed>72){
+    const maxChaseDist = hard ? 135 : 105;
+    const maxChaseTime = hard ? 88 : 72;
+    if(sheltered||distance>maxChaseDist||elapsed>maxChaseTime){
       reset();
       events.escape();
       return;
     }
+    // Smooth gravity fall if knocked out of mid-air by a snowball
+    if (airY > 0 && leapStage !== 2) {
+      fallVel += 26 * dt;
+      airY = Math.max(0, airY - fallVel * dt);
+      point.y = world.ground(point.x, point.z) + .31 + airY;
+      setAirHeight(airY);
+      if (airY <= 0) fallVel = 0;
+    }
     if(stunLeft>0){
       stunLeft=Math.max(0,stunLeft-dt);
-      run(travelled);
+      run(travelled, hard);
       stagger(Math.min(1,stunLeft*3));
       return;
     }
     const dy=player.y-point.y;
     const direct=distance<65&&clearLine(point.x,point.z,player.x,player.z);
-    if(distance<reach&&Math.abs(dy)<1.8&&direct){
-      phase='caught';
-      elapsed=0;
-      face(player.x,player.z);
-      events.caught();
-      strikeTarget.set(-.12,T.MathUtils.clamp(player.y-point.y+1.36,.70,2.78),Math.max(.40,distance-.18));
-      aimStrike(strikeTarget);
-      strike(0);
+    if(leapStage!==2&&distance<reach&&Math.abs(dy)<1.8&&direct){
+      catchPlayer(player, distance);
       return;
     }
     hornWait-=dt;
@@ -124,12 +199,64 @@ export function peteEncounter(scene, world, plan, events, random = Math.random) 
       events.horn(distance,pan);
     }
 
+    // Active Hard-mode leap state machine (1: crouch coil, 2: soaring arc, 3: landing brace)
+    if (leapStage === 1) {
+      leapTimer += dt;
+      face(leapEndX, leapEndZ);
+      leap(0, Math.min(1, leapTimer / coilDuration));
+      if (leapTimer >= coilDuration) {
+        leapStage = 2;
+        leapTimer = 0;
+        events.leap?.(Math.hypot(player.x - point.x, player.z - point.z));
+      }
+      return;
+    }
+    if (leapStage === 2) {
+      leapTimer += dt;
+      const t = Math.min(1, leapTimer / leapDuration);
+      const x = T.MathUtils.lerp(leapStartX, leapEndX, t);
+      const z = T.MathUtils.lerp(leapStartZ, leapEndZ, t);
+      const groundY = world.ground(x, z) + .31;
+      const arcY = T.MathUtils.lerp(leapStartY, leapEndY, t) + 4 * leapPeak * t * (1 - t);
+      const y = Math.max(groundY, arcY);
+      airY = Math.max(0, y - groundY);
+      point.set(x, y, z);
+      setAirHeight(airY);
+      face(leapEndX, leapEndZ);
+      leap(t, 0);
+      if (t >= 1) {
+        point.set(leapEndX, world.ground(leapEndX, leapEndZ) + .31, leapEndZ);
+        airY = 0;
+        setAirHeight(0);
+        leapStage = 3;
+        leapTimer = 0;
+        leapCooldown = 2.3 + random() * 1.4;
+        const landDist = Math.hypot(player.x - point.x, player.z - point.z);
+        events.land?.(landDist);
+        if (landDist < reach && Math.abs(player.y - point.y) < 2.2 && clearLine(point.x, point.z, player.x, player.z)) {
+          catchPlayer(player, landDist);
+        }
+      }
+      return;
+    }
+    if (leapStage === 3) {
+      leapTimer += dt;
+      const recover = Math.max(0, 1 - leapTimer / landDuration);
+      face(player.x, player.z);
+      leap(1, recover * .85);
+      if (leapTimer >= landDuration) {
+        leapStage = 0;
+        leapTimer = 0;
+      }
+      return;
+    }
+
     let targetX = player.x, targetZ = player.z;
     if (!direct) {
       replan -= dt;
       if (replan <= 0) {
         route = plan(point, player).slice(1);
-        replan = 1.05;
+        replan = hard ? .65 : 1.05;
       }
       while (route.length && Math.hypot(route[0][0] - point.x, route[0][1] - point.z) < 1.5) route.shift();
       // Mapped paths sometimes hug a wall. Skip visible waypoints while keeping local clearance.
@@ -144,21 +271,31 @@ export function peteEncounter(scene, world, plan, events, random = Math.random) 
         targetZ = route[0][1];
       }
     }
+
+    if (hard) {
+      leapCooldown = Math.max(0, leapCooldown - dt);
+      const targetDist = Math.hypot(targetX - point.x, targetZ - point.z);
+      if (leapCooldown <= 0 && airY <= 0 && targetDist >= 8.5 && targetDist <= 38) {
+        if (tryStartLeap(targetX, targetZ, targetDist)) return;
+        leapCooldown = .45;
+      }
+    }
+
     const aim = Math.atan2(targetX - point.x, targetZ - point.z);
-    const speed = distance > 33 ? 9.0 : 7.5;
+    const speed = hard ? (distance > 28 ? 13.8 : 11.4) : (distance > 33 ? 9.0 : 7.5);
     const nearAirborne = distance < 1.8 && Math.abs(dy) >= 1.8;
     const step = nearAirborne ? 0 : Math.min(speed * dt, Math.hypot(targetX - point.x, targetZ - point.z));
     for (let i = 0; i < steerTurns.length; i++) {
       const direction = aim + steerTurns[i];
       const x = point.x + Math.sin(direction) * step, z = point.z + Math.cos(direction) * step;
       if (step <= 0 || !walkable(x, z)) continue;
-      point.set(x, world.ground(x, z) + .31, z);
+      point.set(x, world.ground(x, z) + .31 + airY, z);
       const angle = T.MathUtils.euclideanModulo(direction - model.rotation.y + Math.PI, 2 * Math.PI) - Math.PI;
-      model.rotation.y += angle * Math.min(1, dt * 17);
+      model.rotation.y += angle * Math.min(1, dt * (hard ? 23 : 17));
       travelled += step;
       break;
     }
-    run(travelled);
+    run(travelled, hard);
   }
   function snowHit(from,to){
     if(phase!=='chase'||!snowballContact(point,from,to,.96,3.7))return 0;
@@ -166,13 +303,27 @@ export function peteEncounter(scene, world, plan, events, random = Math.random) 
       reset();
       return 3;
     }
-    stunLeft=.95;
+    // Knock Pete cleanly out of mid-air leap if struck by a snowball
+    if (leapStage !== 0) {
+      leapStage = 0;
+      leapTimer = 0;
+      fallVel = 1.5;
+      leapCooldown = 2.0;
+    }
+    stunLeft=difficulty==='hard'?.65:.95;
     return snowHits;
   }
   function marker() {
     return model.visible?point:null;
   }
-  return {begin,update,reset,marker,snowHit,get phase(){return phase;},get stunned(){return stunLeft>0;}};
+  return {
+    begin,update,reset,marker,snowHit,setDifficulty,
+    get difficulty(){return difficulty;},
+    get phase(){return phase;},
+    get stunned(){return stunLeft>0;},
+    get leaping(){return leapStage!==0;},
+    get airHeight(){return airY;},
+  };
 }
 
 export function peteSound() {
@@ -223,12 +374,32 @@ export function peteSound() {
   function impact() {
     play([53,89],.14,0,0,.22,158,'triangle');
   }
+  function yell(distance = 12) {
+    try {
+      const synth = typeof window !== 'undefined' && window.speechSynthesis;
+      if (!synth || typeof SpeechSynthesisUtterance === 'undefined') return;
+      synth.cancel();
+      const line = new SpeechSynthesisUtterance('A leap for mankind!');
+      line.lang = 'en-US';
+      line.pitch = .72;
+      line.rate = 1.08;
+      line.volume = T.MathUtils.lerp(1, .35, T.MathUtils.clamp(distance / 55, 0, 1));
+      synth.speak(line);
+    } catch {
+      // Speech synthesis is optional and degrades silently if unavailable.
+    }
+  }
   function silence() {
+    try {
+      if (typeof window !== 'undefined' && window.speechSynthesis) window.speechSynthesis.cancel();
+    } catch {
+      // Ignore speech cancellation errors.
+    }
     if(!audio)return;
     for(const {gain,voices} of sounds){
       gain.disconnect();
       voices.forEach(voice=>voice.stop(audio.currentTime));
     }
   }
-  return {unlock,horn,impact,silence};
+  return {unlock,horn,impact,yell,silence};
 }

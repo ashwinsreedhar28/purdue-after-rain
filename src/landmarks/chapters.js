@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { landmarkBuilder } from '../landmark-builder.js';
+import { buildDeltCourt } from './delt-court.js';
 
 const stone='#aa9b80';
 const bedding='#85765e';
@@ -275,4 +276,8 @@ export function buildChapters(scene,world,material){
     const monument=addMonument(builder,world,building,style);
     builder.finish(style.name).add(monument);
   }
+  const updateDeltCourt=buildDeltCourt(scene,world,material);
+  return function updateChapters(camera,tier=1){
+    updateDeltCourt?.(camera,tier);
+  };
 }

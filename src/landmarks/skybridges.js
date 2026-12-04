@@ -5,13 +5,15 @@ const MSEE_PHYS = 1033674918;
 const MSEE_BHEE = 1033674919;
 const RAWLS_DANIELS = 942369305;
 const HOVDE_ELLIOTT = 1033674920;
+const BIRCK_BINDLEY = 941664819;
 
-export const skybridgeIds = [MSEE_PHYS, MSEE_BHEE, RAWLS_DANIELS, HOVDE_ELLIOTT];
+export const skybridgeIds = [MSEE_PHYS, MSEE_BHEE, RAWLS_DANIELS, HOVDE_ELLIOTT, BIRCK_BINDLEY];
 export const skybridgeHeights = {
   [MSEE_PHYS]: 8.7,
   [MSEE_BHEE]: 8.7,
   [RAWLS_DANIELS]: 10.6,
   [HOVDE_ELLIOTT]: 8.7,
+  [BIRCK_BINDLEY]: 9.2,
 };
 
 const CLEARANCE = {
@@ -19,6 +21,7 @@ const CLEARANCE = {
   [MSEE_BHEE]: 4.5,
   [RAWLS_DANIELS]: 5.7,
   [HOVDE_ELLIOTT]: 4.35,
+  [BIRCK_BINDLEY]: 4.6,
 };
 
 export function belowSkybridge(building, x, y, z) {
@@ -459,6 +462,66 @@ function buildHovdeElliottBridge(scene, b, material) {
   m.finish('Hovde–Elliott Skybridge');
 }
 
+// Discovery Park Birck <-> Bindley sleek contemporary steel-truss & glass research skybridge.
+// Clearance: 4.6m open passage underneath; brushed aluminum crown at 9.2m.
+function buildBirckBindleyBridge(scene, b, material) {
+  const m = landmarkBuilder(scene, b, material);
+  const f = bridgeFrame(m, b);
+  const { span, width } = f;
+  const halfS = span * 0.5;
+  const halfW = width * 0.5;
+  const embed = 0.72;
+  const fullSpan = span + embed * 2;
+
+  // 1. Sleek brushed-aluminum & dark steel underside deck + twin V-piers near ends
+  const aluLight = '#b5bec4';
+  const aluMid = '#8e989f';
+  for (const side of [-1, 1]) {
+    const t = side * (halfW - 0.24);
+    f.box(fullSpan, 0.28, 0.24, 0, 4.86, t, P.steelDark);
+    f.box(fullSpan - 0.2, 0.36, 0.14, 0, 5.18, side * (halfW + 0.03), aluMid, 2);
+  }
+  f.box(fullSpan, 0.20, width - 0.14, 0, 5.06, 0, P.soffitLight, 4);
+  f.box(span - 2.8, 0.03, 0.24, 0, 4.94, 0, P.soffitGlow, 5);
+  // Subtle paired V-struts anchored near abutment ends (leaving central walkway wide open)
+  for (const endS of [-halfS + 1.3, halfS - 1.3]) {
+    for (const side of [-1, 1]) {
+      f.diagonal(endS, 0.0, endS + (endS < 0 ? 1.4 : -1.4), 4.78, side * (halfW - 0.35), 0.18, 0.22, P.steelMid);
+      f.box(0.46, 0.42, 0.46, endS, 0.21, side * (halfW - 0.35), P.soffitShade, 4);
+    }
+  }
+
+  // 2. Full-height contemporary glass curtain-wall corridor + exposed diagonal aluminum truss (y = 5.36..8.42)
+  const bays = Math.max(4, Math.round(span / 2.6));
+  const baySpan = span - 0.8;
+  const bayLen = baySpan / bays;
+  for (const side of [-1, 1]) {
+    const glassT = side * (halfW - 0.03);
+    const mullT = side * (halfW + 0.03);
+    f.box(span - 0.6, 2.86, 0.05, 0, 6.86, glassT, P.glassSky, 6);
+    f.box(span - 1.4, 1.35, 0.04, 0, 6.62, side * (halfW - 0.09), P.glassWarmSoft, 5);
+    f.box(fullSpan, 0.12, 0.14, 0, 5.42, mullT, aluLight, 2);
+    f.box(fullSpan, 0.12, 0.14, 0, 6.86, mullT, aluMid, 2);
+    f.box(fullSpan, 0.14, 0.16, 0, 8.32, mullT, aluLight, 2);
+    for (let i = 0; i <= bays; i++) {
+      const s = -baySpan * 0.5 + i * bayLen;
+      f.box(0.11, 2.96, 0.15, s, 6.86, mullT, aluLight, 2);
+      if (i < bays) {
+        const sNext = s + bayLen;
+        if (i % 2 === 0) f.diagonal(s, 5.42, sNext, 8.32, side * (halfW + 0.07), 0.08, 0.08, aluMid, 2);
+        else f.diagonal(s, 8.32, sNext, 5.42, side * (halfW + 0.07), 0.08, 0.08, aluMid, 2);
+      }
+    }
+  }
+
+  // 3. Standing-seam metal crown fascia & flat roof deck (y = 8.40..9.20)
+  f.box(fullSpan + 0.12, 0.54, width + 0.28, 0, 8.68, 0, aluLight, 2);
+  f.box(fullSpan + 0.18, 0.16, width + 0.36, 0, 9.04, 0, P.steelMid, 2);
+  f.box(fullSpan - 0.16, 0.12, width - 0.20, 0, 9.10, 0, P.roofDark, 2);
+
+  m.finish('Birck–Bindley Skybridge');
+}
+
 export function buildSkybridges(scene, world, finishMaterial) {
   if (!scene || !world || !Array.isArray(world.buildings)) return;
   const specs = [
@@ -466,6 +529,7 @@ export function buildSkybridges(scene, world, finishMaterial) {
     [MSEE_BHEE, (b) => buildMseeSkybridge(scene, b, finishMaterial, 'MSEE–BHEE Skybridge')],
     [RAWLS_DANIELS, (b) => buildRawlsDanielsSkywalk(scene, b, finishMaterial)],
     [HOVDE_ELLIOTT, (b) => buildHovdeElliottBridge(scene, b, finishMaterial)],
+    [BIRCK_BINDLEY, (b) => buildBirckBindleyBridge(scene, b, finishMaterial)],
   ];
   for (const [id, build] of specs) {
     const b = world.buildings.find((item) => item.id === id);

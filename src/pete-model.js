@@ -209,22 +209,73 @@ export function makePete(scene) {
   shadow.position.y = -.007;
   model.add(shadow);
 
-  function run(distance) {
-    const stride = distance * 2.25, swing = Math.sin(stride);
-    for (const [leg, phase] of [[left, stride], [right, stride + Math.PI]]) {
-      leg.hip.rotation.x = Math.sin(phase) * .67;
-      leg.knee.rotation.x = Math.max(.08, Math.cos(phase) * .86);
+  function setAirHeight(height = 0) {
+    const h = Math.max(0, height);
+    shadow.position.y = -.007 - h;
+    if (h <= .001) {
+      shadow.scale.set(1.05, .73, 1);
+      shadow.material.opacity = .30;
+      return;
     }
-    torso.position.set(0, 1.94 + Math.abs(swing) * .13, 0);
-    torso.rotation.x = .19;
-    torso.rotation.z = swing * .035;
-    head.rotation.x = -.16;
-    head.rotation.z = -.08;
-    weaponArm.shoulder.rotation.set(-.80 + swing * .18, .12, -.30);
-    weaponArm.forearm.rotation.set(-.86, 0, 0);
+    const spread = 1 + Math.min(.75, h * .07);
+    shadow.scale.set(1.05 * spread, .73 * spread, 1);
+    shadow.material.opacity = .30 / (1 + h * .14);
+  }
+
+  function run(distance, hard = false) {
+    const stride = distance * (hard ? 2.45 : 2.25), swing = Math.sin(stride);
+    const legGain = hard ? .78 : .67;
+    const kneeGain = hard ? .96 : .86;
+    for (const [leg, phase] of [[left, stride], [right, stride + Math.PI]]) {
+      leg.hip.rotation.x = Math.sin(phase) * legGain;
+      leg.knee.rotation.x = Math.max(.08, Math.cos(phase) * kneeGain);
+    }
+    torso.position.set(0, (hard ? 1.90 : 1.94) + Math.abs(swing) * (hard ? .17 : .13), 0);
+    torso.rotation.x = hard ? .28 : .19;
+    torso.rotation.z = swing * (hard ? .05 : .035);
+    head.rotation.set(hard ? -.22 : -.16, 0, -.08);
+    weaponArm.shoulder.rotation.set((hard ? -.92 : -.80) + swing * (hard ? .26 : .18), .12, -.30);
+    weaponArm.forearm.rotation.set(hard ? -.96 : -.86, 0, 0);
     hammer.rotation.set(-.5, 0, Math.PI * .37);
-    freeArm.shoulder.rotation.set(swing * .68, 0, .22);
-    freeArm.forearm.rotation.x = -.52;
+    freeArm.shoulder.rotation.set(swing * (hard ? .82 : .68), 0, .22);
+    freeArm.forearm.rotation.x = hard ? -.68 : -.52;
+  }
+
+  // Expressive crouch / mid-air athletic bound / landing compression pose for Hard-mode leaps
+  function leap(progress, crouch = 0) {
+    if (crouch > 0) {
+      const c = Math.min(1, crouch);
+      left.hip.rotation.x = -.62 * c;
+      left.knee.rotation.x = 1.15 * c;
+      right.hip.rotation.x = -.32 * c;
+      right.knee.rotation.x = 1.05 * c;
+      torso.position.set(0, 1.94 - .36 * c, .12 * c);
+      torso.rotation.set(.19 + .30 * c, 0, -.04 * c);
+      head.rotation.set(-.32 * c, 0, -.05);
+      weaponArm.shoulder.rotation.set(-1.35 * c - .65 * (1 - c), -.10 * c, -.34);
+      weaponArm.forearm.rotation.set(-1.05, 0, 0);
+      hammer.rotation.set(-.95 * c - .5 * (1 - c), 0, Math.PI * .32);
+      freeArm.shoulder.rotation.set(.62 * c, 0, .30);
+      freeArm.forearm.rotation.x = -.72;
+      return;
+    }
+    const t = T.MathUtils.clamp(progress, 0, 1);
+    const apex = Math.sin(t * Math.PI);
+    const descend = Math.max(0, (t - .55) / .45);
+    // Lead knee drives high forward, trailing leg sweeps back, then braces for touchdown
+    left.hip.rotation.x = T.MathUtils.lerp(-1.05, -.48, descend);
+    left.knee.rotation.x = T.MathUtils.lerp(.98, .55, descend);
+    right.hip.rotation.x = T.MathUtils.lerp(.88, -.32, descend);
+    right.knee.rotation.x = T.MathUtils.lerp(.42, .82, descend);
+    torso.position.set(0, 1.98 + apex * .10 - descend * .12, .14 * apex);
+    torso.rotation.set(.36 - .08 * descend, 0, -.06 * apex);
+    head.rotation.set(-.26 + .08 * descend, 0, -.06);
+    // Hammer sweeps high overhead at apex like a powerhouse slam
+    weaponArm.shoulder.rotation.set(T.MathUtils.lerp(-1.55, -2.18, apex), -.20 * apex, -.26);
+    weaponArm.forearm.rotation.set(T.MathUtils.lerp(-.92, -.72, apex), 0, 0);
+    hammer.rotation.set(T.MathUtils.lerp(-.90, -1.85, apex), 0, T.MathUtils.lerp(Math.PI * .32, .12, apex));
+    freeArm.shoulder.rotation.set(T.MathUtils.lerp(-.85, -.35, descend), 0, .42);
+    freeArm.forearm.rotation.x = -.48;
   }
 
   const upperArm = weaponArm.forearm.position.clone();
@@ -291,5 +342,5 @@ export function makePete(scene) {
     torso.rotation.z += .25 * strength;
     head.rotation.x -= .14 * strength;
   }
-  return { model, run, aimStrike, strike, stagger };
+  return { model, run, leap, aimStrike, strike, stagger, setAirHeight };
 }

@@ -58,6 +58,12 @@ import { buildCampusLifeIcons, campusLifeLandmarks } from './landmarks/campus-li
 import { buildAthletics, athleticsLandmarks } from './landmarks/athletics.js';
 import { buildSportsFields, sportsFieldLandmarks } from './landmarks/sports-fields.js';
 import { buildRiverfront, riverfrontLandmarks } from './landmarks/riverfront.js';
+import { buildDiningCourts, diningCourtLandmarks } from './landmarks/dining-courts.js';
+import { buildResidenceHalls, residenceHallLandmarks } from './landmarks/residence-halls.js';
+import { buildDiscoveryPark, discoveryParkLandmarks } from './landmarks/discovery-park.js';
+import { addEverFootprint, buildEver, everLandmark } from './landmarks/ever.js';
+import { buildParkingLots } from './parking-lots.js';
+import { buildAircraft } from './aircraft.js';
 import { buildRoadMarkings } from './road-markings.js';
 
 const $=selector=>document.querySelector(selector);
@@ -123,6 +129,10 @@ const landmarks=[
   ...sportsFieldLandmarks,
   ...greekCoopLandmarks,
   ...riverfrontLandmarks,
+  ...diningCourtLandmarks,
+  ...residenceHallLandmarks,
+  ...discoveryParkLandmarks,
+  everLandmark,
 ];
 const timeout=setTimeout(()=>status.textContent='Still preparing the campus…',12000);
 
@@ -141,6 +151,7 @@ async function boot(){
   await new Promise(requestAnimationFrame);
   addStateFootprints(data);
   addWoodStreetFootprints(data);
+  addEverFootprint(data);
   const materials=materialLibrary(renderer);
   const world=buildWorld(scene,data,terrain,materials);
   const updateRoadMarkings=buildRoadMarkings(scene,world);
@@ -152,7 +163,7 @@ async function boot(){
   buildHicks(scene,world,finishMaterial);buildStewart(scene,world,finishMaterial);
   buildAcademic(scene,world,finishMaterial);buildChemistry(scene,world,finishMaterial);
   buildChaneyHale(scene,world,finishMaterial);buildCorec(scene,world);
-  const updateMonuments=buildMonuments(scene,world,finishMaterial);buildChapters(scene,world,finishMaterial);
+  const updateMonuments=buildMonuments(scene,world,finishMaterial);const updateChapters=buildChapters(scene,world,finishMaterial);
   const updateGreekCoop=buildGreekCoop(scene,world,finishMaterial);
   buildMcDonalds(scene,world,finishMaterial);buildWoodStreet(scene,world,finishMaterial);
   buildSkybridges(scene,world,finishMaterial);buildMseeEmbankments(scene,world,finishMaterial);buildMath(scene,world,finishMaterial);
@@ -161,6 +172,11 @@ async function boot(){
   const updateAthletics=buildAthletics(scene,world,finishMaterial);
   const updateSportsFields=buildSportsFields(scene,world);
   const updateRiverfront=buildRiverfront(scene,world,finishMaterial);
+  const updateDiningCourts=buildDiningCourts(scene,world,finishMaterial);
+  const updateResidenceHalls=buildResidenceHalls(scene,world,finishMaterial);
+  const updateDiscoveryPark=buildDiscoveryPark(scene,world,finishMaterial);
+  const updateEver=buildEver(scene,world,finishMaterial);
+  const parkingLots=buildParkingLots(scene,world);
   buildPhiGrounds(scene,world,finishMaterial);buildUnionTerraces(scene,world,finishMaterial);
   buildSaintToms(scene,world,finishMaterial);
   buildVerve(scene,world);buildEdge(scene,world);buildRiseSigns(scene,world);
@@ -174,6 +190,7 @@ async function boot(){
   const neighborhood=neighborhoodScenes(scene,world,finishMaterial);
 
   const sky=atmosphere(scene,renderer,materials.tier), updatePrecipitation=precipitation(scene);
+  const aircraft=buildAircraft(scene,world);
   const scooter=scooterModel();scooter.visible=false;scene.add(scooter);
   const avatar=person('#d4b782');
   scene.add(avatar.model);
@@ -216,11 +233,11 @@ async function boot(){
   const painter=paintEditor($('#paint-canvas'),$('#paint-colors'),$('#paint-brush'),
     $('#paint-clear'),$('#paint-save'),savePaint);
 
-  const peteAlert=$('#pete-alert'), peteImpact=$('#pete-impact'), caught=$('#pete-caught');
+  const peteAlert=$('#pete-alert'), peteYell=$('#pete-yell'), peteImpact=$('#pete-impact'), caught=$('#pete-caught');
   const ampmPrompt=$('#ampm-offer'), ampmResult=$('#ampm-arrest');
   let ampmArrest=null, declinedAmpmOffer=false, policeChase=false, pendingPurchase=null;
   const shoppingBag={snack:0,beer:0,vape:0};
-  const chaseSetting=$('#pete-enabled'), soundSetting=$('#pete-sound');
+  const chaseSetting=$('#pete-enabled'), difficultySetting=$('#pete-difficulty'), soundSetting=$('#pete-sound');
   const sound=peteSound();
   const onlineSetting=$('#network-enabled'), onlineStatus=$('#online-status');
   const timeResume=$('#time-resume'), throwButton=$('#touch-throw');
@@ -280,22 +297,33 @@ async function boot(){
   });
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
   chaseSetting.checked=localStorage.getItem('purdue-pete')!=='off';
+  difficultySetting.value=localStorage.getItem('purdue-pete-difficulty')==='hard'?'hard':'normal';
   soundSetting.checked=localStorage.getItem('purdue-pete-sound')!=='off';
-  let impact=0, escapeUntil=0, sprinting=false;
+  let impact=0, escapeUntil=0, yellUntil=0, leapRumble=0, sprinting=false;
   const pete=peteEncounter(scene,world,guide.plan,{
     horn(distance,pan){if(soundSetting.checked)sound.horn(distance,pan);},
     hit(){impact=1;if(soundSetting.checked)sound.impact();},
+    leap(distance){
+      yellUntil=runtime+1.75;
+      peteYell.textContent='“A LEAP FOR MANKIND!”';
+      if(soundSetting.checked)sound.yell?.(distance);
+    },
+    land(distance){
+      if(distance<18&&!reducedMotion)leapRumble=Math.max(leapRumble,T.MathUtils.clamp((18-distance)/18,0.18,0.85));
+    },
     caught(){
       closeConversations();resetEmotes();dismount();clear();
       paint.clearOwn();
       if(online.enabled){
         queuedCleanup=true;sendPaintCleanup();
       }velocity.set(0,0,0);guide.clear();
+      yellUntil=0;leapRumble=0;peteYell.textContent='';
       document.exitPointerLock?.();nextHud=0;
     },
     down(){caught.showModal();},
     escape(){escapeUntil=runtime+3;nextHud=0;},
   });
+  pete.setDifficulty?.(difficultySetting.value);
   const look=new T.Vector3(), aim=new T.Vector3(), camOffset=new T.Vector3(), temp=new T.Vector3(), webVector=new T.Vector3();
   const anchorCandidate=new T.Vector3(), activeAnchor=new T.Vector3(), smoothCam=new T.Vector3(), smoothLook=new T.Vector3();
   const ropeSegments=6, ropePositions=new Float32Array((ropeSegments+1)*3);
@@ -361,6 +389,12 @@ async function boot(){
     updateSportsFields(camera,materials.tier.value);
     updateGreekCoop(camera,materials.tier.value);
     updateRiverfront(camera,materials.tier.value);
+    updateDiningCourts(camera,materials.tier.value);
+    updateResidenceHalls(camera,materials.tier.value);
+    updateDiscoveryPark(0,camera,materials.tier.value);
+    updateEver(camera,materials.tier.value);
+    updateChapters(camera,materials.tier.value);
+    parkingLots.update(camera,materials.tier.value,world.evening.value);
   }
   function clear(){
     pressed.clear();stick.x=stick.z=0;sprinting=false;touchWebHeld=false;anchor=null;pointer=null;jump=false;
@@ -408,7 +442,7 @@ async function boot(){
     if(caught.open)caught.close();
     if(ampmResult.open)ampmResult.close();
     ampmArrest=null;declinedAmpmOffer=false;ampmPrompt.hidden=true;
-    pete.reset(true);sound.silence();impact=escapeUntil=0;
+    pete.reset(true);sound.silence();impact=escapeUntil=yellUntil=leapRumble=0;peteYell.textContent='';
     dismount();bus=null;anchor=null;face=null;guide.clear();velocity.set(0,0,0);
     const direct=p===spawn;
     const candidate=exterior(p);
@@ -451,13 +485,22 @@ async function boot(){
     const enabled=chaseSetting.checked;
     peteToggle.textContent=enabled?'Remove Purdue Pete':'Restore Purdue Pete';
     peteToggle.dataset.removed=String(!enabled);
+    difficultySetting.disabled=!enabled;
   }
   function setPeteEnabled(enabled){
     chaseSetting.checked=enabled;
     localStorage.setItem('purdue-pete',enabled?'on':'off');
-    pete.reset(true);sound.silence();impact=escapeUntil=nextHud=0;
+    pete.reset(true);sound.silence();impact=escapeUntil=yellUntil=leapRumble=nextHud=0;
+    peteYell.textContent='';
     if(!enabled&&caught.open)caught.close();
     syncPeteUI();
+  }
+  function setPeteDifficulty(mode){
+    const next=mode==='hard'?'hard':'normal';
+    difficultySetting.value=next;
+    localStorage.setItem('purdue-pete-difficulty',next);
+    pete.setDifficulty?.(next);
+    nextHud=0;
   }
   syncPeteUI();
   $('#reset').addEventListener('click',()=>travel(spawn));
@@ -605,6 +648,7 @@ async function boot(){
   $('#pete-disable').addEventListener('click',()=>{setPeteEnabled(false);travel(spawn);});
   caught.addEventListener('cancel',event=>event.preventDefault());
   chaseSetting.addEventListener('change',()=>setPeteEnabled(chaseSetting.checked));
+  difficultySetting.addEventListener('change',()=>setPeteDifficulty(difficultySetting.value));
   peteToggle.addEventListener('click',()=>setPeteEnabled(!chaseSetting.checked));
   soundSetting.addEventListener('change',()=>{
     localStorage.setItem('purdue-pete-sound',soundSetting.checked?'on':'off');
@@ -1111,6 +1155,7 @@ async function boot(){
         smoothLook.lerp(temp,1-Math.exp(-dt*22));
       }
       camera.position.copy(smoothCam);
+      if(leapRumble>0&&!reducedMotion)camera.position.y+=Math.sin(runtime*48)*leapRumble*.16;
       camera.lookAt(smoothLook);
     }else{
       const sequence=[0,9,2,3,4,8,5,6];
@@ -1190,8 +1235,12 @@ async function boot(){
       $('#nav-arrow').style.transform='rotate('+(route.angle??0)+'rad)';
     }
     const threat=pete.marker();
-    const danger=threat?(isCaught()?'Purdue Pete caught you':pete.stunned?'Purdue Pete is staggered':'Purdue Pete is chasing you'):runtime<escapeUntil?'You lost Purdue Pete':'';
+    const hardPete=difficultySetting.value==='hard';
+    const peteLabel=hardPete?'Purdue Pete (Hard)':'Purdue Pete';
+    const danger=threat?(isCaught()?peteLabel+' caught you':pete.stunned?peteLabel+' is staggered':peteLabel+' is chasing you'):runtime<escapeUntil?'You lost Purdue Pete':'';
     if(peteAlert.textContent!==danger)peteAlert.textContent=danger;
+    peteAlert.dataset.hard=String(Boolean(threat&&hardPete));
+    if(runtime>=yellUntil&&peteYell.textContent)peteYell.textContent='';
     map.renderMini(position,mapYaw,transit.buses,route?.path,threat);
   }
   props();
@@ -1246,6 +1295,8 @@ async function boot(){
       impact=Math.max(0,impact-dt*3.6);
       peteImpact.style.opacity=impact*(reducedMotion?.24:.66);
     }else if(peteImpact.style.opacity!=='0')peteImpact.style.opacity=0;
+    if(leapRumble>0)leapRumble=Math.max(0,leapRumble-dt*2.8);
+    if(runtime>=yellUntil&&peteYell.textContent)peteYell.textContent='';
     if(queuedCleanup&&online.connected&&runtime>=nextPaintCleanup)sendPaintCleanup();
     const clockNow=online.whoseTime();
     paint.setOnline(online.enabled);fires.setOnline(online.enabled);
@@ -1258,9 +1309,10 @@ async function boot(){
     squirrels.update(runtime,position,playing&&!story?.active&&!indoors,reducedMotion);
     deliveries.update(dt,position,playing&&!indoors);
     traffic.update(runtime,evening);updateMall(dt);updateSinningerPond(dt);updateMonuments(dt);view(dt);neighborhood.update(clock,runtime,camera.position,position,ampmArrest===null?null:runtime-ampmArrest);
-    world.updateCulling(camera,tier);updateRoadMarkings(camera,tier);updateVegetation(camera,runtime);updateAthletics(camera,tier);updateSportsFields(camera,tier);updateGreekCoop(camera,tier);updateRiverfront(camera,tier);sky(clock,camera,world,weather,position,runtime,playing&&!indoors?boundaryProximity(position.x,position.z):0);updateProps(camera,tier);
+    world.updateCulling(camera,tier);updateRoadMarkings(camera,tier);updateVegetation(camera,runtime);updateAthletics(camera,tier);updateSportsFields(camera,tier);updateGreekCoop(camera,tier);updateRiverfront(camera,tier);updateDiningCourts(camera,tier);updateResidenceHalls(camera,tier);updateDiscoveryPark(dt,camera,tier);updateEver(camera,tier);updateChapters(camera,tier);parkingLots.update(camera,tier,evening);sky(clock,camera,world,weather,position,runtime,playing&&!indoors?boundaryProximity(position.x,position.z):0);updateProps(camera,tier);
     world.snowCover.value=weather.kind==='snow'?weather.strength:0;
     updatePrecipitation(indoors?{kind:'clear',strength:0}:weather,camera,runtime,1-world.evening.value,tier);
+    aircraft.update(dt,runtime,camera.position,evening,weather,tier,indoors);
     renderer.render(scene,camera);
     if(playing&&runtime>nextHud){nextHud=runtime+.16;hud();}
   }
@@ -1395,7 +1447,9 @@ async function boot(){
       snowballs:()=>projectiles.count,
       players:()=>online.count,
       encounter(close=false){const started=pete.begin(position,yaw,close);nextHud=-1;render(0);return started;},
-      threat:()=>({phase:pete.phase,stunned:pete.stunned,position:pete.marker()?.toArray()}),
+      setPeteDifficulty,
+      threat:()=>({phase:pete.phase,stunned:pete.stunned,difficulty:difficultySetting.value,leaping:!!pete.leaping,airHeight:pete.airHeight??0,position:pete.marker()?.toArray()}),
+      aircraft:()=>aircraft.poses(),
       emotes:()=>({local:(crouching?crouchFlag:0)|currentGesture(),remote:online.peerEmotes()}),
       squirrels:()=>({total:squirrels.spots.length,found:squirrels.found}),
       deliveryRobots:()=>deliveries.fleet.map(({root})=>root.position.toArray()),

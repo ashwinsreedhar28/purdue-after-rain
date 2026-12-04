@@ -20,7 +20,7 @@
 <aside id="nav-guide" aria-label="Walking directions" hidden><span id="nav-arrow" aria-hidden="true">↑</span><div><strong id="nav-place"></strong><span id="nav-step"></span></div><button id="nav-stop" aria-label="Stop directions">×</button></aside>
 <canvas id="minimap" width="180" height="180" aria-label="Local map"></canvas>
 <div id="reticle" aria-hidden="true"></div>
-<div id="snow-message" role="status"></div><div id="boundary-notice" role="status"></div><div id="pete-impact" aria-hidden="true"></div><div id="pete-alert" role="status"></div>
+<div id="snow-message" role="status"></div><div id="boundary-notice" role="status"></div><div id="pete-impact" aria-hidden="true"></div><div id="pete-alert" role="status"></div><div id="pete-yell" role="status"></div>
 <div id="bus-prompt" role="status"></div><button id="bus-party" hidden>Join the toast <kbd>F</kbd></button>
 <aside id="ampm-offer" aria-labelledby="ampm-offer-text" hidden>
   <div id="ampm-offer-text" role="status">An unhoused man outside AM:PM asks, “Want to try a mystery pill?”</div>
@@ -64,6 +64,7 @@
 <label>Show other players’ paint<input id="show-player-paint" type="checkbox" checked></label>
 <label>Play online<input id="network-enabled" type="checkbox"></label>
 <label>Purdue Pete encounters<input id="pete-enabled" type="checkbox" checked></label>
+<label>Purdue Pete difficulty<select id="pete-difficulty"><option value="normal">Normal</option><option value="hard">Hard (faster + leaps)</option></select></label>
 <button id="pete-toggle" type="button">Remove Purdue Pete</button>
 <label>Chase sound effects<input id="pete-sound" type="checkbox" checked></label>
 <button id="reset">Return to Engineering Mall</button></dialog>

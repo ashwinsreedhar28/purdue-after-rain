@@ -538,6 +538,7 @@ export function vegetation(scene,world,library){
     if(x>65&&x<112&&z>-80&&z<-46)return true;            // MSEE SW atrium landing & stairs
     if(x>175&&x<288&&z>430&&z<468)return true;           // PMU South Terraces
     if(x>295&&x<720&&z>315&&z<675)return true;           // Chauncey Village urban sidewalks & plazas
+    if(x>304&&x<319.4&&z>32.5&&z<45.5)return true;       // Delta Tau Delta purple/gold basketball court
     {
       const ox=x+54.30, oz=z-40.05, hu=ox*.64475+oz*.76439, hv=-ox*.76439+oz*.64475;
       if(hu>-36&&hu<35&&hv>9&&hv<24.5)return true;       // Hovde-Elliott paved breezeway courtyard
