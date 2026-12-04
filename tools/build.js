@@ -41,7 +41,12 @@ const result=await build({
 });
 let html=(await readFile('index.html','utf8'))
   .replace(/<script type="importmap">.*?<\/script>/,'')
-  .replace(/<!-- story-dev -->[\s\S]*?<!-- \/story-dev -->/g,'');
+  .replace(/<!-- story-dev -->[\s\S]*?<!-- \/story-dev -->/g,'')
+  .replace('</body>',`
+<!-- Cloudflare Web Analytics -->
+<script async type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"4c230a3f412149e9926f774e515f9317"}'></script>
+<!-- End Cloudflare Web Analytics -->
+</body>`);
 for(const [file,meta] of Object.entries(result.metafile.outputs)){
   if(meta.entryPoint)html=html.replace('./'+meta.entryPoint,'./'+file.replace('dist/',''));
   if(Object.entries(meta.inputs).some(([input,{bytesInOutput}])=>bytesInOutput&&

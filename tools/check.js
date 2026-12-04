@@ -134,8 +134,16 @@ try{
   await once(server.stdout,'data');
   browser=await chromium.launch({channel:process.env.PLAYWRIGHT_BUNDLED?undefined:'chrome',args:['--enable-webgl','--ignore-gpu-blocklist','--enable-unsafe-swiftshader']});
   await mkdir('labs',{recursive:true});
+  const beaconUrl='https://static.cloudflareinsights.com/beacon.min.js';
+  async function testContext(options){
+    const context=await browser.newContext(options);
+    if(process.env.CHECK_DIST)await context.route(beaconUrl,route=>route.fulfill({
+      contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:'',
+    }));
+    return context;
+  }
   for(const mobile of [false,true]){
-    const context=await browser.newContext(mobile?devices['iPhone 13']:{viewport:{width:1440,height:900},deviceScaleFactor:1});
+    const context=await testContext(mobile?devices['iPhone 13']:{viewport:{width:1440,height:900},deviceScaleFactor:1});
     const page=await context.newPage(),errors=[];
     page.on('pageerror',error=>errors.push(error.message));
     page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text());});
@@ -152,6 +160,7 @@ try{
     assert.equal(await page.locator('#loading span').textContent(),'Campus ready',errors.join('\n'));
     if(process.env.CHECK_DIST){
       assert.equal(await page.locator('[id^="story-"]').count(),0);
+      assert.equal(await page.locator(`script[src="${beaconUrl}"][data-cf-beacon]`).count(),1);
       await page.keyboard.press('KeyL');
       assert.equal(await page.locator('dialog[open]').count(),0);
     }
@@ -730,8 +739,8 @@ try{
 
   }
 
-  const first=await browser.newContext({viewport:{width:1040,height:700}});
-  const second=await browser.newContext({viewport:{width:1040,height:700}});
+  const first=await testContext({viewport:{width:1040,height:700}});
+  const second=await testContext({viewport:{width:1040,height:700}});
   const [a,b]=await Promise.all([first.newPage(),second.newPage()]);
   const errors=[];
   for(const tab of [a,b]){
