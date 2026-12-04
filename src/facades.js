@@ -208,36 +208,94 @@ export function facadeMaterial(evening,materials,sky){
           // Beveled shadow beside concrete piers framing each deck opening
           float pierEdge=(1.-smoothstep(.0,.045,abs(abs(pLocal.x-.5)-colHalf)))*openY*belowRoof*(1.-isCoreBay);
           concreteCol*=1.-pierEdge*.18;
-          // Deep shadowed open-air garage deck interior
-          float deckGrad=smoothstep(openBottom,openTop,pLocal.y);
-          vec3 interiorVoid=mix(vec3(.036,.042,.050),vec3(.062,.070,.080),deckGrad);
-          // Subtle interior concrete deck ceiling light bounce at dusk
-          float ceilingBounce=smoothstep(.64,.93,pLocal.y)*openDeck;
-          // Cool-warm fluorescent garage ceiling light strips inside upper interior of each open bay
-          float stripX=1.-smoothstep(.20,.25+pAA.x,abs(pLocal.x-.5));
-          float stripY=1.-smoothstep(.018,.040+pAA.y,abs(pLocal.y-(openTop-.065)));
-          float lightStrip=stripX*stripY*openDeck*(1.-step(.84,concreteVar)*.55);
-          // Subtle horizontal tension steel guard cables across upper open bays
+          // Deep shadowed open-air garage deck interior with layered architectural depth
+          float bayU=(pLocal.x-.5)/max(colHalf,.01);
+          float bayV=clamp((pLocal.y-openBottom)/max(openTop-openBottom,.01),0.,1.);
+          float garageTemp=fract(fStyle.w*2.13);
+          float bayVar=hashTile(pTile+vec2(fStyle.w*1.31,4.7));
+          float bayDim=mix(.76,1.10,bayVar)*(1.-step(.93,concreteVar)*.34);
+          float deckOnStart=.16+fract(pTile.y*.37+fStyle.w*1.17)*.22;
+          float garageOn=smoothstep(deckOnStart,deckOnStart+.06,evening);
+          // Realistic Purdue parking deck palette: warm-neutral 3800K LED blended with classic warm sodium/metal-halide decks
+          vec3 garageLight=mix(vec3(.96,.89,.76),vec3(1.00,.80,.54),clamp(garageTemp*.76+(bayVar-.5)*.22,0.,1.));
+          vec3 coreWhite=mix(garageLight,vec3(1.00,.97,.90),.52);
+
+          // Twin recessed overhead canopy luminaires per 6.4m bay + directional downward cone & ceiling soffit bounce
+          float fxDistX=abs(abs(bayU)-.42);
+          float fxDistY=abs(bayV-.90);
+          float lampCore=(1.-smoothstep(.075,.115+pAA.x,fxDistX))*(1.-smoothstep(.018,.046+pAA.y,fxDistY))*openDeck;
+          // Bright localized ceiling soffit bloom directly around each overhead fixture
+          float lampHalo=exp(-(fxDistX*fxDistX*9.5+(bayV-.87)*(bayV-.87)*16.0))*openDeck;
+          // Soft downward light cones under each fixture + warmer distant back-aisle glow deeper inside the deck
+          float downCone=exp(-fxDistX*fxDistX*5.5)*smoothstep(.04,.90,bayV)*openDeck;
+          float deepRowGlow=exp(-((abs(bayU)-.18)*(abs(bayU)-.18)*2.4+(bayV-.46)*(bayV-.46)*9.0))*openDeck;
+
+          // Realistic open-air deck cavity falloff: bright lit ceiling soffit -> rich shadowed mid/lower concrete deck
+          float ceilWash=smoothstep(.60,.98,bayV)*(.55+.45*(1.-bayU*bayU*.58));
+          float cavityWash=mix(.11,.36,pow(bayV,1.45))*(1.-bayU*bayU*.36);
+          float floorBounce=(1.-smoothstep(.0,.22,bayV))*.08*(1.-bayU*bayU*.45)*(1.-groundDeck*.65);
+          // Subtle recessed interior concrete columns creating realistic 3D depth inside the deck
+          float colShift=mix(-.18,.18,step(.5,fract(pTile.x*.5+pTile.y*.25)));
+          float innerCol=(1.-smoothstep(.05,.15,abs(bayU-colShift)))*smoothstep(.0,.12,bayV)*(1.-smoothstep(.88,.98,bayV))*openDeck;
+          // Subtle grounded parked-car massing behind the concrete spandrel (soft dark silhouette, never sharp sticker)
+          float hasCar=step(.44,hashTile(pTile*vec2(1.73,2.31)+fStyle.w))*(1.-groundDeck*.70);
+          float carX=(hashTile(pTile+9.3)-.5)*.40;
+          float carDx=abs(bayU-carX);
+          float carHeight=mix(.24,.06,smoothstep(.12,.42,carDx));
+          float carSil=(1.-smoothstep(carHeight-.08,carHeight+.06,bayV))*(1.-smoothstep(.34,.48,carDx))*hasCar*openDeck;
+          // Horizontal tension steel guard cables silhouetted across upper open bays
           float railFade=1.-smoothstep(.08,.24,fwidth(pGrid.y));
-          float cable1=1.-smoothstep(.008,.020,abs(pLocal.y-.53));
-          float cable2=1.-smoothstep(.008,.020,abs(pLocal.y-.61));
-          float cables=max(cable1,cable2)*openDeck*(1.-groundDeck)*railFade;
-          float deckOnStart=.18+fract(pTile.y*.37+fStyle.w*1.17)*.26;
-          float garageOn=smoothstep(deckOnStart,deckOnStart+.055,evening);
-          vec3 garageLight=vec3(.78,.80,.72);
-          interiorVoid+=garageLight*ceilingBounce*(.055+garageOn*.15);
-          interiorVoid=mix(interiorVoid,vec3(.24,.25,.27),cables*.55);
-          interiorVoid=mix(interiorVoid,vec3(.92,.93,.86),lightStrip*(.36+garageOn*.58));
-          // Stairwell core bay vertical glass slit
-          float slit=isCoreBay*(1.-smoothstep(.07,.09+pAA.x,abs(pLocal.x-.5)))*step(.65,height)*belowRoof;
-          vec3 slitGlass=mix(vec3(.06,.08,.10),vec3(.56,.52,.38),garageOn*.56);
+          float cable1=1.-smoothstep(.007,.018,abs(pLocal.y-.52));
+          float cable2=1.-smoothstep(.007,.018,abs(pLocal.y-.60));
+          float cable3=1.-smoothstep(.007,.018,abs(pLocal.y-.68));
+          float cables=max(cable1,max(cable2,cable3))*openDeck*(1.-groundDeck)*railFade;
+
+          // Interior deck lighting intensity (moodier, richer top-down falloff; ground floor darker along street apron)
+          float groundAtten=mix(1.0,mix(.42,.88,smoothstep(.15,.85,bayV)),groundDeck);
+          float deckIllum=(cavityWash*.42+ceilWash*.58+lampHalo*.64+downCone*.32+deepRowGlow*.22+floorBounce)*bayDim*groundAtten;
+          deckIllum*=1.-innerCol*.32-carSil*.45-cables*.42;
+          vec3 interiorVoid=mix(vec3(.038,.042,.048),vec3(.074,.080,.088),bayV);
+          interiorVoid*=1.-innerCol*.22-carSil*.26;
+          interiorVoid+=garageLight*deckIllum*(.07+garageOn*.48);
+          interiorVoid=mix(interiorVoid,vec3(.20,.21,.23),cables*(.56-garageOn*.22));
+          interiorVoid=mix(interiorVoid,coreWhite,lampCore*(.30+garageOn*.68));
+
+          // Realistic light spill from lit open bays onto surrounding precast concrete spandrels, piers & soffits
+          float outsideBay=(1.-openDeck)*belowRoof*(1.-isCoreBay);
+          float spandrelLip=smoothstep(openBottom-.09,openBottom,pLocal.y)*(1.-smoothstep(openBottom,openBottom+.015,pLocal.y))*openX*outsideBay;
+          float spandrelGrad=smoothstep(openBottom-.32,openBottom,pLocal.y)*(1.-openY)*openX*outsideBay;
+          float pierDist=max(0.,abs(pLocal.x-.5)-colHalf);
+          float pierBevel=exp(-pierDist*22.0)*openY*outsideBay;
+          float lintelLip=smoothstep(openTop-.01,openTop+.015,pLocal.y)*(1.-smoothstep(openTop+.015,openTop+.09,pLocal.y))*openX*outsideBay;
+          float concreteSpill=(spandrelLip*.20+lintelLip*.24+pierBevel*.18+spandrelGrad*.065+.030*belowRoof*(1.-isCoreBay))*bayDim;
+          // Warm night bounce tints the concrete surface near lit openings while keeping daytime concrete untouched
+          concreteCol+=concreteCol*garageLight*concreteSpill*garageOn*.50;
+
+          // Architectural glazed stairwell / elevator core tower with horizontal landing transoms & warm interior glow
+          float stairGlass=isCoreBay*(1.-smoothstep(.19,.22+pAA.x,abs(pLocal.x-.5)))*step(.60,height)*belowRoof;
+          float stairMullion=isCoreBay*max(
+            1.-smoothstep(.010,.028+pAA.x,abs(abs(pLocal.x-.5)-.095)),
+            1.-smoothstep(.022,.050+pAA.y,min(fract(pLocal.y+.04),abs(pLocal.y-.52)))
+          )*stairGlass;
+          float stairGrad=.58+.42*(1.-abs(pLocal.y-.52)*1.6);
+          vec3 stairCol=mix(vec3(.055,.072,.092),vec3(.84,.65,.38)*stairGrad,garageOn*.76);
+          stairCol=mix(stairCol,vec3(.13,.14,.16),stairMullion*.85);
+          float stairGlow=stairGlass*(1.-stairMullion*.80)*stairGrad*.36;
+
           vec3 col=mix(concreteCol,interiorVoid,openDeck);
-          col=mix(col,slitGlass,slit);
+          col=mix(col,stairCol,stairGlass);
           float topCap=1.-smoothstep(.08,.28,abs(fUV.z));
           col=mix(col,col*.68,topCap);
           diffuseColor.rgb=col;
-          roomEmission=mix(garageLight,vec3(.74,.62,.38),slit);
-          glow=clamp((lightStrip*.82+slit*.35)*garageOn,0.0,1.0);
+
+          // Balanced emissive radiance: crisp glowing ceiling fixtures + moody top-down deck wash + precast concrete frame spill
+          float interiorEmissive=(deckIllum*.36+lampCore*.64)*openDeck;
+          float spillEmissive=concreteSpill*(1.-openDeck)*(1.-stairGlass)*.62;
+          vec3 spillCol=concreteCol*garageLight*1.30;
+          vec3 deckCol=mix(garageLight*vec3(1.0,.96,.88),coreWhite,clamp(lampCore*.88+lampHalo*.22,0.,1.));
+          roomEmission=mix(spillCol,deckCol,openDeck);
+          roomEmission=mix(roomEmission,vec3(.96,.72,.38),stairGlass);
+          glow=clamp((interiorEmissive+spillEmissive+stairGlow)*garageOn,0.0,1.0);
         }else{
           float modern=step(1.5,kind)*(1.0-step(2.5,kind));
           float siding=step(2.5,kind)*(1.0-step(3.5,kind));
