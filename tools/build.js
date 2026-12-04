@@ -1,6 +1,11 @@
 import { build } from 'esbuild';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile, rm, readdir } from 'node:fs/promises';
+import { extname } from 'node:path';
+const phiAudioFile=process.env.PHI_ROOM_AUDIO_FILE;
+if(phiAudioFile&&extname(phiAudioFile).toLowerCase()!=='.mp3')throw Error('PHI_ROOM_AUDIO_FILE must point to an MP3.');
+const phiAudio=phiAudioFile?await readFile(phiAudioFile):null;
+if(phiAudio&&!phiAudio.length)throw Error('PHI_ROOM_AUDIO_FILE is empty.');
 await rm('dist',{recursive:true,force:true});
 await mkdir('dist/data',{recursive:true});
 const packs={};
@@ -22,10 +27,17 @@ for(const file of (await readdir('assets/materials')).filter(name=>name.endsWith
   await writeFile('dist/assets/materials/'+materials[name],data);
 }
 if(textureBytes>1500000)throw Error('Material payload exceeds 1.5 MB.');
+let phiAudioUrl=null;
+if(phiAudio){
+  const hash=createHash('sha256').update(phiAudio).digest('hex').slice(0,12);
+  const asset='assets/phi-room-'+hash+'.mp3';
+  await writeFile('dist/'+asset,phiAudio);
+  phiAudioUrl='./'+asset;
+}
 const result=await build({
   entryPoints:['src/main.js','src/style.css'],
   format:'esm',bundle:true,minify:true,metafile:true,outdir:'dist/assets',entryNames:'[name]-[hash]',
-  define:{'import.meta.env.PROD':'true','import.meta.env.STORY':'false','import.meta.env.PACKS':JSON.stringify(packs),'import.meta.env.MATERIALS':JSON.stringify(materials)},legalComments:'linked',
+  define:{'import.meta.env.PROD':'true','import.meta.env.STORY':'false','import.meta.env.PHI_ROOM_AUDIO':JSON.stringify(phiAudioUrl),'import.meta.env.PACKS':JSON.stringify(packs),'import.meta.env.MATERIALS':JSON.stringify(materials)},legalComments:'linked',
 });
 let html=(await readFile('index.html','utf8'))
   .replace(/<script type="importmap">.*?<\/script>/,'')

@@ -4,7 +4,7 @@ import { resolve, extname, sep } from 'node:path';
 import { attachRoom } from '../server/local-room.js';
 const root = resolve(process.argv[2] || '.');
 const port = Number(process.env.PORT || 5173);
-const types = {'.js':'text/javascript','.html':'text/html','.css':'text/css','.gz':'application/octet-stream','.json':'application/json','.webp':'image/webp'};
+const types = {'.js':'text/javascript','.html':'text/html','.css':'text/css','.gz':'application/octet-stream','.json':'application/json','.webp':'image/webp','.mp3':'audio/mpeg'};
 const server = createServer((req,res) => {
   try {
     const url = new URL(req.url,'http://localhost');

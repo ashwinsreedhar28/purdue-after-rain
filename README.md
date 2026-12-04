@@ -119,6 +119,8 @@ Press **P** or tap **Paint** while aiming at a nearby surface. Draw freehand, ch
 
 Walk to the front steps of **Phi Delta Theta** and press **I** or tap **Enter Phi Delta Theta**, then choose either door question and enter the answer. The walkable lounge, dining room, and Armstrong exhibit are modeled from public chapter material with an adapted common-area layout. [Armstrong Library photo](https://www.phideltathetaarchive.com/wp-content/uploads/2017/08/SummerScroll17Archive.pdf#page=13) · [Dining room renovation](https://purdue-phi.net/wp-content/uploads/sites/125/datadriven/images/newsletters/2016_November.pdf#page=2)
 
+To include room music, build with `PHI_ROOM_AUDIO_FILE=/absolute/path/to/track.mp3 npm run build` using an MP3 you have permission to publish. It loops inside Phi Delta Theta and stops when you leave. The default build includes no recording.
+
 Find the lettered benches on Phi Delta Theta’s front lawn and the half-court in the parking lot west of the house. Search the campus map for **Phi Delta Theta Basketball Court** or **Purdue Memorial Union Terraces** to fast-travel. The Union terraces follow the university’s renovation photos. Nearby St. Thomas Aquinas has a modeled red-brick bell tower, glazed upper windows, and street entrance. [Purdue Memorial Union renovation](https://stories.purdue.edu/renovations-modernize-pmu-dining-level-while-celebrating-purdues-history/) · [St. Thomas Aquinas](https://www.homeofpurdue.com/listing/st-thomas-aquinas-center/218/)
 
 Press **B** or tap **Ignite** at a designated fire bowl. A fire lasts two real minutes and drains health within its radius. Step clear to recover. Running out of health returns you to Engineering Mall.
