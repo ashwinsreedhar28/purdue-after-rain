@@ -3,10 +3,10 @@ import { BAR_DISTRICT_CENTER, isBarNightHour } from './bar-crowds.js';
 
 // Nighttime bar-atmosphere lighting for Chauncey Village (306–329 W State St):
 // - Brothers Bar & Grill (306 W State St) & Where Else? Bar (308 W State St):
-//   Full college-club nightlife atmosphere — sweeping volumetric DJ spotlight/laser
-//   beams, cycling neon magenta/cyan/violet/gold window washes, rhythmic beat-synced
-//   strobe flashes (automatically softened under prefers-reduced-motion), dancing
-//   sidewalk light pools, and pulsing neon blade halos.
+//   Dusky, low-key late-night club vibes — deep velvet violet, sultry crimson-magenta,
+//   smoky plum, midnight indigo, and dim lounge-amber behind dark-tinted windows, with
+//   soft bass-breathing pulses, intimate hazy doorway light spills, muted wet-sidewalk
+//   reflections, and restrained blade-sign halos (zero harsh white strobe washout).
 // - Harry's Chocolate Shop (329 W State St, est. 1919):
 //   Timeless classic dive-bar lighting — steady warm honey-amber incandescent tavern
 //   windows (State St & Pierce St 1st/2nd floors), cozy corner-vestibule & awning
@@ -16,7 +16,7 @@ import { BAR_DISTRICT_CENTER, isBarNightHour } from './bar-crowds.js';
 // Performance & stability:
 // - Strictly night-gated (19:30..03:30) and <125m distance-culled around (433, 513):
 //   +0 tris / +0 draw calls during daytime and at Engineering Fountain / Bell Tower / WALC.
-// - 2 draw calls total when active at night (~200 tris combined), 0 textures, 0 per-frame
+// - 2 draw calls total when active at night (~160 tris combined), 0 textures, 0 per-frame
 //   JS allocations, clean dispose(), and automatic WebGL context-loss recovery.
 
 function barNightIntensity(hour) {
@@ -74,9 +74,8 @@ function makeLightBuffer() {
     pushQuad(p0, p1, p2, p3, kind, barOrTint, phase, extra, toW(0, hh, 0));
   }
 
-  // Volumetric DJ beam / downward light cone projected outward from (origin, yaw)
-  // Top edge is narrow at the fixture/window, bottom edge flares out onto the sidewalk!
-  function beamCone(origin, yaw, u, vTop, dTop, wTop, wBot, dropY, reachOut, kind, barOrTint, phase, sweepAmp = 0.42) {
+  // Intimate hazy doorway/bar-window light shaft projected gently onto the sidewalk
+  function beamCone(origin, yaw, u, vTop, dTop, wTop, wBot, dropY, reachOut, kind, barOrTint, phase, sweepAmp = 0.24) {
     const cy = Math.cos(yaw), sy = Math.sin(yaw);
     const toW = (lu, lv, ld) => [
       origin[0] + cy * (u + lu) + sy * ld,
@@ -94,12 +93,12 @@ function makeLightBuffer() {
       toW(-wTop * 0.5, vTop, dTop),
       kind, barOrTint, phase, sweepAmp, piv
     );
-    // Crossed perpendicular vane so the volumetric beam reads lush from side street angles too
+    // Crossed perpendicular vane so the hazy spill reads softly from side angles too
     pushQuad(
-      toW(0, vBot, dBot - wBot * 0.34),
-      toW(0, vBot, dBot + wBot * 0.34),
-      toW(0, vTop, dTop + wTop * 0.25),
-      toW(0, vTop, dTop - wTop * 0.25),
+      toW(0, vBot, dBot - wBot * 0.30),
+      toW(0, vBot, dBot + wBot * 0.30),
+      toW(0, vTop, dTop + wTop * 0.22),
+      toW(0, vTop, dTop - wTop * 0.22),
       kind, barOrTint, phase, sweepAmp, piv
     );
   }
@@ -155,13 +154,12 @@ function createClubMaterial(uTime, uIntensity, uReduced) {
         vMeta = aMeta;
         vec3 p = position;
 
-        // Kind 1: Sweeping volumetric DJ beams oscillate smoothly around their fixture pivot
+        // Kind 1: Slow, hypnotic hazy club light drift around the doorway/window pivot
         if (aMeta.x > 0.5 && aMeta.x < 1.5) {
-          float speed = aMeta.y < 0.5 ? 2.15 : 2.55;
-          float amp = aMeta.w * mix(1.0, 0.22, uReduced);
+          float speed = aMeta.y < 0.5 ? 0.92 : 1.12;
+          float amp = aMeta.w * mix(1.0, 0.20, uReduced);
           float swing = sin(uTime * speed + aMeta.z * 6.28318) * amp
-                      + sin(uTime * (speed * 0.53) - aMeta.z * 3.7) * (amp * 0.45);
-          // Only swing the flared bottom end (v = 0); top anchor (v = 1) stays pinned to window/fixture
+                      + sin(uTime * (speed * 0.53) - aMeta.z * 3.7) * (amp * 0.42);
           float flex = 1.0 - uv.y;
           vec3 rel = p - aPivot;
           float cs = cos(swing * flex);
@@ -181,12 +179,13 @@ function createClubMaterial(uTime, uIntensity, uReduced) {
       uniform float uReduced;
 
       vec3 clubPalette(float t) {
-        // Saturated college-club neon cycle: electric magenta -> hyper cyan -> UV violet -> neon gold -> hot pink
-        vec3 c0 = vec3(1.00, 0.12, 0.62); // Electric Magenta
-        vec3 c1 = vec3(0.05, 0.88, 1.00); // Hyper Cyan
-        vec3 c2 = vec3(0.58, 0.16, 1.00); // Ultraviolet Purple
-        vec3 c3 = vec3(1.00, 0.68, 0.12); // Club Gold / Amber
-        vec3 c4 = vec3(0.24, 1.00, 0.52); // Laser Lime-Mint
+        // Dusky late-night lounge/club palette: rich velvet violet, sultry crimson-magenta,
+        // midnight indigo, smoky plum-orchid, and dim lounge amber (no harsh cyan/lime/white).
+        vec3 c0 = vec3(0.52, 0.12, 0.88); // Deep Velvet Violet
+        vec3 c1 = vec3(0.86, 0.10, 0.42); // Sultry Crimson-Magenta
+        vec3 c2 = vec3(0.14, 0.34, 0.84); // Midnight Indigo-Blue
+        vec3 c3 = vec3(0.72, 0.16, 0.78); // Smoky Plum-Orchid
+        vec3 c4 = vec3(0.78, 0.30, 0.10); // Dim Lounge Amber
         float f = fract(t) * 5.0;
         if (f < 1.0) return mix(c0, c1, smoothstep(0.0, 1.0, f));
         if (f < 2.0) return mix(c1, c2, smoothstep(0.0, 1.0, f - 1.0));
@@ -199,68 +198,66 @@ function createClubMaterial(uTime, uIntensity, uReduced) {
         float kind = vMeta.x;
         float barId = vMeta.y; // 0.0 = Brothers, 1.0 = Where Else
         float phase = vMeta.z;
+        float dimScale = vMeta.w > 0.01 ? vMeta.w : 1.0;
 
-        // Distinct BPM per club so Brothers & Where Else pulse independently
-        float bpm = barId < 0.5 ? 126.0 : 122.0;
+        // Distinct low-key BPM per venue so Brothers & Where Else breathe independently
+        float bpm = barId < 0.5 ? 116.0 : 120.0;
         float beat = uTime * (bpm / 60.0) + barId * 1.37;
         float beatFrac = fract(beat);
-        float bassPump = pow(max(0.0, 1.0 - beatFrac * 2.1), 2.4);
+        float bassPump = pow(max(0.0, 1.0 - beatFrac * 2.2), 2.6);
 
-        // Rhythmic club strobe bursts: crisp white/ice-cyan double-flash on 16-beat drops
-        // (automatically disabled into gentle color pulse under prefers-reduced-motion)
+        // Subtle smoky beat shimmer instead of harsh white strobes (never blows to white)
         float barPos = mod(beat, 16.0);
-        float inStrobeWindow = step(12.0, barPos) * step(barPos, 15.2);
-        float rapidTick = fract(uTime * (barId < 0.5 ? 9.5 : 8.5) + phase * 0.35);
-        float strobeHit = inStrobeWindow * step(0.76, rapidTick);
-        float kickFlash = pow(max(0.0, 1.0 - fract(beat * 0.5) * 4.5), 3.0);
-        float strobe = (strobeHit * 0.95 + kickFlash * 0.45) * (1.0 - uReduced);
+        float inAccent = smoothstep(12.0, 13.0, barPos) * (1.0 - smoothstep(14.8, 15.6, barPos));
+        float pulseTick = 0.5 + 0.5 * sin(uTime * (barId < 0.5 ? 7.2 : 6.4) + phase * 5.0);
+        float kickSoft = pow(max(0.0, 1.0 - fract(beat * 0.5) * 3.8), 2.8);
+        float shimmer = (inAccent * pow(pulseTick, 3.0) * 0.55 + kickSoft * 0.35) * (1.0 - uReduced);
 
-        float colorRate = mix(0.16, 0.04, uReduced);
-        vec3 colA = clubPalette(uTime * colorRate + phase * 0.47 + barId * 0.31);
-        vec3 colB = clubPalette(uTime * colorRate + phase * 0.47 + barId * 0.31 + 0.38);
-        vec3 strobeWhite = vec3(0.92, 0.96, 1.00);
+        float colorRate = mix(0.065, 0.02, uReduced);
+        vec3 colA = clubPalette(uTime * colorRate + phase * 0.47 + barId * 0.33);
+        vec3 colB = clubPalette(uTime * colorRate + phase * 0.47 + barId * 0.33 + 0.36);
+        vec3 duskyAccent = barId < 0.5 ? vec3(0.72, 0.34, 0.48) : vec3(0.56, 0.36, 0.78);
 
         vec3 rgb = colA;
         float alpha = 0.0;
 
         if (kind < 0.5) {
-          // Kind 0: Club interior window & glass-door color wash + interior sweeping laser stripes + strobe
-          vec2 e = smoothstep(0.0, 0.08, vUv) * smoothstep(0.0, 0.08, 1.0 - vUv);
+          // Kind 0: Smoked club window & glass-door interior glow + slow hazy sweep behind glass
+          vec2 e = smoothstep(0.0, 0.09, vUv) * smoothstep(0.0, 0.09, 1.0 - vUv);
           float frame = e.x * e.y;
-          // Two counter-sweeping interior club spotlight bands behind the glass
-          float sweep1 = sin((vUv.x - 0.5) * 3.8 + sin(uTime * 2.3 + phase * 5.0) * 1.7 + vUv.y * 1.9);
-          float sweep2 = sin((vUv.x - 0.5) * 4.4 - cos(uTime * 1.9 + phase * 3.1) * 1.9 - vUv.y * 2.2);
-          float beamBand = smoothstep(0.55, 0.98, sweep1) * 0.72 + smoothstep(0.62, 0.99, sweep2) * 0.58;
-          // Subtle upward club bounce gradient (brighter inside lower/mid dance floor)
-          float grad = 0.62 + 0.38 * (1.0 - vUv.y * 0.55);
-          rgb = mix(colA, colB, clamp(beamBand * 0.75, 0.0, 1.0));
-          rgb = mix(rgb, strobeWhite, clamp(strobe * 0.78, 0.0, 0.88));
-          alpha = frame * grad * (0.42 + bassPump * 0.24 + beamBand * 0.32 + strobe * 0.48);
+          float sweep1 = sin((vUv.x - 0.5) * 3.4 + sin(uTime * 1.15 + phase * 5.0) * 1.5 + vUv.y * 1.7);
+          float sweep2 = sin((vUv.x - 0.5) * 4.0 - cos(uTime * 0.95 + phase * 3.1) * 1.6 - vUv.y * 2.0);
+          float beamBand = smoothstep(0.48, 0.98, sweep1) * 0.62 + smoothstep(0.54, 0.99, sweep2) * 0.48;
+          // Darker upper ceiling inside club, richer moody wash near lower/mid lounge
+          float grad = 0.54 + 0.46 * (1.0 - vUv.y * 0.58);
+          rgb = mix(colA, colB, clamp(beamBand * 0.72, 0.0, 1.0));
+          rgb = mix(rgb, duskyAccent, clamp(shimmer * 0.26, 0.0, 0.30));
+          alpha = frame * grad * dimScale * (0.34 + bassPump * 0.14 + beamBand * 0.22 + shimmer * 0.12);
         } else if (kind < 1.5) {
-          // Kind 1: Sweeping volumetric DJ spotlight/laser beam projecting out onto the street
+          // Kind 1: Intimate smoky doorway/window light shaft spilling softly onto sidewalk
           float radial = 1.0 - abs(vUv.x * 2.0 - 1.0);
-          float core = pow(max(0.0, radial), 1.85);
-          float laserCore = pow(max(0.0, radial), 6.5);
-          float along = smoothstep(0.0, 0.16, vUv.y) * smoothstep(1.0, 0.18, vUv.y);
-          float topFade = smoothstep(1.0, 0.84, vUv.y);
-          rgb = mix(colA, strobeWhite, clamp(laserCore * 0.55 + strobe * 0.65, 0.0, 0.92));
-          alpha = (core * 0.24 + laserCore * 0.22) * along * (0.55 + 0.45 * topFade)
-                * (0.72 + bassPump * 0.38 + strobe * 0.65);
+          float core = pow(max(0.0, radial), 2.0);
+          float innerCore = pow(max(0.0, radial), 5.2);
+          float along = smoothstep(0.0, 0.20, vUv.y) * smoothstep(1.0, 0.16, vUv.y);
+          float topFade = smoothstep(1.0, 0.80, vUv.y);
+          rgb = mix(colA, duskyAccent, clamp(innerCore * 0.30 + shimmer * 0.22, 0.0, 0.40));
+          alpha = (core * 0.17 + innerCore * 0.09) * along * (0.52 + 0.48 * topFade)
+                * (0.76 + bassPump * 0.22 + shimmer * 0.18);
         } else if (kind < 2.5) {
-          // Kind 2: Dancing neon club light pool washing across the State St sidewalk
+          // Kind 2: Muted dusky club reflection pool on wet State St sidewalk
           vec2 d = vUv * 2.0 - 1.0;
           float r2 = dot(d, d);
-          float pool = exp(-r2 * 2.55) * smoothstep(1.0, 0.25, sqrt(r2));
-          float swirl = 0.5 + 0.5 * sin(d.x * 2.8 + uTime * 2.2 + phase * 4.0);
+          float pool = exp(-r2 * 2.75) * smoothstep(1.0, 0.24, sqrt(r2));
+          float swirl = 0.5 + 0.5 * sin(d.x * 2.4 + uTime * 1.05 + phase * 4.0);
           rgb = mix(colA, colB, swirl);
-          rgb = mix(rgb, strobeWhite, clamp(strobe * 0.62, 0.0, 0.72));
-          alpha = pool * (0.34 + bassPump * 0.22 + strobe * 0.40);
+          rgb = mix(rgb, duskyAccent, clamp(shimmer * 0.22, 0.0, 0.26));
+          alpha = pool * (0.24 + bassPump * 0.09 + shimmer * 0.08);
         } else {
-          // Kind 3: Pulsing neon aura around projecting club blade signs
+          // Kind 3: Restrained dusky neon aura around projecting club blade signs
           vec2 d = vUv * 2.0 - 1.0;
-          float halo = exp(-dot(d, d) * 3.1) * smoothstep(1.0, 0.15, length(d));
-          rgb = mix(colA, strobeWhite, clamp(strobe * 0.5, 0.0, 0.6));
-          alpha = halo * (0.32 + bassPump * 0.18 + strobe * 0.32);
+          float halo = exp(-dot(d, d) * 3.3) * smoothstep(1.0, 0.16, length(d));
+          rgb = mix(colA, duskyAccent, clamp(shimmer * 0.18, 0.0, 0.22));
+          alpha = halo * (0.22 + bassPump * 0.07 + shimmer * 0.06);
         }
 
         alpha *= uIntensity;
@@ -354,12 +351,12 @@ export function createBarLighting(scene, world) {
   const uReduced = { value: reduced ? 1 : 0 };
 
   const group = new T.Group();
-  group.name = "Chauncey bar lighting (Brothers & Where Else club + Harry's dive)";
+  group.name = "Chauncey bar lighting (Brothers & Where Else dusky club + Harry's dive)";
   group.visible = false;
   scene.add(group);
 
   // =========================================================================
-  // 1. CLUB ATMOSPHERE: BROTHERS BAR & GRILL (306 W State St) + WHERE ELSE? (308 W State St)
+  // 1. DUSKY CLUB ATMOSPHERE: BROTHERS BAR & GRILL (306) + WHERE ELSE? (308)
   // =========================================================================
   const club = makeLightBuffer();
 
@@ -370,59 +367,52 @@ export function createBarLighting(scene, world) {
   const wU = -4.48;
 
   // --- Brothers Bar & Grill (306 W State St, 116427249 east half u = +0.24..+8.72, 2 stories) ---
-  // 1st-floor club glass doors & 4-pane bar window color washes + strobes
-  club.wallQuad(barOrigin, barYaw, bU - 2.30, 1.44, 0.27, 1.98, 2.18, 0, 0, 0.12);
-  club.wallQuad(barOrigin, barYaw, bU - 2.30, 2.66, 0.27, 1.98, 0.36, 0, 0, 0.37);
-  club.wallQuad(barOrigin, barYaw, bU + 1.48, 1.92, 0.27, 4.30, 1.94, 0, 0, 0.61);
-  // 2nd-floor Brothers 3 tall tavern windows (u = bU - 2.58, bU, bU + 2.58 at v = 5.52)
-  club.wallQuad(barOrigin, barYaw, bU - 2.58, 5.52, 0.27, 1.58, 1.66, 0, 0, 0.84);
-  club.wallQuad(barOrigin, barYaw, bU,        5.52, 0.27, 1.58, 1.66, 0, 0, 0.29);
-  club.wallQuad(barOrigin, barYaw, bU + 2.58, 5.52, 0.27, 1.58, 1.66, 0, 0, 0.63);
+  // 1st-floor smoked glass doors & 4-pane bar window dusky club washes
+  club.wallQuad(barOrigin, barYaw, bU - 2.30, 1.44, 0.27, 1.98, 2.18, 0, 0, 0.12, 1.00);
+  club.wallQuad(barOrigin, barYaw, bU - 2.30, 2.66, 0.27, 1.98, 0.36, 0, 0, 0.37, 0.90);
+  club.wallQuad(barOrigin, barYaw, bU + 1.48, 1.92, 0.27, 4.30, 1.94, 0, 0, 0.61, 0.96);
+  // 2nd-floor Brothers 3 tall windows (dimmer upstairs lounge haze, no giant searchlights)
+  club.wallQuad(barOrigin, barYaw, bU - 2.58, 5.52, 0.27, 1.58, 1.66, 0, 0, 0.84, 0.80);
+  club.wallQuad(barOrigin, barYaw, bU,        5.52, 0.27, 1.58, 1.66, 0, 0, 0.29, 0.80);
+  club.wallQuad(barOrigin, barYaw, bU + 2.58, 5.52, 0.27, 1.58, 1.66, 0, 0, 0.63, 0.80);
 
-  // Sweeping volumetric DJ spotlight/laser beams firing out of Brothers doors & bar window onto W State St
-  club.beamCone(barOrigin, barYaw, bU - 2.30, 2.62, 0.35, 0.54, 2.45, 2.55, 4.10, 1, 0, 0.08, 0.46);
-  club.beamCone(barOrigin, barYaw, bU + 0.55, 2.68, 0.35, 0.50, 2.35, 2.60, 4.45, 1, 0, 0.44, 0.52);
-  club.beamCone(barOrigin, barYaw, bU + 2.45, 2.68, 0.35, 0.48, 2.25, 2.60, 4.20, 1, 0, 0.77, 0.48);
-  // High sweeping club beams from Brothers' 2nd-floor windows across State St
-  club.beamCone(barOrigin, barYaw, bU - 2.58, 6.05, 0.34, 0.42, 2.65, 5.55, 5.60, 1, 0, 0.23, 0.56);
-  club.beamCone(barOrigin, barYaw, bU + 2.58, 6.05, 0.34, 0.42, 2.65, 5.55, 5.40, 1, 0, 0.68, 0.54);
+  // Intimate hazy doorway & bar-window light spills onto immediate sidewalk (no street-wide floodlights)
+  club.beamCone(barOrigin, barYaw, bU - 2.30, 2.50, 0.35, 0.44, 1.80, 2.45, 2.70, 1, 0, 0.08, 0.24);
+  club.beamCone(barOrigin, barYaw, bU + 1.45, 2.48, 0.35, 0.48, 1.90, 2.42, 2.55, 1, 0, 0.56, 0.26);
 
-  // Pulsing neon club aura around Brothers' east 2nd-floor projecting blade sign
-  club.wallQuad(barOrigin, barYaw, 8.15, 5.45, 1.18, 2.10, 3.30, 3, 0, 0.52);
+  // Restrained dusky halo around Brothers' east 2nd-floor projecting blade sign
+  club.wallQuad(barOrigin, barYaw, 8.15, 5.45, 1.18, 1.65, 2.70, 3, 0, 0.52);
 
-  // Dancing multi-color club sidewalk light pools outside Brothers (x: 453.5..461.2, z: 503.8..507.8)
-  club.groundPool(world, 455.3, 505.2, barYaw, 3.2, 2.4, 2, 0, 0.15);
-  club.groundPool(world, 459.2, 505.3, barYaw, 3.4, 2.5, 2, 0, 0.64);
+  // Subtle dusky sidewalk sheen pools directly outside Brothers (x: 454..460, z: 504..507)
+  club.groundPool(world, 455.3, 505.0, barYaw, 2.75, 2.00, 2, 0, 0.15);
+  club.groundPool(world, 459.0, 505.1, barYaw, 2.85, 2.05, 2, 0, 0.64);
 
   // --- Where Else? Bar (308 W State St, 116427249 west half u = -8.72..-0.24, 2 stories) ---
-  // 1st-floor Where Else club double doors & flanking bar windows
-  club.wallQuad(barOrigin, barYaw, wU - 2.70, 1.84, 0.27, 2.30, 1.86, 0, 1, 0.19);
-  club.wallQuad(barOrigin, barYaw, wU,        1.48, 0.27, 2.00, 2.24, 0, 1, 0.43);
-  club.wallQuad(barOrigin, barYaw, wU + 2.70, 1.84, 0.27, 2.30, 1.86, 0, 1, 0.72);
-  // 2nd-floor Where Else 3 tall upstairs club lounge windows (u = wU - 2.72, wU, wU + 2.72 at v = 5.42)
-  club.wallQuad(barOrigin, barYaw, wU - 2.72, 5.42, 0.27, 1.74, 1.76, 0, 1, 0.55);
-  club.wallQuad(barOrigin, barYaw, wU,        5.42, 0.27, 1.74, 1.76, 0, 1, 0.91);
-  club.wallQuad(barOrigin, barYaw, wU + 2.72, 5.42, 0.27, 1.74, 1.76, 0, 1, 0.27);
+  // 1st-floor Where Else smoked club double doors & flanking windows
+  club.wallQuad(barOrigin, barYaw, wU - 2.70, 1.84, 0.27, 2.30, 1.86, 0, 1, 0.19, 0.96);
+  club.wallQuad(barOrigin, barYaw, wU,        1.48, 0.27, 2.00, 2.24, 0, 1, 0.43, 1.00);
+  club.wallQuad(barOrigin, barYaw, wU + 2.70, 1.84, 0.27, 2.30, 1.86, 0, 1, 0.72, 0.96);
+  // 2nd-floor Where Else 3 tall upstairs club lounge windows (dim smoky upstairs glow)
+  club.wallQuad(barOrigin, barYaw, wU - 2.72, 5.42, 0.27, 1.74, 1.76, 0, 1, 0.55, 0.82);
+  club.wallQuad(barOrigin, barYaw, wU,        5.42, 0.27, 1.74, 1.76, 0, 1, 0.91, 0.82);
+  club.wallQuad(barOrigin, barYaw, wU + 2.72, 5.42, 0.27, 1.74, 1.76, 0, 1, 0.27, 0.82);
 
-  // Sweeping volumetric DJ beams firing out of Where Else 1st-floor doorway & windows
-  club.beamCone(barOrigin, barYaw, wU - 2.70, 2.62, 0.35, 0.48, 2.30, 2.55, 4.25, 1, 1, 0.16, 0.50);
-  club.beamCone(barOrigin, barYaw, wU,        2.62, 0.35, 0.52, 2.45, 2.55, 4.65, 1, 1, 0.53, 0.54);
-  club.beamCone(barOrigin, barYaw, wU + 2.70, 2.62, 0.35, 0.48, 2.25, 2.55, 4.10, 1, 1, 0.86, 0.48);
-  // 2nd-floor sweeping laser cones from Where Else upstairs club
-  club.beamCone(barOrigin, barYaw, wU - 2.72, 5.92, 0.34, 0.40, 2.55, 5.45, 5.45, 1, 1, 0.34, 0.58);
-  club.beamCone(barOrigin, barYaw, wU + 2.72, 5.92, 0.34, 0.40, 2.55, 5.45, 5.35, 1, 1, 0.72, 0.55);
+  // Intimate smoky doorway & window spills outside Where Else (slower, lower, duskier)
+  club.beamCone(barOrigin, barYaw, wU - 2.50, 2.48, 0.35, 0.42, 1.70, 2.42, 2.55, 1, 1, 0.16, 0.24);
+  club.beamCone(barOrigin, barYaw, wU,        2.50, 0.35, 0.46, 1.90, 2.45, 2.85, 1, 1, 0.53, 0.28);
+  club.beamCone(barOrigin, barYaw, wU + 2.50, 2.48, 0.35, 0.42, 1.70, 2.42, 2.50, 1, 1, 0.86, 0.22);
 
-  // Pulsing neon club aura around Where Else's west/alleyway 2nd-floor projecting blade sign
-  club.wallQuad(barOrigin, barYaw, -8.25, 5.20, 1.18, 2.10, 3.25, 3, 1, 0.41);
+  // Restrained dusky halo around Where Else's west/alleyway 2nd-floor projecting blade sign
+  club.wallQuad(barOrigin, barYaw, -8.25, 5.20, 1.18, 1.65, 2.65, 3, 1, 0.41);
 
-  // Dancing neon sidewalk pools outside Where Else (x: 444.5..451.0, z: 503.6..507.5)
-  club.groundPool(world, 446.2, 505.0, barYaw, 3.1, 2.4, 2, 1, 0.28);
-  club.groundPool(world, 449.6, 505.0, barYaw, 3.1, 2.4, 2, 1, 0.76);
+  // Subtle wet-pavement dusky reflections outside Where Else
+  club.groundPool(world, 446.2, 504.9, barYaw, 2.70, 2.00, 2, 1, 0.28);
+  club.groundPool(world, 449.6, 504.9, barYaw, 2.70, 2.00, 2, 1, 0.76);
 
   const clubGeo = club.finish();
   const clubMat = createClubMaterial(uTime, uIntensity, uReduced);
   const clubMesh = new T.Mesh(clubGeo, clubMat);
-  clubMesh.name = 'Brothers and Where Else club lighting';
+  clubMesh.name = 'Brothers and Where Else dusky club lighting';
   clubMesh.frustumCulled = false;
   clubMesh.renderOrder = 3;
   group.add(clubMesh);

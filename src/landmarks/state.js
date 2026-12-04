@@ -498,12 +498,18 @@ function buildBrothersWhereElse(scene, b, surfaces) {
   const darkMetal = '#1d2024';
   const clubBlack = '#16171e';
   const clubPilaster = '#252730';
-  const oldGold = '#e5be58';
+  // Brushed antique bronze/brass (kept below landmarkMaterial's warmGlass emissive threshold so trim/handles don't glow neon at night)
+  const oldGold = '#9a7d44';
+  const brassTrim = '#8d723e';
   const maroon = '#631823';
   const maroonDark = '#421018';
   const brickRed = '#923d31';
   const brickDark = '#793127';
   const limestone = '#ddd5c7';
+  const clubGlass = '#1e1b28';
+  const clubGlassDeep = '#171520';
+  const brothersGlass = '#2a2229';
+  const brothersGlassDeep = '#211a20';
 
   // =========================================================================
   // WEST HALF (u = -8.72..-0.24, center wU = -4.48) — WHERE ELSE? BAR (2 STORIES)
@@ -521,23 +527,23 @@ function buildBrothersWhereElse(scene, b, surfaces) {
 
   // 1st Story: grounded black kickplate, recessed double club doors, flanking glowing bar windows
   front.box(wU, 0.42, 0.16, 8.44, 0.84, 0.12, '#111217');
-  // Central double glass club entrance doors
+  // Central double glass club entrance doors (smoked club glass — dusky nightlife haze driven by bar-lighting.js)
   front.box(wU, 1.44, 0.15, 2.28, 2.74, 0.10, darkMetal);
-  front.box(wU, 1.38, 0.21, 1.98, 2.12, 0.04, warmGlass);
-  front.box(wU, 2.60, 0.21, 1.98, 0.32, 0.04, warmGlassDeep);
+  front.box(wU, 1.38, 0.21, 1.98, 2.12, 0.04, clubGlass);
+  front.box(wU, 2.60, 0.21, 1.98, 0.32, 0.04, clubGlassDeep);
   front.box(wU, 1.38, 0.24, 0.07, 2.16, 0.05, darkMetal);
   front.box(wU - 0.12, 1.18, 0.28, 0.045, 0.56, 0.05, oldGold);
   front.box(wU + 0.12, 1.18, 0.28, 0.045, 0.56, 0.05, oldGold);
-  // Flanking wide glowing 1st-floor club windows
+  // Flanking wide dark-tinted 1st-floor club windows
   for (const su of [-2.70, 2.70]) {
     front.box(wU + su, 1.84, 0.15, 2.50, 2.08, 0.10, darkMetal);
-    front.box(wU + su, 1.84, 0.21, 2.28, 1.84, 0.04, warmGlass);
+    front.box(wU + su, 1.84, 0.21, 2.28, 1.84, 0.04, clubGlass);
     front.box(wU + su, 1.84, 0.24, 0.07, 1.88, 0.05, darkMetal);
     front.box(wU + su, 0.78, 0.21, 2.58, 0.11, 0.20, clubPilaster);
   }
-  // Glowing neon-orange OPEN window box (east 1st-floor window)
-  front.box(wU + 2.68, 2.02, 0.25, 0.78, 0.34, 0.04, '#ff6836');
-  front.box(wU + 2.68, 2.02, 0.27, 0.66, 0.22, 0.03, '#ffd980');
+  // Subtly glowing amber-red OPEN window box (east 1st-floor window)
+  front.box(wU + 2.68, 2.02, 0.25, 0.78, 0.34, 0.04, '#b84020');
+  front.box(wU + 2.68, 2.02, 0.27, 0.66, 0.22, 0.03, '#d48c44');
 
   // Sloped matte-black fabric club awning + straight valance
   front.box(wU, 3.04, 0.72, 8.32, 0.13, 1.36, '#1a1c24', 0.42);
@@ -565,13 +571,13 @@ function buildBrothersWhereElse(scene, b, surfaces) {
   for (const lu of [-3.2, -1.6, 0, 1.6, 3.2]) {
     front.box(wU + lu, 4.24, 0.36, 0.06, 0.06, 0.42, darkMetal);
     front.box(wU + lu, 4.10, 0.55, 0.22, 0.13, 0.22, darkMetal);
-    front.box(wU + lu, 4.02, 0.55, 0.13, 0.05, 0.13, '#ffe08e');
+    front.box(wU + lu, 4.02, 0.55, 0.13, 0.05, 0.13, '#9c804c');
   }
 
-  // 2nd Story Where Else?: 3 tall industrial club windows + bold upstairs marquee (clear above sidewalk tree!)
+  // 2nd Story Where Else?: 3 tall dark-tinted industrial club windows + bold upstairs marquee (clear above sidewalk tree!)
   for (const wu of [-2.72, 0, 2.72]) {
     front.box(wU + wu, 5.42, 0.15, 1.94, 1.98, 0.10, clubPilaster);
-    front.box(wU + wu, 5.42, 0.21, 1.72, 1.74, 0.04, warmGlassDeep);
+    front.box(wU + wu, 5.42, 0.21, 1.72, 1.74, 0.04, clubGlassDeep);
     front.box(wU + wu, 5.46, 0.24, 1.74, 0.065, 0.05, darkMetal);
     front.box(wU + wu, 5.42, 0.24, 0.065, 1.76, 0.05, darkMetal);
     front.box(wU + wu, 4.40, 0.22, 2.08, 0.12, 0.22, oldGold);
@@ -584,11 +590,11 @@ function buildBrothersWhereElse(scene, b, surfaces) {
     ctx.fillText('WHERE ELSE?  ·  UPSTAIRS CLUB', 384, 84, 708);
   });
 
-  // Double-sided projecting vertical neon-trimmed "WHERE / ELSE?" blade sign on west/alleyway corner
+  // Double-sided projecting vertical antique-bronze "WHERE / ELSE?" blade sign on west/alleyway corner
   front.box(-8.25, 5.20, 0.68, 0.18, 2.58, 0.84, '#15161c');
-  front.box(-8.25, 5.20, 1.11, 0.22, 2.62, 0.07, '#f2c85b');
-  front.box(-8.25, 6.51, 0.68, 0.22, 0.09, 0.88, '#f2c85b');
-  front.box(-8.25, 3.89, 0.68, 0.22, 0.09, 0.88, '#f2c85b');
+  front.box(-8.25, 5.20, 1.11, 0.22, 2.62, 0.07, brassTrim);
+  front.box(-8.25, 6.51, 0.68, 0.22, 0.09, 0.88, brassTrim);
+  front.box(-8.25, 3.89, 0.68, 0.22, 0.09, 0.88, brassTrim);
   for (const byOff of [4.15, 6.25]) front.box(-8.25, byOff, 0.24, 0.10, 0.10, 0.42, darkMetal);
   const paintWhereBlade = ctx => {
     ctx.fillStyle = '#13141a'; ctx.fillRect(0, 0, 768, 160);
@@ -623,17 +629,17 @@ function buildBrothersWhereElse(scene, b, surfaces) {
   front.box(bU, 7.34, 0.24, 8.60, 0.28, 0.34, limestone);
   front.box(bU, 7.16, 0.20, 8.50, 0.10, 0.22, maroon);
 
-  // 1st Story: double black-framed glass pub entrance doors (left/west bay of Brothers)
+  // 1st Story: double black-framed smoked-glass pub/club entrance doors (left/west bay of Brothers)
   front.box(bU - 2.30, 1.48, 0.15, 2.24, 2.86, 0.10, darkMetal);
-  front.box(bU - 2.30, 1.44, 0.21, 1.96, 2.16, 0.04, warmGlass);
-  front.box(bU - 2.30, 2.66, 0.21, 1.96, 0.34, 0.04, warmGlass);
+  front.box(bU - 2.30, 1.44, 0.21, 1.96, 2.16, 0.04, brothersGlass);
+  front.box(bU - 2.30, 2.66, 0.21, 1.96, 0.34, 0.04, brothersGlassDeep);
   front.box(bU - 2.30, 1.44, 0.24, 0.07, 2.22, 0.05, darkMetal);
-  front.box(bU - 2.41, 1.20, 0.28, 0.04, 0.56, 0.05, '#e4c37a');
-  front.box(bU - 2.19, 1.20, 0.28, 0.04, 0.56, 0.05, '#e4c37a');
+  front.box(bU - 2.41, 1.20, 0.28, 0.04, 0.56, 0.05, brassTrim);
+  front.box(bU - 2.19, 1.20, 0.28, 0.04, 0.56, 0.05, brassTrim);
 
-  // Wide 4-pane black-framed glowing bar window atop red-brick kneewall (east bay of Brothers)
+  // Wide 4-pane black-framed smoked bar window atop red-brick kneewall (east bay of Brothers)
   front.box(bU + 1.48, 1.92, 0.15, 4.54, 2.18, 0.10, darkMetal);
-  front.box(bU + 1.48, 1.92, 0.21, 4.28, 1.92, 0.04, warmGlass);
+  front.box(bU + 1.48, 1.92, 0.21, 4.28, 1.92, 0.04, brothersGlass);
   for (const mu of [-1.06, 0, 1.06]) front.box(bU + 1.48 + mu, 1.92, 0.24, 0.07, 1.96, 0.05, darkMetal);
   front.box(bU + 1.48, 0.80, 0.21, 4.62, 0.12, 0.20, darkMetal);
 
@@ -662,13 +668,13 @@ function buildBrothersWhereElse(scene, b, surfaces) {
   for (const lu of [-3.2, -1.6, 0, 1.6, 3.2]) {
     front.box(bU + lu, 4.46, 0.36, 0.06, 0.06, 0.44, darkMetal);
     front.box(bU + lu, 4.32, 0.56, 0.24, 0.14, 0.24, darkMetal);
-    front.box(bU + lu, 4.24, 0.56, 0.14, 0.06, 0.14, '#f8d284');
+    front.box(bU + lu, 4.24, 0.56, 0.14, 0.06, 0.14, '#9a7c4b');
   }
 
-  // 2nd Story Brothers: 3 tall glowing amber tavern windows w/ limestone sills & lintels + upper frieze sign
+  // 2nd Story Brothers: 3 tall smoked-glass tavern/club windows w/ limestone sills & lintels + upper frieze sign
   for (const wu of [-2.58, 0, 2.58]) {
     front.box(bU + wu, 5.52, 0.15, 1.78, 1.88, 0.10, '#2c1c18');
-    front.box(bU + wu, 5.52, 0.21, 1.56, 1.64, 0.04, warmGlassDeep);
+    front.box(bU + wu, 5.52, 0.21, 1.56, 1.64, 0.04, brothersGlassDeep);
     front.box(bU + wu, 5.56, 0.24, 1.58, 0.07, 0.05, '#2c1c18');
     front.box(bU + wu, 5.52, 0.24, 0.06, 1.66, 0.05, '#2c1c18');
     front.box(bU + wu, 4.54, 0.22, 1.98, 0.14, 0.24, limestone);
@@ -682,11 +688,11 @@ function buildBrothersWhereElse(scene, b, surfaces) {
     ctx.fillText('BROTHERS BAR & GRILL  ·  306 W STATE', 384, 84, 708);
   });
 
-  // Double-sided projecting vertical burgundy & gold-bulb "BROTHERS / BAR & GRILL" blade sign (east 2nd-floor pier)
+  // Double-sided projecting vertical burgundy & antique-brass "BROTHERS / BAR & GRILL" blade sign (east 2nd-floor pier)
   front.box(8.15, 5.45, 0.68, 0.18, 2.60, 0.84, maroon);
-  front.box(8.15, 5.45, 1.11, 0.22, 2.64, 0.08, '#f0c96e');
-  front.box(8.15, 6.77, 0.68, 0.22, 0.10, 0.88, '#f0c96e');
-  front.box(8.15, 4.13, 0.68, 0.22, 0.10, 0.88, '#f0c96e');
+  front.box(8.15, 5.45, 1.11, 0.22, 2.64, 0.08, brassTrim);
+  front.box(8.15, 6.77, 0.68, 0.22, 0.10, 0.88, brassTrim);
+  front.box(8.15, 4.13, 0.68, 0.22, 0.10, 0.88, brassTrim);
   for (const byOff of [4.38, 6.52]) front.box(8.15, byOff, 0.24, 0.10, 0.10, 0.42, darkMetal);
   const paintBrothersBlade = ctx => {
     ctx.fillStyle = maroonDark; ctx.fillRect(0, 0, 768, 160);
