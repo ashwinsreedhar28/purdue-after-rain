@@ -6,6 +6,7 @@ import { buildPhiGrounds } from './landmarks/phi-grounds.js';
 import { crouchFlag, punchFlag, waveFlag, emoteDuration } from './emotes.js';
 import { majors, majorById, undeclared } from './majors.js';
 import { campusSquirrels, squirrelCount } from './squirrels.js';
+import { deliveryRobots } from './delivery-robots.js';
 import { roomChat } from './chat.js';
 import { buildRiseSigns } from './landmarks/rise-sign.js';
 import { buildEdge } from './landmarks/edge.js';
@@ -163,6 +164,7 @@ async function boot(){
   const fires=campusFires(scene,world);
   const paintable=scene.children.slice();
   const squirrels=campusSquirrels(scene,world);
+  const deliveries=deliveryRobots(scene,world);
   const phi=buildPhiInterior(scene,finishMaterial);
   const store=buildAmpmInterior(scene,finishMaterial);
   const paint=sprayPaint(scene,paintable,[phi.model,store.model]);
@@ -1250,6 +1252,7 @@ async function boot(){
       if(health===0){travel(spawn);worldNotice('You passed out and returned to Engineering Mall.');}
     }else if(runtime-lastHeat>3)health=Math.min(100,health+dt*14);
     squirrels.update(runtime,position,playing&&!story?.active&&!indoors,reducedMotion);
+    deliveries.update(dt,position,playing&&!indoors);
     traffic.update(runtime,evening);updateMall(dt);updateSinningerPond(dt);updateMonuments(dt);view(dt);neighborhood.update(clock,runtime,camera.position,position,ampmArrest===null?null:runtime-ampmArrest);
     world.updateCulling(camera,tier);updateRoadMarkings(camera,tier);updateVegetation(camera,runtime);updateAthletics(camera,tier);updateSportsFields(camera,tier);updateGreekCoop(camera,tier);sky(clock,camera,world,weather,position,runtime,playing&&!indoors?boundaryProximity(position.x,position.z):0);updateProps(camera,tier);
     world.snowCover.value=weather.kind==='snow'?weather.strength:0;
@@ -1319,7 +1322,7 @@ async function boot(){
   await new Promise(requestAnimationFrame);
   world.detailsReady=new Promise(resolve=>requestAnimationFrame(()=>setTimeout(()=>{world.prepareGround(materials.maxTextureSize);resolve(materials.load().then(()=>{world.shadowNeedsRefresh=true;}));},0)));
   progress.value=100;status.textContent='Campus ready';play.disabled=false;playOnline.disabled=false;clearTimeout(timeout);
-  if(story)$('#story-start').disabled=false;
+  if(import.meta.env?.STORY!==false)$('#story-start').disabled=false;
   canvas.addEventListener('webglcontextlost',event=>{
     event.preventDefault();
     contextLost=true;wasPlayingOnLoss=playing;
@@ -1391,6 +1394,13 @@ async function boot(){
       threat:()=>({phase:pete.phase,stunned:pete.stunned,position:pete.marker()?.toArray()}),
       emotes:()=>({local:(crouching?crouchFlag:0)|currentGesture(),remote:online.peerEmotes()}),
       squirrels:()=>({total:squirrels.spots.length,found:squirrels.found}),
+      deliveryRobots:()=>deliveries.fleet.map(({root})=>root.position.toArray()),
+      approachDeliveryRobot(){
+        const {root}=deliveries.fleet[0];
+        const {x,z}=root.position;
+        const side=root.rotation.y+Math.PI*.68;
+        travel({name:'Grubhub delivery robot',x,z,arrival:[x+Math.sin(side)*3,z+Math.cos(side)*3,.18]});
+      },
       approachSquirrel(){
         const target=squirrels.spots.find(spot=>!spot.collected);
         if(!target)return;

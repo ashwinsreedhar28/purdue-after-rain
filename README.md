@@ -39,6 +39,10 @@ Purdue Pete can ambush you while you roam. Listen for the locomotive horn and wa
 
 The campus clock completes a day every 36 real minutes. Rain and snow roll through between dry periods. In snow, aim with the camera and press X or tap **Snowball**. Walkers and online players react when hit. The toolbar cycles through day, sunset, night, and the running clock. The Settings time slider sets a local preview. **Resume running clock** restores the running clock, which uses shared time in online play.
 
+## Grubhub delivery robots
+
+Avride delivery robots run simulated pickup and drop-off routes along mapped walkways near Shreve, Earhart, Windsor, Meredith, and other residence halls. They pause at pickup points and yield when a player is directly ahead. [Purdue’s Grubhub and Avride announcement](https://www.purdue.edu/operations/blog/2026/11/13/purdue-food-co-brings-delivery-robots-back-to-campus/)
+
 ## Campus squirrels
 
 In **Explore campus** and **Play online**, find 100 squirrels near trees and paths. Press **K** or tap **Meet squirrel** when you get close. Each player has their own squirrel counter for the current session.

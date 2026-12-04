@@ -547,6 +547,16 @@ try{
       await page.screenshot({path:'labs/campus-fire.png'});
       await page.waitForFunction(()=>campusDebug.worldEffects().health<75);
 
+      const deliveryScene=await page.evaluate(()=>{
+        const before=campusDebug.deliveryRobots();
+        campusDebug.approachDeliveryRobot();
+        campusDebug.step(10);
+        const after=campusDebug.deliveryRobots();
+        return {count:after.length,moving:after.some((point,i)=>Math.hypot(point[0]-before[i][0],point[2]-before[i][2])>.1)};
+      });
+      assert.deepEqual(deliveryScene,{count:9,moving:true});
+      await page.screenshot({path:'labs/grubhub-delivery-robot.png'});
+
       // Stability & budget regression stress test: rapid multi-landmark travel,
       // weather cycling, quality-tier switching, and context-loss recovery.
       const stress=await page.evaluate(async()=>{
@@ -620,13 +630,18 @@ try{
 
   if(!process.env.CHECK_DIST){
     const storyContext=await browser.newContext({viewport:{width:1100,height:780}});
-    let storyPage=await storyContext.newPage();
     const storyErrors=[];
-    storyPage.on('pageerror',error=>storyErrors.push(error.message));
-    await storyPage.addInitScript(()=>localStorage.setItem('purdue-pete','off'));
-    await storyPage.goto('http://127.0.0.1:'+port);
-    await storyPage.locator('#story-start:not(:disabled)').click({timeout:45000});
-    const setup=storyPage.locator('#story-setup'),journal=storyPage.locator('#story-journal');
+    async function openStoryPage(){
+      const page=await storyContext.newPage();
+      page.on('pageerror',error=>storyErrors.push(error.message));
+      await page.addInitScript(()=>localStorage.setItem('purdue-pete','off'));
+      await page.goto('http://127.0.0.1:'+port);
+      const start=page.locator('#story-start:not(:disabled)');
+      await start.waitFor({timeout:45000});
+      await start.click();
+      return {page,setup:page.locator('#story-setup'),journal:page.locator('#story-journal')};
+    }
+    let {page:storyPage,setup,journal}=await openStoryPage();
     await setup.getByLabel('Name').fill('Harper');
     const choices=setup.locator('#story-profile select[name=gender]');
     assert.deepEqual(await choices.locator('option:enabled').allTextContents(),['Man','Woman']);
@@ -679,8 +694,8 @@ try{
       saved.rush={status:'joined',house:'Chi Omega',contacts:1};
       localStorage.setItem(key,JSON.stringify(saved));
     },storyKey);
-    await storyPage.reload();
-    await storyPage.getByRole('button',{name:'Continue Story',exact:true}).click({timeout:45000});
+    await storyPage.close();
+    ({page:storyPage,setup,journal}=await openStoryPage());
     const resumeGender=setup.locator('#story-resume select[name=gender]');
     assert.deepEqual(await resumeGender.locator('option:enabled').allTextContents(),['Man','Woman']);
     await resumeGender.selectOption('Woman');
@@ -695,18 +710,13 @@ try{
       localStorage.setItem(key,JSON.stringify(saved));
     },storyKey);
     await storyPage.close();
-    storyPage=await storyContext.newPage();
-    storyPage.on('pageerror',error=>storyErrors.push(error.message));
-    await storyPage.addInitScript(()=>localStorage.setItem('purdue-pete','off'));
-    await storyPage.goto('http://127.0.0.1:'+port);
-    const graduationJournal=storyPage.locator('#story-journal');
-    await storyPage.getByRole('button',{name:'Continue Story',exact:true}).click({timeout:45000});
-    await storyPage.locator('#story-setup').getByRole('button',{name:'Continue story',exact:true}).click();
+    ({page:storyPage,setup,journal}=await openStoryPage());
+    await setup.getByRole('button',{name:'Continue story',exact:true}).click();
     await storyPage.locator('#story-button').click();
-    await graduationJournal.locator('#story-warp').click();
+    await journal.locator('#story-warp').click();
     await storyPage.locator('#story-button').click();
-    await graduationJournal.getByRole('button',{name:'Attend commencement'}).click();
-    await graduationJournal.getByRole('heading',{name:'Graduated'}).waitFor();
+    await journal.getByRole('button',{name:'Attend commencement'}).click();
+    await journal.getByRole('heading',{name:'Graduated'}).waitFor();
     assert.deepEqual(storyErrors,[]);
     await storyContext.close();
     console.log('Story Mode checks passed');
