@@ -1,6 +1,6 @@
 import * as T from 'three';
 
-const greek=/\b(?:alpha|beta|gamma|delta|epsilon|zeta|theta|iota|kappa|lambda|omega|phi|pi|psi|rho|sigma|tau|chi)\b/i;
+const greek=/\b(?:alpha|beta|gamma|delta|epsilon|zeta|theta|iota|kappa|lambda|mu|nu|xi|omicron|pi|psi|rho|sigma|tau|upsilon|phi|chi|omega|acacia|farmhouse|triangle|cooperative|co-op|shoemaker|twin pines|fairway|circle pines|glenwood|maclure|marwood|devonshire|gemini|ann tweedale)\b/i;
 const cary=/cary/i;
 const windsor=/windsor|duhme|shealy/i;
 const honors=/honors/i;
@@ -29,11 +29,34 @@ const dorm={
   windsor:{walls:['#895345','#915a4b'],roof:'#525861',floors:3.58,bay:2.62,type:7,hip:true,roofRise:3.6},
 };
 const chapters=[
-  {walls:darkMasonry,roof:'#4a4f57',floors:3.16,bay:2.88,type:8,hip:true},
-  {walls:paleMasonry,roof:'#655a51',floors:3.18,bay:2.81,type:8,hip:true},
-  {walls:warmMasonry,roof:'#4c5159',floors:3.14,bay:2.92,type:8,hip:true},
-  {walls:buffMasonry,roof:'#534f4c',floors:3.15,bay:2.84,type:8,hip:true},
+  // 0: Tudor / Deep Georgian Clinker Brick & Slate Roof
+  {walls:darkMasonry,roof:'#464c54',floors:3.16,bay:2.82,type:8,hip:true,roofRise:3.7},
+  // 1: Colonial Revival Painted Cream / Pale Limestone Brick & Weathered Slate
+  {walls:paleMasonry,roof:'#5d564e',floors:3.18,bay:2.76,type:8,hip:true,roofRise:3.5},
+  // 2: Classic Purdue Georgian Red Brick & Charcoal Shingle Roof
+  {walls:warmMasonry,roof:'#494e56',floors:3.14,bay:2.86,type:8,hip:true,roofRise:3.6},
+  // 3: Warm Buff / Heritage Cooperative Masonry & Architectural Shingle
+  {walls:buffMasonry,roof:'#514d49',floors:3.12,bay:2.72,type:8,hip:true,roofRise:3.3},
+  // 4: Stately Southern Colonial Whitewashed / Ivory Brick & Dark Slate (Sorority Mansions)
+  {walls:['#cfc6b6','#c7beae','#d6cebf'],roof:'#454a52',floors:3.22,bay:2.88,type:8,hip:true,roofRise:3.8},
 ];
+// Verified Purdue Greek Life (Fraternity / Sorority) & Cooperative House building IDs -> palette index
+const greekCoopStyleById=new Map([
+  // Tower Acres (David Ross Rd & Tower Dr)
+  [220568267,3],[301841256,2],[301841257,4],[301841330,4],[301841328,0],[301841329,1],
+  [301841332,2],[301841334,2],[301841331,3],[301841600,4],[301841602,0],[301841609,2],
+  [301841603,4],[301841608,1],[301841607,2],[301841605,4],
+  // North Island (4th St to Stadium Ave: Waldron / Russell / University)
+  [301841245,4],[301841244,0],[301840869,2],[301841249,3],[301841248,0],[301841254,4],
+  [7091598,4],[301837281,2],[301837282,1],[301841251,2],[301841250,0],[301841253,2],[301841252,1],
+  // South Island (Mitch Daniels Blvd to 4th St: Waldron / Russell / University)
+  [301923755,0],[301921258,2],[159752228,0],[301921255,1],[301836574,4],[301934833,2],
+  [301840872,4],[301934836,3],
+  // East Campus & North Co-op (Northwestern / Grant / Wiggins / Fowler)
+  [860826642,3],[860826643,0],[860903228,0],[558268041,3],[970736993,3],[1034040098,3],
+  // Littleton / Salisbury / South Chauncey Row
+  [955889851,3],[955889855,3],[955677970,3],[1497291150,4],[955677976,2],[1093265928,3],[970455240,3],
+]);
 const neighborhoodHouses=[
   // Historic New Chauncey / Wood St bungalows (warm cream, sage, muted cedar, heritage tan)
   {walls:['#b0a695','#93a094','#a69280','#a89d8b'],roof:'#474a4d',floors:2.82,bay:2.38,type:3},
@@ -63,11 +86,12 @@ export function residentialDesign(roads,places){
       if(meredith.test(name))return dorm.meredith;
       return dorm.classic;
     }
+    if(greekCoopStyleById.has(id))return chapters[greekCoopStyleById.get(id)];
     const [west,north,east,south]=box;
     const x=(west+east)*.5,z=(north+south)*.5;
     const size=Math.max(east-west,south-north),short=Math.min(east-west,south-north);
     const tagged=type==='fraternity'||greek.test(name)||chaptersByPlace.some(([px,pz])=>px>=west&&px<=east&&pz>=north&&pz<=south);
-    const inTowerAcres=x<-880&&x>-1180&&z<-435&&z>-770;
+    const inTowerAcres=x<-840&&x>-1180&&z<-340&&z>-860;
     const rowHouse=!name&&short>=10&&size<=58&&(
       ['yes','house','detached'].includes(type)&&row.some(line=>distance(x,z,line)<46)||
       type==='school'&&inTowerAcres
@@ -112,7 +136,8 @@ export function hippedRoof(shape,ring,eaves,rise){
     subdivide(a,ab,ca,depth-1);subdivide(ab,b,bc,depth-1);subdivide(ca,bc,c,depth-1);subdivide(ab,bc,ca,depth-1);
   }
   const point=i=>[p.getX(i),p.getZ(i)];
-  for(let i=0;i<p.count;i+=3)subdivide(point(i),point(i+1),point(i+2),3);
+  const depth=ring.length>10?2:3;
+  for(let i=0;i<p.count;i+=3)subdivide(point(i),point(i+1),point(i+2),depth);
   face.dispose();
   const roof=new T.BufferGeometry();
   roof.setAttribute('position',new T.Float32BufferAttribute(coords,3));

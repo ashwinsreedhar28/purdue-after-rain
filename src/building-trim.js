@@ -27,9 +27,9 @@ export function addBuildingTrim(ring,holes,style,id,base,wallTop,roof,inside,app
   const parking=style.type===13;
   const apartment=style.type===14;
   const pilasterStyle=brick||parking||style.type===6;
-  const copingColor=parking?'#b3aea3':brick?'#a49685':apartment?'#8b857e':'#777c7f';
+  const copingColor=parking?'#b3aea3':style.type===8?'#d4cdc0':brick?'#a49685':apartment?'#8b857e':'#777c7f';
   const roofColor=parking?'#969289':modern?'#747e82':copingColor;
-  const pilasterColor=parking?'#ada89d':style.type===1?'#b2a696':brick?'#9a8978':'#7e8388';
+  const pilasterColor=parking?'#ada89d':style.type===8?'#c9c0b0':style.type===1?'#b2a696':brick?'#9a8978':'#7e8388';
   const add=(width,h,depth,x,y,z,theta,color,grounded=false)=>{
     const geometry=(grounded?noBottomBox:box).clone().scale(width,h,depth).rotateY(theta).translate(x,y,z);
     append(facadeAttributes(geometry,{...style,type:9,walls:[color],roof:color},id,ring[0],base,wallTop));
@@ -81,8 +81,8 @@ export function addBuildingTrim(ring,holes,style,id,base,wallTop,roof,inside,app
       }
     }
 
-    // 3D Vertical Masonry Pilasters / Precast Structural Piers on significant walls
-    if(pilasterStyle&&length>=16&&height>=7.5){
+    // 3D Vertical Masonry Pilasters / Precast Structural Piers on significant walls (skip type 8 chapter/co-op mid-wall pilasters so centered porticos stay unobstructed)
+    if(pilasterStyle&&style.type!==8&&length>=16&&height>=7.5){
       const spacing=parking?12.8:13.2;
       const count=Math.min(5,Math.max(1,Math.floor(length/spacing)-1));
       const pw=parking?.54:.42, pd=parking?.30:.24;
@@ -95,8 +95,8 @@ export function addBuildingTrim(ring,holes,style,id,base,wallTop,roof,inside,app
       }
     }
 
-    // Track 1–2 longest walls for 3D ground-floor entrance canopies
-    if(style.type!==3&&style.type!==4&&!parking&&length>=18&&height>=7){
+    // Track 1–2 longest walls for 3D ground-floor entrance canopies (skip type 8 chapters/co-ops which receive bespoke porticos/porches)
+    if(style.type!==3&&style.type!==4&&style.type!==8&&!parking&&length>=18&&height>=7){
       const cand=edges[i];
       if(!bestEdge||length>bestEdge.length){
         if(bestEdge&&(!secondEdge||bestEdge.length>secondEdge.length))secondEdge=bestEdge;

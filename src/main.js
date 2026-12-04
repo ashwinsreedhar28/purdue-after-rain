@@ -35,6 +35,7 @@ import { buildChemistry } from './landmarks/chemistry.js';
 import { buildChaneyHale } from './landmarks/chaney-hale.js';
 import { buildMonuments, monuments, monumentLandmarks } from './landmarks/monuments.js';
 import { buildChapters } from './landmarks/chapters.js';
+import { buildGreekCoop, greekCoopLandmarks } from './landmarks/greek-coop.js';
 import { buildMcDonalds, mcdonaldBranches } from './landmarks/dining.js';
 import { neighborhoodScenes,parkCenter,ampmOfficerPoint,ampmOfferDistance,distanceToAmpmGuest } from './neighborhood.js';
 import { landmarkMaterialLibrary } from './landmark-builder.js';
@@ -110,6 +111,7 @@ const landmarks=[
   ...monumentLandmarks,
   ...athleticsLandmarks,
   ...sportsFieldLandmarks,
+  ...greekCoopLandmarks,
 ];
 const timeout=setTimeout(()=>status.textContent='Still preparing the campus…',12000);
 
@@ -140,6 +142,7 @@ async function boot(){
   buildAcademic(scene,world,finishMaterial);buildChemistry(scene,world,finishMaterial);
   buildChaneyHale(scene,world,finishMaterial);buildCorec(scene,world);
   const updateMonuments=buildMonuments(scene,world,finishMaterial);buildChapters(scene,world,finishMaterial);
+  const updateGreekCoop=buildGreekCoop(scene,world,finishMaterial);
   buildMcDonalds(scene,world,finishMaterial);buildWoodStreet(scene,world,finishMaterial);
   buildSkybridges(scene,world,finishMaterial);buildMseeEmbankments(scene,world,finishMaterial);buildMath(scene,world,finishMaterial);
   buildCentralCore(scene,world,finishMaterial);buildEngineeringIcons(scene,world,finishMaterial);buildCampusLifeIcons(scene,world,finishMaterial);
@@ -342,6 +345,7 @@ async function boot(){
     world.updateCulling(camera,materials.tier.value);
     updateAthletics(camera,materials.tier.value);
     updateSportsFields(camera,materials.tier.value);
+    updateGreekCoop(camera,materials.tier.value);
   }
   function clear(){
     pressed.clear();stick.x=stick.z=0;sprinting=false;touchWebHeld=false;anchor=null;pointer=null;jump=false;
@@ -1218,7 +1222,7 @@ async function boot(){
       if(health===0){travel(spawn);worldNotice('You passed out and returned to Engineering Mall.');}
     }else if(runtime-lastHeat>3)health=Math.min(100,health+dt*14);
     traffic.update(runtime,evening);updateMall(dt);updateSinningerPond(dt);updateMonuments(dt);view(dt);neighborhood.update(clock,runtime,camera.position,position,ampmArrest===null?null:runtime-ampmArrest);
-    world.updateCulling(camera,tier);updateRoadMarkings(camera,tier);updateVegetation(camera,runtime);updateAthletics(camera,tier);updateSportsFields(camera,tier);sky(clock,camera,world,weather,position,runtime,playing&&!indoors?boundaryProximity(position.x,position.z):0);updateProps(camera,tier);
+    world.updateCulling(camera,tier);updateRoadMarkings(camera,tier);updateVegetation(camera,runtime);updateAthletics(camera,tier);updateSportsFields(camera,tier);updateGreekCoop(camera,tier);sky(clock,camera,world,weather,position,runtime,playing&&!indoors?boundaryProximity(position.x,position.z):0);updateProps(camera,tier);
     world.snowCover.value=weather.kind==='snow'?weather.strength:0;
     updatePrecipitation(indoors?{kind:'clear',strength:0}:weather,camera,runtime,1-world.evening.value,tier);
     renderer.render(scene,camera);

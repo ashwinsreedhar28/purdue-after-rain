@@ -111,6 +111,29 @@ function steps(wall,width,height,depth,x=0){
     const h=height*(1-i/count);
     wall.box(width,h,.35,x,h/2,depth+i*.30,'#8f8b80',4);
   }
+  const run=count*.30;
+  const endZ=depth+run;
+  const iron='#2b2f33';
+  for(const s of [-1,1]){
+    const rx=x+s*(width*.5-.10);
+    wall.box(.055,.86,.055,rx,height+.43,depth-.04,iron,0);
+    wall.box(.055,.86,.055,rx,.43,endZ-.04,iron,0);
+    wall.box(.055,.055,run+.12,rx,height*.5+.82,depth+run*.5,iron,0);
+  }
+  // Paved brick entry walk + trimmed front boxwood hedges
+  wall.box(width*.86,.10,3.2,x,.04,endZ+1.55,'#875645',1);
+  for(const s of [-1,1]){
+    wall.box(1.55,.78,.86,x+s*(width*.5+1.05),.39,depth+.38,'#395939',0);
+    wall.box(1.42,.18,.74,x+s*(width*.5+1.05),.82,depth+.38,'#466a44',0);
+  }
+}
+
+function porchLanterns(wall,span,y,depth){
+  for(const s of [-1,1]){
+    wall.box(.15,.07,.15,s*span,y+.16,depth,'#282c30',0);
+    wall.box(.13,.05,.13,s*span,y-.14,depth,'#282c30',0);
+    wall.box(.11,.22,.11,s*span,y+.01,depth,'#e8b96a',5);
+  }
 }
 
 function dormer(wall,x,y,depth,w,style){
@@ -132,6 +155,7 @@ function chimney(builder,b,x,z,h){
 
 function delta(builder,b,style,wall){
   archedEntry(wall,1.94,.69,.068);
+  porchLanterns(wall,1.42,2.45,.28);
   steps(wall,2.93,.69,.38);
   windowBay(wall,0,5.05,1.75,1.76,stone,'#403f39');
   const attic=face(builder,b,332.8,71.48,0);
@@ -144,6 +168,7 @@ function delta(builder,b,style,wall){
 
 function kappa(builder,b,style,wall){
   archedEntry(wall,1.64,.66,.205);
+  porchLanterns(wall,1.26,2.38,.42);
   steps(wall,3.15,.66,.52);
   wall.box(5.1,.46,1.50,0,.34,.51,'#80503d',1);
   const letters=face(builder,b,374.45,282.85,0);
@@ -170,6 +195,7 @@ function alpha(builder,b,style,wall){
   wall.box(4.98,.21,1.35,0,10.18,.422,stone,3);
   for(const x of [-1.92,-.61,.61,1.92])wall.box(.73,.61,.92,x,10.52,.48,stone,3);
   archedEntry(wall,2.0,.80,.925,true);
+  porchLanterns(wall,1.48,2.55,1.14);
   steps(wall,3.2,.80,1.18);
   const outerTower=face(builder,b,style.front[0]+.92,style.front[1],Math.PI/2);
   windowBay(outerTower,0,5.23,1.82,1.92,stone,'#475155');

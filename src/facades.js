@@ -214,7 +214,8 @@ export function facadeMaterial(evening,materials,sky){
           float service=step(3.5,kind)*(1.0-step(4.5,kind));
           float dorm=step(4.5,kind)*(1.0-step(6.5,kind));
           float classic=step(4.5,kind)*(1.0-step(5.5,kind));
-          float historic=step(6.5,kind)*(1.-step(8.5,kind));
+          float historic=1.-step(.4,abs(kind-7.));
+          float chapter=1.-step(.4,abs(kind-8.));
           float oldCampus=1.-step(.4,abs(kind-10.));
           float teaching=1.-step(.4,abs(kind-11.));
           float lab=1.-step(.4,abs(kind-12.));
@@ -237,6 +238,7 @@ export function facadeMaterial(evening,materials,sky){
           extents=mix(extents,vec2(.22,.33),classic);
           extents=mix(extents,vec2(.31,.32),newer);
           extents=mix(extents,vec2(.19,.34),historic);
+          extents=mix(extents,vec2(.215,.355),chapter);
           extents=mix(extents,vec2(.28,.36),oldCampus);
           extents=mix(extents,vec2(.36,.38),teaching);
           extents=mix(extents,vec2(.44,.32),lab);
@@ -255,15 +257,15 @@ export function facadeMaterial(evening,materials,sky){
           float recess=rect(winLocal,extents,aa)*windowMask;
           float sill=rect(winLocal+vec2(0.,extents.y+.036),vec2(extents.x+.064,.026),aa)*windowMask*(1.-modern*.85)*(1.-aptBalconyBay);
           float lintel=rect(winLocal-vec2(0.,extents.y+.034),vec2(extents.x+.058,.026),aa)*windowMask*(1.-modern*.85)*(1.-service*.75)*(1.-aptBalconyBay);
-          float masonryArchStyle=clamp(oldCampus+historic+classic*.75+(1.-modern-service-siding-teaching-lab-apartment-newer)*.7,0.,1.);
+          float masonryArchStyle=clamp(oldCampus+historic+chapter+classic*.75+(1.-modern-service-siding-teaching-lab-apartment-newer)*.7,0.,1.);
           // Subtle arched/pedimented limestone lintel crown + stepped keystone on historic/academic/brick facades
           float archCrown=rect(winLocal-vec2(0.,extents.y+.055),vec2(extents.x*.56,.020),aa)*windowMask*masonryArchStyle*(1.-siding);
           float keystone=rect(winLocal-vec2(0.,extents.y+.044),vec2(.038,.044),aa)*windowMask*masonryArchStyle;
           // Crisp downward drop-shadows cast onto masonry directly under protruding sills & lintels
           float sillDropShadow=rect(winLocal+vec2(0.,extents.y+.078),vec2(extents.x+.062,.030),aa+vec2(.012,.014))*windowMask*(1.-recess)*(1.-modern*.7)*(1.-aptBalconyBay);
           float lintelDropShadow=rect(winLocal-vec2(0.,extents.y+.006),vec2(extents.x+.052,.020),aa+vec2(.008,.010))*windowMask*(1.-recess)*(1.-modern*.75)*(1.-service*.75);
-          // House white/cream window casings & optional dark green/charcoal/navy side shutters
-          float hasShutters=siding*step(.30,fract(fStyle.w*2.91));
+          // House & Greek/Cooperative chapter white/cream window casings & classic side shutters
+          float hasShutters=clamp(siding*step(.30,fract(fStyle.w*2.91))+chapter*step(.18,fract(fStyle.w*2.17)),0.,1.);
           float shutterL=rect(winLocal+vec2(extents.x+.092,0.),vec2(.062,extents.y+.012),aa)*windowMask*hasShutters;
           float shutterR=rect(winLocal-vec2(extents.x+.092,0.),vec2(.062,extents.y+.012),aa)*windowMask*hasShutters;
           float shutters=clamp(shutterL+shutterR,0.,1.);
@@ -275,9 +277,15 @@ export function facadeMaterial(evening,materials,sky){
           float doorTransom=rect(doorLocal-vec2(0.,.27),vec2(.23,.065),aa)*doorMask;
           float doorMullion=(1.-smoothstep(.008+aa.x,.022+aa.x,abs(doorLocal.x)))*doorOpening;
           float doorHandle=rect(vec2(abs(doorLocal.x)-.042,doorLocal.y+.08),vec2(.012,.055),aa)*doorOpening;
-          // Window panes & academic muntins
+          // Window panes & academic/colonial muntins
           float panes=(1.0-smoothstep(.008+aa.x,.029+aa.x,abs(winLocal.x)));
           panes=max(panes,(1.0-smoothstep(.006+aa.y,.022+aa.y,abs(winLocal.y+.10)))*(1.0-modern)*(1.-aptBalconyBay));
+          if(chapter>.5){
+            // Colonial 6-over-6 sash bars on Greek chapter & cooperative houses
+            float cV=1.-smoothstep(.006+aa.x,.019+aa.x,abs(abs(winLocal.x)-.078));
+            float cH=1.-smoothstep(.006+aa.y,.019+aa.y,abs(abs(winLocal.y-.02)-.13));
+            panes=max(panes,max(cV,cH));
+          }
           float academicPanes=oldCampus+teaching+lab;
           if(academicPanes>.5){
             float bars=1.-smoothstep(.007+aa.x,.021+aa.x,abs(abs(winLocal.x)-mix(.104,.146,lab)));
@@ -398,7 +406,9 @@ export function facadeMaterial(evening,materials,sky){
           wallColor=mix(wallColor,vec3(.34,.325,.30),spandrel*.68);
           float cornice=1.0-smoothstep(.06,.15,abs(fUV.z-.47));
           wallColor=mix(wallColor,vec3(.48,.43,.36),cornice*historic*.78);
+          wallColor=mix(wallColor,vec3(.82,.79,.73),cornice*chapter*.84);
           trim=mix(trim,limestoneTrim,historic*.82);
+          trim=mix(trim,vec3(.84,.81,.75),chapter*.90);
           if(academicPanes>.5){
             vec3 stone=vec3(.54,.49,.415);
             float sillLine=(1.-smoothstep(.035,.065,abs(fract(grid.y)-.17)))*step(1.5,height);
@@ -464,9 +474,9 @@ export function facadeMaterial(evening,materials,sky){
             glow=max(glow,doorGlow*.82);
           }
           glass=mix(glass,roomEmission*.52,glow*duskGlow*.58);
-          // House shutters color (deep forest green, charcoal, or muted navy)
+          // House & Greek/Cooperative shutters color (deep forest green, charcoal-black, navy, or colonial burgundy)
           float shSeed=fract(fStyle.w*3.71);
-          vec3 shutterCol=shSeed<.38?vec3(.14,.22,.17):shSeed<.72?vec3(.17,.19,.21):vec3(.15,.19,.25);
+          vec3 shutterCol=shSeed<.28?vec3(.13,.22,.16):shSeed<.56?vec3(.15,.17,.19):shSeed<.80?vec3(.13,.18,.26):vec3(.30,.13,.15);
           wallColor=mix(wallColor,shutterCol,shutters*.92);
           diffuseColor.rgb=mix(wallColor,trim,frame*.88);
           vec3 stoneDetail=mix(trim,limestoneTrim,mix(.68,.15,siding));
