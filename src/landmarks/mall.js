@@ -299,16 +299,75 @@ function buildTower(scene, material, b) {
   };
 }
 
+function fountainMaterial(material) {
+  const ftMat = material.clone();
+  const baseCompile = material.onBeforeCompile;
+  ftMat.userData.evening = material.userData.evening;
+  ftMat.customProgramCacheKey = () => 'purdue-eng-fountain-night-v1';
+  ftMat.onBeforeCompile = (shader, renderer) => {
+    baseCompile(shader, renderer);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 ftLocalPos, ftLocalNorm;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nftLocalPos = position; ftLocalNorm = normalize(normal);');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 ftLocalPos, ftLocalNorm;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        float ftNight = smoothstep(.18, .70, landmarkEvening);
+        if (ftNight > .005 && isFixtureGlow < .5) {
+          vec3 fp = ftLocalPos;
+          vec3 fn = normalize(ftLocalNorm);
+          float fh = max(0., fp.y);
+          float fRad = length(fp.xz);
+          vec2 radDir = fRad > .05 ? fp.xz / fRad : vec2(0., 0.);
+          float inward = clamp(-dot(fn.xz, radDir), 0., 1.);
+          float sideFace = 1. - smoothstep(.35, .88, abs(fn.y));
+          float topFace = smoothstep(.20, .82, fn.y);
+
+          // Real Purdue Engineering Fountain night lighting (Robert Youngman / Jones & Phillips):
+          // vertical inner-spine light tracks illuminate the 38-ft water plume & inner pylon faces
+          // with cool electric cyan-aqua core transitioning into radiant golden-amber toward the top,
+          // plus warm architectural plaza uplight grazing the outer parabolic concrete wings & basin rim.
+          float goldBand = smoothstep(5.8, 9.4, fh);
+          float lowerWarm = (1. - smoothstep(.5, 2.5, fh)) * .55;
+          vec3 coreCol = mix(vec3(.34, .92, 1.00), vec3(1.00, .74, .26), goldBand);
+          coreCol = mix(coreCol, vec3(1.00, .78, .54), lowerWarm * .55);
+
+          // Strong luminous wash on inner & angled pylon faces near the glowing central water column
+          float innerProx = exp(-max(0., fRad - .95) * .62) * smoothstep(.35, .85, fh) * (1. - smoothstep(11.4, 11.9, fh));
+          float innerWash = innerProx * (.38 + inward * 1.15 + sideFace * .32);
+
+          // Mirrored stainless-steel center cylinder (r < 0.60, y < 2.95) reflecting bright aqua/white/gold streaks
+          float steelCyl = (1. - smoothstep(.48, .66, fRad)) * smoothstep(.42, .62, fh) * (1. - smoothstep(2.75, 3.05, fh));
+          vec3 cylCol = mix(vec3(.62, .96, 1.00), vec3(1.00, .86, .64), .25 + .25 * sin(atan(fp.z, fp.x) * 4.0));
+
+          // Soft warm plaza/basin uplight grazing the sweeping outer concrete pylons & limestone basin coping
+          float outerWash = smoothstep(.35, 1.1, fh) * (1. - smoothstep(4.5, 11.4, fh)) * exp(-max(0., fRad - 1.2) * .20) * (.22 + sideFace * .26);
+          float rimGlow = (1. - smoothstep(.42, .66, fh)) * smoothstep(7.8, 9.45, fRad) * (.24 + topFace * .22);
+          vec3 warmPlaza = vec3(1.00, .79, .46);
+
+          totalEmissiveRadiance += diffuseColor.rgb * (
+            coreCol * innerWash * 1.05
+            + cylCol * steelCyl * .85
+            + warmPlaza * (outerWash + rimGlow) * .68
+          ) * ftNight;
+        }
+      `);
+  };
+  return ftMat;
+}
+
 function buildFountain(scene, material, world) {
   const x = .75, z = -4.7, y = world.ground(x, z) + .28;
-  const m = masonry(scene, material, 'Engineering Fountain', x, y, z);
+  const ftMat = fountainMaterial(material);
+  const m = masonry(scene, ftMat, 'Engineering Fountain', x, y, z);
   const { add, shape } = m;
   // Stepped limestone basin wall + overhanging coping rim + wet inner stone ledge
   add(new T.CylinderGeometry(9.26, 9.38, .44, 32), limestone, 0, .22, 0, 0, 0, 0, 3);
   add(new T.CylinderGeometry(9.40, 9.34, .11, 32), band, 0, .465, 0, 0, 0, 0, 3);
   add(new T.CylinderGeometry(8.98, 9.00, .12, 32), '#6d6b64', 0, .445, 0, 0, 0, 0, 3);
   add(new T.CylinderGeometry(8.92, 8.92, .05, 32), '#243c48', 0, .44, 0, 0, 0, 0, 0);
-  add(new T.CylinderGeometry(.44, .54, .28, 12), '#8d9798', 0, .55, 0, 0, 0, 0, 4);
+  // Authentic ~2.4m mirrored stainless-steel center jet cylinder (Class of 1939 Water Sculpture)
+  add(new T.CylinderGeometry(.46, .48, 2.42, 16), '#b8c3c7', 0, 1.66, 0, 0, 0, 0, 4);
   for (let i = 0; i < 4; i++) {
     const a = Math.PI * i / 2 + Math.PI / 4;
     const nx = Math.cos(a), nz = -Math.sin(a);
@@ -327,8 +386,24 @@ function buildFountain(scene, material, world) {
       shape([[lo, .50], [lo + .047, .50], [lo + 1.72, 2.7], [lo + 1.65, 2.74]],
         .026, -.034 * nz, 0, .031 * nx, j % 2 ? '#82796f' : '#968d7e', a, [], 3);
     }
+    // Authentic recessed vertical light-fixture track & glowing dusk-only point lenses along each pylon's inner spine
+    add(new T.BoxGeometry(.09, 10.65, .20).translate(1.05, 6.02, .03), dark, 0, 0, 0, 0, a, 0, 0);
+    for (let k = 0; k < 10; k++) {
+      const ly = 1.10 + k * 1.06;
+      const lensCol = k >= 7 ? '#ffc44f' : k <= 1 ? '#ffd8ad' : '#9af4ff';
+      add(new T.BoxGeometry(.10, .30, .14).translate(1.01, ly, .03), lensCol, 0, 0, 0, 0, a, 0, 5);
+    }
   }
   m.finish();
+
+  // Register Engineering Fountain's nighttime plaza illumination pools in world.lampLights before groundFX.bake runs
+  if (Array.isArray(world.lampLights)) {
+    world.lampLights.push([x, z, 15.8, .96]);
+    for (let i = 0; i < 4; i++) {
+      const pa = Math.PI * i / 2 + Math.PI / 4;
+      world.lampLights.push([x + Math.cos(pa) * 10.6, z + Math.sin(pa) * 10.6, 8.2, .72]);
+    }
+  }
 
   // Animated shimmering fountain basin water with ripples, sky Fresnel, sun glints & dusk underwater uplights
   const waterTime = { value: 0 };
@@ -459,13 +534,61 @@ function buildFountain(scene, material, world) {
   spray.boundingSphere = new T.Sphere(new T.Vector3(0, 5.6, 0), 6.5);
   m.model.add(spray);
 
+  // Merged additive luminous night water-plume & vertical inner-spine bloom (1 draw call, zero midday bleed)
+  const plumeMat = new T.MeshBasicMaterial({
+    map: softGlowTexture('rgba(255,255,255,0.96)', 'rgba(220,248,255,0.44)', 'rgba(180,230,255,0)'),
+    vertexColors: true,
+    transparent: true,
+    opacity: 0,
+    blending: T.AdditiveBlending,
+    depthWrite: false,
+    side: T.DoubleSide,
+  });
+  const pParts = [];
+  function addPlumeQuad(w, h, px, py, pz, ry, hex) {
+    const g = new T.PlaneGeometry(w, h).toNonIndexed();
+    if (ry) g.rotateY(ry);
+    g.translate(px, py, pz);
+    const cnt = g.attributes.position.count;
+    const col = new T.Color(hex);
+    const arr = new Float32Array(cnt * 3);
+    for (let i = 0; i < cnt; i++) col.toArray(arr, i * 3);
+    g.setAttribute('color', new T.BufferAttribute(arr, 3));
+    pParts.push(g);
+  }
+  for (const ry of [0, Math.PI / 2]) {
+    // Luminous lower-to-mid electric aqua/cyan water column
+    addPlumeQuad(2.45, 7.2, 0, 4.25, 0, ry, '#5fe8ff');
+    // Radiant golden-amber upper water plume crown (matching Purdue night photography)
+    addPlumeQuad(2.15, 4.8, 0, 8.85, 0, ry, '#ffbe48');
+    // Soft aqua-white splash shimmer around the mirrored stainless-steel base cylinder
+    addPlumeQuad(2.90, 2.8, 0, 1.85, 0, ry, '#a2f6ff');
+  }
+  for (let i = 0; i < 4; i++) {
+    const a = Math.PI * i / 2 + Math.PI / 4;
+    const lx = Math.cos(a) * .96, lz = -Math.sin(a) * .96;
+    addPlumeQuad(.62, 5.4, lx, 4.1, lz, a + Math.PI / 2, '#62ecff');
+    addPlumeQuad(.58, 3.6, lx, 9.1, lz, a + Math.PI / 2, '#ffc24c');
+  }
+  const plumeGeo = mergeGeometries(pParts);
+  for (const g of pParts) g.dispose();
+  const plumeFx = new T.Mesh(plumeGeo, plumeMat);
+  plumeFx.visible = false;
+  m.model.add(plumeFx);
+
   let seconds = 0;
   return dt => {
     seconds += dt;
     waterTime.value = seconds;
     const evening = world.evening.value;
     const dusk = Math.max(0, Math.min(1, (evening - .18) / .54));
-    sprayMat.color.setRGB(.90 + dusk * .08, .96 - dusk * .08, .99 - dusk * .20);
+    sprayMat.color.setRGB(.90 + dusk * .18, .96 + dusk * .08, .99 + dusk * .04);
+    sprayMat.opacity = .84 + dusk * .12;
+    plumeFx.visible = dusk > .02;
+    if (plumeFx.visible) {
+      const shimmer = .93 + .07 * Math.sin(seconds * 3.1);
+      plumeMat.opacity = dusk * dusk * .70 * shimmer;
+    }
     for (let i = 0; i < count; i++) {
       const age = (phase[i] + seconds * speed[i]) % 1;
       const k = kind[i];

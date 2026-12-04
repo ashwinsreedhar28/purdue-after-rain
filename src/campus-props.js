@@ -714,6 +714,36 @@ export function buildProps(scene,world){
     }
   }
 
+  // 3b. Curated Engineering Mall outer circular promenade Heritage Purdue lampposts
+  // (OSM circular ring road#2937 has ~4m curved chord segments skipped by straight-segment stepping,
+  // while keeping the inner r < 28m fountain lawn cleanly open for the fountain & carved lantern piers)
+  for(const [type,,width,pts] of world.roads){
+    if(type!=='footway'||pts.length<20)continue;
+    const [p0x,p0z]=pts[0];
+    const r0=Math.hypot(p0x-.75,p0z+4.7);
+    if(r0<29||r0>36)continue;
+    let acc=0, next=6;
+    for(let i=1;i<pts.length;i++){
+      const [ax,az]=pts[i-1],[bx,bz]=pts[i];
+      const dx=bx-ax, dz=bz-az, len=Math.hypot(dx,dz);
+      if(len<.2)continue;
+      while(next<=acc+len){
+        const t=(next-acc)/len;
+        const px=ax+dx*t, pz=az+dz*t;
+        const ang=Math.atan2(pz+4.7,px-.75);
+        const ox=Math.cos(ang), oz=Math.sin(ang);
+        const half=width*.5;
+        if(!registerPole(pedLamps,px+ox*(half+.85),pz+oz*(half+.85),px,pz,13.0)){
+          if(!registerPole(pedLamps,px+ox*(half+1.55),pz+oz*(half+1.55),px,pz,13.0)){
+            registerPole(pedLamps,px-ox*(half+.85),pz-oz*(half+.85),px,pz,13.0);
+          }
+        }
+        next+=16.5;
+      }
+      acc+=len;
+    }
+  }
+
   // Pre-bake flat typed transform buffers for zero-allocation distance streaming + export world.lampLights for groundFX.bake
   const nPed=pedLamps.length, nRoad=roadLights.length;
   const pedX=new Float32Array(nPed), pedZ=new Float32Array(nPed);
@@ -761,6 +791,9 @@ export function buildProps(scene,world){
     lampLights.push([lx,lz,13.5,1.0]);
   }
   transform.scale.set(1,1,1);
+  if(Array.isArray(world.extraLights)){
+    for(const light of world.extraLights)lampLights.push(light);
+  }
   // Populate world.lampLights synchronously before prepareGround() bakes groundShade.b
   world.lampLights=lampLights;
 

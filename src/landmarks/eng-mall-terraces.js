@@ -119,8 +119,11 @@ export function createEngineeringMallTerraces(areas, baseGround, inRing) {
   // Build ALL Engineering Mall architectural concrete/Indiana-limestone retaining walls, rounded seat coping,
   // carved pineapple-finial piers, inner fountain floral borders, and the two iconic L-shaped MSEE-facing
   // recessed concrete staircases/alcoves in ONE single merged MeshStandardMaterial draw call (~2.9k tris total).
-  function buildStructures(scene) {
+  function buildStructures(scene, evening = { value: 0 }) {
     const parts = [];
+    const lanternParts = [];
+    const haloParts = [];
+    const pierLights = [];
     const unitBox = new T.BoxGeometry(1, 1, 1).toNonIndexed();
     unitBox.deleteAttribute('uv');
     const unitFinial = new T.SphereGeometry(1, 5, 3).toNonIndexed();
@@ -144,7 +147,8 @@ export function createEngineeringMallTerraces(areas, baseGround, inRing) {
       parts.push(paint(g, color));
     }
 
-    // Carved Indiana-limestone square pier with overhanging cap & iconic Purdue Mall ribbed pineapple finial (44 tris)
+    // Carved Indiana-limestone square pier with overhanging cap, ribbed pineapple finial & authentic
+    // Purdue Engineering Mall recessed warm-amber pathway lantern windows (verified against dusk photos)
     function addFinialPier(x, z, wallTopY, theta = 0) {
       const gy = baseGround(x, z);
       const yBot = gy - 0.14;
@@ -154,6 +158,23 @@ export function createEngineeringMallTerraces(areas, baseGround, inRing) {
       pushBox(0.86, 0.13, 0.86, x, top + 0.05, z, theta, cCoping);
       const dome = unitFinial.clone().scale(0.27, 0.31, 0.27).translate(x, top + 0.34, z);
       parts.push(paint(dome, cFinial));
+
+      // Recessed dark-bronze louvered lantern collar & warm-amber glass apertures on all 4 pier faces
+      const ly = top - 0.24;
+      pushBox(0.77, 0.26, 0.44, x, ly, z, theta, cRail);
+      pushBox(0.44, 0.26, 0.77, x, ly, z, theta, cRail);
+      lanternParts.push(unitBox.clone().scale(0.785, 0.19, 0.35).rotateY(theta).translate(x, ly, z));
+      lanternParts.push(unitBox.clone().scale(0.35, 0.19, 0.785).rotateY(theta).translate(x, ly, z));
+
+      // Soft dusk-only crossed radial warm-amber glow around each lantern pier (4 tris/pier)
+      const q1 = new T.PlaneGeometry(1.55, 1.35).toNonIndexed();
+      q1.rotateY(theta).translate(x, ly, z);
+      const q2 = new T.PlaneGeometry(1.55, 1.35).toNonIndexed();
+      q2.rotateY(theta + Math.PI * 0.5).translate(x, ly, z);
+      haloParts.push(q1, q2);
+
+      // Register warm-amber ground & character light pool for groundShade.b baking
+      pierLights.push([x, z, 6.8, 0.78]);
     }
 
     const pierPositions = [];
@@ -295,7 +316,7 @@ export function createEngineeringMallTerraces(areas, baseGround, inRing) {
 
     const merged = parts.length ? mergeGeometries(parts) : null;
     for (const g of parts) g.dispose();
-    if (!merged) return { mesh: null, dispose: () => {} };
+    if (!merged) return { mesh: null, pierLights, dispose: () => {} };
 
     const wallMat = new T.MeshStandardMaterial({
       vertexColors: true,
@@ -310,12 +331,87 @@ export function createEngineeringMallTerraces(areas, baseGround, inRing) {
     mesh.updateMatrix();
     scene.add(mesh);
 
+    // Dusk-reactive recessed warm-amber lantern glass in every carved limestone pineapple pier (1 draw call, 0 textures)
+    let lanternMesh = null, lanternMat = null;
+    if (lanternParts.length) {
+      const lGeo = mergeGeometries(lanternParts);
+      for (const g of lanternParts) g.dispose();
+      lanternMat = new T.ShaderMaterial({
+        uniforms: { uEvening: evening },
+        vertexShader: `void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: `
+          uniform float uEvening;
+          void main() {
+            float d = smoothstep(.18, .66, uEvening);
+            vec3 dayCol = vec3(.19, .21, .22);
+            vec3 nightCol = vec3(1.18, .68, .24);
+            gl_FragColor = vec4(mix(dayCol, nightCol, d), 1.0);
+          }
+        `,
+      });
+      lanternMesh = new T.Mesh(lGeo, lanternMat);
+      lanternMesh.name = 'Engineering Mall pier lanterns';
+      lanternMesh.matrixAutoUpdate = false;
+      lanternMesh.updateMatrix();
+      scene.add(lanternMesh);
+    }
+
+    // Soft additive dusk-only amber bloom around each carved lantern pier (1 draw call, 0 textures, zero daytime bleed)
+    let haloMesh = null, haloMat = null;
+    if (haloParts.length) {
+      const hGeo = mergeGeometries(haloParts);
+      for (const g of haloParts) g.dispose();
+      haloMat = new T.ShaderMaterial({
+        uniforms: { uEvening: evening },
+        vertexShader: `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform float uEvening;
+          varying vec2 vUv;
+          void main() {
+            float d = smoothstep(.20, .70, uEvening);
+            if (d < .01) discard;
+            vec2 p = (vUv - .5) * 2.0;
+            float r2 = dot(p, p);
+            float g = exp(-r2 * 4.2) * smoothstep(1.0, .25, sqrt(r2));
+            vec3 col = mix(vec3(1.0, .54, .18), vec3(1.0, .86, .52), exp(-r2 * 7.5));
+            gl_FragColor = vec4(col * g * d * .62, g * d * .62);
+          }
+        `,
+        transparent: true,
+        blending: T.AdditiveBlending,
+        depthWrite: false,
+        side: T.DoubleSide,
+      });
+      haloMesh = new T.Mesh(hGeo, haloMat);
+      haloMesh.name = 'Engineering Mall pier lantern halos';
+      haloMesh.matrixAutoUpdate = false;
+      haloMesh.updateMatrix();
+      scene.add(haloMesh);
+    }
+
     return {
       mesh,
+      pierLights,
       dispose() {
         scene.remove(mesh);
         mesh.geometry.dispose();
         wallMat.dispose();
+        if (lanternMesh) {
+          scene.remove(lanternMesh);
+          lanternMesh.geometry.dispose();
+          lanternMat.dispose();
+        }
+        if (haloMesh) {
+          scene.remove(haloMesh);
+          haloMesh.geometry.dispose();
+          haloMat.dispose();
+        }
       },
     };
   }

@@ -215,8 +215,9 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     scene.add(mesh);
     return mesh;
   })();
-  // Raised Indiana limestone retaining walls, pineapple-finial piers & seat caps on Engineering Mall.
-  const disposeTerraces=engMall.buildStructures(scene).dispose;
+  // Raised Indiana limestone retaining walls, illuminated pineapple-finial lantern piers & seat caps on Engineering Mall.
+  const engMallBuilt=engMall.buildStructures(scene,evening);
+  const disposeTerraces=engMallBuilt.dispose;
   const disposeEarthworks=earthworks.buildStructures(scene);
   function tagSurface(geo,surfId){
     const count=geo.attributes.position.count;
@@ -1002,7 +1003,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     buildingMaterial.dispose();
     groundFX.dispose?.();
   }
-  const worldApi={bounds,ground,roads,areas,buildings,buildingAt,evening,snowCover,groundFX,trees:treePoints,lamps,lampLights:[],isPavedLandcover,
+  const worldApi={bounds,ground,roads,areas,buildings,buildingAt,evening,snowCover,groundFX,trees:treePoints,lamps,lampLights:[],extraLights:engMallBuilt.pierLights||[],isPavedLandcover,
     updateCulling,dispose,
     prepareGround:maxSize=>groundFX.bake(bounds,roads,areas,buildings,treePoints,ground,maxSize,worldApi.lampLights?.length?worldApi.lampLights:lamps,landcover),
     traffic:(data.traffic||[]).map(([kind,x,z,direction,all])=>({kind,x:x/10,z:z/10,direction,all})),
