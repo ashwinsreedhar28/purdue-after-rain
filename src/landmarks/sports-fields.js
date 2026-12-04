@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // - Purdue Football Bimel Outdoor Practice Fields (#714, #715): turf, goalposts, filming towers, netting posts
 // - West Lafayette High School Gordon Straley Field & 400m 8-Lane Running Track (#1098):
 //     full terracotta synthetic oval track, football/soccer turf, home/visitor bleachers, press box, lights, scoreboard
-// - Hull "All-American" Marching Band Practice Field (#44): lined turf + 3-story steel conductor's tower
+// - Hull "All-American" Marching Band Practice Field (#44): black permeable asphalt + white drill grid + 3 south director towers
 // - CoRec / Black & Gold Softball Diamond (#39): clay infield, outfield turf, backstop, dugouts, foul poles
 // - 8 Outdoor Tennis Courts (#51, #186-#190 CoRec; #1203-#1204 WLHS): blue/green acrylic hard courts + 3D nets
 // - 4 CoRec Sand Volleyball Courts (#50, #191-#193): beach sand pits, timber curbs, boundary lines, 3D nets
@@ -218,7 +218,7 @@ function parseRectRing(ring) {
 // PROCEDURAL HIGH-RES ATHLETIC SURFACE TEXTURES (SHARED ACROSS FIELDS/COURTS)
 // ============================================================================
 
-function createPurdueFootballTexture(isBandField = false) {
+function createPurdueFootballTexture() {
   return makeCanvasTexture(1024, 512, (ctx, w, h) => {
     // Dark green turf surround apron
     ctx.fillStyle = '#2d572a';
@@ -236,7 +236,7 @@ function createPurdueFootballTexture(isBandField = false) {
     }
 
     // Purdue Black & Old Gold End Zones (10 yards each end)
-    ctx.fillStyle = isBandField ? '#2b5528' : '#1b1d22';
+    ctx.fillStyle = '#1b1d22';
     ctx.fillRect(padX, padY, 10 * yd, fh);
     ctx.fillRect(padX + 110 * yd, padY, 10 * yd, fh);
 
@@ -250,7 +250,7 @@ function createPurdueFootballTexture(isBandField = false) {
     ctx.translate(padX + 5 * yd, h * 0.5);
     ctx.rotate(-Math.PI * 0.5);
     ctx.font = '900 44px Georgia, serif';
-    ctx.fillText(isBandField ? 'ALL-AMERICAN' : 'PURDUE', 0, 0);
+    ctx.fillText('PURDUE', 0, 0);
     ctx.restore();
 
     ctx.save();
@@ -259,8 +259,8 @@ function createPurdueFootballTexture(isBandField = false) {
     ctx.textBaseline = 'middle';
     ctx.translate(padX + 115 * yd, h * 0.5);
     ctx.rotate(Math.PI * 0.5);
-    ctx.font = isBandField ? '900 36px Georgia, serif' : '900 34px Georgia, serif';
-    ctx.fillText(isBandField ? 'MARCHING BAND' : 'BOILERMAKERS', 0, 0);
+    ctx.font = '900 34px Georgia, serif';
+    ctx.fillText('BOILERMAKERS', 0, 0);
     ctx.restore();
 
     // Crisp white perimeter sidelines & endlines
@@ -328,14 +328,134 @@ function createPurdueFootballTexture(isBandField = false) {
     ctx.fillText('P', 0, 4);
     ctx.restore();
 
-    // Subtle B1G marks on 25-yard lines (only for football fields)
-    if (!isBandField) {
-      ctx.fillStyle = 'rgba(207, 185, 145, 0.88)';
-      ctx.font = '900 18px "Helvetica Neue", Arial, sans-serif';
-      for (const yPos of [35, 85]) {
-        ctx.fillText('B1G', padX + yPos * yd, padY + fh * 0.72);
-      }
+    // Subtle B1G marks on 25-yard lines
+    ctx.fillStyle = 'rgba(207, 185, 145, 0.88)';
+    ctx.font = '900 18px "Helvetica Neue", Arial, sans-serif';
+    for (const yPos of [35, 85]) {
+      ctx.fillText('B1G', padX + yPos * yd, padY + fh * 0.72);
     }
+  });
+}
+
+function createHullBandFieldTexture() {
+  return makeCanvasTexture(1024, 512, (ctx, w, h) => {
+    // Light weathered gray concrete perimeter apron (matches west/north/south concrete border in satellite)
+    ctx.fillStyle = '#9e9f9a';
+    ctx.fillRect(0, 0, w, h);
+
+    // Charcoal-black permeable asphalt pad (extends continuously across entire playing field + endzones)
+    const apronL = 38, apronR = 14, apronT = 22, apronB = 22;
+    const padW = w - apronL - apronR;
+    const padH = h - apronT - apronB;
+    ctx.fillStyle = '#2b2f35';
+    ctx.fillRect(apronL, apronT, padW, padH);
+
+    // Subtle porous-asphalt aggregate & seam texture so it reads rich up close rather than flat black
+    for (let i = 0; i < 16; i++) {
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.018)' : 'rgba(0,0,0,0.045)';
+      ctx.fillRect(apronL, apronT + (i / 16) * padH, padW, padH / 16);
+    }
+    let seed = 1869;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    for (let i = 0; i < 2400; i++) {
+      const gx = apronL + rand() * padW;
+      const gy = apronT + rand() * padH;
+      ctx.fillStyle = rand() > 0.5 ? 'rgba(215,218,222,0.055)' : 'rgba(12,14,17,0.10)';
+      ctx.fillRect(gx, gy, 2, 2);
+    }
+
+    // Regulation 100-yard lined marching grid inside the black asphalt pad (+ black endzone margins)
+    const fieldL = apronL + 66;
+    const fieldR = w - apronR - 66;
+    const fieldT = apronT + 12;
+    const fieldB = h - apronB - 12;
+    const fw = fieldR - fieldL;
+    const fh = fieldB - fieldT;
+    const yd = fw / 100;
+
+    // Crisp white sidelines & goal lines
+    ctx.strokeStyle = 'rgba(244, 246, 242, 0.92)';
+    ctx.lineWidth = 3.6;
+    ctx.strokeRect(fieldL, fieldT, fw, fh);
+
+    // Crisp white 5-yard transverse lines across all 100 yards
+    ctx.lineWidth = 2.0;
+    for (let yard = 5; yard < 100; yard += 5) {
+      const x = fieldL + yard * yd;
+      ctx.beginPath();
+      ctx.moveTo(x, fieldT);
+      ctx.lineTo(x, fieldB);
+      ctx.stroke();
+    }
+
+    // NCAA college hash marks & sideline marching ticks on every yard (1..99)
+    ctx.lineWidth = 1.4;
+    const hTop = fieldT + fh * 0.36;
+    const hBot = fieldT + fh * 0.64;
+    for (let yard = 1; yard < 100; yard++) {
+      if (yard % 5 === 0) continue;
+      const x = fieldL + yard * yd;
+      ctx.beginPath();
+      ctx.moveTo(x, fieldT + 3);
+      ctx.lineTo(x, fieldT + 10);
+      ctx.moveTo(x, fieldB - 10);
+      ctx.lineTo(x, fieldB - 3);
+      ctx.moveTo(x, hTop - 5);
+      ctx.lineTo(x, hTop + 5);
+      ctx.moveTo(x, hBot - 5);
+      ctx.lineTo(x, hBot + 5);
+      ctx.stroke();
+    }
+
+    // Bold white yard numbers (10, 20, 30, 40, 50, 40, 30, 20, 10) on North & South sidelines
+    ctx.fillStyle = '#f2f4f0';
+    ctx.font = '800 21px "Helvetica Neue", Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const nums = [10, 20, 30, 40, 50, 40, 30, 20, 10];
+    nums.forEach((n, idx) => {
+      const x = fieldL + (10 + idx * 10) * yd;
+      // South sideline (bottom of canvas, reads right-side-up from 3rd St / director towers)
+      ctx.fillText(String(n), x, fieldT + fh * 0.855);
+      // North sideline (top of canvas, rotated 180 deg)
+      ctx.save();
+      ctx.translate(x, fieldT + fh * 0.145);
+      ctx.rotate(Math.PI);
+      ctx.fillText(String(n), 0, 0);
+      ctx.restore();
+    });
+
+    // Iconic Midfield Purdue Old Gold Motion "P" with bold white outline on black asphalt
+    ctx.save();
+    ctx.translate(fieldL + 50 * yd, fieldT + fh * 0.5);
+    ctx.transform(1, 0, -0.24, 1, 0, 0);
+    ctx.font = '900 122px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 11;
+    ctx.strokeStyle = '#f3f4ef';
+    ctx.strokeText('P', 0, 4);
+    ctx.lineWidth = 4.5;
+    ctx.strokeStyle = '#24282e';
+    ctx.strokeText('P', 0, 4);
+    ctx.fillStyle = '#c9b386';
+    ctx.fillText('P', 0, 4);
+    ctx.restore();
+
+    // Crisp white diagonal B1G logos on NW (upper-left 25-yd) & SE (lower-right 25-yd) quadrants
+    ctx.fillStyle = 'rgba(244, 246, 242, 0.92)';
+    ctx.font = '900 22px "Helvetica Neue", Arial, sans-serif';
+    // SE 25-yard line (right-side-up)
+    ctx.fillText('B1G', fieldL + 75 * yd, fieldT + fh * 0.74);
+    // NW 25-yard line (rotated 180 deg)
+    ctx.save();
+    ctx.translate(fieldL + 25 * yd, fieldT + fh * 0.26);
+    ctx.rotate(Math.PI);
+    ctx.fillText('B1G', 0, 0);
+    ctx.restore();
   });
 }
 
@@ -1002,8 +1122,8 @@ export function buildSportsFields(scene, world) {
   }
 
   // Shared procedural CanvasTextures (6 lightweight textures total!)
-  const purdueFootballTex = createPurdueFootballTexture(false);
-  const bandFieldTex = createPurdueFootballTexture(true);
+  const purdueFootballTex = createPurdueFootballTexture();
+  const bandFieldTex = createHullBandFieldTexture();
   const trackTex = createTrackAndFieldTexture();
   const rankinTex = createRankinTrackTexture();
   const softballTex = createSoftballDiamondTexture();
@@ -1012,7 +1132,7 @@ export function buildSportsFields(scene, world) {
   const bballTex = createBasketballCourtTexture();
 
   const footballMat = purdueFootballTex ? makeSurfaceMaterial(purdueFootballTex, { roughness: 0.92 }) : null;
-  const bandMat = bandFieldTex ? makeSurfaceMaterial(bandFieldTex, { roughness: 0.92 }) : null;
+  const bandMat = bandFieldTex ? makeSurfaceMaterial(bandFieldTex, { roughness: 0.88 }) : null;
   const trackMat = trackTex ? makeSurfaceMaterial(trackTex, { roughness: 0.85, transparent: true, alphaTest: 0.15 }) : null;
   const rankinMat = rankinTex ? makeSurfaceMaterial(rankinTex, { roughness: 0.84, transparent: true, alphaTest: 0.15 }) : null;
   const softballMat = softballTex ? makeSurfaceMaterial(softballTex, { roughness: 0.92, transparent: true, alphaTest: 0.15 }) : null;
@@ -1352,22 +1472,35 @@ export function buildSportsFields(scene, world) {
         mesh.updateMatrix();
         clusters.corecWest.group.add(mesh);
       }
-      addPylons(clusters.corecWest.props, world, rect);
-      // Iconic 3-Story Steel Band Director's Observation Tower on the North 50-yard line
-      const tx = cx, tz = cz - lenV * 0.5 - 3.2;
-      const ty = world.ground(tx, tz) + 0.22;
-      for (const [ox, oz] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]]) {
-        clusters.corecWest.props.cyl(0.1, 0.12, 11.4, tx + ox, ty + 5.7, tz + oz, '#4e565e', 6);
-      }
-      // Mid-level landing + top conductor's platform + roof canopy + safety rail + PA horns
-      clusters.corecWest.props.box(3.8, 0.22, 3.8, tx, ty + 5.2, tz, '#626a72');
-      clusters.corecWest.props.box(4.4, 0.28, 4.4, tx, ty + 9.2, tz, '#32383e');
-      clusters.corecWest.props.box(4.5, 1.05, 0.14, tx, ty + 9.85, tz + 2.15, '#cfb991');
-      clusters.corecWest.props.box(4.5, 1.05, 0.14, tx, ty + 9.85, tz - 2.15, '#cfb991');
-      clusters.corecWest.props.box(5.0, 0.3, 5.0, tx, ty + 11.55, tz, '#252930');
-      // Twin PA speaker horns aimed out over the band field
-      for (const ox of [-1.4, 1.4]) {
-        clusters.corecWest.props.box(0.55, 0.42, 0.6, tx + ox, ty + 11.1, tz + 2.4, '#d8dde2');
+      // Three steel Band Director observation towers along the South sideline (25-yd, 50-yd main, 25-yd)
+      const southZ = cz + lenV * 0.5 + 3.0;
+      const hullTowers = [
+        { dx: -23.0, h: 8.6, deck: 7.0, w: 3.1, main: false },
+        { dx: 0.0, h: 11.4, deck: 9.2, w: 4.2, main: true },
+        { dx: 23.0, h: 8.6, deck: 7.0, w: 3.1, main: false },
+      ];
+      for (const tw of hullTowers) {
+        const tx = cx + tw.dx;
+        const tz = southZ;
+        const ty = world.ground(tx, tz) + 0.22;
+        const half = tw.w * 0.38;
+        // Concrete pad + 4 steel corner legs
+        clusters.corecWest.props.box(tw.w + 0.9, 0.22, tw.w + 0.9, tx, ty + 0.11, tz, '#a6a8a3');
+        for (const [ox, oz] of [[-half, -half], [half, -half], [-half, half], [half, half]]) {
+          clusters.corecWest.props.cyl(0.09, 0.11, tw.h, tx + ox, ty + tw.h * 0.5, tz + oz, '#4e565e', 6);
+        }
+        // Mid landing + conductor platform + Purdue Old Gold rail facing field (-Z)
+        clusters.corecWest.props.box(tw.w * 0.9, 0.2, tw.w * 0.9, tx, ty + tw.deck * 0.55, tz, '#626a72');
+        clusters.corecWest.props.box(tw.w, 0.26, tw.w, tx, ty + tw.deck, tz, '#32383e');
+        clusters.corecWest.props.box(tw.w + 0.1, 1.0, 0.14, tx, ty + tw.deck + 0.62, tz - tw.w * 0.5, '#cfb991');
+        clusters.corecWest.props.box(tw.w + 0.1, 1.0, 0.14, tx, ty + tw.deck + 0.62, tz + tw.w * 0.5, '#cfb991');
+        if (tw.main) {
+          clusters.corecWest.props.box(tw.w + 0.6, 0.28, tw.w + 0.6, tx, ty + tw.h + 0.14, tz, '#252930');
+          // Twin PA speaker horns aimed North (-Z) across the black asphalt rehearsal field
+          for (const ox of [-1.3, 1.3]) {
+            clusters.corecWest.props.box(0.55, 0.42, 0.6, tx + ox, ty + tw.h - 0.3, tz - tw.w * 0.54, '#d8dde2');
+          }
+        }
       }
       continue;
     }
