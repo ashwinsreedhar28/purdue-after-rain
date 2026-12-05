@@ -18,14 +18,20 @@ export function isInAirportZone(x, z) {
 
 export function airportGround(x, z, baseY) {
   if (!isInAirportZone(x, z)) return baseY;
+  // Smooth 40m feather along the east (x=-1100..-1060) and north (z=1250..1290) edges of the airport zone
+  // so there is zero vertical cliff step across residential roads, footways, or border parking lots.
+  const ex = x > -1100 ? Math.max(0, Math.min(1, (-1060 - x) / 40.0)) : 1;
+  const nz = z < 1290 ? Math.max(0, Math.min(1, (z - 1250) / 40.0)) : 1;
+  const edgeFade = (ex * ex * (3 - 2 * ex)) * (nz * nz * (3 - 2 * nz));
+  if (edgeFade <= 0) return baseY;
   // Outside the SW campus elevation grid (west of x=-1372.8 or south of z=1337.9): flat airfield plateau
-  if (x < -1372.8 || z > 1337.9) return AIRPORT_Y;
+  if (x < -1372.8 || z > 1337.9) return baseY + (AIRPORT_Y - baseY) * edgeFade;
   // Smooth 40m blend collar inside the SW campus border so there is zero step or cliff
   const tx = x < -1332.8 ? (-1332.8 - x) / 40.0 : 0;
   const tz = z > 1297.9 ? (z - 1297.9) / 40.0 : 0;
   const tRaw = Math.max(tx, tz);
   if (tRaw <= 0) return baseY;
-  const t = tRaw >= 1 ? 1 : tRaw * tRaw * (3 - 2 * tRaw);
+  const t = (tRaw >= 1 ? 1 : tRaw * tRaw * (3 - 2 * tRaw)) * edgeFade;
   return baseY + (AIRPORT_Y - baseY) * t;
 }
 

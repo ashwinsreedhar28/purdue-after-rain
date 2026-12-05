@@ -704,6 +704,8 @@ export function buildParkingLots(scene, world) {
     for (let i = 0; i < ring.length; i++) { lCx += ring[i][0]; lCz += ring[i][1]; }
     lCx /= ring.length; lCz /= ring.length;
     if (Math.hypot(lCx - 534.8, lCz - 470.3) < 6.0) continue;
+    // Skip State Street Towers rear hillside lots (area[1151] & area[1152]), replaced by 3-level parking garage
+    if (Math.hypot(lCx - 725.5, lCz - 769.6) < 18.0 || Math.hypot(lCx - 743.3, lCz - 715.3) < 12.0) continue;
     // Bespoke Chauncey / AM:PM South St angled parking bays & Chase/Chipotle lot handled explicitly below
     let inAmpmChaunceyBlock = true;
     for (let i = 0; i < ring.length; i++) {

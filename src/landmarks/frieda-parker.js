@@ -289,8 +289,10 @@ function detailWingFacades(m, b, ring, options = {}) {
 
     const ux = dx / len;
     const uz = dz / len;
-    const nx = cw ? uz : -uz;
-    const nz = cw ? -ux : ux;
+    // In Three.js XZ (+X east, +Z south), positive shoelace area is clockwise from +Y,
+    // so the true outward normal is (uz, -ux) when area > 0 and (-uz, ux) when area < 0.
+    const nx = cw ? -uz : uz;
+    const nz = cw ? ux : -ux;
     const yaw = Math.atan2(-uz, ux);
 
     const place = (w, h, d, along, y, outOff, color, finish = 0) => {
@@ -309,18 +311,26 @@ function detailWingFacades(m, b, ring, options = {}) {
     place(len + 0.14, 0.34, 0.42, 0, 4.38, 0.14, P.champagneLight, 3);
     place(len + 0.16, 0.38, 0.34, 0, 22.02, 0.10, P.champagne, 3);
 
-    // Opaque ground-floor storefront ribbon ONLY on non-retail dorm walls (skipped on open retail bays!)
+    // Ground-floor curtainwall glazing ONLY on non-retail dorm walls (skipped on open retail bays!)
     const skipGF = skipGroundEdge && skipGroundEdge(p1, p2, midX, midZ, len);
     const gfSpan = len - 1.2;
     if (!skipGF && gfSpan > 2.4) {
       const gfBays = Math.max(2, Math.round(gfSpan / 2.2));
       const gfStep = gfSpan / gfBays;
-      place(gfSpan, 3.65, 0.08, 0, 2.22, 0.04, P.glassWarmA, 5);
-      place(gfSpan + 0.08, 0.12, 0.14, 0, 4.06, 0.08, P.champagneLight, 3);
-      place(gfSpan + 0.08, 0.24, 0.16, 0, 0.24, 0.08, P.limestoneShade, 3);
+      // Place glass cleanly proud of wall (outOff 0.055, d 0.05 -> back at +0.03, front at +0.08) so zero Z-fighting!
+      for (let k = 0; k < gfBays; k++) {
+        const s = -gfSpan * 0.5 + (k + 0.5) * gfStep;
+        const hash = Math.abs(Math.round(midX * 5 + midZ * 13 + k * 19));
+        const lit = hash % 3 !== 0;
+        const col = lit ? (hash % 2 === 0 ? P.glassWarmA : P.glassWarmB) : (hash % 2 === 0 ? P.glassCoolA : P.glassCoolB);
+        place(gfStep - 0.08, 3.62, 0.05, s, 2.22, 0.055, col, lit ? 5 : 6);
+      }
+      place(gfSpan + 0.08, 0.12, 0.14, 0, 4.06, 0.09, P.champagneLight, 3);
+      place(gfSpan + 0.08, 0.10, 0.14, 0, 3.16, 0.095, P.champagne, 3);
+      place(gfSpan + 0.08, 0.24, 0.16, 0, 0.24, 0.09, P.limestoneShade, 3);
       for (let k = 0; k <= gfBays; k++) {
         const s = -gfSpan * 0.5 + k * gfStep;
-        place(0.10, 3.82, 0.14, s, 2.15, 0.09, P.champagneLight, 3);
+        place(0.10, 3.82, 0.14, s, 2.15, 0.10, P.champagneLight, 3);
       }
     }
 

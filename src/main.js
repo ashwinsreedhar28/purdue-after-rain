@@ -84,6 +84,11 @@ import { buildCampusLifeIcons, campusLifeLandmarks } from './landmarks/campus-li
 import { buildAthletics, athleticsLandmarks } from './landmarks/athletics.js';
 import { buildSportsFields, sportsFieldLandmarks } from './landmarks/sports-fields.js';
 import { buildRiverfront, riverfrontLandmarks } from './landmarks/riverfront.js';
+import { buildWabashRiver } from './landmarks/wabash-river.js';
+import { buildWabashLanding, wabashLandingLandmarks } from './landmarks/wabash-landing.js';
+import { buildLafayette, lafayetteLandmarks } from './landmarks/lafayette.js';
+import { buildStateStreetTowers } from './landmarks/state-street-towers.js';
+import { buildRiverMarket, riverMarketLandmarks } from './landmarks/river-market.js';
 import { buildDiningCourts, diningCourtLandmarks } from './landmarks/dining-courts.js';
 import { buildResidenceHalls, residenceHallLandmarks } from './landmarks/residence-halls.js';
 import { buildWinifredParker, winifredParkerLandmarks } from './landmarks/winifred-parker.js';
@@ -177,6 +182,9 @@ const landmarks=[
   ...sportsFieldLandmarks,
   ...greekCoopLandmarks,
   ...riverfrontLandmarks,
+  ...wabashLandingLandmarks,
+  ...lafayetteLandmarks,
+  ...riverMarketLandmarks,
   ...diningCourtLandmarks,
   ...residenceHallLandmarks,
   ...winifredParkerLandmarks,
@@ -254,7 +262,12 @@ async function boot(){
   const slayterSled=()=>slayterResult()?.playerSled;
   const lazyAthletics=lazy.register({name:'athletics',x:-220,z:-680,radius:460,build:s=>buildAthletics(s,world,finishMaterial)});
   const lazySportsFields=lazy.register({name:'sportsFields',points:[[-850,-450],[-420,-640],[-945,80],[-1340,-260]],radius:420,build:s=>buildSportsFields(s,world)});
-  const lazyRiverfront=lazy.register({name:'riverfront',points:[[960,560],[1220,810]],radius:420,build:s=>buildRiverfront(s,world,finishMaterial)});
+  const lazyRiverfront=lazy.register({name:'riverfront',points:[[1220,720],[1350,960]],radius:440,build:s=>buildRiverfront(s,world,finishMaterial)});
+  const lazyWabashRiver=lazy.register({name:'wabashRiver',points:[[1180,560],[1340,880],[1420,1080]],radius:440,build:s=>buildWabashRiver(s,world,finishMaterial)});
+  const lazyWabashLanding=lazy.register({name:'wabashLanding',points:[[1080,620],[1140,880]],radius:400,build:s=>buildWabashLanding(s,world,finishMaterial)});
+  const lazyLafayette=lazy.register({name:'lafayette',points:[[1480,960],[1540,1180]],radius:460,build:s=>buildLafayette(s,world,finishMaterial)});
+  const lazyStateStreetTowers=lazy.register({name:'stateStreetTowers',x:748,z:755,radius:260,build:s=>buildStateStreetTowers(s,world,finishMaterial)});
+  const lazyRiverMarket=lazy.register({name:'riverMarket',x:845,z:828,radius:360,build:s=>buildRiverMarket(s,world,finishMaterial)});
   const lazyDiningCourts=lazy.register({name:'diningCourts',points:[[-760,160],[-487,-385]],radius:420,build:s=>buildDiningCourts(s,world,finishMaterial)});
   const lazyResidenceHalls=lazy.register({name:'residenceHalls',points:[[-740,180],[-1200,260],[-560,-240],[-580,-640],[182,639]],radius:440,build:s=>buildResidenceHalls(s,world,finishMaterial)});
   const winifredParker=lazy.register({name:'winifredParker',x:-740,z:130,radius:400,build:s=>buildWinifredParker(s,world,finishMaterial)});
@@ -292,6 +305,11 @@ async function boot(){
   const updateAthletics=(...a)=>lazyAthletics.update(...a);
   const updateSportsFields=(...a)=>lazySportsFields.update(...a);
   const updateRiverfront=(...a)=>lazyRiverfront.update(...a);
+  const updateWabashRiver=(...a)=>lazyWabashRiver.update(...a);
+  const updateWabashLanding=(...a)=>lazyWabashLanding.update(...a);
+  const updateLafayette=(...a)=>lazyLafayette.update(...a);
+  const updateStateStreetTowers=(...a)=>lazyStateStreetTowers.update(...a);
+  const updateRiverMarket=(...a)=>lazyRiverMarket.update(...a);
   const updateDiningCourts=(...a)=>lazyDiningCourts.update(...a);
   const updateResidenceHalls=(...a)=>lazyResidenceHalls.update(...a);
   const updateDiscoveryPark=(...a)=>lazyDiscoveryPark.update(...a);
@@ -358,7 +376,7 @@ async function boot(){
   const special=buildBoilermakerSpecial(scene,world,traffic);
   const bigDrum=buildWorldsLargestDrum(scene,world);
   const guide=navigation(world);
-  const shops=corridorShops(world,poi);
+  const shops=corridorShops(world,poi).filter(shop=>shop.name!=='The Pint');
   shops.push({name:'Red Wok',x:399.4,z:603.8,type:'restaurant',shop:true,buildingId:1040689750,address:'128 Pierce St.'});
   shops.push({name:'Where Else',x:448.3,z:501.2,type:'bar',shop:true,buildingId:116427249,address:'308 W. State St.',arrival:[448.3,505.8,0.02],lookAt:[448.3,502.0]});
   shops.push({name:'Poke Hibachi',x:403.0,z:464.3,type:'restaurant',shop:true,buildingId:116427224,address:'112 Andrew Pl.'});
@@ -614,7 +632,12 @@ async function boot(){
     updateSportsFields(camera,materials.tier.value);
     updateGreekCoop(camera,materials.tier.value);
     updateGolfCourse(camera,materials.tier.value);
-    updateRiverfront(camera,materials.tier.value);
+    updateRiverfront(camera,materials.tier.value,0);
+    updateWabashRiver(0,camera,materials.tier.value);
+    updateWabashLanding(camera,materials.tier.value);
+    updateLafayette(0,camera,materials.tier.value);
+    updateStateStreetTowers(camera,materials.tier.value,world.evening.value);
+    updateRiverMarket(camera,materials.tier.value);
     updateDiningCourts(camera,materials.tier.value);
     updateResidenceHalls(camera,materials.tier.value);
     winifredParker.update(camera.position.x,camera.position.z,true,materials.tier.value);
@@ -1638,20 +1661,27 @@ async function boot(){
   }
   const boundMinX=west+6, boundMaxX=east-6, boundMinZ=north+6, boundMaxZ=south-6, boundVel=[0,0];
   const apMinX=AIRPORT_BOUNDS[0]+6, apMinZ=AIRPORT_BOUNDS[1]+6, apMaxX=AIRPORT_BOUNDS[2]-6, apMaxZ=AIRPORT_BOUNDS[3]-6;
+  // Downtown Lafayette east playable pocket extending 1 block east along Ferry St to 302 Ferry St (The Blind Pig) & 201 Main St
+  const lafMinX=1572, lafMinZ=888, lafMaxX=1702, lafMaxZ=1148;
   const rectDist=(x,z,x0,z0,x1,z1)=>Math.min(x-x0,x1-x,z-z0,z1-z);
   function boundaryDistance(x,z){
     return Math.max(
       rectDist(x,z,boundMinX,boundMinZ,boundMaxX,boundMaxZ),
-      rectDist(x,z,apMinX,apMinZ,apMaxX,apMaxZ)
+      rectDist(x,z,apMinX,apMinZ,apMaxX,apMaxZ),
+      rectDist(x,z,lafMinX,lafMinZ,lafMaxX,lafMaxZ)
     );
   }
   function clampPlayable(x,z,margin=0){
     const x0A=boundMinX-margin, z0A=boundMinZ-margin, x1A=boundMaxX+margin, z1A=boundMaxZ+margin;
     const x0B=apMinX-margin, z0B=apMinZ-margin, x1B=apMaxX+margin, z1B=apMaxZ+margin;
-    if(rectDist(x,z,x0A,z0A,x1A,z1A)>=0||rectDist(x,z,x0B,z0B,x1B,z1B)>=0)return [x,z];
+    const x0C=lafMinX-margin, z0C=lafMinZ-margin, x1C=lafMaxX+margin, z1C=lafMaxZ+margin;
+    if(rectDist(x,z,x0A,z0A,x1A,z1A)>=0||rectDist(x,z,x0B,z0B,x1B,z1B)>=0||rectDist(x,z,x0C,z0C,x1C,z1C)>=0)return [x,z];
     const ax=T.MathUtils.clamp(x,x0A,x1A), az=T.MathUtils.clamp(z,z0A,z1A);
     const bx=T.MathUtils.clamp(x,x0B,x1B), bz=T.MathUtils.clamp(z,z0B,z1B);
-    return Math.hypot(x-ax,z-az)<=Math.hypot(x-bx,z-bz)?[ax,az]:[bx,bz];
+    const cx=T.MathUtils.clamp(x,x0C,x1C), cz=T.MathUtils.clamp(z,z0C,z1C);
+    const dA=Math.hypot(x-ax,z-az), dB=Math.hypot(x-bx,z-bz), dC=Math.hypot(x-cx,z-cz);
+    if(dC<=dA&&dC<=dB)return [cx,cz];
+    return dA<=dB?[ax,az]:[bx,bz];
   }
   function boundaryProximity(x,z){
     return (flyable.flying()||parachute.active())?0:T.MathUtils.clamp(1-boundaryDistance(x,z)/45,0,1);
@@ -1917,6 +1947,25 @@ async function boot(){
     'klaf-tower':[-1585,1615,24,-1662,1535,18],
     'klaf-night-runways':[-1110,1965,36,-1680,1840,0],
     'klaf-fbo-ramp':[-1758,1672,12,-1815,1595,4],
+    'myers-bridge':[1272,958,10,1415,1025,6],
+    'myers-west-ramps':[1224,956,14,1268,940,4],
+    'myers-east-ramps':[1448,1076,12,1462,1028,5],
+    'amtrak-riehle':[1538,1050,9,1486,1016,5],
+    'downtown-lafayette':[1554,1135,18,1540,1045,8],
+    'vault-ritual':[1542,1018,3.2,1566,1020,4.0],
+    'vault-crowd':[1546,978,2.4,1564,972,2.2],
+    'redseven-201main':[1542,1046,4.2,1580,1065,12],
+    'blind-pig':[1650,912,3.0,1668,923,2.2],
+    'marq-oldnat':[1564,1138,5.5,1536,1105,6.5],
+    'sgt-prestons':[1562,1238,8,1533,1210,5],
+    'wabash-landing':[1068,718,12,1076,785,6],
+    'levee-plaza':[1185,638,10,1188,572,4],
+    'car-bridges':[1325,1120,22,1405,1185,4],
+    'harrison-bridge':[1275,418,18,1445,370,3],
+    'myers-eye-level':[1268,956,2.2,1435,1036,2.0],
+    'lafayette-topdown':[1472,1072,48,1472,1045,0],
+    'tracks-under-overpass':[1469,1022,4.5,1463,1062,1.5],
+    'river-aerial':[1215,910,62,1465,1030,6],
   };
   function view(dt){
     if(!import.meta.env?.PROD&&reviewView){camera.position.copy(reviewView.eye);camera.lookAt(reviewView.target);return;}
@@ -2314,9 +2363,9 @@ async function boot(){
     const cx=camera.position.x, cz=camera.position.z;
     if((cullFrame++&3)===0||Math.hypot(cx-lastCullX,cz-lastCullZ)>3||tier!==lastCullTier||indoors!==lastCullIndoors){
       lastCullX=cx;lastCullZ=cz;lastCullTier=tier;lastCullIndoors=indoors;
-      world.updateCulling(camera,tier);updateRoadMarkings(camera,tier);updateAthletics(camera,tier);updateSportsFields(camera,tier);updateGreekCoop(camera,tier);updateGolfCourse(camera,tier);updateRiverfront(camera,tier);updateDiningCourts(camera,tier);updateResidenceHalls(camera,tier);winifredParker.update(cx,cz,!indoors,tier);wangHall.update(cx,cz,!indoors);updateEver(camera,tier);updateChapters(camera,tier);updateUnionTerraces?.(camera.position,tier);updateUnionGateway(camera,tier);updatePmuPorteCochere?.(camera.position,tier);updateHicksPit?.(camera.position,tier);updateStewartPmuHill?.(camera.position,tier);updateStewartPmuCourtyard?.(camera.position,tier);updatePmuEntrance?.(camera.position,tier);updateCentennialMall?.(camera.position,tier);updatePotterPlaza?.(camera.position,tier);updateGrissomPotterPlaza?.(camera.position,tier);updateFences(camera,tier);updateChaunceyPodiums(cx,cz,!indoors,tier);updateHiVine(cx,cz,!indoors,tier);updateChaunceyBalconies(cx,cz,!indoors,tier);updateCornerEntrances(cx,cz,tier,!indoors);updateChaunceyPatios(cx,cz,tier,!indoors,clock,weather);updateGumballAlley(cx,cz,tier,!indoors,clock);updateUniversityChurch(camera,tier);updateNwChapters(camera,tier,clock);parkingLots.update(camera,tier,evening);campusRealProps.update(camera,tier,evening);updateProps(camera,tier);
+      world.updateCulling(camera,tier);updateRoadMarkings(camera,tier);updateAthletics(camera,tier);updateSportsFields(camera,tier);updateGreekCoop(camera,tier);updateGolfCourse(camera,tier);updateWabashLanding(camera,tier);updateStateStreetTowers(camera,tier,evening);updateRiverMarket(camera,tier);updateDiningCourts(camera,tier);updateResidenceHalls(camera,tier);winifredParker.update(cx,cz,!indoors,tier);wangHall.update(cx,cz,!indoors);updateEver(camera,tier);updateChapters(camera,tier);updateUnionTerraces?.(camera.position,tier);updateUnionGateway(camera,tier);updatePmuPorteCochere?.(camera.position,tier);updateHicksPit?.(camera.position,tier);updateStewartPmuHill?.(camera.position,tier);updateStewartPmuCourtyard?.(camera.position,tier);updatePmuEntrance?.(camera.position,tier);updateCentennialMall?.(camera.position,tier);updatePotterPlaza?.(camera.position,tier);updateGrissomPotterPlaza?.(camera.position,tier);updateFences(camera,tier);updateChaunceyPodiums(cx,cz,!indoors,tier);updateHiVine(cx,cz,!indoors,tier);updateChaunceyBalconies(cx,cz,!indoors,tier);updateCornerEntrances(cx,cz,tier,!indoors);updateChaunceyPatios(cx,cz,tier,!indoors,clock,weather);updateGumballAlley(cx,cz,tier,!indoors,clock);updateUniversityChurch(camera,tier);updateNwChapters(camera,tier,clock);parkingLots.update(camera,tier,evening);campusRealProps.update(camera,tier,evening);updateProps(camera,tier);
     }
-    updateVegetation(camera,runtime);updateDiscoveryPark(dt,camera,tier);sky(clock,camera,world,weather,position,runtime,playing&&!indoors?boundaryProximity(position.x,position.z):0);
+    updateVegetation(camera,runtime);updateDiscoveryPark(dt,camera,tier);updateRiverfront(camera,tier,dt);updateWabashRiver(dt,camera,tier);updateLafayette(dt,camera,tier);sky(clock,camera,world,weather,position,runtime,playing&&!indoors?boundaryProximity(position.x,position.z):0);
     world.snowCover.value=weather.kind==='snow'?weather.strength:0;
     lazySlayterHill.update(dt,runtime,camera,position,tier,evening,weather,world.snowCover.value);
     lazyAirport.update(dt,runtime,camera,tier,evening);
@@ -2441,7 +2490,7 @@ async function boot(){
   if(!import.meta.env?.PROD){
     window.campusDebug={
       async visual(name,hour,mode='Medium',weatherKind='clear'){
-        const [x,z,h,tx,tz,th]=reviewViews[name];
+        const [x,z,h,tx,tz,th]=Array.isArray(name)?name:reviewViews[name];
         position.set(x,world.ground(x,z)+.30,z);
         lazy.updateProximity(x,z,{maxBuilds:12});
         lazy.updateProximity(tx,tz,{maxBuilds:12});

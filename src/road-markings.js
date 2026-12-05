@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { isPmuGrantFlushCurb, isPmuGrantIslandCycleway } from './landmarks/pmu-east-portecochere.js';
 import { isDemolishedEverWay } from './landmarks/ever.js';
+import { isSuppressedEastBridgeWay, isSuppressedEastBridgeSegment } from './landmarks/east-bridges.js';
 
 const CELL_SIZE = 250;
 const VEHICLE_STREET_TYPES = new Set([
@@ -348,7 +349,7 @@ export function buildRoadMarkings(scene, world) {
   let segIdCounter = 0;
   for (let rIdx = 0; rIdx < roads.length; rIdx++) {
     let [type, name, width, points, , oneway = 0, lanes = 0] = roads[rIdx];
-    if (type === 'corridor' || /tunnel/i.test(name || '') || isDemolishedEverWay(type, points)) continue;
+    if (type === 'corridor' || /tunnel/i.test(name || '') || isDemolishedEverWay(type, points) || isSuppressedEastBridgeWay(type, name, points)) continue;
     // Match world.js South Street west dead-end stub trim so markings/curbs stop cleanly at Chauncey Plaza
     if (name === 'South Street' && points.length >= 2 && points[0][0] < 538 && points[0][0] > 533 && points[0][1] > 515 && points[0][1] < 521) {
       points = [[540.4, 518.0], ...points.slice(1)];
@@ -377,6 +378,7 @@ export function buildRoadMarkings(scene, world) {
       const dx = bx - ax, dz = bz - az;
       const len = Math.hypot(dx, dz);
       if (len < 0.2) continue;
+      if (isSuppressedEastBridgeSegment(type, name, ax, az, bx, bz)) { along += len; continue; }
       const tx = dx / len, tz = dz / len;
       const seg = {
         id: segIdCounter++,
@@ -800,7 +802,7 @@ export function buildRoadMarkings(scene, world) {
   const seenSegIds = new Set();
   for (let rIdx = 0; rIdx < roads.length; rIdx++) {
     const [type, name, , points] = roads[rIdx];
-    if (!WALK_CROSSING_TYPES.has(type) || isDemolishedEverWay(type, points)) continue;
+    if (!WALK_CROSSING_TYPES.has(type) || isDemolishedEverWay(type, points) || isSuppressedEastBridgeWay(type, name, points)) continue;
     if (/tunnel/i.test(name || '')) continue;
     for (let j = 1; j < points.length; j++) {
       const [wx0, wz0] = points[j - 1];

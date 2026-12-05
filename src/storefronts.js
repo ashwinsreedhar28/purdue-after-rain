@@ -4,6 +4,9 @@ import { standaloneRestaurantIds, standaloneRestaurantFronts } from './landmarks
 import { chaunceyPodiumIds } from './landmarks/chauncey-podiums.js';
 import { cornerModeledShopNames } from './landmarks/corner-entrances.js';
 import { northwesternStadiumIds } from './landmarks/northwestern-stadium.js';
+import { wabashLandingIds } from './landmarks/wabash-landing.js';
+import { lafayetteIds } from './landmarks/lafayette.js';
+import { RIVER_MARKET_ID } from './landmarks/river-market.js';
 import { HI_VINE_ID } from './landmarks/hivine.js';
 import { storeHoursFor, isStoreOpen } from './store-hours.js';
 import { buildStorePatrons } from './store-patrons.js';
@@ -148,7 +151,7 @@ function indoorGroup(shop){
     interiorGroups.find(group=>group.names.includes(shop.name));
 }
 const modeled=new Set(['Harry’s Chocolate Shop','Target','Neon Cactus',"Brother's",'Where Else',"McDonald's",'Chick-fil-A',"Jersey Mike's"]);
-const modeledBuildingIds=new Set([116427236,230052563,-3001,256640455,116427228,301932787,886353320,HI_VINE_ID,...northwesternStadiumIds]);
+const modeledBuildingIds=new Set([116427236,230052563,-3001,256640455,116427228,301932787,886353320,HI_VINE_ID,RIVER_MARKET_ID,...northwesternStadiumIds,...wabashLandingIds,...lafayetteIds]);
 const eateryTypes=new Set(['restaurant','fast_food','cafe','bar','ice_cream','confectionery']);
 
 function archetype(shop){
@@ -846,7 +849,7 @@ export function buildStorefronts(scene,world,shops){
       const yaw=Math.atan2(nx,nz);
       // Standalone restaurants, Chauncey Rise/Hub podiums, corner-modeled shops & custom landmark buildings
       // skip generic flat storefront panels while preserving street-facing arrival coordinates for fast travel.
-      if((building&&(standaloneRestaurantIds.has(building.id)||modeledBuildingIds.has(building.id)||chaunceyPodiumIds.has(building.id)))||cornerModeledShopNames.has(shop.name)){
+      if((building&&(standaloneRestaurantIds.has(building.id)||modeledBuildingIds.has(building.id)||chaunceyPodiumIds.has(building.id)))||cornerModeledShopNames.has(shop.name)||shop.name==='Taste of India'){
         if(!shop.arrival)exteriorArrival(world,shop,front.door?.x??x,front.door?.z??z,nx,nz);
         bespokeFronts.push({x,z,nx,nz,y,width,yaw,kind:archetype(shop),shop});
         occupied.push([x,z,width]);

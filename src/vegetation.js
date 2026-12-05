@@ -20,6 +20,12 @@ const deciduousColors=[
   '#3b5933','#557441','#426036','#4a6a3c','#395632',
   '#b89b48','#ae9244','#c48e3c','#bc8738','#8d5336',
 ];
+// Authentic Wabash River Indiana riverbottom hardwood palette (cottonwood, sycamore, silver maple, river birch)
+const riparianColors=[
+  '#34522d','#3d5d34','#46683a','#2e4b28','#4f7040',
+  '#395831','#426237','#547443','#36542e','#496a3c',
+  '#5c7945','#6d7d44','#8d8746',
+];
 const ornamentalColors=['#b89b48','#c48e3c','#5b7a44','#9c5d3a'];
 const coniferColors=['#2e4b3a','#355441','#294434'];
 // Authentic Purdue Indiana botanical shrub palettes (broadleaf boxwood/spirea/barberry/hydrangea & evergreen yew/juniper)
@@ -464,21 +470,25 @@ export function vegetation(scene,world,library){
     const windsorTall=windsorGrove&&!stateBlvdCurb;
     const grantStAvenue=x>=273&&x<=307&&z>=145&&z<=495;
     const shape=hash(x,z,48);
-    const conifer=forcedConifer!==null?Boolean(forcedConifer):!hovdeElliottAlley&&!bellGrove&&!centennialSpine&&!grantStAvenue&&(windsorTall?shape>.82:shape>.84);
-    const ornamental=!windsorGrove&&!grantStAvenue&&(hovdeElliottAlley||(!bellGrove&&shape<.11));
+    const newChaunceyMature=x>120&&x<1240&&z>-1025&&z<195;
+    const inDowntownLafayette=x>1492&&z>855&&z<1335;
+    const inLeveeCore=x<1235&&z>525&&z<985;
+    const wabashRiparian=x>=1100&&!inDowntownLafayette&&!inLeveeCore;
+    const conifer=forcedConifer!==null?Boolean(forcedConifer):!hovdeElliottAlley&&!bellGrove&&!centennialSpine&&!grantStAvenue&&(wabashRiparian?shape>.96:windsorTall?shape>.82:shape>.84);
+    const ornamental=!windsorGrove&&!grantStAvenue&&!wabashRiparian&&(hovdeElliottAlley||(!bellGrove&&shape<.11));
     const trimmed=(x>96&&x<123&&z>490&&z<523)||(x>-353&&x<-325&&z>-375&&z<-325);
     const urbanCurb=!grantStAvenue&&x>290&&x<630&&z>275&&z<565;
-    const newChaunceyMature=x>120&&x<1240&&z>-1025&&z<195;
-    const baseScale=hovdeElliottAlley?.44:trimmed?.56:grantStAvenue?.88:urbanCurb?.66:centennialSpine?.90:ornamental?.68:windsorTall?(conifer?1.36:1.32):stateBlvdCurb?1.10:bellGrove?1.18:newChaunceyMature?1.06:1.0;
+    const baseScale=hovdeElliottAlley?.44:trimmed?.56:grantStAvenue?.88:urbanCurb?.66:centennialSpine?.90:ornamental?.68:windsorTall?(conifer?1.36:1.32):wabashRiparian?(conifer?1.18:1.24):stateBlvdCurb?1.10:bellGrove?1.18:newChaunceyMature?1.06:1.0;
     const r=hovdeElliottAlley?baseScale*(.88+hash(x,z,333)*.22)
       :grantStAvenue?baseScale*(.90+hash(x,z,333)*.22)
       :centennialSpine?baseScale*(.88+hash(x,z,333)*.24)
       :windsorTall?baseScale*(.92+hash(x,z,333)*.36)
+      :wabashRiparian?baseScale*(.86+hash(x,z,333)*.44)
       :bellGrove?baseScale*(.88+hash(x,z,333)*.34)
       :baseScale*(.80+hash(x,z,333)*.62);
-    const tall=conifer?1.0:hovdeElliottAlley?1.0:grantStAvenue?1.15:windsorTall?1.38:stateBlvdCurb?1.24:bellGrove&&!centennialSpine?1.24:centennialSpine?1.16:ornamental?1.05:1.12;
-    const spread=conifer?1.0:hovdeElliottAlley?1.0:grantStAvenue?1.02:windsorTall?1.18:stateBlvdCurb?1.06:bellGrove&&!centennialSpine?1.14:1.0;
-    const palette=conifer?coniferColors:ornamental?ornamentalColors:deciduousColors;
+    const tall=conifer?1.0:hovdeElliottAlley?1.0:grantStAvenue?1.15:windsorTall?1.38:wabashRiparian?1.32:stateBlvdCurb?1.24:bellGrove&&!centennialSpine?1.24:centennialSpine?1.16:ornamental?1.05:1.12;
+    const spread=conifer?1.0:hovdeElliottAlley?1.0:grantStAvenue?1.02:windsorTall?1.18:wabashRiparian?1.22:stateBlvdCurb?1.06:bellGrove&&!centennialSpine?1.14:1.0;
+    const palette=conifer?coniferColors:ornamental?ornamentalColors:wabashRiparian?riparianColors:deciduousColors;
     const color=palette[Math.floor(hash(x,z,1777)*(palette.length-.001))];
     collect(trees,x,z,130,{x,z,y:world.ground(x,z)+.30,r,tall,spread,conifer,ornamental,spin:hash(x,z,27)*tau,color});
   }
