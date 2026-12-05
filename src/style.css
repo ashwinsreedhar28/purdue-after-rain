@@ -500,6 +500,9 @@ body.riding #brake-hint{display:inline}
 #paint-colors .swatch{padding:0;width:30px;height:30px;background:var(--ink);border:2px solid #20272c;border-radius:50%}
 #paint-colors [aria-pressed="true"]{outline:2px solid var(--gold)}
 .paint-actions{justify-content:flex-end}
+#stairs-hint{display:none}
+body.inside-phi #stairs-hint{display:inline}
+body.inside-phi #transit-hint{display:none}
 body.inside #minimap,body.inside #touch-web,body.inside #touch-bus,body.inside #touch-scooter{display:none}
 @media(pointer:coarse){
   #world-tools{left:12px;bottom:203px;flex-wrap:wrap;right:12px;pointer-events:none}

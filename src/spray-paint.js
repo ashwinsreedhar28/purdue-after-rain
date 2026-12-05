@@ -176,7 +176,8 @@ export function sprayPaint(scene,exterior,interior){
     for(const id of ownedRemote){remote.delete(id);eraseMesh(id);}
     ownedRemote.clear();saveOwned();
   }
-  function update(now,player,inside){
+  function update(now,player,inside,floor=null){
+    const onActiveFloor=point=>floor===null||point[1]>=floor-1.1&&point[1]<floor+3.53;
     const shown=enabled?remote:local;
     for(const source of [local,remote])for(const [id,record] of source){
       if(record.until>now)continue;
@@ -186,11 +187,11 @@ export function sprayPaint(scene,exterior,interior){
     }
     for(const [id,mesh] of meshes){
       if(mesh!==true)mesh.visible=shown.has(id)&&(!enabled||showRemote||ownedRemote.has(id))&&
-        indoorPaintPoint(shown.get(id).point)===inside;
+        indoorPaintPoint(shown.get(id).point)===inside&&onActiveFloor(shown.get(id).point);
     }
     for(const record of shown.values()){
       if(meshes.has(record.id)||enabled&&!showRemote&&!ownedRemote.has(record.id)||
-        indoorPaintPoint(record.point)!==inside||Math.hypot(record.point[0]-player.x,record.point[2]-player.z)>55)continue;
+        indoorPaintPoint(record.point)!==inside||!onActiveFloor(record.point)||Math.hypot(record.point[0]-player.x,record.point[2]-player.z)>55)continue;
       materialize(record);
       break;
     }

@@ -407,7 +407,7 @@ async function boot(){
     approach:[554.6,507.3],lookAt:[554.9,509.0]});
   const map=campusMap(world,poi,shops,guide,{walk:follow,visit:travel});
   const position=avatar.model.position, velocity=new T.Vector3();
-  const phiDoor=$('#phi-door'), phiEntry=$('#phi-entry'), phiForm=$('#phi-entry-form');
+  const phiStairs=$('#phi-stairs'), phiDoor=$('#phi-door'), phiEntry=$('#phi-entry'), phiForm=$('#phi-entry-form');
   const storeDoor=$('#ampm-door'), checkoutButton=$('#ampm-checkout'), shopDialog=$('#ampm-shop');
   const policeAlert=$('#police-alert'), ampmRun=$('#ampm-run');
   const phiAnswer=$('#phi-answer'), phiSubmit=$('#phi-submit'), phiFeedback=$('#phi-entry-feedback');
@@ -709,8 +709,11 @@ async function boot(){
   function setIndoors(room){
     indoorRoom=room;
     indoors=room!==null;
-    phi.model.visible=room===phi;store.model.visible=room===store;
+    if(room===phi)phi.enter();
+    else phi.hide();
+    store.model.visible=room===store;
     document.body.classList.toggle('inside',indoors);
+    document.body.classList.toggle('inside-phi',room===phi);
     snapCamera=true;
     syncPhiMusic();
   }
@@ -1099,6 +1102,7 @@ async function boot(){
   squirrelButton.addEventListener('click',meetSquirrel);
   function nearDoor(room=phi){
     if(indoorRoom&&indoorRoom!==room)return false;
+    if(indoorRoom===phi&&phi.level!=='main')return false;
     const point=indoors?room.exit:room===phi?phiExterior:ampmDoorPoint;
     const surface=indoors?room.floor:world.ground(position.x,position.z);
     return Math.abs(position.y-surface)<1.8&&playing&&!riding&&!bus&&!anchor&&!isCaught()&&
@@ -1144,10 +1148,21 @@ async function boot(){
     position.set(x,enter?room.floor+.30:world.ground(x,z)+.3,z);
     yaw=Math.atan2(targetX-x,z-targetZ);pitch=-.02;
     avatar.model.rotation.y=Math.PI-yaw;
-    grounded=true;focus=room===phi?'Phi Delta Theta':'AM:PM General Store';nextHud=0;
+    grounded=true;focus=room===phi?(enter?'Phi Delta Theta · '+phi.label:'Phi Delta Theta'):'AM:PM General Store';nextHud=0;
     if(enter){pete.reset(true);sound.silence();special.silence();flyable.silence();parachute.cancel();parachute.silence();bigDrum.silence();campusMusic.silence();fountainRun.silenceAudio();}
   }
   phiDoor.addEventListener('click',useDoor);
+  function changePhiFloor(stair){
+    if(indoorRoom!==phi||!stair)return;
+    const {at:[x,z],look:[targetX,targetZ]}=phi.useStair(stair);
+    position.set(x,phi.floor+.30,z);
+    resetEmotes();velocity.set(0,0,0);
+    yaw=Math.atan2(targetX-x,z-targetZ);pitch=-.03;
+    avatar.model.rotation.y=Math.PI-yaw;
+    grounded=true;snapCamera=true;nextHud=0;
+    focus='Phi Delta Theta · '+phi.label;
+  }
+  phiStairs.addEventListener('click',()=>changePhiFloor(phi.nearbyStair(position)));
   function useStoreDoor(){
     if(nearDoor(store))crossDoor(store,indoorRoom!==store);
   }
@@ -1504,7 +1519,7 @@ async function boot(){
     pressed.add(event.code);
     if(event.code==='Space'&&!event.repeat){if(canUseFootball()&&woodStreetFootball.dieStatus(position).active&&woodStreetFootball.dieStatus(position).canAct){runDieAction();return;}jump=true;}
     if(event.code==='Escape'&&flyable.flying()){event.preventDefault();exitFlyable();return;}
-    if(event.code==='KeyE'&&!event.repeat){if(indoors)openCheckout();else if(flyable.flying())exitFlyable();else if(special.driving())exitSpecialDrive();else if(!bus&&!riding&&flyable.nearestParked(position))enterFlyable(flyable.nearestParked(position).index);else if(!bus&&!riding&&special.nearPlayer(position)<=11.5)enterSpecialDrive(false);else if(!bus&&!closestBus()&&!anchor&&!isCaught()&&campusRealProps.nearbyInfoKiosk(position))open(dialogMap);else if(!bus&&!closestBus()&&!anchor&&!isCaught()&&(pondInteract.active()||(!riding&&pondInteract.findNearestSeat(position))))togglePondSit();else if(!bus&&!closestBus()&&canHitBigDrum())hitBigDrum();else ride();}
+    if(event.code==='KeyE'&&!event.repeat){if(indoorRoom===phi)changePhiFloor(phi.nearbyStair(position));else if(indoors)openCheckout();else if(flyable.flying())exitFlyable();else if(special.driving())exitSpecialDrive();else if(!bus&&!riding&&flyable.nearestParked(position))enterFlyable(flyable.nearestParked(position).index);else if(!bus&&!riding&&special.nearPlayer(position)<=11.5)enterSpecialDrive(false);else if(!bus&&!closestBus()&&!anchor&&!isCaught()&&campusRealProps.nearbyInfoKiosk(position))open(dialogMap);else if(!bus&&!closestBus()&&!anchor&&!isCaught()&&(pondInteract.active()||(!riding&&pondInteract.findNearestSeat(position))))togglePondSit();else if(!bus&&!closestBus()&&canHitBigDrum())hitBigDrum();else ride();}
     if(event.code==='KeyF'&&!event.repeat){if(flyable.flying()){flightCockpitPov=!flightCockpitPov;flightLookYaw=0;flightLookPitch=0;snapCamera=true;worldNotice(flightCockpitPov?'Cockpit POV':'Chase Camera');}else if(bus?.leg===2&&bus.wait===0)joinParty();else if(canUseFootball()&&(woodStreetFootball.status(position).near||woodStreetFootball.status(position).joined))toggleFootball();else toggleFirstPerson();}
     if(event.code==='KeyR'&&!event.repeat){if(flyable.flying()){const r=flyable.alignOnRunway(flyable.activeIndex(),'next');if(r){flightLookYaw=0;flightLookPitch=0;lazy.updateProximity(r.x,r.z,{maxBuilds:12});lastCullX=Infinity;snapCamera=true;worldNotice('Lined up on KLAF '+r.runwayName+' · W/Shift throttle · Space to rotate!');}}else toggleScooter();}
     if(event.code==='KeyX'&&!event.repeat){if(canUseFootball()&&woodStreetFootball.dieStatus(position).active){runDieAction();}else if(!throwFootball())throwSnowball();}
@@ -1925,9 +1940,13 @@ async function boot(){
     const building=world.buildingAt(position.x,position.z);
     const roof=building&&position.y>=building.top-.14?building.top+.02:-Infinity;
     const fountainFloor=indoors?-Infinity:fountainRun.floorAt(position.x,position.z);
-    const min=indoors?indoorRoom.floor+.30:Math.max(roof,world.ground(position.x,position.z)+.30,fountainFloor);
+    const min=indoors?(indoorRoom===phi?phi.surfaceAt(position.x,position.z):indoorRoom.floor)+.30:Math.max(roof,world.ground(position.x,position.z)+.30,fountainFloor);
     position.y=indoors?T.MathUtils.clamp(y,min,min+1.08):Math.max(y,min);grounded=position.y<=min+.015;
     if(grounded&&velocity.y<0)velocity.y=0;
+    if(indoorRoom===phi){
+      const stair=phi.stairAt(position);
+      if(stair){changePhiFloor(stair);return;}
+    }
     const pace=Math.hypot(velocity.x,velocity.z);
     walking+=pace*dt;
     if(pace>.18)avatar.model.rotation.y=Math.atan2(velocity.x,velocity.z);
@@ -2195,6 +2214,9 @@ async function boot(){
     const snowReady=!indoors&&snowing()&&!bus&&!isCaught()&&!policeChase&&ampmArrest===null;
     if(declinedAmpmOffer&&distanceToAmpmGuest(position)>8)declinedAmpmOffer=false;
     ampmPrompt.hidden=!canAcceptAmpmOffer();
+    const phiStair=indoorRoom===phi&&phi.nearbyStair(position);
+    phiStairs.hidden=!phiStair;
+    if(phiStair)phiStairs.firstElementChild.textContent=phiStair.title;
     phiDoor.hidden=!nearDoor();
     phiDoor.firstChild.textContent=indoors?'Leave Phi Delta Theta ':'Enter Phi Delta Theta ';
     storeDoor.hidden=!nearDoor(store);
@@ -2393,7 +2415,7 @@ async function boot(){
     if(queuedCleanup&&online.connected&&runtime>=nextPaintCleanup)sendPaintCleanup();
     const clockNow=online.whoseTime();
     paint.setOnline(online.enabled);fires.setOnline(online.enabled);
-    paint.update(clockNow,position,indoors);
+    paint.update(clockNow,position,indoors,indoorRoom===phi?phi.floor:null);
     const heat=fires.update(clockNow,runtime,position,indoors);
     if(playing&&heat&&!bus&&!isCaught()){
       health=Math.max(0,health-dt*29);lastHeat=runtime;
@@ -2643,6 +2665,7 @@ async function boot(){
       photoMode:()=>photoMode.state(),
       togglePhotoMode:()=>photoMode.toggle(yaw),
       snapPhoto:()=>photoMode.snap(),
+      phiFloor:()=>indoorRoom===phi?phi.level:null,
       firstPerson:()=>firstPerson,
       setFirstPerson,
       liveWeather:()=>liveWeather.snapshot(),
