@@ -251,6 +251,23 @@ const OSM_TAXIWAYS = [
   },
 ];
 
+// Read-only cartographic data shared with src/map.js for Full Map & Minimap rendering
+export const airportMapData = {
+  bounds: AIRPORT_BOUNDS,
+  runways: [RWY_10_28, RWY_05_23],
+  aprons: [
+    ...OSM_APRONS.map(a => a.pts),
+    [[-1576, 1336], [-1476, 1336], [-1476, 1446], [-1576, 1446]],
+  ],
+  parkingLot: [[-1565, 1248], [-1390, 1248], [-1390, 1294], [-1565, 1294]],
+  roads: [
+    [[-1240, 1303], [-2120, 1303]],
+    [[-1375, 1250], [-1375, 1303]],
+    [[-1945, 1303], [-1962, 1545], [-1948, 1650]],
+  ],
+  taxiways: OSM_TAXIWAYS,
+};
+
 // FAA Runway Hold-Short locations: [x, z, dirX, dirZ, signSlot]
 // dir points from taxiway toward the runway being entered
 const HOLD_SHORT_SPOTS = [

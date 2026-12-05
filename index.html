@@ -312,7 +312,7 @@
   <div class="map-stage">
     <canvas id="fullmap" width="1200" height="960" aria-label="Campus map with building names and walking route"></canvas>
     <button id="map-pete" aria-label="Center map on Purdue Pete" hidden><span aria-hidden="true">◆</span> Purdue Pete</button>
-    <div class="map-tools"><button id="map-plus" aria-label="Zoom in">+</button><button id="map-minus" aria-label="Zoom out">−</button><button id="map-center">My location</button></div>
+    <div class="map-tools"><button id="map-plus" aria-label="Zoom in">+</button><button id="map-minus" aria-label="Zoom out">−</button><button id="map-pin-mode" type="button" aria-pressed="false" title="Click anywhere on map to drop a pin">Drop pin</button><button id="map-airport" type="button" title="Fast travel to Purdue University Airport (KLAF)">✈ Airport</button><button id="map-center">My location</button></div>
   </div>
   <div class="map-side">
     <input id="map-search" type="search" aria-label="Search places" placeholder="Search places">
@@ -321,7 +321,7 @@
       <div id="map-sign" hidden aria-hidden="true"></div>
       <strong id="map-selection">Choose a destination</strong>
       <span id="map-summary" role="status"></span>
-      <div class="map-actions"><button id="map-walk" disabled>Start directions</button><button id="map-visit" disabled>Fast travel</button></div>
+      <div class="map-actions"><button id="map-walk" disabled>Start directions</button><button id="map-visit" disabled>Fast travel</button><button id="map-pin-remove" type="button" hidden>Remove pin</button></div>
     </div>
   </div>
 </div></dialog>

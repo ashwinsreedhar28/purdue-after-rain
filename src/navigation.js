@@ -18,14 +18,20 @@ export function navigation(world){
   let destination=null, path=[], nextReroute=0, arrived=false, goal=null, lengths=[];
   function plan(player,place){
     const [x,z]=place.approach||place.arrival||[place.x,place.z];
+    const a=[player.x,player.z];
+    let b=[x,z];
     const start=router.near(player.x,player.z);
     const end=router.near(x,z);
+    const onBuilding=Boolean(world.buildingAt(x,z));
+    // If both start and custom pin/destination are far off the campus road graph (e.g. open KLAF tarmac), route directly.
+    const startOffGraph=start?Math.hypot(player.x-start[0],player.z-start[1])>95:true;
+    const endOffGraph=end?Math.hypot(x-end[0],z-end[1])>95:true;
+    if(place.customPin&&startOffGraph&&endOffGraph&&!onBuilding)return [a,b];
     const line=router.route(start,end);
-    if(!line.length)return [];
-    let a=[player.x,player.z],b=[x,z];
-    // Directions end at the closest mapped approach if no outdoor entrance is known.
-    if(world.buildingAt(x,z)) b=line.at(-1);
-    else if(Math.hypot(b[0]-line.at(-1)[0],b[1]-line.at(-1)[1])>48)b=line.at(-1);
+    if(line.length<=1)return place.customPin&&!onBuilding?[a,b]:line.length?[a,...line,onBuilding?line[0]:b]:[];
+    // Directions end at the closest mapped approach if dropped inside a building, or >48m off-road for non-pin POIs.
+    if(onBuilding) b=line.at(-1);
+    else if(!place.customPin&&Math.hypot(b[0]-line.at(-1)[0],b[1]-line.at(-1)[1])>48)b=line.at(-1);
     return [a,...line,b];
   }
   function setPath(line){

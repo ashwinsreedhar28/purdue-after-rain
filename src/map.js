@@ -1,6 +1,9 @@
 import { distanceLabel, groundDistance } from './navigation.js';
 import { isTouchDevice } from './mobile-profile.js';
 import { storeHoursStatus } from './store-hours.js';
+import { airportMapData } from './landmarks/airport.js';
+import { airportMapFootprints } from './landmarks/airport-buildings.js';
+import { createMapPins } from './map-pins.js';
 
 const shopTypes = new Set(['bar', 'pub', 'cafe', 'restaurant', 'fast_food', 'department_store', 'bakery', 'pastry', 'supermarket', 'clothes', 'hairdresser', 'convenience', 'books', 'beauty', 'ice_cream', 'nightclub', 'beverages', 'copyshop', 'gift', 'mobile_phone', 'dentist', 'bank', 'jewelry', 'massage', 'tea', 'deli', 'shoes', 'cinema', 'pharmacy', 'fuel']);
 const diningTypes = new Set(['restaurant', 'fast_food', 'cafe', 'bar', 'pub', 'ice_cream', 'deli', 'biergarten', 'food_court']);
@@ -51,10 +54,12 @@ function roundedRect(context, x, y, w, h, r) {
 export function campusMap(world, landmarks, shops, guide, actions) {
   const $ = s => document.querySelector(s);
   const mapScale = isTouchDevice ? 0.5 : 1;
-  const baseW = Math.round(1560 * mapScale), baseH = Math.round(1240 * mapScale);
+  const baseW = Math.round(1600 * mapScale), baseH = Math.round(1280 * mapScale);
   const [l, t, r, b] = world.bounds;
-  const sx = baseW / (r - l), sz = baseH / (b - t);
-  const px = x => (x - l) * sx, py = z => (z - t) * sz;
+  // Expanded 5:4 isotropic bounds covering all of West Lafayette campus + Purdue University Airport (KLAF)
+  const ml = -3360, mt = -1320, mr = 1600, mb = 2648;
+  const sx = baseW / (mr - ml), sz = baseH / (mb - mt);
+  const px = x => (x - ml) * sx, py = z => (z - mt) * sz;
 
   let base = null;
   function ensureBase() {
@@ -71,6 +76,12 @@ export function campusMap(world, landmarks, shops, guide, actions) {
 
     // Stylized cartographic base map (rendered lazily on first map/minimap use)
     ctx.fillStyle = '#1c2625'; ctx.fillRect(0, 0, base.width, base.height);
+    // KLAF Purdue University Airport airfield turf plateau (SW of campus)
+    {
+      const [ax0, az0, ax1, az1] = airportMapData.bounds;
+      ctx.fillStyle = '#24382f';
+      ctx.fillRect(px(ax0), py(az0), (ax1 - ax0) * sx, (az1 - az0) * sz);
+    }
     for (const [type, ring] of world.areas) {
       trace(ring);
       if (type === 'water') {
@@ -82,6 +93,43 @@ export function campusMap(world, landmarks, shops, guide, actions) {
         ctx.fillStyle = '#263a31'; ctx.fill();
       }
     }
+    // KLAF parking lot, concrete aprons, access roads, taxiways & runways 10/28 and 05/23
+    trace(airportMapData.parkingLot);
+    ctx.closePath();
+    ctx.fillStyle = '#2f373a'; ctx.fill();
+    for (const apron of airportMapData.aprons) {
+      trace(apron);
+      ctx.closePath();
+      ctx.fillStyle = '#4e585a'; ctx.fill();
+      ctx.strokeStyle = 'rgba(182, 194, 192, 0.25)'; ctx.lineWidth = 0.8 * mapScale; ctx.stroke();
+    }
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    for (const road of airportMapData.roads) {
+      trace(road);
+      const rw = Math.max(1.6 * mapScale, 11 * sx);
+      ctx.strokeStyle = '#141b1d'; ctx.lineWidth = rw + 1.4 * mapScale; ctx.stroke();
+      ctx.strokeStyle = '#7c8788'; ctx.lineWidth = rw; ctx.stroke();
+    }
+    for (const twy of airportMapData.taxiways) {
+      trace(twy.pts);
+      const tw = Math.max(1.5 * mapScale, twy.width * sx);
+      ctx.strokeStyle = '#141a1d'; ctx.lineWidth = tw + 1.1 * mapScale; ctx.stroke();
+      ctx.strokeStyle = '#434d52'; ctx.lineWidth = tw; ctx.stroke();
+      ctx.strokeStyle = 'rgba(232, 193, 92, 0.55)'; ctx.lineWidth = Math.max(0.55 * mapScale, 0.8 * sx); ctx.stroke();
+    }
+    ctx.lineCap = 'butt';
+    for (const rwy of airportMapData.runways) {
+      const rw = Math.max(4.5 * mapScale, rwy.width * sx);
+      ctx.beginPath(); ctx.moveTo(px(rwy.a[0]), py(rwy.a[1])); ctx.lineTo(px(rwy.b[0]), py(rwy.b[1]));
+      ctx.strokeStyle = '#566166'; ctx.lineWidth = rw + 2.2 * mapScale; ctx.stroke();
+      ctx.strokeStyle = '#283036'; ctx.lineWidth = rw; ctx.stroke();
+      ctx.save();
+      ctx.setLineDash([6 * mapScale, 6 * mapScale]);
+      ctx.strokeStyle = 'rgba(244, 240, 226, 0.82)'; ctx.lineWidth = Math.max(0.9 * mapScale, 1.3 * sx); ctx.stroke();
+      ctx.restore();
+    }
+    ctx.lineCap = 'round';
 
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
@@ -116,10 +164,15 @@ export function campusMap(world, landmarks, shops, guide, actions) {
       }
     }
 
-    // Building drop shadows for crisp stylized depth
+    // Building drop shadows for crisp stylized depth (campus + KLAF airport)
     ctx.fillStyle = 'rgba(9, 14, 15, 0.50)';
     for (const building of world.buildings) {
       trace(building.ring, 2.4 * mapScale, 3.0 * mapScale);
+      ctx.fill();
+    }
+    for (const ring of airportMapFootprints) {
+      trace(ring, 2.0 * mapScale, 2.6 * mapScale);
+      ctx.closePath();
       ctx.fill();
     }
     // Warm limestone/brick building footprints with subtle edge highlight
@@ -131,12 +184,19 @@ export function campusMap(world, landmarks, shops, guide, actions) {
       ctx.fill();
       ctx.stroke();
     }
+    for (const ring of airportMapFootprints) {
+      trace(ring);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
     return base;
   }
 
   const full = $('#fullmap'), mini = $('#minimap'), c = full.getContext('2d'), mc = mini.getContext('2d');
   const list = $('#destinations'), search = $('#map-search'), selection = $('#map-selection');
   const walk = $('#map-walk'), visit = $('#map-visit'), summary = $('#map-summary'), sign = $('#map-sign'), locatePete = $('#map-pete');
+  const pinModeBtn = $('#map-pin-mode'), removePinBtn = $('#map-pin-remove');
   const places = [...landmarks, ...shops];
   const normalizeBuilding = name => name.toLowerCase().replace(/\s*\([^()]*\)$/, '');
   const buildings = world.buildings.filter(b => b.name && !places.some(p =>
@@ -150,13 +210,44 @@ export function campusMap(world, landmarks, shops, guide, actions) {
   const keyBuildings = [...landmarks, ...buildings];
   let labelBoxes = [];
 
-  let threat = null, train = null, trainHit = null, xtraHit = null, drum = null, drumHit = null, selected = null, player = { x: 0, z: 0 }, route = [], zoom = 1, panX = 0, panY = 0, drag = null;
+  let threat = null, train = null, trainHit = null, xtraHit = null, drum = null, drumHit = null, airportHit = null, selected = null, player = { x: 0, z: 0 }, route = [], zoom = 1, panX = 0, panY = 0, drag = null, pinMode = false;
+  const airportPlace = landmarks.find(p => p.name === 'Purdue University Airport (KLAF)') || null;
+  const customPins = createMapPins({ worldBounds: world.bounds, airportBounds: airportMapData.bounds, landmarks, shops, buildings });
   const fx = full.width / baseW, fy = full.height / baseH;
   const X = x => px(x) * fx * zoom + panX, Y = z => py(z) * fy * zoom + panY;
+  const worldFromCanvas = (cx, cy) => [ml + (cx - panX) / (fx * zoom * sx), mt + (cy - panY) / (fy * zoom * sz)];
   const destinationPoint = p => route.at(-1) || p.approach || p.arrival || [p.x, p.z];
   const normalize = name => name.toLowerCase().replace(/[:’']/g, '');
   const labelFor = place => place.branch ? place.name + ' · ' + place.branch : place.name;
   const buttons = [];
+  const pinButtons = [];
+  const pinsTitle = document.createElement('small'); pinsTitle.textContent = 'MY PINS'; pinsTitle.hidden = true; list.append(pinsTitle);
+  const pinsAnchor = document.createElement('div'); pinsAnchor.style.display = 'contents'; list.append(pinsAnchor);
+  function setPinMode(next) {
+    pinMode = Boolean(next);
+    pinModeBtn?.setAttribute('aria-pressed', String(pinMode));
+    full.classList.toggle('pin-mode', pinMode);
+  }
+  function syncPinButtons() {
+    pinsAnchor.innerHTML = '';
+    pinButtons.length = 0;
+    const query = normalize(search.value.trim());
+    const allPins = customPins.list();
+    let visibleCount = 0;
+    for (const pin of allPins) {
+      const button = document.createElement('button');
+      button.textContent = '📍 ' + pin.name;
+      button.setAttribute('aria-pressed', String(selected?.id === pin.id));
+      button.addEventListener('click', () => select(pin));
+      const hidden = Boolean(query && !normalize(pin.name).includes(query));
+      button.hidden = hidden;
+      if (!hidden) visibleCount++;
+      pinButtons.push({ place: pin, button });
+      pinsAnchor.append(button);
+    }
+    pinsTitle.hidden = visibleCount === 0;
+  }
+  syncPinButtons();
   function add(place, building = false) {
     const button = document.createElement('button');
     button.textContent = labelFor(place); button.setAttribute('aria-pressed', 'false');
@@ -173,6 +264,13 @@ export function campusMap(world, landmarks, shops, guide, actions) {
   buildings.forEach(place => add(place, true));
   search.addEventListener('input', () => {
     const query = normalize(search.value.trim());
+    let visiblePins = 0;
+    for (const { place, button } of pinButtons) {
+      const hidden = Boolean(query && !normalize(place.name).includes(query));
+      button.hidden = hidden;
+      if (!hidden) visiblePins++;
+    }
+    pinsTitle.hidden = visiblePins === 0;
     for (const { button, building } of buttons) button.hidden = building && !query || !normalize(button.textContent).includes(query);
     buildingsTitle.hidden = !query || !buildings.some(p => normalize(p.name).includes(query));
     housingTitle.hidden = !landmarks.some(p => housing.has(p.name) && normalize(p.name).includes(query));
@@ -356,6 +454,7 @@ export function campusMap(world, landmarks, shops, guide, actions) {
     c.font = '650 ' + fontSize + 'px system-ui';
     c.textBaseline = 'middle';
     for (const p of keyBuildings.slice(0, limit)) {
+      if (p === airportPlace) continue;
       const x = X(p.x), y = Y(p.z);
       if (x < 6 || x > full.width - 6 || y < 7 || y > full.height - 7) continue;
       const name = p.name.replace(/\s*\([^()]*\)$/, '');
@@ -391,7 +490,18 @@ export function campusMap(world, landmarks, shops, guide, actions) {
     c.strokeStyle = 'rgba(223, 185, 120, 0.42)';
     c.lineWidth = 1.6;
     c.setLineDash([7, 6]);
-    c.strokeRect(X(l + 6), Y(t + 6), X(r - 6) - X(l + 6), Y(b - 6) - Y(t + 6));
+    const [ax0, az0, ax1, az1] = airportMapData.bounds;
+    const poly = [
+      [l + 6, t + 6], [r - 6, t + 6], [r - 6, b - 6], [ax1 - 6, b - 6],
+      [ax1 - 6, az1 - 6], [ax0 + 6, az1 - 6], [ax0 + 6, az0 + 6], [l + 6, az0 + 6],
+    ];
+    c.beginPath();
+    for (let i = 0; i < poly.length; i++) {
+      const bx = X(poly[i][0]), by = Y(poly[i][1]);
+      if (i) c.lineTo(bx, by); else c.moveTo(bx, by);
+    }
+    c.closePath();
+    c.stroke();
     c.restore();
     routeLine(c, route, (x, z) => [X(x), Y(z)], 4.0);
     for (const p of shops) {
@@ -408,14 +518,40 @@ export function campusMap(world, landmarks, shops, guide, actions) {
     dot(c, plx, ply, 10.5, 'rgba(212, 183, 130, 0.28)');
     dot(c, plx, ply, 6.4, '#182226');
     dot(c, plx, ply, 4.3, '#fff9eb');
-    if (selected) {
+    if (selected && !selected.customPin) {
       const [x, z] = destinationPoint(selected);
       const dx = X(x), dy = Y(z);
       dot(c, dx, dy, 12.5, 'rgba(169, 234, 211, 0.24)');
       dot(c, dx, dy, 8.2, '#142a24');
       dot(c, dx, dy, 5.2, '#a9ead3');
     }
+    customPins.drawFull(c, X, Y, selected);
     buildingLabels();
+    airportHit = null;
+    if (airportPlace) {
+      const ax = X(airportPlace.x), ay = Y(airportPlace.z);
+      if (ax > 16 && ax < full.width - 16 && ay > 20 && ay < full.height - 48) {
+        c.save();
+        dot(c, ax, ay, 11, 'rgba(148, 224, 242, 0.25)');
+        dot(c, ax, ay, 7.2, '#13222b');
+        c.lineWidth = 1.6; c.strokeStyle = '#dfc085'; c.stroke();
+        c.font = '700 10px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillStyle = '#f8df9c'; c.fillText('✈', ax, ay + 0.5);
+        c.textAlign = 'left';
+        c.font = '700 14px system-ui';
+        const label = 'Purdue Airport (KLAF)';
+        const pillW = c.measureText(label).width + 14;
+        const pillH = 22;
+        const left = ax + 14 + pillW > full.width - 6 ? ax - 14 - pillW : ax + 13;
+        const top = Math.max(16, Math.min(full.height - 58, ay));
+        roundedRect(c, left, top - pillH / 2, pillW, pillH, 5);
+        c.fillStyle = selected === airportPlace ? 'rgba(18, 44, 38, 0.96)' : 'rgba(18, 26, 30, 0.92)'; c.fill();
+        c.strokeStyle = selected === airportPlace ? 'rgba(169, 234, 211, 0.85)' : 'rgba(223, 185, 120, 0.78)'; c.lineWidth = 1.3; c.stroke();
+        c.fillStyle = selected === airportPlace ? '#b4f4dd' : '#f8df9c'; c.fillText(label, left + 7, top);
+        airportHit = { x: ax, y: ay, r: 16, bx: left, by: top - pillH / 2, bw: pillW, bh: pillH };
+        c.restore();
+      }
+    }
     trainHit = null;
     if (train && Number.isFinite(train.x) && Number.isFinite(train.z)) {
       const x = Math.max(18, Math.min(full.width - 18, X(train.x)));
@@ -486,7 +622,7 @@ export function campusMap(world, landmarks, shops, guide, actions) {
       c.strokeStyle = 'rgba(237, 99, 90, 0.72)'; c.lineWidth = 1.2; c.stroke();
       c.fillStyle = '#ffd0c4'; c.fillText('Purdue Pete', left, top);
     }
-    const scale = zoom >= 3 ? 100 : 250;
+    const scale = zoom >= 3 ? 250 : 500;
     const realWidth = scale / groundDistance(0, 0, 1, 0) * sx * fx * zoom;
     roundedRect(c, 12, full.height - 44, realWidth + 22, 31, 5);
     c.fillStyle = 'rgba(16, 23, 24, 0.88)'; c.fill();
@@ -510,8 +646,13 @@ export function campusMap(world, landmarks, shops, guide, actions) {
     const hoursSuffix = hasHours ? ' · ' + storeHoursStatus(place, world.evening?.clock?.value?.x ?? 13) : '';
     summary.textContent = (place.address ? place.address + ' · ' : '') + (route.length ? distanceLabel(guide.routeLength(route)) + ' walking route' : 'No mapped walking route') + hoursSuffix;
     walk.disabled = !route.length; visit.disabled = false;
+    if (removePinBtn) removePinBtn.hidden = !place?.customPin;
     for (const item of buttons) item.button.setAttribute('aria-pressed', String(item.place === place));
-    if (fit && route.length) fitRoute(route);
+    for (const item of pinButtons) item.button.setAttribute('aria-pressed', String(item.place === place || (place?.customPin && item.place.id === place.id)));
+    if (fit) {
+      if (route.length) fitRoute([...route, [place.x, place.z]]);
+      else centerOn(place, 2.2);
+    }
     renderFull();
   }
   function fitRoute(line) {
@@ -535,13 +676,41 @@ export function campusMap(world, landmarks, shops, guide, actions) {
   }
   $('#map-plus').addEventListener('click', () => scaleBy(1.55));
   $('#map-minus').addEventListener('click', () => scaleBy(1 / 1.55));
-  function centerOn(position) {
-    zoom = Math.max(zoom, 2);
+  function centerOn(position, minZoom = 2) {
+    zoom = Math.max(zoom, minZoom);
     panX = full.width / 2 - px(position.x) * fx * zoom;
     panY = full.height / 2 - py(position.z) * fy * zoom;
     constrain(); renderFull();
   }
   $('#map-center').addEventListener('click', () => centerOn(player));
+  $('#map-airport')?.addEventListener('click', () => { if (airportPlace) actions.visit(airportPlace); });
+  pinModeBtn?.addEventListener('click', () => setPinMode(!pinMode));
+  removePinBtn?.addEventListener('click', () => {
+    if (!selected?.customPin) return;
+    customPins.remove(selected.id);
+    selected = null; route = [];
+    selection.textContent = 'Choose a destination';
+    summary.textContent = '';
+    sign.hidden = true;
+    walk.disabled = visit.disabled = true;
+    removePinBtn.hidden = true;
+    syncPinButtons();
+    renderFull();
+  });
+  function dropCustomPin(cx, cy) {
+    const [wx, wz] = worldFromCanvas(cx, cy);
+    if (!customPins.isPlayable(wx, wz)) return false;
+    const pin = customPins.add(wx, wz);
+    setPinMode(false);
+    syncPinButtons();
+    select(pin, false);
+    return true;
+  }
+  full.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    const [x, y] = point(e);
+    dropCustomPin(x, y);
+  });
   locatePete.addEventListener('click', () => { if (threat) centerOn(threat); });
   function point(e) {
     const rect = full.getBoundingClientRect();
@@ -566,6 +735,15 @@ export function campusMap(world, landmarks, shops, guide, actions) {
     const click = drag.travelled < 7; drag = null;
     if (!click) return;
     const [x, y] = point(e);
+    if (pinMode) {
+      dropCustomPin(x, y);
+      return;
+    }
+    const hitPin = customPins.hitTest(x, y, X, Y, 16);
+    if (hitPin) {
+      select(hitPin, false);
+      return;
+    }
     if (train && trainHit && (Math.hypot(x - trainHit.x, y - trainHit.y) <= trainHit.r ||
       (x >= trainHit.bx && x <= trainHit.bx + trainHit.bw && y >= trainHit.by && y <= trainHit.by + trainHit.bh))) {
       select({
@@ -596,6 +774,11 @@ export function campusMap(world, landmarks, shops, guide, actions) {
       }, false);
       return;
     }
+    if (airportPlace && airportHit && (Math.hypot(x - airportHit.x, y - airportHit.y) <= airportHit.r ||
+      (x >= airportHit.bx && x <= airportHit.bx + airportHit.bw && y >= airportHit.by && y <= airportHit.by + airportHit.bh))) {
+      select(airportPlace, true);
+      return;
+    }
     const label = labelBoxes.find(o => x >= o.x && x <= o.x + o.width && y >= o.y && y <= o.y + o.height);
     if (label) { select(label.p); return; }
     let nearest = null, distance = 18;
@@ -604,6 +787,7 @@ export function campusMap(world, landmarks, shops, guide, actions) {
       if (d < distance) { nearest = p; distance = d; }
     }
     if (nearest) select(nearest);
+    else dropCustomPin(x, y);
   });
   full.addEventListener('lostpointercapture', () => drag = null);
   function open(position, encounter, special = null, bigDrum = null) {
@@ -618,7 +802,10 @@ export function campusMap(world, landmarks, shops, guide, actions) {
     const baseCanvas = ensureBase();
     const s = mini.width, half = s / 2;
     mc.fillStyle = '#182120'; mc.fillRect(0, 0, s, s);
-    const x = px(player.x), z = py(player.z), scale = 1.38 / mapScale;
+    const x = px(player.x), z = py(player.z);
+    // Isotropic world-meter zoom: crisp street zoom on campus, wider airfield view at KLAF / in flight
+    const inAirport = player.x < -1050 && player.z > 1200;
+    const scale = (inAirport ? 0.34 : 0.72) / sx;
     const project = (a, b) => {
       miniPt[0] = (px(a) - x) * scale;
       miniPt[1] = (py(b) - z) * scale;
@@ -629,23 +816,6 @@ export function campusMap(world, landmarks, shops, guide, actions) {
     mc.translate(half, half);
     mc.rotate(-yaw);
     mc.drawImage(baseCanvas, -x * scale, -z * scale, baseCanvas.width * scale, baseCanvas.height * scale);
-    // KLAF Purdue University Airport Runways (10/28 & 05/23) drawn smoothly when SW of campus
-    if (player.x < -800 && player.z > 850) {
-      mc.save();
-      mc.lineCap = 'butt';
-      for (const [ax, az, bx, bz, rw] of [
-        [-3198.3, 1610.8, -1134.4, 1940.6, 45.72],
-        [-2129.9, 2250.4, -1167.2, 1430.2, 30.48],
-      ]) {
-        const p0 = project(ax, az), x0 = p0[0], y0 = p0[1];
-        const p1 = project(bx, bz), x1 = p1[0], y1 = p1[1];
-        mc.beginPath(); mc.moveTo(x0, y0); mc.lineTo(x1, y1);
-        mc.strokeStyle = '#3d454c'; mc.lineWidth = Math.max(4, rw * sx * scale); mc.stroke();
-        mc.setLineDash([5, 5]); mc.strokeStyle = 'rgba(244, 240, 226, 0.72)'; mc.lineWidth = 1.2; mc.stroke();
-        mc.setLineDash([]);
-      }
-      mc.restore();
-    }
     routeLine(mc, activeLine, project, 3.2);
 
     // Landmark pins
@@ -656,6 +826,7 @@ export function campusMap(world, landmarks, shops, guide, actions) {
       dot(mc, pt[0], pt[1], 3.8, 'rgba(18, 24, 26, 0.85)');
       dot(mc, pt[0], pt[1], 2.7, '#dfc085');
     }
+    customPins.drawMini(mc, project, half, yaw, selected);
 
     // Crisp glowing CityBus icons
     for (let i = 0; i < buses.length; i++) {

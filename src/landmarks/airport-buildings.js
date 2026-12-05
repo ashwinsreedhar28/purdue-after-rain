@@ -59,6 +59,12 @@ const OSM_FOOTPRINTS = {
   1420427358: [[-2160.3, 1475.0], [-2151.0, 1474.8], [-2150.9, 1477.1], [-2139.5, 1477.0], [-2139.1, 1499.5], [-2159.9, 1499.8]],
 };
 
+// All 35 OSM KLAF building footprints + 2025 Amelia Earhart Terminal for Full Map & Minimap cartography
+export const airportMapFootprints = [
+  ...Object.values(OSM_FOOTPRINTS),
+  [[-1552, 1342], [-1492, 1342], [-1492, 1384], [-1552, 1384]],
+];
+
 // Exact AABB collision boxes for players & ground vehicles across KLAF
 // (Angled Hangar 4 is stepped along its diagonal footprint so apron corners stay drivable!)
 export const airportCollisionBoxes = [

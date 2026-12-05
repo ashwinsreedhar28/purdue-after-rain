@@ -117,6 +117,7 @@ const landmarks=[
   ['Harry’s Chocolate Shop',"Harry's Chocolate Shop",401,529.5,[395,504,.05]],
   ['Von’s Shops',"Von's Shops",425,531,[425,512.0,.08],'315 W. State St.'],
   ['Mackey Arena','Mackey Arena',-196.9,-522.1],
+  ...airportLandmarks,
   ['Shreve Hall','Shreve Hall',-947.8,204.5],
   ['Target','Target',479.3,499.2],
   ['Neon Cactus','Neon Cactus',1129,584.7],
@@ -186,7 +187,6 @@ const landmarks=[
   hiVineLandmark,
   universityChurchLandmark,
   ...nwChapterLandmarks,
-  ...airportLandmarks,
 ];
 const timeout=setTimeout(()=>status.textContent='Still preparing the campus…',12000);
 
