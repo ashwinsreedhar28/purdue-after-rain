@@ -1300,6 +1300,7 @@ async function boot(){
   pondDiveButton.addEventListener('click',diveInPond);
   const slayterSledButton=$('#slayter-sled');
   const earhartLukeActions=$('#earhart-luke-actions'), studentReportLuke=$('#student-report-luke');
+  const modelPhiActions=$('#model-phi-actions');
   const ampmSleeperBtn=$('#ampm-sleeper-btn'), studentGiveAmpm=$('#student-give-ampm');
   const phiResidentRequests=$('#phi-resident-requests');
   function toggleSlayterSled(){
@@ -1362,6 +1363,9 @@ async function boot(){
   function canApproachEarhartLuke(){
     return !policeChase&&!photoMode.active&&neighborhood.earhartLuke.nearby(position)&&canSpeakNearby();
   }
+  function canApproachModelPhi(){
+    return !policeChase&&!photoMode.active&&!story?.active&&neighborhood.modelPhi.nearby(position)&&canSpeakNearby();
+  }
   function canApproachAmpmSleeper(){
     return !policeChase&&!photoMode.active&&!special.driving()&&!flyable.flying()&&neighborhood.ampmSleeper.nearby(position)&&canSpeakNearby();
   }
@@ -1400,6 +1404,10 @@ async function boot(){
       return;
     }
     phiResidentRequests.hidden=true;
+    if(canApproachModelPhi()){
+      talkToModelPhi();
+      return;
+    }
     if(canApproachEarhartLuke()){
       talkToEarhartLuke();
       return;
@@ -1463,6 +1471,17 @@ async function boot(){
     earhartLukeActions.hidden=true;
     velocity.set(0,0,0);
   }
+  function talkToModelPhi(){
+    if(!canApproachModelPhi())return;
+    $('#student-heading').textContent='Model Phi';
+    $('#student-major').textContent='Phi Delta Theta';
+    $('#student-line').textContent='Dude… door breathe after midnight. I put ear on wood. Now it know my name. Maybe it know yours too.';
+    studentReply.hidden=studentReportLuke.hidden=studentGiveAmpm.hidden=phiResidentRequests.hidden=true;
+    talking=null;
+    open(studentDialog);
+    modelPhiActions.hidden=true;
+    velocity.set(0,0,0);
+  }
   function reportEarhartLuke(){
     const talkingToLuke=studentDialog.open&&!studentReportLuke.hidden;
     if(!talkingToLuke&&!canApproachEarhartLuke())return;
@@ -1480,6 +1499,13 @@ async function boot(){
   studentGiveAmpm.addEventListener('click',()=>giveToAmpmSleeper());
   $('#earhart-talk').addEventListener('click',talkToEarhartLuke);
   $('#earhart-report').addEventListener('click',reportEarhartLuke);
+  $('#model-phi-talk').addEventListener('click',talkToModelPhi);
+  $('#model-phi-ignore').addEventListener('click',()=>{
+    if(!canApproachModelPhi())return;
+    neighborhood.modelPhi.ignore(runtime);
+    modelPhiActions.hidden=true;
+    worldNotice('doooooooood');
+  });
   studentReportLuke.addEventListener('click',reportEarhartLuke);
   phiResidentRequests.addEventListener('click',event=>{
     const request=event.target.closest('[data-phi-request]')?.dataset.phiRequest;
@@ -2301,6 +2327,8 @@ async function boot(){
     if(squirrelScore.textContent!==squirrelText)squirrelScore.textContent=squirrelText;
     const lukeNearby=canApproachEarhartLuke();
     earhartLukeActions.hidden=!lukeNearby;
+    const modelPhiNearby=canApproachModelPhi();
+    modelPhiActions.hidden=!modelPhiNearby;
     const sleeperNear=!lukeNearby&&canApproachAmpmSleeper();
     ampmSleeperBtn.hidden=!sleeperNear;
     if(sleeperNear){
@@ -2308,7 +2336,7 @@ async function boot(){
       const lbl=item?'Give '+item+' from AM:PM ':neighborhood.ampmSleeper.helped()?'Talk to South St friend ':'Talk to sleeping man ';
       if(ampmSleeperBtn.firstChild.textContent!==lbl)ampmSleeperBtn.firstChild.textContent=lbl;
     }
-    const nearbyName=nearbyPhiResident()?.name??((lukeNearby||sleeperNear)?null:studentNearby()?.profile.name);
+    const nearbyName=nearbyPhiResident()?.name??((lukeNearby||modelPhiNearby||sleeperNear)?null:studentNearby()?.profile.name);
     talkButton.hidden=!nearbyName;
     if(nearbyName&&$('#student-name').textContent!==nearbyName)$('#student-name').textContent=nearbyName;
     const kiosk=(!indoors&&!bus&&!anchor&&!isCaught()&&!special.driving()&&!closestBus()&&special.nearPlayer(position)>11.5)?campusRealProps.nearbyInfoKiosk(position):null;
@@ -2732,6 +2760,7 @@ async function boot(){
       togglePhotoMode:()=>photoMode.toggle(yaw),
       snapPhoto:()=>photoMode.snap(),
       phiFloor:()=>indoorRoom===phi?phi.level:null,
+      modelPhiDeparted:neighborhood.modelPhi.departed,
       fraternityGreeters:()=>fraternity.greeters.map(({name,x,y,z})=>({name,x,y,z})),
       firstPerson:()=>firstPerson,
       setFirstPerson,
