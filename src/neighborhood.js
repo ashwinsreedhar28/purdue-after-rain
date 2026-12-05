@@ -76,6 +76,119 @@ function npcLabel(name, dialogue = []) {
   return sprite;
 }
 
+function ampmSleeper(scene, world) {
+  const x = 566.0, z = 509.1;
+  // Rests cleanly on top of the raised concrete corner tree planter terrace (+0.58m wall + 0.045m cap above groundAt)
+  const yTop = world.ground(568.2, 510.8) + 0.913;
+  const group = new T.Group();
+  group.name = 'South St raised planter sleeper';
+  group.position.set(x, yTop, z);
+  group.rotation.y = -0.32;
+
+  const mat = color => new T.MeshLambertMaterial({ color });
+  // Flattened corrugated cardboard sleeping pad
+  const pad = new T.Mesh(new T.BoxGeometry(1.78, 0.024, 0.82), mat('#9b7c56'));
+  pad.position.set(0.02, 0.012, 0.0);
+  group.add(pad);
+  // Worn dark-grey backpack used as a pillow (at -X head end)
+  const pillow = new T.Mesh(new T.BoxGeometry(0.38, 0.18, 0.34), mat('#353a40'));
+  pillow.position.set(-0.72, 0.11, -0.02);
+  pillow.rotation.y = 0.16;
+  group.add(pillow);
+  // Olive-drab sleeping bag + folded rust-brown wool blanket covering legs & torso
+  const bag = new T.Mesh(new T.CylinderGeometry(0.21, 0.18, 1.12, 10), mat('#4b5847'));
+  bag.rotation.z = Math.PI / 2;
+  bag.scale.set(0.74, 1, 1.18);
+  bag.position.set(0.24, 0.15, 0.0);
+  group.add(bag);
+  const blanket = new T.Mesh(new T.BoxGeometry(0.74, 0.06, 0.60), mat('#7a5945'));
+  blanket.position.set(0.08, 0.27, 0.02);
+  blanket.rotation.z = -0.05;
+  group.add(blanket);
+  // Crushed paper coffee cup sitting on the concrete coping ledge beside him
+  const cup = new T.Mesh(new T.CylinderGeometry(0.042, 0.030, 0.11, 8), mat('#d9d2c4'));
+  cup.position.set(-0.34, 0.06, 0.34);
+  group.add(cup);
+
+  // Character inside sleepPivot: lies on back (+Y face up), feet inside bag (+X), head propped on backpack pillow (-X)
+  const sleepPivot = new T.Group();
+  sleepPivot.position.set(0.80, 0.14, 0.0);
+  sleepPivot.rotation.y = Math.PI / 2;
+  group.add(sleepPivot);
+  const dude = person('#5a6268', '#a3785d', 4);
+  dude.model.rotation.set(-Math.PI / 2 + 0.14, 0, 0);
+  sleepPivot.add(dude.model);
+
+  const askBubble = npcLabel('Sleeping Man', ['Zzz… hey, could you buy me', 'something from AM:PM?']);
+  askBubble.position.set(-0.1, 1.28, 0);
+  askBubble.visible = false;
+  group.add(askBubble);
+
+  const thanksBubble = npcLabel('South St Friend', ['You’re a lifesaver — thanks', 'for the AM:PM run! Boiler Up!']);
+  thanksBubble.position.set(-0.1, 1.95, 0);
+  thanksBubble.visible = false;
+  group.add(thanksBubble);
+
+  group.visible = false;
+  scene.add(group);
+
+  let helped = false;
+  let givenItem = null;
+
+  function nearby(player) {
+    return player.distanceToSquared(group.position) < 6.4 * 6.4;
+  }
+
+  function giveItem(item) {
+    helped = true;
+    givenItem = item;
+    // Sit up happily on the concrete planter ledge facing South St
+    sleepPivot.position.set(-0.08, -0.34, 0.18);
+    sleepPivot.rotation.set(0, 0.22, 0);
+    dude.model.position.set(0, 0, 0);
+    dude.model.rotation.set(0, 0, 0);
+    bag.position.set(0.45, 0.12, -0.14);
+    bag.rotation.set(0, 0.35, Math.PI / 2);
+    blanket.position.set(0.42, 0.20, -0.14);
+    askBubble.visible = false;
+    thanksBubble.visible = true;
+    return `You gave him a ${item} from AM:PM. “Appreciate you so much — Boiler Up!”`;
+  }
+
+  function update(t, camera, player) {
+    group.visible = group.position.distanceToSquared(camera) < 58 * 58;
+    if (!group.visible) return;
+    const near = player.distanceToSquared(group.position) < 7.8 * 7.8;
+    askBubble.visible = !helped && near;
+    thanksBubble.visible = helped && near;
+    if (!helped) {
+      // Gentle sleeping breathing motion while resting on the raised concrete ledge
+      const breath = Math.sin(t * 1.45);
+      sleepPivot.position.y = 0.14 + breath * 0.012;
+      dude.pose(0, false, false, 0, 0, t);
+      dude.gesture(-0.35, 0.25, 0.15, -0.12);
+    } else {
+      // Seated & warmly waving when player is nearby
+      dude.pose(0, false, false, 0.65, 0, t);
+      const wave = near ? Math.sin(t * 4.2) * 0.35 : 0;
+      dude.gesture(-1.15 + wave, -0.15, 0.25, -0.12);
+      if (near) {
+        const dx = player.x - x, dz = player.z - z;
+        sleepPivot.rotation.y = Math.atan2(dx, dz) - group.rotation.y;
+      }
+    }
+  }
+
+  return {
+    position: group.position,
+    nearby,
+    helped: () => helped,
+    givenItem: () => givenItem,
+    giveItem,
+    update,
+  };
+}
+
 function earhartLuke(scene, world) {
   const x = -939, z = 344;
   const luke = person('#74638e', '#ba8d71', 12);
@@ -767,6 +880,7 @@ export function neighborhoodScenes(scene,world,material){
   const police=policeScene(scene,world);
   const luke=earhartLuke(scene,world);
   const ampm=ampmCharacters(scene,world);
+  const sleeper=ampmSleeper(scene,world);
   const rawls=rawlsSmokers(scene,world);
   const chiller=chillerImSmoker(scene,world);
   const bars=createBarNightlife(scene,world);
@@ -792,6 +906,7 @@ export function neighborhoodScenes(scene,world,material){
     if(cookout)danceAt(t);
     grill(t,cookout);
     ampm.update(distanceToAmpmGuest(camera)<60,player,ampmArrestElapsed);
+    sleeper.update(t,camera,player);
     const atOne=hour>=1&&hour<1.28;
     if(!atOne||hour+.05<lastHour)start=-1;
     if(atOne&&start<0)start=t;
@@ -850,5 +965,5 @@ export function neighborhoodScenes(scene,world,material){
     }
     return closest;
   }
-  return {update,nearby,state:()=>state,ampm,earhartLuke:luke};
+  return {update,nearby,state:()=>state,ampm,ampmSleeper:sleeper,earhartLuke:luke};
 }

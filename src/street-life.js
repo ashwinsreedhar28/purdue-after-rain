@@ -1490,6 +1490,10 @@ export function streetLife(scene, world, traffic) {
           launchDelay: 0,
           launchArmed: false,
           yieldStall: 0,
+          yieldRelease: 0,
+          jamTimer: 0,
+          jamEscape: 0,
+          playerHold: 0,
           held: -1,
           heldRule: null,
           dynamic: false,
@@ -1572,6 +1576,10 @@ export function streetLife(scene, world, traffic) {
           launchDelay: 0,
           launchArmed: false,
           yieldStall: 0,
+          yieldRelease: 0,
+          jamTimer: 0,
+          jamEscape: 0,
+          playerHold: 0,
           held: -1,
           heldRule: null,
           dynamic: true,
@@ -1812,7 +1820,10 @@ export function streetLife(scene, world, traffic) {
 
       // 1d. Cross-route vehicle-to-vehicle collision avoidance & intersection yielding via spatial hash
       let crossYielding = false;
-      if (!a.scooter) {
+      let blockedByStoppedCar = false;
+      if (a.yieldRelease > 0) a.yieldRelease = Math.max(0, a.yieldRelease - stepDt);
+      if (a.jamEscape > 0) a.jamEscape = Math.max(0, a.jamEscape - stepDt);
+      if (!a.scooter && a.jamEscape <= 0) {
         const fx = a.fwdX, fz = a.fwdZ;
         const cx = Math.floor(a.x / GRID_CELL);
         const cz = Math.floor(a.z / GRID_CELL);
@@ -1828,49 +1839,84 @@ export function streetLife(scene, world, traffic) {
               const d2 = rx * rx + rz * rz;
               if (d2 > 490 || d2 < 1e-4) continue;
               const fwd = rx * fx + rz * fz;
-              if (fwd <= 0.4 || fwd > 22.0) continue;
+              if (fwd <= 1.2 || fwd > 22.0) continue;
               const lat = Math.abs(rx * fz - rz * fx);
               const align = fx * other.fwdX + fz * other.fwdZ;
-              if (align > 0.65 && lat < 2.05) {
+              if (align > 0.68 && lat < 1.68) {
                 // Another vehicle ahead in the same lane (possibly on a different overlapping route!)
                 const pairHalf = a.halfLen + other.halfLen;
                 const minGap = pairHalf + 2.3;
                 const netGap = Math.max(0, fwd - minGap);
                 const followSpeed = Math.sqrt(2 * 3.4 * netGap) + Math.min(other.speed, a.topSpeed) * 0.30 * Math.min(1, netGap / 5.0);
-                if (followSpeed < goal) goal = followSpeed;
+                if (followSpeed < goal) {
+                  goal = followSpeed;
+                  if (other.speed < 0.7 && followSpeed < 1.0) blockedByStoppedCar = true;
+                }
                 if (fwd < minGap + 1.6) hardBrake = true;
                 const capAdv = Math.max(0, fwd - (pairHalf + 1.1));
                 if (capAdv < maxFollowAdvance) maxFollowAdvance = capAdv;
-              } else if (align > -0.55 && align <= 0.65 && fwd > 1.6 && fwd < 12.8 && lat < 3.6) {
-                // Cross-traffic conflict inside an intersection: yield cleanly with deterministic tie-break
-                const otherCloser = (other.speed > 1.8 && fwd > 4.0) || (other.id < a.id);
-                if (otherCloser && a.yieldStall < 2.6) {
+              } else if (align > -0.55 && align <= 0.68 && fwd > 2.0 && fwd < 11.8 && lat < 3.2) {
+                // Cross-traffic conflict inside an intersection: yield cleanly with deterministic tie-break & latched release
+                const otherCloser = (other.speed > 1.8 && fwd > 3.5) || (other.id < a.id);
+                if (otherCloser && a.yieldRelease <= 0) {
                   crossYielding = true;
                   const yieldGoal = Math.sqrt(2 * 3.8 * Math.max(0, fwd - (a.halfLen + 2.2)));
-                  if (yieldGoal < goal) goal = yieldGoal;
-                  if (fwd < a.halfLen + 3.8) hardBrake = true;
+                  if (yieldGoal < goal) {
+                    goal = yieldGoal;
+                    if (other.speed < 0.7 && yieldGoal < 1.0) blockedByStoppedCar = true;
+                  }
+                  if (fwd < a.halfLen + 3.6) hardBrake = true;
                 }
               }
             }
           }
         }
       }
-      a.yieldStall = crossYielding && a.speed < 0.8 ? a.yieldStall + stepDt : Math.max(0, a.yieldStall - stepDt * 1.5);
+      if (crossYielding && a.speed < 0.8) {
+        a.yieldStall += stepDt;
+        if (a.yieldStall >= 2.1) {
+          a.yieldRelease = 3.2;
+          a.yieldStall = 0;
+        }
+      } else {
+        a.yieldStall = Math.max(0, a.yieldStall - stepDt * 1.5);
+      }
 
-      // 1e. Pedestrian / player yielding so cars & trucks brake respectfully instead of phasing through the player
+      // 1e. Pedestrian / player yielding (brake politely, then slowly creep past if player camps in the lane >3.5s)
+      let playerBlocking = false;
       const pdx = px - a.x;
       const pdz = pz - a.z;
       const pDistSq = pdx * pdx + pdz * pdz;
       if (pDistSq < 256) {
         const pfwd = pdx * a.fwdX + pdz * a.fwdZ;
         const plat = Math.abs(pdx * a.fwdZ - pdz * a.fwdX);
-        const pLatLim = a.scooter ? 1.0 : (a.style >= 5 ? 1.65 : 1.45);
-        const pStop = a.scooter ? 2.2 : a.halfLen + 1.65;
-        if (pfwd > 1.1 && pfwd < 15.5 && plat < pLatLim) {
-          const pGoal = Math.sqrt(2 * 4.2 * Math.max(0, pfwd - pStop));
-          if (pGoal < goal) goal = pGoal;
-          if (pfwd < pStop + 1.2) hardBrake = true;
+        const pLatLim = a.scooter ? 1.0 : (a.style >= 5 ? 1.55 : 1.35);
+        const pStop = a.scooter ? 2.2 : a.halfLen + 1.55;
+        if (pfwd > 1.2 && pfwd < 14.0 && plat < pLatLim) {
+          playerBlocking = true;
+          a.playerHold += stepDt;
+          if (a.playerHold < 3.5) {
+            const pGoal = Math.sqrt(2 * 4.2 * Math.max(0, pfwd - pStop));
+            if (pGoal < goal) goal = pGoal;
+            if (pfwd < pStop + 1.2) hardBrake = true;
+          } else {
+            if (goal > 3.2) goal = 3.2;
+          }
         }
+      }
+      if (!playerBlocking) a.playerHold = Math.max(0, a.playerHold - stepDt * 2.0);
+
+      // 1f. Anti-gridlock breaker: if wedged behind another stopped car (not at a red light/stop sign/player),
+      // stagger-release one lead vehicle to clear the box and keep intersections flowing smoothly.
+      if (!a.scooter && !stopping && !playerBlocking && a.wait <= 0 && blockedByStoppedCar && a.speed < 0.5) {
+        a.jamTimer += stepDt;
+        const releaseThreshold = 3.2 + (a.id % 5) * 0.55;
+        if (a.jamTimer >= releaseThreshold) {
+          a.jamEscape = 3.0;
+          a.jamTimer = 0;
+        }
+      } else {
+        a.jamTimer = Math.max(0, a.jamTimer - stepDt * 2.0);
       }
 
       if (shouldHold && distToRule < stopLine + 1.2 && distToRule >= stopLine - 1.6 && a.speed < 1.25) {

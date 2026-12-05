@@ -577,9 +577,15 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     [-960.6,339.6,5,5],   // Earhart Courtyard Circle
   ];
 
-  for(const [type,name,rawWidth,points] of roads){
-    // Skip elevated indoor skybridge corridors (Honors & Rawls-Daniels), underground MSEE tunnel, and demolished EVER stubs
+  for(let [type,name,rawWidth,points] of roads){
+    // Skip elevated indoor skybridge corridors (Honors & Rawls-Daniels), underground MSEE tunnel, demolished EVER stubs,
+    // and the stray dirt path crossing concrete Chauncey Plaza (509..536, 514..520)
     if(type==='corridor'||/tunnel/i.test(name)||isDemolishedEverWay(type,points))continue;
+    if(type==='path'&&points.length>=2&&points[0][0]>505&&points[0][0]<540&&points[0][1]>512&&points[0][1]<522)continue;
+    // Trim South Street's raw west dead-end stub (535.4 -> 540.4) so it meets the AM:PM parking curb / alley cleanly instead of poking into Chauncey Plaza
+    if(name==='South Street'&&points.length>=2&&points[0][0]<538&&points[0][0]>533&&points[0][1]>515&&points[0][1]<521){
+      points=[[540.4,518.0],...points.slice(1)];
+    }
     if(points.length<2)continue;
     const narrow=walkTypes.has(type);
     const closed=points.length>=4&&Math.hypot(points[0][0]-points[points.length-1][0],points[0][1]-points[points.length-1][1])<.8;
@@ -758,7 +764,10 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     [[442,500],[483,500],[483,460],[490,460],[490,510],[483,520],[442,512]], // Target / Muinzer & Brothers State+NW Ave corner
     [[481,368],[490,368],[490,460],[481,460]], // Northwestern Ave west (Potbelly -> Henni's -> Einstein -> Granite)
     [[495,366],[505,366],[505,506],[495,506]], // Northwestern Ave east (Greyhouse -> Rolling Bowl -> Panda -> Library)
-    [[494,466],[572,466],[572,542],[536,542],[494,522]], // Chauncey Plaza (Greyhouse / Chauncey Hill / Chase)
+    [[494,466],[539,466],[539,542],[536,542],[494,522]], // Chauncey Plaza (Greyhouse / Vienna / Chase west-north apron)
+    [[538,466],[574,466],[574,510.2],[538,510.2]], // Chauncey Hill Mall & AM:PM north sidewalk (stops at South St angled parking curb)
+    [[564.8,510.0],[574.5,510.0],[574.5,515.4],[564.8,515.4]], // AM:PM east corner sidewalk bulb-out (South St & Chauncey Ave)
+    [[545.2,521.0],[574.5,521.0],[574.5,525.0],[545.2,525.0]], // South St south sidewalk separating roadway from Chase/Chipotle parking lot
     [[444,515],[482,520],[510,536],[505,546],[444,526]], // Target/Rise/Jimmy John's south State St apron
     [[392,514],[443,515],[443,525],[392,525]], // Harry's / Pierce & State south apron
     [[393,499],[443,500],[443,510],[393,510]], // Mad Mushroom / Pierce & State north apron
@@ -1074,9 +1083,9 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     const {x,z}=camera.position;
     if(tier===cullTier&&Math.abs(x-cullX)+Math.abs(z-cullZ)<16)return;
     cullX=x;cullZ=z;cullTier=tier;
-    const surfDistSq=(tier===0?580:tier===1?820:1180)**2;
-    const bldgDistSq=(tier===0?520:tier===1?780:1150)**2;
-    const terrDistSq=(tier===0?760:tier===1?1050:1450)**2;
+    const surfDistSq=(tier===0?580:tier===1?720:1180)**2;
+    const bldgDistSq=(tier===0?520:tier===1?680:1150)**2;
+    const terrDistSq=(tier===0?760:tier===1?980:1450)**2;
     for(const c of surfaceChunks){
       const dx=c.x-x, dz=c.z-z;
       c.mesh.visible=dx*dx+dz*dz<surfDistSq;

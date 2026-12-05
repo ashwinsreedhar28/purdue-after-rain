@@ -6,13 +6,15 @@ import { cornerModeledShopNames } from './landmarks/corner-entrances.js';
 import { northwesternStadiumIds } from './landmarks/northwestern-stadium.js';
 import { HI_VINE_ID } from './landmarks/hivine.js';
 import { storeHoursFor, isStoreOpen } from './store-hours.js';
+import { buildStorePatrons } from './store-patrons.js';
 
 // Original sign artwork for the simulator. Colors describe the store identity;
 // a name without a profile uses a storefront appropriate to its business type.
 const brands={
   'Subway':['#087b46','#ffe049','SUBWAY','SANDWICHES',null,'SW'],
   'Yori':['#383233','#f4e9d2','YORI','KOREAN RESTAURANT'],
-  'Chick-fil-A':['#a71129','#fff8ed','Chick-fil-A',null,'serif'],
+  'Chick-fil-A':['#dd0031','#fff8ed','Chick-fil-A','FRIEDA PARKER HALL','serif'],
+  "Jersey Mike's":['#0f3b75','#ffffff','JERSEY MIKE’S','SUBS',null,'JM'],
   'Qdoba':['#934126','#ffe18c','QDOBA','MEXICAN EATS'],
   'Scoops + Sweets':['#754d5b','#ffdfb7','SCOOPS + SWEETS'],
   "Famous Frank's @ Cary Knight Spot":['#281d23','#f0c26f','FAMOUS FRANK’S','CARY KNIGHT SPOT'],
@@ -145,8 +147,8 @@ function indoorGroup(shop){
   return shop.name==='Starbucks'&&shop.branch==='Memorial Union'?interiorGroups[0]:
     interiorGroups.find(group=>group.names.includes(shop.name));
 }
-const modeled=new Set(['Harry’s Chocolate Shop','Target','Neon Cactus',"Brother's",'Where Else',"McDonald's"]);
-const modeledBuildingIds=new Set([116427236,230052563,-3001,256640455,116427228,301932787,HI_VINE_ID,...northwesternStadiumIds]);
+const modeled=new Set(['Harry’s Chocolate Shop','Target','Neon Cactus',"Brother's",'Where Else',"McDonald's",'Chick-fil-A',"Jersey Mike's"]);
+const modeledBuildingIds=new Set([116427236,230052563,-3001,256640455,116427228,301932787,886353320,HI_VINE_ID,...northwesternStadiumIds]);
 const eateryTypes=new Set(['restaurant','fast_food','cafe','bar','ice_cream','confectionery']);
 
 function archetype(shop){
@@ -777,6 +779,24 @@ function buildChalkboardProto(){
 }
 
 export function buildStorefronts(scene,world,shops){
+  // Calibrate Frieda Parker Hall 1st-floor retail destinations: Chick-fil-A (west L-wing toward Wiley)
+  // and Jersey Mike's Subs (east-adjacent inside Frieda Parker along 4th Street Mall).
+  const cfaShop=shops.find(s=>s.name==='Chick-fil-A');
+  if(cfaShop){
+    Object.assign(cfaShop,{
+      x:-514.5,z:24.2,buildingId:886353320,
+      address:'401 N. Russell St. · Frieda Parker Hall',
+      arrival:[-514.5,35.8,0.04],lookAt:[-514.5,28.5],
+    });
+  }
+  if(!shops.some(s=>s.name==="Jersey Mike's")){
+    shops.push({
+      name:"Jersey Mike's",x:-492.0,z:24.2,type:'fast_food',shop:true,buildingId:886353320,
+      address:'401 N. Russell St. · Frieda Parker Hall',
+      arrival:[-492.0,35.8,0.04],lookAt:[-492.0,28.5],
+    });
+    shops.sort((a,b)=>a.x-b.x);
+  }
   const streetTypes=new Set(['residential','secondary','tertiary','primary','service','living_street']);
   const segments=world.roads.filter(([type])=>streetTypes.has(type)||type==='pedestrian'||type==='footway')
     .flatMap(([, , ,line])=>line.slice(1).map((p,i)=>[line[i],p]));
@@ -808,6 +828,7 @@ export function buildStorefronts(scene,world,shops){
   }
 
   const occupied=[], signs=[], frames=[], awnings=[], lamps=[], tables=[], umbrellas=[], chalkboards=[];
+  const storefrontWindows=[], bistroTables=[], bespokeFronts=[];
   const grouped=interiorGroups.map(group=>({group,shops:[]}));
   const priority=[...shops.filter(shop=>shop.name==="Henni's Hair Shop"),...shops.filter(shop=>shop.name!=="Henni's Hair Shop")];
 
@@ -827,6 +848,7 @@ export function buildStorefronts(scene,world,shops){
       // skip generic flat storefront panels while preserving street-facing arrival coordinates for fast travel.
       if((building&&(standaloneRestaurantIds.has(building.id)||modeledBuildingIds.has(building.id)||chaunceyPodiumIds.has(building.id)))||cornerModeledShopNames.has(shop.name)){
         if(!shop.arrival)exteriorArrival(world,shop,front.door?.x??x,front.door?.z??z,nx,nz);
+        bespokeFronts.push({x,z,nx,nz,y,width,yaw,kind:archetype(shop),shop});
         occupied.push([x,z,width]);
         continue;
       }
@@ -837,6 +859,7 @@ export function buildStorefronts(scene,world,shops){
       const panelH=3.14;
       const panelCenterY=sidewalkY+panelH*.5;
       const face=signPanel(scene,material,width,panelH,x+nx*.21,panelCenterY,z+nz*.21,yaw,shop.name+' exterior storefront');
+      storefrontWindows.push({x,z,nx,nz,sidewalkY,width,yaw,kind,shop});
       occupied.push([x,z,width]);
       // 3D architectural storefront frame & fascia cabinet
       const frameTint=kind==='cafe'?'#3b2e26':kind==='pub'?'#243028':'#2c2a29';
@@ -861,6 +884,7 @@ export function buildStorefronts(scene,world,shops){
             const ty=world.ground(tx,tz)+.29;
             if(Math.abs(ty-sidewalkY)<.55){
               tables.push([tx,ty,tz,yaw+(si*.35)]);
+              bistroTables.push({x:tx,y:ty,z:tz,yaw:yaw+(si*.35),kind,shop});
               // One striped patio umbrella on one side keeps the storefront signboard crisp and unobstructed
               if(si===0&&(kind==='cafe'||kind==='pub'||kind==='ice_cream')){
                 umbrellas.push([tx,ty,tz,yaw,shop.storefront.background]);
@@ -889,6 +913,7 @@ export function buildStorefronts(scene,world,shops){
       if(wall){
         if((wall.building&&(standaloneRestaurantIds.has(wall.building.id)||modeledBuildingIds.has(wall.building.id)||chaunceyPodiumIds.has(wall.building.id)))||cornerModeledShopNames.has(shop.name)){
           if(!shop.arrival)exteriorArrival(world,shop,wall.x,wall.z,wall.nx,wall.nz,true);
+          bespokeFronts.push({x:wall.x,z:wall.z,nx:wall.nx,nz:wall.nz,y:wall.y,width:wall.width,yaw:Math.atan2(wall.nx,wall.nz),kind:archetype(shop),shop});
         }else{
           const blades=brandedBlade(scene,shop,wall);
           for(const p of blades)p.userData.shop=shop;
@@ -1021,6 +1046,7 @@ export function buildStorefronts(scene,world,shops){
     const dirMeshes=directory(scene,world,entry.group,entry.shops);
     if(dirMeshes)signs.push(...dirMeshes);
   }
+  const patrons=buildStorePatrons(scene,world,{storefrontWindows,bistroTables,bespokeFronts,nearStreet});
   let lastEvening=-1;
   return (x,z,active,tier=1)=>{
     const evening=world.evening?.value??.5;
@@ -1066,5 +1092,6 @@ export function buildStorefronts(scene,world,shops){
         }
       }
     }
+    patrons.update(x,z,active,tier,hour,evening);
   };
 }

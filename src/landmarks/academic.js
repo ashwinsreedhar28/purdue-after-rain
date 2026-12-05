@@ -9,6 +9,13 @@ function front(m,x,z,angle){
   function box(w,h,d,px,y,pz,color,finish=0){
     m.box(w,h,d,x+px*Math.cos(angle)+pz*Math.sin(angle),y,z-px*Math.sin(angle)+pz*Math.cos(angle),color,finish,angle);
   }
+  function bush(rx,ry,rz,px,y,pz,color,rot=0){
+    const g=new T.IcosahedronGeometry(1,0);
+    g.scale(rx,ry,rz);
+    g.rotateY(rot+angle);
+    g.translate(x+px*Math.cos(angle)+pz*Math.sin(angle),y,z-px*Math.sin(angle)+pz*Math.cos(angle));
+    m.add(g,color,0);
+  }
   function shape(points,depth,px,y,pz,color,finish=0){
     const profile=new T.Shape(points.map(([u,v])=>new T.Vector2(u,v)));
     m.add(new T.ExtrudeGeometry(profile,{depth,bevelEnabled:false})
@@ -17,6 +24,9 @@ function front(m,x,z,angle){
   function column(radius,height,px,y,pz,color,finish=3){
     m.add(new T.CylinderGeometry(radius*.85,radius,height,10).translate(px,y,pz)
       .rotateY(angle).translate(x,0,z),color,finish);
+  }
+  function toLocal(px,y,pz){
+    return [x+px*Math.cos(angle)+pz*Math.sin(angle),y,z-px*Math.sin(angle)+pz*Math.cos(angle),angle];
   }
   function label(text,width,height,px,y,pz,color='#564a3a'){
     if(typeof document==='undefined')return;
@@ -32,7 +42,7 @@ function front(m,x,z,angle){
     face.rotation.y=angle;
     m.model.add(face);
   }
-  return {box,shape,column,label};
+  return {box,bush,shape,column,label,toLocal};
 }
 
 function frontage(m,b,visit){
@@ -51,9 +61,9 @@ function stairs(m,width,pitch,steps,x=0){
   for(let i=0;i<steps;i++)m.box(width,(steps-i)*.17,1.1+i*pitch,x,(steps-i)*.085,.48+i*pitch/2,'#8e8a81',4);
 }
 
-function stoneWindow(m,x,y,w,h){
+function stoneWindow(m,x,y,w,h,paneColor='#3d494e',paneFinish=0){
   m.box(w+.22,h+.21,.085,x,y,.065,mortar,3);
-  m.box(w,h,.055,x,y,.124,'#3d494e');
+  m.box(w,h,.055,x,y,.124,paneColor,paneFinish);
   m.box(.08,h,.034,x,y,.168,'#a29d8b');
   m.box(w,.07,.035,x,y+.23,.168,'#918d80');
   m.box(w+.37,.14,.19,x,y-h/2-.09,.10,limestone,3);
@@ -172,8 +182,8 @@ function mappedEntry(m,b,x,z){
   return front(m,...entry);
 }
 
-function doorway(wall,x,base,w,h,front=.21){
-  wall.box(w,h,.054,x,base+h/2,front,'#34454b');
+function doorway(wall,x,base,w,h,front=.21,glassColor='#34454b',glassFinish=0){
+  wall.box(w,h,.054,x,base+h/2,front,glassColor,glassFinish);
   for(const dx of [-w/2,0,w/2])wall.box(.07,h+.11,.07,x+dx,base+h/2,front+.043,'#9d9e91');
   for(const y of [base+.10,base+h*.72,base+h])wall.box(w,.065,.065,x,y,front+.046,'#9d9e91');
   for(const dx of [-.12,.12])wall.box(.04,.27,.082,x+dx,base+1.04,front+.055,'#a59d84');
@@ -188,32 +198,238 @@ function arch(wall,rx,rz,base,depth,z,color){
   }
 }
 
-function forney(m,b){
+function forneySconce(wall,px,y,pz=.18,scale=1){
+  // Classic Purdue dark-bronze architectural carriage sconce with warm emissive lantern globe (finish 7)
+  wall.box(.18*scale,.32*scale,.08*scale,px,y,pz,'#262a2e',2);
+  wall.box(.26*scale,.07*scale,.24*scale,px,y+.22*scale,pz+.10*scale,'#262a2e',2);
+  wall.box(.20*scale,.30*scale,.18*scale,px,y+.02*scale,pz+.11*scale,'#ffe3a0',7);
+  wall.box(.22*scale,.05*scale,.20*scale,px,y-.15*scale,pz+.10*scale,'#262a2e',2);
+}
+
+function forneyGrandSteps(entry,width,pitch,steps,railColor='#25292d'){
+  // Limestone steps flanked by stepped Indiana-limestone cheek walls, coping caps & dark-bronze handrails
+  stairs(entry,width,pitch,steps);
+  const totalDepth=1.1+(steps-1)*pitch;
+  const topH=steps*.17;
+  const halfW=width*.5;
+  for(const side of [-1,1]){
+    const cx=side*(halfW+.24);
+    // Stepped limestone cheek wall with beveled coping cap
+    entry.box(.46,topH+.26,1.25,cx,(topH+.26)*.5,.62,limestone,3);
+    entry.box(.54,.08,1.32,cx,topH+.30,.62,'#cdc5b2',3);
+    const midDepth=totalDepth-1.15;
+    if(midDepth>.3){
+      entry.box(.46,topH*.58+.22,midDepth,cx,(topH*.58+.22)*.5,1.15+midDepth*.5,limestone,3);
+      entry.box(.54,.08,midDepth+.06,cx,topH*.58+.26,1.15+midDepth*.5,'#cdc5b2',3);
+    }
+    // Flanking limestone pedestal planter box at the base of each cheek wall with sculpted organic evergreen topiary globe
+    const pz=totalDepth+.38;
+    entry.box(.72,.66,.72,cx,.33,pz,limestone,3);
+    entry.box(.80,.09,.80,cx,.70,pz,'#d0c8b6',3);
+    entry.box(.56,.08,.56,cx,.72,pz,'#3b2c22',0);
+    entry.bush(.33,.30,.33,cx,.96,pz,'#355833',side*.7);
+    entry.bush(.22,.20,.22,cx+side*.08,1.16,pz-.05,'#456d40',side*1.9);
+  }
+  // 3 dark-bronze tubular steel handrails (left, center, right) with vertical stanchions
+  for(const rx of [-halfW+.18,0,halfW-.18]){
+    entry.box(.045,.90,.045,rx,topH+.45,.52,railColor,2);
+    entry.box(.045,.90,.045,rx,topH*.5+.45,.52+totalDepth*.45,railColor,2);
+    entry.box(.045,.90,.045,rx,.52,totalDepth-.14,railColor,2);
+    // Sloped rail bar (stepped segments to match exact stair rake cleanly)
+    const segs=4;
+    for(let s=0;s<segs;s++){
+      const f0=s/segs, f1=(s+1)/segs, fm=(f0+f1)*.5;
+      const ry=topH*(1-fm)+.88;
+      const rz=.52+(totalDepth-.66)*fm;
+      entry.box(.045,.055,(totalDepth-.55)/segs+.08,rx,ry,rz,railColor,2);
+    }
+  }
+}
+
+function addForneyWashMesh(model,washes,eveningUniform){
+  if(!washes.length)return;
+  const pos=[], uvs=[], cols=[];
+  for(const [lx,ly,lz,ang,w,h,strength] of washes){
+    const ca=Math.cos(ang), sa=Math.sin(ang);
+    const hw=w*.5, hh=h*.5;
+    const pts=[[-hw,-hh,0,0],[hw,-hh,1,0],[hw,hh,1,1],[-hw,-hh,0,0],[hw,hh,1,1],[-hw,hh,0,1]];
+    for(const [ux,uy,u,v] of pts){
+      pos.push(lx+ux*ca,ly+uy,lz-ux*sa);
+      uvs.push(u,v);
+      cols.push(strength,strength,strength);
+    }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));
+  geo.setAttribute('color',new T.Float32BufferAttribute(cols,3));
+  const mat=new T.ShaderMaterial({
+    uniforms:{uEvening:eveningUniform||{value:.8}},
+    vertexShader:`
+      attribute vec3 color;
+      varying vec2 vUv;
+      varying float vStrength;
+      void main(){
+        vUv=uv; vStrength=color.r;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }
+    `,
+    fragmentShader:`
+      uniform float uEvening;
+      varying vec2 vUv;
+      varying float vStrength;
+      void main(){
+        float dusk=smoothstep(.22,.72,uEvening);
+        if(dusk<.005)discard;
+        vec2 p=(vUv-vec2(.5,.32))*vec2(2.0,1.45);
+        float glow=exp(-dot(p,p)*2.2)*smoothstep(0.,.18,vUv.y)*smoothstep(1.,.22,vUv.y);
+        vec3 col=mix(vec3(1.0,.76,.42),vec3(1.0,.90,.66),glow*.55);
+        gl_FragColor=vec4(col*glow*vStrength*dusk,1.);
+      }
+    `,
+    transparent:true,
+    depthWrite:false,
+    blending:T.AdditiveBlending,
+    polygonOffset:true,
+    polygonOffsetFactor:-1,
+  });
+  const mesh=new T.Mesh(geo,mat);
+  mesh.name='Forney architectural wall wash';
+  mesh.raycast=()=>{};
+  model.add(mesh);
+}
+
+function forneyPlantingBed(m,entry,u0,u1,outDepth,skipUs=[],washes=null){
+  // Grounded Indiana-limestone curbed foundation bed + cedar mulch + layered organic evergreen/boxwood/spirea shrubs + warm facade uplights
+  const len=u1-u0;
+  if(len<2.5)return;
+  const uMid=(u0+u1)*.5;
+  const curbH=.34;
+  // Low dressed-limestone retaining curb & overhanging coping cap + dark cedar mulch fill
+  entry.box(len+.16,curbH+.24,.22,uMid,(curbH-.24)*.5,outDepth,limestone,3);
+  entry.box(len+.24,.07,.28,uMid,curbH+.03,outDepth,'#d2cab8',3);
+  for(const end of [u0,u1]){
+    entry.box(.22,curbH+.24,outDepth,end,(curbH-.24)*.5,outDepth*.5,limestone,3);
+    entry.box(.28,.07,outDepth+.06,end,curbH+.03,outDepth*.5,'#d2cab8',3);
+  }
+  entry.box(len-.08,.26,outDepth-.16,uMid,.13,outDepth*.5,'#3d2d22',0);
+  // Subtle ground-level warm architectural facade uplights nestled inside the mulch bed (finish 7 + night brick wash)
+  const nLights=Math.max(2,Math.floor(len/6.2));
+  for(let i=0;i<nLights;i++){
+    const lu=u0+(i+.5)*len/nLights;
+    entry.box(.24,.09,.24,lu,.30,.68,'#2a2e32',2);
+    entry.box(.18,.04,.18,lu,.36,.68,'#ffe39f',7);
+    if(washes){
+      const [wx,wy,wz,wa]=entry.toLocal(lu,2.15,.22);
+      washes.push([wx,wy,wz,wa,3.4,3.8,.22]);
+    }
+  }
+  // Layered organic faceted evergreen & broadleaf foundation shrubs + hydrangea accents (clearing basement sills & tree trunks)
+  const shrubCols=['#2f4d2d','#3a5e36','#476d40','#3d5f38','#5d363d','#4c7344'];
+  const step=1.65;
+  let idx=0;
+  for(let u=u0+1.0;u<=u1-1.0;u+=step,idx++){
+    if(skipUs.some(su=>Math.abs(u-su)<1.45))continue;
+    const hHash=Math.abs(Math.sin(u*11.73+outDepth*5.31)*43758.5)%1;
+    const isAccent=idx%5===2;
+    const colA=shrubCols[idx%shrubCols.length];
+    const colB=isAccent?'#724047':'#527a48';
+    const dOff=.66+(idx%2)*.52;
+    const rx=.58+hHash*.24, ry=.42+hHash*.20, rz=.48+hHash*.18;
+    // Two overlapping faceted organic dome lobes (IcosahedronGeometry(1,0) — natural silhouette, stays cleanly below basement window sills)
+    entry.bush(rx,ry,rz,u,.30+ry*.62,dOff,colA,idx*1.1);
+    entry.bush(rx*.72,ry*.78,rz*.74,u+(idx%2?.24:-.24),.32+ry*.82,dOff+.10,colB,idx*2.3+.5);
+    // Low front ornamental grass / creamy hydrangea bloom cluster
+    if(idx%3===0){
+      const fz=Math.min(outDepth-.40,dOff+.54);
+      entry.bush(.30,.22,.28,u+.28,.40,fz,'#547b49',idx*.9);
+      if(idx%6===0)entry.bush(.14,.11,.14,u+.26,.58,fz,'#ded9c4',idx*.4);
+    }
+  }
+}
+
+function forney(m,b,world){
+  const washes=[];
   m.footprint(17.75,'#8c5849',1,-.5);
   m.footprint(.12,'#57615a',2,17.13);
-  frontage(m,b,(wall,span)=>{
+  frontage(m,b,(wall,span,edgeIdx)=>{
     wall.box(span+.10,.46,.27,0,16.96,.10,'#50665c',2);
     for(const [y,h] of [[.44,.56],[2.95,.31],[12.86,.27],[13.28,.15]])wall.box(span+.14,h,.19,0,y,.066,limestone,3);
     const count=Math.floor(span/3.1);
     for(let i=0;i<count;i++){
       const x=(i+.5-count/2)*span/count;
-      for(const [y,w,h] of [[1.55,1.05,1.16],[5.06,1.47,2.58],[9.36,1.47,2.67],[15.22,1.24,2.08]]){
-        stoneWindow(wall,x,y,w,h);
+      // Warm architectural night-lit research lab & office windows (~78% finish=5 auto-varied, ~22% cool reflective finish=6)
+      for(let fl=0;fl<4;fl++){
+        const [y,w,h]=[[1.55,1.05,1.16],[5.06,1.47,2.58],[9.36,1.47,2.67],[15.22,1.24,2.08]][fl];
+        const seed=(edgeIdx*31+i*17+fl*13)%9;
+        const lit=fl===0?seed!==1:seed<7;
+        stoneWindow(wall,x,y,w,h,lit?'#e8c67e':'#445a65',lit?5:6);
       }
       wall.box(.26,9.54,.17,x-span/count/2,8,.08,'#905e50',1);
+      // Warm bronze belt-course wall sconces along the long SW (DSAI) and SE (Engineering Mall) public facades
+      if(span>45&&i%2===1&&Math.abs(x)>3.6){
+        forneySconce(wall,x,3.16,.17,.92);
+        const [wx,wy,wz,wa]=wall.toLocal(x,3.55,.22);
+        washes.push([wx,wy,wz,wa,2.8,2.9,.24]);
+      }
     }
   });
-  const entry=mappedEntry(m,b,-40,-84.9);
-  entry.box(5.6,12.25,.27,0,6.14,.21,'#89574b',1);
-  for(const x of [-1.88,1.88])entry.box(.51,3.51,.34,x,2.05,.40,limestone,3);
-  arch(entry,1.62,1.29,3.79,.31,.32,limestone);
-  stairs(entry,5.1,.45,5);
-  doorway(entry,0,.65,2.69,3.14,.38);
-  entry.box(4.17,.40,.24,0,5.62,.37,limestone,3);
-  entry.label('CHEMICAL ENGINEERING',4.02,.43,0,5.62,.503);
-  entry.shape(Array.from({length:18},(_,i)=>[Math.cos(i*Math.PI/9)*.93,Math.sin(i*Math.PI/9)*.93]),
+  // 1) SW Stadium Mall Entrance (directly across from Hall of Data Science & AI / DSAI)
+  const swEntry=mappedEntry(m,b,-40,-84.9);
+  swEntry.box(5.8,12.25,.28,0,6.14,.21,'#89574b',1);
+  for(const x of [-1.92,1.92])swEntry.box(.54,3.55,.36,x,2.08,.40,limestone,3);
+  arch(swEntry,1.62,1.29,3.79,.32,.32,limestone);
+  // Warm illuminated arched fanlight transom & doorway soffit glow
+  swEntry.shape(Array.from({length:13},(_,i)=>[Math.cos(Math.PI*i/12)*1.52,Math.sin(Math.PI*i/12)*1.20]),
+    .08,0,3.82,.42,'#eed08a',5);
+  swEntry.box(2.5,.06,.30,0,3.78,.46,'#ffe3a2',7);
+  forneyGrandSteps(swEntry,5.5,.44,5);
+  doorway(swEntry,0,.78,2.72,3.04,.38,'#ebd092',5);
+  swEntry.box(4.25,.42,.26,0,5.62,.38,limestone,3);
+  swEntry.label('CHEMICAL ENGINEERING',4.05,.43,0,5.62,.52);
+  swEntry.shape(Array.from({length:18},(_,i)=>[Math.cos(i*Math.PI/9)*.93,Math.sin(i*Math.PI/9)*.93]),
     .10,0,9.08,.40,limestone,3);
-  for(const side of [-1,1])entry.box(.28,1.13,.29,side*2.43,3.1,.38,'#a49b85',3);
+  for(const side of [-1,1]){
+    swEntry.box(.30,1.15,.30,side*2.46,3.02,.38,'#a49b85',3);
+    forneySconce(swEntry,side*2.46,3.18,.48,1.22);
+    const [wx,wy,wz,wa]=swEntry.toLocal(side*2.46,3.6,.56);
+    washes.push([wx,wy,wz,wa,3.0,3.4,.32]);
+  }
+  {
+    const [wx,wy,wz,wa]=swEntry.toLocal(0,6.1,.56);
+    washes.push([wx,wy,wz,wa,6.8,5.6,.24]);
+  }
+  // SW Stadium Mall limestone-curbed foundation planting beds (flanking entrance steps, well clear of 6.4m sidewalk)
+  forneyPlantingBed(m,swEntry,-30.5,-4.0,2.25,[],washes);
+  forneyPlantingBed(m,swEntry,4.0,30.5,2.25,[],washes);
+
+  // 2) SE Engineering Mall Entrance & Steps (facing Engineering Fountain, exact OSM steps [4.2,-77.0]->[7.2,-73.7])
+  const seEntry=mappedEntry(m,b,4.2,-77.0);
+  seEntry.box(6.2,11.6,.28,0,5.82,.20,'#89574b',1);
+  for(const x of [-2.12,2.12])seEntry.box(.56,3.95,.38,x,2.24,.38,limestone,3);
+  // Classical Indiana-limestone projecting cornice hood & carved FORNEY HALL frieze
+  seEntry.box(6.5,.52,.82,0,4.46,.48,limestone,3);
+  seEntry.box(6.72,.16,.94,0,4.78,.52,'#cfc7b4',3);
+  seEntry.box(3.4,.06,.34,0,4.16,.56,'#ffe3a2',7); // warm recessed canopy downlight bar
+  seEntry.box(4.6,.46,.24,0,5.32,.36,limestone,3);
+  seEntry.label('FORNEY HALL',4.1,.44,0,5.32,.495);
+  // Glowing glass vestibule doors & transom
+  doorway(seEntry,0,.78,3.15,3.18,.36,'#eed192',5);
+  seEntry.box(3.15,.62,.06,0,4.02,.36,'#f0d496',5);
+  for(const side of [-1,1]){
+    forneySconce(seEntry,side*2.48,3.12,.46,1.22);
+    const [wx,wy,wz,wa]=seEntry.toLocal(side*2.48,3.5,.55);
+    washes.push([wx,wy,wz,wa,3.0,3.4,.32]);
+  }
+  {
+    const [wx,wy,wz,wa]=seEntry.toLocal(0,5.5,.54);
+    washes.push([wx,wy,wz,wa,6.8,5.0,.24]);
+  }
+  forneyGrandSteps(seEntry,5.6,.46,5);
+  // SE Engineering Mall limestone-curbed foundation planting beds (wrapping around existing OSM trees at u=+8.3 & +16.3, clear of 7.4m walkway)
+  forneyPlantingBed(m,seEntry,-25.5,-4.2,2.30,[],washes);
+  forneyPlantingBed(m,seEntry,4.2,25.5,2.30,[8.3,16.3],washes);
+  addForneyWashMesh(m.model,washes,world?.evening);
 }
 
 function hipRoof(m,x0,x1,z0,z1,eaveY,ridgeY,alongZ,color,ridgeCol){
@@ -509,7 +725,7 @@ export function buildAcademic(scene,world,material){
     const b=world.buildings.find(item=>item.id===academicIds[i]);
     if(!b)continue;
     const m=landmarkBuilder(scene,b,material);
-    recipes[i](m,b);m.finish(b.name);
+    recipes[i](m,b,world);m.finish(b.name);
   }
   for(const [id,[x,z],build] of entryDetails){
     const b=world.buildings.find(item=>item.id===id);

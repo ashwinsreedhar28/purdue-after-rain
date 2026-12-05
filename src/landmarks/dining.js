@@ -824,12 +824,78 @@ function buildFastCasualLandmark(scene,world,building,material,spec){
         w(bw-.30,2.18,.06,pos,1.82,.13,j%3===2?'#51666d':'#e4b468',j%3===2?6:5);
         w(bw-.18,.06,.08,pos,2.40,.16,'#24272a',0);
       }
-      if(s==='chipotle'||s==='lahacienda'||s==='jimmyjohns'){
+      if(s==='chipotle'||s==='lahacienda'){
         for(const side of [-1,1]){
           const along=side*Math.min(e.length*.30,3.8);
-          const tx=e.px+along*e.tx+e.nx*2.1, tz=e.pz+along*e.tz+e.nz*2.1;
+          const tx=e.px+along*e.tx+e.nx*2.15, tz=e.pz+along*e.tz+e.nz*2.15;
           if(!world.buildingAt(x+tx,z+tz))addPatioTable(builder,tx,world.ground(x+tx,z+tz)-building.y,tz);
         }
+      }
+      if(s==='jimmyjohns'){
+        // Authentic 311 W State St Chauncey Hill raised concrete patio terrace (+0.30m),
+        // 2-riser front steps, low stone seat ledges & east OSM 3-step terraced seating nook
+        const gLocal=(lx,lz)=>world.ground(x+lx,z+lz)-building.y;
+        const baseY=gLocal(e.px+e.nx*1.2,e.pz+e.nz*1.2);
+        const padH=.30;
+        // Solid raised brushed-concrete front patio terrace flush against Jimmy John's north facade (out = 0..2.30m, keeps public sidewalk z <= 521.3 wide open)
+        builder.box(e.length+.2,padH+.18,2.30,e.px+e.nx*1.15,baseY+(padH-.18)*.5,e.pz+e.nz*1.15,'#bdb8ad',3,e.angle);
+        builder.box(e.length+.28,.06,2.36,e.px+e.nx*1.15,baseY+padH+.01,e.pz+e.nz*1.15,'#d0cbc0',3,e.angle);
+        // Two flanking low dressed-concrete seat ledges along the terrace's front edge (out = 2.22m)
+        for(const side of [-1,1]){
+          const along=side*3.85;
+          const sx=e.px+along*e.tx+e.nx*2.22, sz=e.pz+along*e.tz+e.nz*2.22;
+          builder.box(3.35,.52,.44,sx,baseY+.26,sz,'#b6b1a6',3,e.angle);
+          builder.box(3.42,.08,.50,sx,baseY+.54,sz,'#d2cdc2',3,e.angle);
+        }
+        // Center 2-riser architectural concrete entry steps stepping up from the State St sidewalk onto the +0.30m patio terrace
+        for(let st=0;st<2;st++){
+          const out=2.76-st*.34, h=.15+st*.15;
+          const sx=e.px+e.nx*out, sz=e.pz+e.nz*out;
+          builder.box(2.75,h+.10,0.36,sx,baseY+(h-.10)*.5,sz,'#c6c1b6',3,e.angle);
+        }
+        // Front patio café tables seated cleanly ON the +0.30m concrete terrace (well clear of the bus shelter at z = 519.6)
+        for(const side of [-1,1]){
+          const along=side*3.55;
+          const tx=e.px+along*e.tx+e.nx*1.38, tz=e.pz+along*e.tz+e.nz*1.38;
+          if(!world.buildingAt(x+tx,z+tz))addPatioTable(builder,tx,baseY+padH+.04,tz);
+        }
+        // Real OSM concrete steps immediately east of Jimmy John's ([470.8, 524.4] -> [469.2, 527.9])
+        // 3 gentle risers climbing +0.36m onto a flush east seating terrace landing (no cliff drop-off!)
+        const stA=[470.8-x,524.4-z], stB=[469.2-x,527.9-z];
+        const sdx=stB[0]-stA[0], sdz=stB[1]-stA[1], slen=Math.hypot(sdx,sdz)||1;
+        const stAng=Math.atan2(-sdz,sdx)+Math.PI/2;
+        const snx=-sdz/slen, snz=sdx/slen;
+        const eastBase=gLocal((stA[0]+stB[0])*.5,(stA[1]+stB[1])*.5);
+        const landH=.36;
+        for(let k=0;k<3;k++){
+          const f=(k+.5)/4.2;
+          const px=stA[0]+sdx*f, pz=stA[1]+sdz*f;
+          const rise=.12*(k+1);
+          builder.box(2.30,rise+.10,slen/4.0,px,eastBase+(rise-.10)*.5,pz,'#c3beb3',3,stAng);
+        }
+        // Flush +0.36m upper concrete landing connecting the top riser seamlessly to the east seating nook & 2 return steps on south edge
+        const lx=467.6-x, lz=527.6-z;
+        builder.box(4.8,landH+.14,3.4,lx,eastBase+(landH-.14)*.5,lz,'#bdb8ad',3,stAng);
+        builder.box(4.88,.06,3.48,lx,eastBase+landH+.01,lz,'#d0cbc0',3,stAng);
+        for(let k=0;k<2;k++){
+          const rx=stB[0]+(sdx/slen)*(.45+k*.36), rz=stB[1]+(sdz/slen)*(.45+k*.36);
+          const rh=.24-k*.12;
+          builder.box(2.30,rh+.10,.36,rx,eastBase+(rh-.10)*.5,rz,'#c3beb3',3,stAng);
+        }
+        // Flanking concrete cheek walls + black steel handrails along the east steps
+        for(const side of [-1,1]){
+          const cx=stA[0]+sdx*.36+snx*side*1.26, cz=stA[1]+sdz*.36+snz*side*1.26;
+          builder.box(.22,.48,slen*.78,cx,eastBase+.24,cz,'#ada79b',3,stAng);
+          builder.box(.26,.07,slen*.80,cx,eastBase+.50,cz,'#cbc5b8',3,stAng);
+          for(const end of [-.34,.34]){
+            const rx=cx+sdx*end, rz=cz+sdz*end;
+            builder.box(.045,.86,.045,rx,eastBase+.92,rz,'#23262a',0,stAng);
+          }
+          builder.box(.045,.045,slen*.72,cx,eastBase+1.34,cz,'#23262a',0,stAng);
+        }
+        // East terraced patio café table seated cleanly ON the +0.36m concrete landing
+        const ex=466.7-x, ez=527.6-z;
+        if(!world.buildingAt(x+ex,z+ez))addPatioTable(builder,ex,eastBase+landH+.04,ez);
       }
     }else if(isStreetSide){
       // Secondary street elevation: sleek wrap-around glazing & continuous eyebrow canopy (no duplicate portal tower!)

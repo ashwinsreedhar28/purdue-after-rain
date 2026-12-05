@@ -1,7 +1,17 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { inRing } from './world.js';
 import { isChaunceyPodiumZone } from './landmarks/chauncey-podiums.js';
 import { isStewartPmuHardscape } from './landmarks/stewart-pmu-courtyard.js';
+import { isUnionTerracePit, isUnionTerraceSurface } from './landmarks/union-terraces.js';
+import { isInHicksPit, isHicksPitSurface } from './landmarks/hicks-pit.js';
+import { isInDsigPatio, isNwChapterTreeExclusion, KD_ID, DSIG_ID } from './landmarks/nw-chapters.js';
+import { isPmuEntranceSurface } from './landmarks/pmu-entrance.js';
+import { isCircleKForecourt } from './landmarks/northwestern-stadium.js';
+import { HAAS_ID, isHaasPlazaTreeExclusion } from './landmarks/haas.js';
+import { SLAYTER_ID, isSlayterBowlTreeExclusion } from './landmarks/slayter-hill.js';
+import { WINIFRED_PARKER_ID, isWinifredParkerPlazaExclusion } from './landmarks/winifred-parker.js';
+import { classifyGolfArea } from './landmarks/golf-course.js';
 
 const tau=Math.PI*2;
 // Rich Purdue Indiana campus palette: lush summer/early-autumn greens, golden honey-locust, amber-gold maples, russet oak accents.
@@ -12,11 +22,31 @@ const deciduousColors=[
 ];
 const ornamentalColors=['#b89b48','#c48e3c','#5b7a44','#9c5d3a'];
 const coniferColors=['#2e4b3a','#355441','#294434'];
-const shrubColors=['#3f5d37','#4a693f','#365231','#537041','#45643b','#7a6c3b'];
+// Authentic Purdue Indiana botanical shrub palettes (broadleaf boxwood/spirea/barberry/hydrangea & evergreen yew/juniper)
+const BUSH_PALETTES={
+  boxwood:['#385a32','#426639','#32522d','#4b7040'],
+  evergreen:['#2a4a35','#32553d','#254330','#395e43'],
+  spirea:['#6c7438','#7a7d3c','#5d6d37','#827d3e'],
+  barberry:['#6c3531','#7a3e36','#5e2f2d'],
+  hydrangea:['#4b6e3e','#567946','#687c5d','#5c7b4e'],
+};
 const grassColors=['#466437','#52723f','#3d5a32'];
 
-// Iconic Purdue campus buildings that receive foundation hedges & ornamental shrub beds.
-const hedgeBuildings=new Set([
+// Buildings with bespoke custom foundation landscaping, aprons, or non-landscaped industrial/airport footprints
+const SKIP_BUSH_BUILDING_IDS=new Set([
+  HAAS_ID,
+  WINIFRED_PARKER_ID,
+  SLAYTER_ID,
+  KD_ID,
+  DSIG_ID,
+  159752222,  // Lawson Hall (bespoke embankment & retaining walls)
+  128488703,  // CoRec (concrete plaza)
+  256667242,  // KLAF Niswonger
+  301915052,  // KLAF Hangar 1
+]);
+const SKIP_BUSH_NAME_RE=/garage|parking|stadium|arena|fieldhouse|track|aquatic|boathouse|shelter|pavilion|hangar|airport|terminal|fire station|substation|chiller|power plant|heating|utility|shed|greenhouse|target|circle k|mcdonald|von.?s|harry|cactus|ampm|am:pm|verve|rise on|hub on|campus edge|hi vine|chauncey/i;
+// Priority iconic Purdue campus halls that receive richer formal foundation hedges
+const FORMAL_HEDGE_IDS=new Set([
   75498146,   // Hovde Hall
   117146484,  // Stewart Center
   117146490,  // Purdue Memorial Union
@@ -32,6 +62,19 @@ const hedgeBuildings=new Set([
   158307901,  // University Hall
   117147176,  // Beering Hall
   117146483,  // Union Club Hotel
+  117146482,  // Elliott Hall of Music
+  117147177,  // Mathematical Sciences
+  117147172,  // Matthews Hall
+  117396614,  // Lilly Hall
+  117396622,  // Jischke Hall
+  117396598,  // Smith Hall
+  128488698,  // Windsor Halls
+  128488704,  // Shreve Hall
+  128488694,  // Earhart Hall
+  128488696,  // Meredith Hall
+  470285119,  // Honors College North
+  518434567,  // Honors College South
+  309492283,  // Class of 1950 Lecture Hall
 ]);
 
 // Satellite-verified towering old-growth oaks, maples & FarmHouse-side evergreen pine screen
@@ -148,23 +191,138 @@ function woodGeometry(){
   return result;
 }
 
-function shrubGeometry(){
+// 8-card volumetric leafy bush geometry (16 triangles total vs 90 previously — 5.6x lighter!):
+// 2 crossed inner core cards + 4 outer radial dome-tilted skirt cards + 2 domed crown cap cards.
+// Cards are sized generously to compensate for leaf-spray alpha border so every bush reads plush and full.
+// Grounded to y = -0.08m so slopes never reveal gaps; bakes spherical leafDir & leafLift for seamless dome lighting.
+function bushCardGeometry(){
   const parts=[];
-  const lobes=[
-    [0,.44,0,.56,.82,.56],
-    [-.50,.37,.08,.45,.78,.45],
-    [.50,.38,-.06,.46,.80,.46],
-  ];
-  for(const [x,y,z,rad,sy,sz] of lobes){
-    const g=new T.SphereGeometry(rad,5,3).toNonIndexed();
-    g.scale(1.12,sy,sz/rad);
-    paintVertical(g,'#586454','#dce3d5',-rad*sy,rad*sy);
-    g.translate(x,y,z);
+  const qMat=new T.Matrix4(), qPos=new T.Vector3(), qQuat=new T.Quaternion(), qEuler=new T.Euler(), qScale=new T.Vector3(), vDir=new T.Vector3();
+  const addCard=(cx,cy,cz,rx,ry,rz,w,h,liftLo,liftHi)=>{
+    const g=new T.PlaneGeometry(w,h).toNonIndexed();
+    qEuler.set(rx,ry,rz,'YXZ');
+    qQuat.setFromEuler(qEuler);
+    qPos.set(cx,cy,cz);
+    qScale.set(1,1,1);
+    qMat.compose(qPos,qQuat,qScale);
+    g.applyMatrix4(qMat);
+    const pos=g.attributes.position, uv=g.attributes.uv;
+    const lifts=new Float32Array(pos.count);
+    const dirs=new Float32Array(pos.count*3);
+    for(let i=0;i<pos.count;i++){
+      const px=pos.getX(i), py=pos.getY(i), pz=pos.getZ(i);
+      const vy=uv.getY(i);
+      lifts[i]=T.MathUtils.clamp(liftLo+(liftHi-liftLo)*vy,0.06,1.0);
+      vDir.set(px,Math.max(0.05,py-0.20)*1.15+0.28,pz).normalize();
+      dirs[i*3]=vDir.x; dirs[i*3+1]=vDir.y; dirs[i*3+2]=vDir.z;
+    }
+    g.setAttribute('leafLift',new T.BufferAttribute(lifts,1));
+    g.setAttribute('leafDir',new T.BufferAttribute(dirs,3));
     parts.push(g);
+  };
+  // 2 crossed inner shadow-core vertical cards (solid interior volume from any angle)
+  addCard(0,0.42,0, 0.08,0.0,0.05, 1.28,1.04, 0.12,0.52);
+  addCard(0,0.42,0, -0.08,Math.PI*.5,-0.05, 1.28,1.04, 0.12,0.52);
+  // 4 outer radial dome-tilted skirt cards (lush organic perimeter silhouette)
+  for(let k=0;k<4;k++){
+    const a=k*(tau/4)+0.38;
+    const rad=0.34+(k%2)*0.05;
+    addCard(
+      Math.cos(a)*rad, 0.44+(k%2)*0.04, Math.sin(a)*rad,
+      0.38+(k%2)*0.08, a+Math.PI*.5, (k%2?0.12:-0.12),
+      1.18+(k%2)*0.08, 0.94+(k%2)*0.06,
+      0.32, 0.78
+    );
+  }
+  // 2 upper crown dome cap cards (seals top-down views cleanly)
+  for(let k=0;k<2;k++){
+    const a=0.65+k*(tau/2);
+    const rad=0.14;
+    addCard(
+      Math.cos(a)*rad, 0.74+k*0.03, Math.sin(a)*rad,
+      1.04+k*0.08, a+Math.PI*.5, (k?0.08:-0.08),
+      1.16, 0.92,
+      0.68, 0.98
+    );
   }
   const result=mergeGeometries(parts);
   parts.forEach(p=>p.dispose());
   return result;
+}
+
+function bushMaterial(materials,windTime,snowCover){
+  const material=new T.MeshLambertMaterial({color:'#ffffff',side:T.DoubleSide,alphaTest:.44});
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.deciduousTile=materials.foliage[0];
+    shader.uniforms.needleTile=materials.foliage[1];
+    shader.uniforms.uTime=windTime;
+    shader.uniforms.uSnow=snowCover;
+    shader.vertexShader=shader.vertexShader
+      .replace('#include <common>',`#include <common>
+        uniform float uTime;
+        attribute float bushKind;
+        attribute float leafLift;
+        attribute vec3 leafDir;
+        varying vec2 leafUV;
+        varying float vBushKind;
+        varying float vCrown;
+        varying vec3 vCrownNormal;`)
+      .replace('#include <begin_vertex>',`#include <begin_vertex>
+        leafUV=uv; vBushKind=bushKind; vCrown=leafLift;
+        #ifdef USE_INSTANCING
+          vec3 instPos=vec3(instanceMatrix[3][0],instanceMatrix[3][1],instanceMatrix[3][2]);
+          mat3 instRot=mat3(instanceMatrix);
+          vec3 domeWorld=normalize(instRot*leafDir+vec3(0.0,0.06,0.0));
+        #else
+          vec3 instPos=vec3(0.0);
+          vec3 domeWorld=normalize(leafDir+vec3(0.0,0.06,0.0));
+        #endif
+        float gust=sin(uTime*1.55+instPos.x*.16+instPos.z*.13)+.38*cos(uTime*2.45+instPos.x*.28-instPos.z*.22);
+        float swayAmp=mix(.010,.034,leafLift)*smoothstep(.08,1.0,uv.y);
+        transformed.x+=gust*swayAmp;
+        transformed.z+=cos(uTime*1.25+instPos.z*.19)*swayAmp*.58;
+        vCrownNormal=(viewMatrix*vec4(domeWorld,0.0)).xyz;
+      `);
+    shader.fragmentShader=shader.fragmentShader
+      .replace('#include <common>',`#include <common>
+        uniform sampler2D deciduousTile,needleTile;
+        uniform float uSnow;
+        varying vec2 leafUV;
+        varying float vBushKind;
+        varying float vCrown;
+        varying vec3 vCrownNormal;`)
+      .replace('#include <map_fragment>',`#include <map_fragment>
+        float isConifer=step(.5,vBushKind);
+        vec4 sampleLeaf=isConifer>.5?texture2D(needleTile,leafUV):texture2D(deciduousTile,leafUV);
+        float crown=clamp(vCrown*.76+leafUV.y*.26,0.0,1.0);
+        vec3 innerAO=mix(vec3(.38,.46,.42),vec3(.44,.50,.46),isConifer);
+        vec3 outerSun=mix(vec3(1.16,1.13,.96),vec3(1.06,1.09,.98),isConifer);
+        vec3 canopyGrad=mix(innerAO,outerSun,smoothstep(.06,.96,crown));
+        float leafTone=clamp(sampleLeaf.r*1.92,.56,1.24);
+        diffuseColor.rgb*=leafTone*canopyGrad;
+        diffuseColor.rgb+=vec3(.018,.032,.038)*crown;
+        // Soft winter snow dusting on upper bush foliage when snowCover > 0
+        float snowCap=uSnow*smoothstep(.52,.94,vCrown)*(.58+.42*leafUV.y);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.89,.93),clamp(snowCap*.72,0.0,0.72));
+        diffuseColor.a*=sampleLeaf.a;
+      `)
+      .replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
+        normal=normalize(vCrownNormal+vec3(0.0,.001,0.0));
+      `)
+      .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+        #if NUM_DIR_LIGHTS > 0
+          vec3 leafSunDir=directionalLights[0].direction;
+          vec3 leafSunCol=directionalLights[0].color;
+          float ndlWrap=clamp(dot(geometryNormal,leafSunDir)*.55+.45,0.0,1.0);
+          float sunRim=pow(1.0-max(dot(geometryNormal,geometryViewDir),0.0),2.4)*max(dot(geometryNormal,leafSunDir)*.6+.4,0.0);
+          reflectedLight.directDiffuse+=diffuseColor.rgb*leafSunCol*(
+            ndlWrap*.14*vCrown+
+            sunRim*.12*(.25+.75*vCrown)
+          );
+        #endif
+      `);
+  };
+  return material;
 }
 
 function foliageMaterial(materials,windTime){
@@ -513,7 +671,7 @@ export function vegetation(scene,world,library){
       for(let d=0;d<=len;d+=14)collect(roadGrid,ax+(bx-ax)*d/len,az+(bz-az)*d/len,18,seg);
     }
   }
-  function onRoad(x,z){
+  function onRoad(x,z,extra=0){
     const cx=Math.floor(x/18),cz=Math.floor(z/18);
     for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){
       const bucket=roadGrid.get((cx+dx)+','+(cz+dz));
@@ -521,81 +679,51 @@ export function vegetation(scene,world,library){
       for(const [ax,az,bx,bz,pad] of bucket.list){
         const vx=bx-ax,vz=bz-az,l2=vx*vx+vz*vz||1;
         const t=T.MathUtils.clamp(((x-ax)*vx+(z-az)*vz)/l2,0,1);
-        if(Math.hypot(x-(ax+vx*t),z-(az+vz*t))<pad)return true;
+        if(Math.hypot(x-(ax+vx*t),z-(az+vz*t))<pad+extra)return true;
       }
     }
     return false;
   }
 
-  // Foundation hedges & ornamental campus shrub clusters around iconic Purdue landmarks
-  const greenery=new Map(), shrubOccupied=new Set();
-  function addShrub(x,z,yaw,sx,sy,sz){
-    const key=Math.round(x/2.2)+','+Math.round(z/2.2);
-    if(shrubOccupied.has(key)||world.buildingAt(x,z)||nearEntrance(x,z)||onRoad(x,z)||isStewartPmuHardscape(x,z))return;
-    shrubOccupied.add(key);
-    const col=shrubColors[Math.floor(hash(x,z,409)*(shrubColors.length-.001))];
-    collect(greenery,x,z,180,[x,z,yaw,sx,sy,sz,col]);
-  }
-
-  for(const building of world.buildings){
-    if(!hedgeBuildings.has(building.id))continue;
-    const [w,n,e,s]=building.box;
-    // North & South facades
-    for(let x=w+4.2;x<e-4.2;x+=3.4)for(const z of [n-1.55,s+1.55]){
-      if(world.buildingAt(x,z))continue;
-      let near=false;
-      for(let dz=-2.8;dz<=2.8;dz+=.7)if(world.buildingAt(x,z+dz)?.id===building.id){near=true;break;}
-      if(near&&hash(x,z,14)>.34){
-        addShrub(x,z,(hash(x,z,91)-.5)*.3,.92+hash(x,z,201)*.36,.82+hash(x,z,205)*.34,.92+hash(x,z,209)*.26);
-      }
+  // Spatial index of excluded OSM polygons (parking lots, water, athletic pitches, golf fairways/greens/tees)
+  const excludedBushAreas=new Map();
+  const gardenAreas=[];
+  const parkWoodAreas=[];
+  for(const [type,ring] of world.areas||[]){
+    if(!ring||ring.length<3)continue;
+    let minX=Infinity,minZ=Infinity,maxX=-Infinity,maxZ=-Infinity;
+    for(const [px,pz] of ring){
+      if(px<minX)minX=px; if(px>maxX)maxX=px;
+      if(pz<minZ)minZ=pz; if(pz>maxZ)maxZ=pz;
     }
-    // East & West facades
-    for(let z=n+4.2;z<s-4.2;z+=3.6)for(const x of [w-1.55,e+1.55]){
-      if(world.buildingAt(x,z))continue;
-      let near=false;
-      for(let dx=-2.8;dx<=2.8;dx+=.7)if(world.buildingAt(x+dx,z)?.id===building.id){near=true;break;}
-      if(near&&hash(x,z,22)>.38){
-        addShrub(x,z,Math.PI*.5+(hash(x,z,97)-.5)*.3,.92+hash(x,z,211)*.34,.82+hash(x,z,215)*.32,.92+hash(x,z,219)*.24);
-      }
+    const box=[minX,minZ,maxX,maxZ];
+    const golfKind=classifyGolfArea(type,ring);
+    if(type==='parking'||type==='water'||type==='pitch'||type==='recreation_ground'||golfKind==='fairway'||golfKind==='green'||golfKind==='tee'){
+      const rec={box,ring};
+      for(let gx=Math.floor(minX/80);gx<=Math.floor(maxX/80);gx++)
+        for(let gz=Math.floor(minZ/80);gz<=Math.floor(maxZ/80);gz++)
+          collect(excludedBushAreas,gx*80+40,gz*80+40,80,rec);
+    }else if(type==='garden'){
+      gardenAreas.push({box,ring});
+    }else if(type==='park'||type==='wood'||type==='forest'){
+      parkWoodAreas.push({type,box,ring});
     }
   }
-
-  // Ornamental landscaped shrub beds framing WALC west gardens, Engineering Mall corners, and State Street beds
-  const ornamentalBeds=[
-    // WALC west garden beds facing Bell Tower & Centennial Mall
-    [18.2,140.2,1.57],[18.2,143.4,1.57],[18.2,146.2,1.57],
-    [18.2,124.8,1.57],[18.2,128.0,1.57],[18.2,131.0,1.57],
-    // Engineering Mall terrace corner accents
-    [-11.5,-16.5,.6],[12.8,-16.2,-.6],[-12.4,8.6,-.5],[13.5,8.2,.5],
-    // State Street landscaped pockets near PMU / Stewart / Chauncey
-    [186,456,.05],[204,456,.05],[244,456,.05],[262,456,.05],
-    [340,518,.04],[362,518,.04],[428,518,.04],[452,518,.04],
-  ];
-  for(const [x,z,yaw] of ornamentalBeds){
-    addShrub(x,z,yaw,1.08+hash(x,z,301)*.30,.90+hash(x,z,305)*.28,1.05);
+  function inExcludedBushArea(x,z){
+    const bucket=excludedBushAreas.get(Math.floor(x/80)+','+Math.floor(z/80));
+    if(!bucket)return false;
+    for(const a of bucket.list){
+      if(x<a.box[0]||x>a.box[2]||z<a.box[1]||z>a.box[3])continue;
+      if(inRing(x,z,a.ring))return true;
+    }
+    return false;
   }
 
-  const hedges=[];
-  const hedgeMaterial=textured(new T.MeshLambertMaterial({color:'#ffffff',vertexColors:true}),library,'hedge');
-  const hedgeGeometry=shrubGeometry();
-  for(const chunk of greenery.values()){
-    const mesh=new T.InstancedMesh(hedgeGeometry,hedgeMaterial,chunk.list.length);
-    chunk.list.forEach(([x,z,yaw,sx,sy,sz,col],i)=>{
-      pose.position.set(x,world.ground(x,z)+.24,z);
-      pose.rotation.set(0,yaw,0);
-      pose.scale.set(sx,sy,sz);
-      pose.updateMatrix();
-      mesh.setMatrixAt(i,pose.matrix);
-      mesh.setColorAt(i,tint.set(col));
-    });
-    scene.add(mesh);
-    hedges.push({...chunk,mesh});
-  }
-
-  // Stylized grass tufts along campus footpaths (strictly kept off roads, sidewalks, plazas, stairs & hardscapes)
+  // Comprehensive hardscape, plaza, patio, pond, track, and bespoke-landscape exclusion check
   function onPlazaOrHardscape(x,z){
     if(Math.hypot(x-.8,z+4.7)<19.2)return true;          // Engineering Fountain Plaza
     if(Math.hypot(x+22.7,z-146)<11.2)return true;        // Bell Tower Plaza
+    if(Math.hypot(x+31.15,z-168.85)<15.0)return true;    // Sinninger Reflecting Pool
     if(x>-2&&x<22&&z>108&&z<162)return true;             // WALC West Entry Plaza
     if(Math.hypot(x-162.8,z-310.7)<12.0)return true;     // Clapping Circle stone patio
     if(Math.hypot(x+173,z-397.1)<12.5)return true;       // Loeb Fountain / Founders Park Plaza
@@ -622,6 +750,239 @@ export function vegetation(scene,world,library){
       if(hu>-36&&hu<35&&hv>9&&hv<24.5)return true;       // Hovde-Elliott paved breezeway courtyard
     }
     return false;
+  }
+
+  const [bWest,bNorth,bEast,bSouth]=world.bounds;
+  function inExtraBushExclusion(x,z){
+    if(x<bWest+12||x>bEast-12||z<bNorth+12||z>bSouth-12)return true;
+    if(x<-1000&&z>1050)return true;                      // KLAF Airport approach & airfield
+    if(isUnionTerracePit(x,z)||isUnionTerraceSurface(x,z))return true;
+    if(isInHicksPit(x,z)||isHicksPitSurface(x,z))return true;
+    if(isInDsigPatio(x,z)||isNwChapterTreeExclusion(x,z))return true;
+    if(isPmuEntranceSurface('footway',x,z))return true;
+    if(isCircleKForecourt(x,z))return true;
+    if(isHaasPlazaTreeExclusion(x,z))return true;
+    if(isSlayterBowlTreeExclusion(x,z))return true;
+    if(isWinifredParkerPlazaExclusion(x,z))return true;
+    if(x>-298&&x<-246&&z>48&&z<148)return true;          // Lawson Hall bespoke embankment & Third St median
+    if(x>-534&&x<-472&&z>8&&z<44)return true;            // Frieda Parker Hall 4th St retail patios
+    if(x>-390&&x<-290&&z>-400&&z<-325)return true;       // Cary Quad forecourt & Tudor portals
+    if(x>-198&&x<-163&&z>-291&&z<-260)return true;       // Neil Armstrong Kirk Plaza & Moon Footprints
+    if(x>273&&x<292&&z>372&&z<450)return true;           // PMU East driveway & porte-cochere
+    if(x>264&&x<284&&z>480&&z<502)return true;           // State & Grant Gateway Arch
+    if(x>-812&&x<-692&&z>-306&&z<-104)return true;       // Dave Rankin Track
+    if(x>-1150&&x<-1060&&z>-116&&z<34)return true;       // Purdue IM Fields
+    if(x>110&&x<275&&z>-875&&z<-740)return true;         // WLHS Track
+    if(x>446&&x<522&&z>728&&z<774)return true;           // Tommy Johnston Park courts & playground
+    if(x>-661&&x<-561&&z>38&&z<91)return true;           // Krach Lawn open central grass
+    if(x>301&&x<357&&z>250&&z<297)return true;           // University Church courtyard
+    if(Math.hypot(x+64.6,z-117.8)<7.5)return true;       // Hail Purdue Wall sightline
+    {
+      const hox=x+54.30, hoz=z-40.05, hu=hox*.64475+hoz*.76439, hv=-hox*.76439+hoz*.64475;
+      if(Math.abs(hu)<13.5&&hv>-25.5&&hv<-8.0)return true; // Hovde Hall grand NE portico & limestone stairs
+    }
+    if(Math.hypot(x+764,z-761.5)<18.5)return true;       // Discovery Park VOSS Sun plaza
+    if(Math.hypot(x-1255.2,z-883.5)<23||Math.hypot(x-1220,z-932.2)<13.5)return true; // Tapawingo Oval & Fountain
+    return false;
+  }
+
+  function clearOfBuildings(x,z,r=0.56){
+    return !(world.buildingAt(x,z)||world.buildingAt(x+r,z)||world.buildingAt(x-r,z)||world.buildingAt(x,z+r)||world.buildingAt(x,z-r));
+  }
+
+  // Foundation hedges, real OSM garden beds & curated campus ornamental bushes
+  const greenery=new Map(), shrubOccupied=new Set();
+  function canPlaceBush(x,z,roadPad=0.52,wallPad=0.54){
+    if(inExtraBushExclusion(x,z)||onPlazaOrHardscape(x,z)||inExcludedBushArea(x,z))return false;
+    if(world.isPavedLandcover?.(x,z))return false;
+    if(!clearOfBuildings(x,z,wallPad)||nearEntrance(x,z,5.2)||onRoad(x,z,roadPad))return false;
+    return true;
+  }
+  function addBush(x,z,yaw,sx,sy,sz,paletteName='boxwood',spacingCell=1.85,roadPad=0.48,wallPad=0.52){
+    const key=Math.round(x/spacingCell)+','+Math.round(z/spacingCell);
+    if(shrubOccupied.has(key)||!canPlaceBush(x,z,roadPad,wallPad))return false;
+    shrubOccupied.add(key);
+    const pal=BUSH_PALETTES[paletteName]||BUSH_PALETTES.boxwood;
+    const col=pal[Math.floor(hash(x,z,409)*(pal.length-.001))];
+    const kind=paletteName==='evergreen'?1:0;
+    collect(greenery,x,z,180,[x,z,yaw,sx,sy,sz,col,kind]);
+    return true;
+  }
+
+  // Layer 1: Exact polygon-edge foundation hedges along real OSM building rings
+  for(const building of world.buildings){
+    if(SKIP_BUSH_BUILDING_IDS.has(building.id))continue;
+    if(building.name&&SKIP_BUSH_NAME_RE.test(building.name))continue;
+    const ring=building.ring;
+    if(!ring||ring.length<3)continue;
+    const [bw,bn,be,bs]=building.box;
+    const spanW=be-bw, spanD=bs-bn;
+    const maxSpan=Math.max(spanW,spanD);
+    if(maxSpan<7.5||(building.top-building.y)<3.4)continue; // skip sheds & detached carports
+    const cx=building.x, cz=building.z;
+    if(cx<-1000&&cz>1050)continue; // skip airport
+    if(cx>295&&cx<720&&cz>315&&cz<675)continue; // skip dense urban Chauncey storefronts
+    if(cx>330&&cx<630&&cz>=675&&cz<795)continue; // West Wood St block already has bespoke hedges/lawns
+
+    const isFormal=FORMAL_HEDGE_IDS.has(building.id);
+    const isCampusHall=isFormal||Boolean(building.name&&(maxSpan>=18||/Hall|Center|Laboratory|Building|Library|Chapel|Church|House|Quad|Towers|Commons|Residence/i.test(building.name)));
+    // Keep dense residential neighborhoods tasteful & budget-friendly (~32% of outer houses get foundation shrubs)
+    if(!isCampusHall&&hash(cx,cz,701)>0.32)continue;
+
+    // Pick a coherent foundation palette per building (boxwood vs evergreen yew, occasional subtle accent)
+    const bRoll=hash(cx,cz,523);
+    const primaryPal=bRoll<0.48?'evergreen':bRoll<0.86?'boxwood':'hydrangea';
+    const accentPal=bRoll<0.35?'barberry':'spirea';
+    const step=isFormal?1.75:isCampusHall?2.35:2.85;
+    const maxPerBldg=isFormal?22:isCampusHall?12:4;
+    let placedForBldg=0;
+
+    for(let i=0;i<ring.length&&placedForBldg<maxPerBldg;i++){
+      const [ax,az]=ring[i], [bx,bz]=ring[(i+1)%ring.length];
+      const dx=bx-ax, dz=bz-az, len=Math.hypot(dx,dz);
+      if(len<3.6)continue;
+      const tx=dx/len, tz=dz/len;
+      // Determine true outward unit normal regardless of polygon winding
+      const mx=(ax+bx)*.5, mz=(az+bz)*.5;
+      let nx=tz, nz=-tx;
+      const hitPos=world.buildingAt(mx+nx*.65,mz+nz*.65)?.id===building.id;
+      const hitNeg=world.buildingAt(mx-nx*.65,mz-nz*.65)?.id===building.id;
+      if(hitPos&&!hitNeg){nx=-nx;nz=-nz;}
+      else if(hitPos===hitNeg)continue; // internal seam or degenerate edge
+
+      const edgeYaw=Math.atan2(tx,tz);
+      const margin=Math.min(2.1,len*.25);
+      // Intentional planting-bed rhythm: cohesive 2-4 bush beds separated by clean lawn breaks
+      const phase=hash(cx+i*13,cz-i*7,19)*10;
+      for(let d=margin;d<=len-margin&&placedForBldg<maxPerBldg;d+=step){
+        const bedCycle=(d+phase)%8.2;
+        if(isFormal){
+          if(bedCycle>4.6)continue;
+        }else if(isCampusHall){
+          if(bedCycle>3.6)continue;
+        }else{
+          if(bedCycle>2.8||hash(ax+d,az+d,14)>0.62)continue;
+        }
+        const px=ax+tx*d, pz=az+tz*d;
+        const off=0.98+hash(px,pz,41)*0.16;
+        const sxPos=px+nx*off, szPos=pz+nz*off;
+        // Exact wall-anchoring double check: stepping inward 1.35m MUST hit this exact building
+        if(world.buildingAt(sxPos-nx*1.35,szPos-nz*1.35)?.id!==building.id)continue;
+        const isBedEnd=(bedCycle<step*0.85||bedCycle>3.6)&&isFormal&&hash(px,pz,83)>0.62;
+        const pal=isBedEnd?accentPal:primaryPal;
+        const scaleW=isFormal?(1.05+hash(px,pz,201)*.24):(0.88+hash(px,pz,201)*.28);
+        const scaleH=isFormal?(0.86+hash(px,pz,205)*.22):(0.76+hash(px,pz,205)*.26);
+        const scaleD=0.82+hash(px,pz,209)*.18;
+        if(addBush(sxPos,szPos,edgeYaw+(hash(px,pz,91)-.5)*.24,scaleW,scaleH,scaleD,pal,1.45,0.50,0.48)){
+          placedForBldg++;
+        }
+      }
+    }
+  }
+
+  // Layer 2: Real OpenStreetMap landscaped campus garden beds (101 real OSM garden polygons)
+  const gardenPalettes=['boxwood','hydrangea','spirea','barberry','evergreen'];
+  for(const {box:[gx0,gz0,gx1,gz1],ring} of gardenAreas){
+    const w=gx1-gx0, d=gz1-gz0;
+    if(w<1.8||d<1.8)continue;
+    const area=w*d;
+    const cap=Math.min(10,Math.max(2,Math.round(area/26)));
+    const bedPal=gardenPalettes[Math.floor(hash(gx0,gz0,613)*(gardenPalettes.length-.001))];
+    const altPal=gardenPalettes[(Math.floor(hash(gx0,gz0,613)*5)+2)%gardenPalettes.length];
+    let placed=0;
+    const tries=cap*4;
+    for(let t=0;t<tries&&placed<cap;t++){
+      const rx=gx0+0.6+hash(gx0+t*7.3,gz0+t*3.1,733)*Math.max(0.1,w-1.2);
+      const rz=gz0+0.6+hash(gx0+t*2.9,gz0+t*8.7,739)*Math.max(0.1,d-1.2);
+      if(!inRing(rx,rz,ring))continue;
+      const pal=hash(rx,rz,743)<0.72?bedPal:altPal;
+      if(addBush(rx,rz,hash(rx,rz,751)*tau,0.82+hash(rx,rz,757)*.38,0.72+hash(rx,rz,761)*.36,0.82+hash(rx,rz,769)*.34,pal,1.9,0.52,0.62)){
+        placed++;
+      }
+    }
+  }
+
+  // Layer 3: Subtle understory shrubs along real OSM park & woodland lawn borders (Hort Park, Arboretum, Windsor, parks)
+  for(const {type,box:[px0,pz0,px1,pz1],ring} of parkWoodAreas){
+    const cx=(px0+px1)*.5, cz=(pz0+pz1)*.5;
+    if(cx<-1000&&cz>1050)continue;
+    const isPark=type==='park';
+    const maxEdgeBushes=isPark?10:12;
+    let placed=0;
+    for(let i=0;i<ring.length&&placed<maxEdgeBushes;i++){
+      const [ax,az]=ring[i], [bx,bz]=ring[(i+1)%ring.length];
+      const len=Math.hypot(bx-ax,bz-az);
+      if(len<10)continue;
+      const nx=(bz-az)/len, nz=-(bx-ax)/len;
+      for(let d=6;d<len-4&&placed<maxEdgeBushes;d+=14){
+        const ex=ax+(bx-ax)*d/len, ez=az+(bz-az)*d/len;
+        if(hash(ex,ez,811)>0.42)continue;
+        const inset=2.6+hash(ex,ez,821)*3.2;
+        const bxPos=inRing(ex+nx*inset,ez+nz*inset,ring)?ex+nx*inset:ex-nx*inset;
+        const bzPos=inRing(ex+nx*inset,ez+nz*inset,ring)?ez+nz*inset:ez-nz*inset;
+        if(!inRing(bxPos,bzPos,ring))continue;
+        const pal=hash(bxPos,bzPos,827)<0.45?'evergreen':hash(bxPos,bzPos,829)<0.8?'hydrangea':'spirea';
+        if(addBush(bxPos,bzPos,hash(bxPos,bzPos,839)*tau,0.95+hash(bxPos,bzPos,853)*.45,0.85+hash(bxPos,bzPos,857)*.42,0.95+hash(bxPos,bzPos,859)*.42,pal,3.2,0.85,1.2)){
+          placed++;
+        }
+      }
+    }
+  }
+
+  // Curated iconic Purdue campus ornamental beds (every single point still verified through canPlaceBush!)
+  const ornamentalBeds=[
+    // Engineering Mall lush lawn corners outside the 19.2m Fountain Plaza
+    [-19.5,-17.5,.6,'boxwood'],[-21.2,-15.8,.6,'barberry'],[21.2,-17.2,-.6,'boxwood'],[22.6,-15.4,-.6,'spirea'],
+    [-20.8,8.8,-.5,'evergreen'],[-22.2,7.0,-.5,'boxwood'],[22.0,8.6,.5,'evergreen'],[23.5,6.8,.5,'barberry'],
+    // Bell Tower grove outer manicured pockets (outside 11.2m brick plaza & 15m Sinninger Pond)
+    [-9.5,146.5,1.57,'boxwood'],[-9.5,149.2,1.57,'evergreen'],[-35.8,144.0,1.57,'boxwood'],[-35.8,146.8,1.57,'hydrangea'],
+    // Memorial Mall / Oval Drive lawn framing accents
+    [-88.0,342.0,.1,'boxwood'],[-85.5,342.2,.1,'barberry'],[-42.0,342.0,-.1,'boxwood'],[-39.5,342.2,-.1,'spirea'],
+  ];
+  for(const [x,z,yaw,pal] of ornamentalBeds){
+    addBush(x,z,yaw,1.02+hash(x,z,301)*.24,.88+hash(x,z,305)*.22,0.98,pal,1.65,0.52,0.60);
+  }
+
+  const hedges=[];
+  const hedgeMaterial=bushMaterial(foliage,windTime,world.snowCover);
+  const bushBaseGeo=bushCardGeometry();
+  const sampleBushGround=(x,z)=>Math.min(
+    world.ground(x,z),
+    world.ground(x+.38,z),
+    world.ground(x-.38,z),
+    world.ground(x,z+.38),
+    world.ground(x,z-.38)
+  );
+  for(const chunk of greenery.values()){
+    // Deterministic Fisher-Yates shuffle so Medium-tier 68% count stays evenly distributed across all buildings & beds
+    for(let i=chunk.list.length-1;i>0;i--){
+      const a=chunk.list[i];
+      const j=Math.floor(hash(a[0],a[1],907+i)*(i+1));
+      chunk.list[i]=chunk.list[j];
+      chunk.list[j]=a;
+    }
+    const count=chunk.list.length;
+    const chunkGeo=new T.BufferGeometry();
+    for(const attrName of Object.keys(bushBaseGeo.attributes)){
+      chunkGeo.setAttribute(attrName,bushBaseGeo.attributes[attrName]);
+    }
+    if(bushBaseGeo.index)chunkGeo.setIndex(bushBaseGeo.index);
+    const kinds=new Float32Array(count);
+    const mesh=new T.InstancedMesh(chunkGeo,hedgeMaterial,count);
+    mesh.castShadow=false;
+    mesh.receiveShadow=true;
+    chunk.list.forEach(([x,z,yaw,sx,sy,sz,col,kind],i)=>{
+      pose.position.set(x,sampleBushGround(x,z)+.22,z);
+      pose.rotation.set(0,yaw,0);
+      pose.scale.set(sx,sy,sz);
+      pose.updateMatrix();
+      mesh.setMatrixAt(i,pose.matrix);
+      mesh.setColorAt(i,tint.set(col));
+      kinds[i]=kind;
+    });
+    chunkGeo.setAttribute('bushKind',new T.InstancedBufferAttribute(kinds,1));
+    scene.add(mesh);
+    hedges.push({...chunk,mesh});
   }
   const grassSpots=new Map();
   for(const [type,name,width,line] of world.roads){
@@ -678,10 +1039,10 @@ export function vegetation(scene,world,library){
     const {x,z}=camera.position,tier=library.tier.value,snowy=world.snowCover.value>.35?1:0;
     if(tier===lastTier&&snowy===lastSnow&&Math.abs(x-lastX)+Math.abs(z-lastZ)<8)return;
     lastX=x;lastZ=z;lastTier=tier;lastSnow=snowy;
-    const nearDist=tier===2?80:62;
-    const farDist=tier===2?425:tier===1?355:340;
-    const hedgeDist=tier===2?130:112;
-    const grassDist=tier===2?62:55;
+    const nearDist=tier===2?72:52;
+    const farDist=tier===2?405:tier===1?335:340;
+    const hedgeDist=tier===2?104:80;
+    const grassDist=tier===2?54:46;
     for(const chunk of cameraChunks){
       const distance=Math.hypot(x-chunk.x,z-chunk.z);
       const detailed=tier>0&&distance<nearDist;
@@ -690,13 +1051,17 @@ export function vegetation(scene,world,library){
       chunk.far.visible=!detailed&&distance<farDist;
     }
     for(const chunk of hedges){
-      chunk.mesh.visible=tier>0&&Math.hypot(x-chunk.x,z-chunk.z)<hedgeDist;
+      const visible=tier>0&&Math.hypot(x-chunk.x,z-chunk.z)<hedgeDist;
+      chunk.mesh.visible=visible;
+      if(visible){
+        chunk.mesh.count=tier===2?chunk.list.length:Math.ceil(chunk.list.length*.60);
+      }
     }
     for(const chunk of grass){
       const visible=tier>0&&!snowy&&Math.hypot(x-chunk.x,z-chunk.z)<grassDist;
       chunk.mesh.visible=visible;
       if(visible){
-        chunk.mesh.count=Math.ceil(chunk.list.length*(tier===2?.68:.35));
+        chunk.mesh.count=Math.ceil(chunk.list.length*(tier===2?.62:.30));
       }
     }
   };

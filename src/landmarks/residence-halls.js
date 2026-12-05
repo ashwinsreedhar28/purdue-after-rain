@@ -1442,8 +1442,10 @@ export function buildResidenceHalls(scene, world, material) {
   addIf(MEREDITH_ID, (b) => buildMeredithHall(scene, b, world, material));
   addIf(DUHME_ID, (b) => buildWindsorWingHall(scene, b, world, material, 'Duhme Residence Hall'));
   addIf(SHEALY_ID, (b) => buildWindsorWingHall(scene, b, world, material, 'Shealy Residence Hall'));
+  let friedaBuilt = null;
   addIf(FRIEDA_PARKER_ID, (b) => {
-    const group = buildFriedaParkerHall(scene, b, material);
+    friedaBuilt = buildFriedaParkerHall(scene, b, world, material);
+    const group = friedaBuilt?.group || friedaBuilt;
     return group ? { group, x: b.x, z: b.z, radius: 460 } : null;
   });
 
@@ -1453,6 +1455,7 @@ export function buildResidenceHalls(scene, world, material) {
 
   return function updateResidenceHalls(camera, tier = 1) {
     if (!camera) return;
+    friedaBuilt?.update?.(camera, tier);
     const { x, z } = camera.position;
     if (tier === lastTier && Math.abs(x - lastX) + Math.abs(z - lastZ) < 14) return;
     lastX = x;

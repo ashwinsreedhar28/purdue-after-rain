@@ -501,7 +501,7 @@ export function buildTraffic(scene, world) {
     for (let i = 0; i < lights.length; i++) {
       const { axis, phase } = lights[i];
       const t = (seconds + phase + axis * 19) % 38;
-      const state = t < 15 ? 2 : t < 18 ? 1 : 0;
+      const state = t < 14 ? 2 : t < 16.5 ? 1 : 0;
       const base = i * 3;
       for (let j = 0; j < 3; j++) {
         const on = j === state;
@@ -516,6 +516,6 @@ export function buildTraffic(scene, world) {
   function ruleFor(x, z, dx, dz) {
     return rules.get(positionKey(x, z))?.find(rule => rule.x * dx + rule.z * dz < -.66);
   }
-  function green(rule, seconds) { return (seconds + rule.phase + rule.axis * 19) % 38 < 15; }
+  function green(rule, seconds) { return (seconds + rule.phase + rule.axis * 19) % 38 < 14; }
   return { update, ruleFor, green, stats };
 }

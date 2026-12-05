@@ -584,13 +584,13 @@ function createHarrysEjectionVignette(parentGroup, world, shared) {
   disposables.push(hBadge.tex, hBadge.mat, bBadge.tex, bBadge.mat);
   root.add(hBadge.sprite, bBadge.sprite);
 
-  // Waypoints right outside Harry's NW corner door -> well-lit open corner sidewalk (clear of lines, rails & doorway shadow!)
+  // Waypoints right outside Harry's NW corner door -> open corner sidewalk cleanly south of the (396.72, 518.05) traffic signal pole and north of the Pierce St chute rail (z = 521.0)
   const H_DOOR = { x: 398.55, z: 520.00 };
-  const H_STAND = { x: 396.25, z: 517.85 };
-  const H_LEAVE = { x: 395.05, z: 517.55 };
+  const H_STAND = { x: 396.45, z: 519.62 };
+  const H_LEAVE = { x: 395.25, z: 519.55 };
   const B_DOOR = { x: 399.05, z: 520.42 };
-  const B_STAND = { x: 397.18, z: 518.55 };
-  const OUT_YAW = Math.atan2(H_STAND.x - H_DOOR.x, H_STAND.z - H_DOOR.z); // NW out the door (~-2.31 rad)
+  const B_STAND = { x: 397.80, z: 519.62 };
+  const OUT_YAW = Math.atan2(H_STAND.x - H_DOOR.x, H_STAND.z - H_DOOR.z); // W out the door clear of signal pole (~-1.75 rad)
   const IN_YAW = OUT_YAW + Math.PI;
 
   const hubauerPos = new T.Vector3(H_STAND.x, world.ground(H_STAND.x, H_STAND.z) + SIDEWALK_LIFT, H_STAND.z);

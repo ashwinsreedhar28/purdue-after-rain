@@ -1033,7 +1033,7 @@ export function buildProps(scene,world){
   }
   const shelters=[
     [-970,249,.02],                 // West Campus
-    [456.0,522.4,Math.PI-.04],      // Chauncey / West State St (south sidewalk west of Jimmy John's)
+    [454.0,519.6,Math.PI-.04],      // Chauncey / West State St (clean gap between alley & east mosaic railing, clear of Jimmy John's terrace)
     [-188,-486,Math.PI/2],          // Mackey Arena
   ];
   for(const cand of [
@@ -1083,10 +1083,10 @@ export function buildProps(scene,world){
     const movedLamps=Math.abs(cx-lastLampX)+Math.abs(cz-lastLampZ)>=16;
     if(t!==lastLampTier||movedLamps||halosActive!==lastHaloOn){
       lastLampX=cx; lastLampZ=cz; lastLampTier=t; lastHaloOn=halosActive;
-      const rPed=t===0?140:t===1?152:205;
-      const rRoad=t===0?190:t===1?220:305;
-      const rProp=t===0?105:t===1?112:162;
-      const rRack=t===0?72:t===1?86:118;
+      const rPed=t===0?140:t===1?146:205;
+      const rRoad=t===0?190:t===1?214:305;
+      const rProp=t===0?105:t===1?108:162;
+      const rRack=t===0?72:t===1?82:118;
       const rPed2=rPed*rPed, rRoad2=rRoad*rRoad, rProp2=rProp*rProp, rRack2=rRack*rRack;
       for(let s=0;s<propStreams.length;s++){
         const ps=propStreams[s];

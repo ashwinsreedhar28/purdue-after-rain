@@ -628,6 +628,15 @@ export function buildParkingLots(scene, world) {
     if (!ring || ring.length < 3) continue;
     const area = polyArea(ring);
     if (area < 75) continue;
+    // Bespoke Chauncey / AM:PM South St angled parking bays & Chase/Chipotle lot handled explicitly below
+    let inAmpmChaunceyBlock = true;
+    for (let i = 0; i < ring.length; i++) {
+      if (ring[i][0] < 537 || ring[i][0] > 573 || ring[i][1] < 508 || ring[i][1] > 549) {
+        inAmpmChaunceyBlock = false;
+        break;
+      }
+    }
+    if (inAmpmChaunceyBlock) continue;
 
     const ang = principalAngle(ring);
     const ca = Math.cos(ang), sa = Math.sin(ang);
@@ -874,6 +883,145 @@ export function buildParkingLots(scene, world) {
       if (!hadPaired) {
         const vEdge = v0 + 0.42;
         for (let u = uStart + stallW * 3.5; u <= uEnd - stallW * 2.5; u += stallW * 11) tryPole(u, vEdge, false);
+      }
+    }
+  }
+
+  // Bespoke Chauncey Village / AM:PM (208 South St) angled front parking bays + Chase/Chipotle South St surface lot.
+  // Renders flush with South St asphalt (y = 0.294 vs South St 0.302) with concrete curbs, wheel stops, crisp white
+  // angled/perpendicular stall markings, and realistic parked cars while keeping AM:PM's doorway, guest, officers & arrival clear.
+  {
+    const ch = getChunk(555, 525);
+    const RGB_ASPHALT = hexToRgb('#3d4249');
+    const RGB_ASPHALT_DARK = hexToRgb('#353a40');
+    const BAY_Y = 0.294;
+    const BAY_PAINT_Y = 0.299;
+    const BAY_BOOST = BAY_Y - LOT_Y;
+
+    const pushAsphaltRect = (x0, z0, x1, z1, rgb = RGB_ASPHALT, yOff = BAY_Y) => {
+      const y00 = ground(x0, z0) + yOff, y10 = ground(x1, z0) + yOff;
+      const y11 = ground(x1, z1) + yOff, y01 = ground(x0, z1) + yOff;
+      pushQuad(ch.fixtures, x0, y00, z0, x0, y01, z1, x1, y11, z1, x1, y10, z0, rgb);
+    };
+    const pushCurbSpan = (ax, az, bx, bz, h = 0.14, w = 0.22) => {
+      const dx = bx - ax, dz = bz - az;
+      const len = Math.hypot(dx, dz);
+      if (len < 0.2) return;
+      const mx = (ax + bx) * 0.5, mz = (az + bz) * 0.5;
+      const yaw = Math.atan2(dx, dz);
+      const y0 = ground(mx, mz) + BAY_Y - 0.02;
+      pushAxisBox(ch.fixtures, mx, y0, mz, yaw, w, h, len, RGB_CURB, true);
+      pushAxisBox(ch.fixtures, mx, y0 + h, mz, yaw, w * 0.92, 0.025, len, RGB_CURB_TOP, true);
+    };
+    const pushFlushWheelStop = (wx, wz, yaw) => {
+      const y0 = ground(wx, wz) + BAY_Y;
+      pushAxisBox(ch.fixtures, wx, y0, wz, yaw, 1.58, 0.11, 0.16, RGB_CURB, true);
+      pushAxisBox(ch.fixtures, wx, y0 + 0.11, wz, yaw, 1.50, 0.02, 0.12, RGB_CURB_TOP, true);
+    };
+    const pushFlushCar = (px, pz, fx, fz, style, colorIdx) => {
+      const frame = makeSlopeFrame(px, pz, fx, fz, ground);
+      if (!frame) return;
+      frame.oy += BAY_BOOST;
+      ch.cars.push({ frame, style, rgb: CAR_RGB[colorIdx % CAR_RGB.length], sortKey: hash(px, pz, 733) });
+      stats.cars++;
+    };
+
+    // 1. AM:PM / Chauncey Hill South St Angled Pull-In Parking Strip (x = 539.8..564.6, z = 510.3..515.4)
+    pushAsphaltRect(539.8, 510.3, 564.6, 515.4, RGB_ASPHALT, BAY_Y);
+    // Crisp concrete curbs framing the north sidewalk edge & east/west bulb-out corners
+    pushCurbSpan(539.7, 510.35, 564.7, 510.35, 0.13, 0.24);
+    pushCurbSpan(539.75, 510.35, 539.75, 515.2, 0.13, 0.22);
+    pushCurbSpan(564.65, 510.35, 564.65, 515.2, 0.13, 0.22);
+
+    // 7 angled (~60° pull-in facing NW toward AM:PM / Chauncey Hill) stalls across x = 541.5..563.5
+    // Angle: bay divider leans slightly west at north end so eastbound/westbound South St drivers pull in smoothly
+    const tiltX = -1.35; // north end shifted west by 1.35m over 4.6m depth (~73° angled bay)
+    const stallStep = 3.22;
+    const zNorth = 510.55, zSouth = 515.10;
+    const bayDirLen = Math.hypot(tiltX, zNorth - zSouth);
+    const bayFx = tiltX / bayDirLen, bayFz = (zNorth - zSouth) / bayDirLen; // nose facing north-northwest toward curb
+    const bayYaw = Math.atan2(bayFx, bayFz);
+    // Keep stalls 2, 3, 4 (x = 548.0..557.6) open so AM:PM arrival (548.7, 514.7), door (553.9, 509.5) & guest (554.9, 509.0) stay 100% clear!
+    const ampmCars = new Map([
+      [0, { style: 0, color: 4 }],  // navy sedan
+      [1, { style: 1, color: 0 }],  // silver SUV
+      [5, { style: 3, color: 6 }],  // crimson compact
+      [6, { style: 1, color: 2 }],  // charcoal crossover
+    ]);
+    for (let i = 0; i <= 7; i++) {
+      const xs = 541.6 + i * stallStep;
+      const xn = xs + tiltX;
+      if (xn < 539.85 || xs > 564.5) continue;
+      pushPaintLine(ch.paint, xn, zNorth, xs, zSouth, 0.055, ground, RGB_LINE, BAY_PAINT_Y);
+    }
+    for (let i = 0; i < 7; i++) {
+      const xsMid = 541.6 + (i + 0.5) * stallStep;
+      const cx = xsMid + tiltX * 0.50;
+      const cz = (zNorth + zSouth) * 0.50;
+      if (cx - 1.2 < 539.9 || cx + 1.2 > 564.5) continue;
+      stats.stalls++;
+      // Wheel stop near north curb
+      const wx = xsMid + tiltX * 0.84;
+      const wz = zSouth + (zNorth - zSouth) * 0.84;
+      pushFlushWheelStop(wx, wz, bayYaw);
+      const car = ampmCars.get(i);
+      if (car) pushFlushCar(cx, cz, bayFx, bayFz, car.style, car.color);
+    }
+
+    // 2. Chase Bank / Chipotle South St Surface Parking Lot (x = 553.0..571.0, z = 524.9..541.4)
+    //    & East-of-Chase Alley Parking Strip (x = 545.6..552.8, z = 529.2..547.6)
+    pushAsphaltRect(553.0, 524.9, 571.0, 541.4, RGB_ASPHALT_DARK, BAY_Y - 0.002);
+    pushAsphaltRect(545.6, 529.2, 553.2, 547.6, RGB_ASPHALT_DARK, BAY_Y - 0.002);
+    // Clean concrete curbs framing the South St lot (leaving Chauncey Ave driveway z = 530.5..535.5 & west alley x = 545.6 open)
+    pushCurbSpan(553.0, 524.9, 571.0, 524.9, 0.14, 0.24);
+    pushCurbSpan(553.0, 541.4, 571.0, 541.4, 0.14, 0.24);
+    pushCurbSpan(571.0, 524.9, 571.0, 530.4, 0.14, 0.24);
+    pushCurbSpan(571.0, 535.6, 571.0, 541.4, 0.14, 0.24);
+    pushCurbSpan(552.7, 541.4, 552.7, 547.6, 0.14, 0.22);
+    pushCurbSpan(545.7, 547.6, 552.7, 547.6, 0.14, 0.22);
+
+    // North row stalls (z = 525.1..529.6, facing north toward South St sidewalk; skip tree at (557.9, 528.3))
+    const lotNorthX = [554.6, 561.2, 564.0, 566.8, 569.5];
+    for (let i = 0; i < lotNorthX.length; i++) {
+      const sx = lotNorthX[i];
+      const isAda = i === 1;
+      const lineCol = isAda ? RGB_ADA_BLUE : RGB_LINE;
+      pushPaintLine(ch.paint, sx - 1.32, 525.15, sx - 1.32, 529.65, 0.055, ground, lineCol, BAY_PAINT_Y);
+      pushPaintLine(ch.paint, sx + 1.32, 525.15, sx + 1.32, 529.65, 0.055, ground, lineCol, BAY_PAINT_Y);
+      pushFlushWheelStop(sx, 525.85, 0);
+      stats.stalls++;
+      if (isAda) {
+        pushPaintRect(ch.paint, sx, 527.4, 1, 0, 0, 1, 0.54, 0.54, ground, RGB_ADA_BLUE, BAY_PAINT_Y + 0.002);
+        pushPaintRect(ch.paint, sx, 527.4, 1, 0, 0, 1, 0.22, 0.22, ground, RGB_ADA_WHITE, BAY_PAINT_Y + 0.004);
+        stats.ada++;
+      } else if (i === 0 || i === 2 || i === 4) {
+        pushFlushCar(sx, 527.5, 0, -1, i % 3, (i * 5 + 3) % CAR_RGB.length);
+      }
+    }
+
+    // South row stalls (z = 536.6..541.1, facing south toward Chipotle; skip tree at (556.0, 537.3))
+    const lotSouthX = [560.2, 563.0, 565.8, 568.6];
+    for (let i = 0; i < lotSouthX.length; i++) {
+      const sx = lotSouthX[i];
+      pushPaintLine(ch.paint, sx - 1.32, 536.6, sx - 1.32, 541.15, 0.055, ground, RGB_LINE, BAY_PAINT_Y);
+      pushPaintLine(ch.paint, sx + 1.32, 536.6, sx + 1.32, 541.15, 0.055, ground, RGB_LINE, BAY_PAINT_Y);
+      pushFlushWheelStop(sx, 540.45, Math.PI);
+      stats.stalls++;
+      if (i === 0 || i === 2) {
+        pushFlushCar(sx, 538.8, 0, 1, (i + 1) % 3, (i * 4 + 7) % CAR_RGB.length);
+      }
+    }
+
+    // East-of-Chase Alley parking strip (x = 546.2..551.8, z = 530.5..546.5, facing east toward lot/Chipotle)
+    const alleyZ = [532.0, 534.8, 537.6, 540.4, 543.2, 545.9];
+    for (let i = 0; i < alleyZ.length; i++) {
+      const sz = alleyZ[i];
+      pushPaintLine(ch.paint, 546.2, sz - 1.32, 551.2, sz - 1.32, 0.055, ground, RGB_LINE, BAY_PAINT_Y);
+      pushPaintLine(ch.paint, 546.2, sz + 1.32, 551.2, sz + 1.32, 0.055, ground, RGB_LINE, BAY_PAINT_Y);
+      pushFlushWheelStop(550.5, sz, Math.PI * 0.5);
+      stats.stalls++;
+      if (i === 0 || i === 2 || i === 4) {
+        pushFlushCar(548.8, sz, 1, 0, i % 4, (i * 3 + 9) % CAR_RGB.length);
       }
     }
   }

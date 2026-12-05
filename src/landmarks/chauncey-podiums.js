@@ -8,7 +8,7 @@ export const chaunceyPodiumIds = new Set([RISE_ID, HUB_ID]);
 
 // Unobstructed sidewalk/terrace fast-travel viewpoints looking straight at each flagship storefront.
 export const chaunceyPodiumArrivals = {
-  'The Tap': { arrival: [579.2, 608.8, .05], lookAt: [589.5, 618.4] },
+  'The Tap': { arrival: [580.2, 610.4, .04], lookAt: [589.5, 618.4] },
   'YGF Malatang': { arrival: [613.8, 613.2, .05], lookAt: [611.2, 623.5] },
   "Raising Cane's": { arrival: [631.5, 623.6, .05], lookAt: [626.4, 631.8] },
   'Bibibop': { arrival: [661.2, 650.2, .05], lookAt: [656.5, 663.2] },
@@ -61,6 +61,14 @@ function createPodiumKit() {
 
   function cone(r, h, segs, x, y, z, color, finish = 0) {
     add(new T.ConeGeometry(r, h, segs).translate(x, y, z), color, finish);
+  }
+
+  function foliage(r, sx, sy, sz, x, y, z, color, yaw = 0) {
+    const g = new T.IcosahedronGeometry(r, 0);
+    g.scale(sx, sy, sz);
+    if (yaw) g.rotateY(yaw);
+    g.translate(x, y, z);
+    add(g, color, 0);
   }
 
   function slab(ring, yBase, height, color, finish = 4) {
@@ -207,10 +215,16 @@ function createPodiumKit() {
           cone(1.48, 0.42, 6, px, py + 2.42, pz, umbrellaCol, 0);
         }
       },
-      // Low stylized shrub bush mound
+      // Low stylized organic shrub bush mound (faceted foliage lobes, +0 draw calls)
       shrub(u, vBase, d, w = 1.1, h = 0.68, depth = 0.95, col = '#3d5c33') {
-        this.box(u, vBase + h * 0.45, d, w, h * 0.9, depth, col, 0);
-        this.box(u + w * 0.18, vBase + h * 0.62, d - 0.05, w * 0.68, h * 0.72, depth * 0.78, '#4a6b3d', 0);
+        const lobes = Math.max(2, Math.min(4, Math.round(w / 0.85)));
+        const cols = [col, '#486c3b', '#325329'];
+        for (let i = 0; i < lobes; i++) {
+          const t = lobes === 1 ? 0 : (i / (lobes - 1) - 0.5);
+          const lu = u + t * (w * 0.68);
+          const [px, py, pz] = pt(lu, vBase + h * (0.42 + (i % 2) * 0.08), d + (i % 2 ? 0.04 : -0.04));
+          foliage(0.46, (w / lobes) * 1.18, h * (0.95 + (i % 2) * 0.14), depth * 1.04, px, py, pz, cols[i % cols.length], yaw + i * 0.9);
+        }
       },
     };
   }
@@ -332,7 +346,7 @@ function createPodiumKit() {
     return { group, signMat };
   }
 
-  return { add, box, cyl, cone, slab, sign, wallFrame, finish };
+  return { add, box, cyl, cone, foliage, slab, sign, wallFrame, finish };
 }
 
 function drawText(ctx, text, x, y, size, color, family = 'system-ui, sans-serif', weight = '800', maxW = null) {
@@ -1119,7 +1133,7 @@ function paintGreenPBlade(ctx, W, H) {
 
 // === RISE ON CHAUNCEY 1ST-FLOOR RETAIL PODIUM ===
 
-function buildRisePodium(kit) {
+function buildRisePodium(kit, world) {
   const yDeck = -10.55; // Level ground-floor retail slab clearing all NW/Chauncey/YGF terrain
   const buffBrick = '#c0b19e';
   const taupeFascia = '#afa192';
@@ -1263,8 +1277,11 @@ function buildRisePodium(kit) {
   // Chauncey Ave fenced patio + retaining planter wall + wood tables & chairs + Edison string lights
   tapChN.picketFence(-6.1, 5.9, 0.0, 2.65, 1.04);
   tapChN.box(0.0, -0.75, 3.40, 13.0, 1.95, 0.50, concrete, 4);
-  tapChN.box(-3.6, 0.26, 3.40, 4.4, 0.09, 0.54, woodBench, 0);
-  tapChN.shrub(2.5, -0.1, 3.05, 3.6, 0.65, 0.72, '#3d5c33');
+  tapChN.box(0.0, 0.25, 3.40, 13.12, 0.08, 0.58, copingStone, 4);
+  tapChN.box(-3.6, 0.30, 3.40, 4.4, 0.08, 0.54, woodBench, 0);
+  tapChN.box(2.6, 0.22, 3.04, 6.2, 0.14, 0.62, '#3a2b1e', 0); // recessed cedar mulch trough
+  tapChN.shrub(0.8, 0.18, 3.02, 2.6, 0.64, 0.68, '#34582d');
+  tapChN.shrub(3.6, 0.18, 3.02, 2.9, 0.72, 0.70, '#416837');
   tapChN.patioSet(-3.0, 0.0, 1.42);
   tapChN.patioSet(2.2, 0.0, 1.42);
   for (const pu of [-5.9, 0.0, 5.7]) tapChN.box(pu, 1.62, 2.65, 0.09, 3.24, 0.09, darkMetal, 0);
@@ -1277,7 +1294,116 @@ function buildRisePodium(kit) {
   tapChS.sign(-2.4, 2.03, 0.255, 10.4, 2.38, paintTheTapFoodMurals, 0, { texW: 2048, texH: 468 }); // bay-aligned pizza/burger/wing murals
   tapChS.curtainWall(3.8, 8.2, 0.04, 3.22, 0.18, 2, 0, 2);         // RISE recessed residential lobby
   tapChS.sign(6.0, 3.86, 0.30, 1.15, 1.15, paintRiseLobbyMedallion);
+  // Retaining planter wall & lush foundation greenery along S Chauncey Ave back-dining bays (stops clean before RISE lobby doors!)
   tapChS.box(0.0, -0.75, 3.50, tapChS.len, 1.80, 0.44, concrete, 4);
+  tapChS.box(0.0, 0.18, 3.50, tapChS.len + 0.12, 0.08, 0.52, copingStone, 4);
+  tapChS.box(-2.4, 0.10, 2.98, 10.4, 0.18, 0.72, '#3a2b1e', 0); // recessed mulch trough
+  for (let su = -6.8; su <= 2.2; su += 2.25) {
+    tapChS.shrub(su, 0.10, 2.98, 1.95, 0.58 + ((Math.abs(Math.round(su)) % 2) * 0.12), 0.68, su % 4 === 0 ? '#365a2e' : '#446b38');
+  }
+
+  // 4b) State Street Redevelopment / RISE on Chauncey Raised Architectural Concrete Planters & Lush Vegetation
+  // Along the SE corner of W State St & S Chauncey Ave (wrapping street tree [579.8, 606.9]) and running south along S Chauncey Ave east curb.
+  // Coordinates use exact S Chauncey Ave centerline (574.6, 598.9) -> (565.9, 624.3): +s = South, +e = East (curb at e=4.4, sidewalk at e=8.6..10.4).
+  {
+    const chOx = 574.6, chOz = 598.9;
+    const chTx = -0.32403, chTz = 0.94605; // unit South along S Chauncey Ave
+    const chEx = 0.94605, chEz = 0.32403;  // unit East toward RISE / The Tap
+    const chYaw = Math.atan2(chEx, chEz);  // local +X = South (length), local +Z = East (width)
+    const chPt = (s, e) => [chOx + chTx * s + chEx * e, chOz + chTz * s + chEz * e];
+    const chBox = (lenS, h, widE, s, y, e, color, finish = 4, dYaw = 0, pitch = 0) => {
+      const [px, pz] = chPt(s, e);
+      kit.box(lenS, h, widE, px, y, pz, color, finish, chYaw + dYaw, pitch);
+    };
+    const grassBlades = (s, yBase, e, seed) => {
+      // Feathery Karl Foerster ornamental grass clump (4 crossed slender angled blades + golden-green seed plumes)
+      const bladeCols = ['#4f7039', '#618244', '#7b8d4e', '#9c955b'];
+      for (let i = 0; i < 4; i++) {
+        const ang = (i * 0.785) + seed * 0.37;
+        const bh = 0.62 + ((seed + i) % 3) * 0.14;
+        const tilt = 0.16 + ((i + seed) % 2) * 0.10;
+        chBox(0.11, bh, 0.09, s + Math.cos(ang) * 0.12, yBase + bh * 0.46, e + Math.sin(ang) * 0.12, bladeCols[i], 0, ang, tilt);
+      }
+    };
+    const shrubCluster = (s, yBase, e, lenS, h, widE, seed) => {
+      const cols = ['#2f5228', '#3c6332', '#49733c', '#355a2d'];
+      const [x0, z0] = chPt(s, e);
+      const [x1, z1] = chPt(s + (seed % 2 ? 0.24 : -0.24), e + (seed % 2 ? -0.10 : 0.10));
+      const [x2, z2] = chPt(s - (seed % 2 ? 0.22 : -0.22), e + (seed % 2 ? 0.09 : -0.09));
+      kit.foliage(0.44, lenS * 1.05, h * 1.08, widE * 1.02, x0, yBase + h * 0.44, z0, cols[seed % cols.length], chYaw + seed * 0.7);
+      kit.foliage(0.36, lenS * 0.84, h * 0.96, widE * 0.88, x1, yBase + h * 0.50, z1, cols[(seed + 1) % cols.length], chYaw - seed * 0.9);
+      kit.foliage(0.30, lenS * 0.72, h * 0.86, widE * 0.76, x2, yBase + h * 0.40, z2, cols[(seed + 2) % cols.length], chYaw + seed * 1.3);
+    };
+    const addRaisedBed = (s0, s1, e0, e1, opts = {}) => {
+      const len = s1 - s0, wid = e1 - e0;
+      const sm = (s0 + s1) * 0.5, em = (e0 + e1) * 0.5;
+      const [cx, cz] = chPt(sm, em);
+      const ySurf = (world ? world.ground(cx, cz) : -10.85) + 0.285;
+      const wallH = opts.wallH ?? 0.52;
+      const fdnDepth = 0.55;
+      const totalH = wallH + fdnDepth;
+      const yWallMid = ySurf + wallH * 0.5 - fdnDepth * 0.5;
+      const yCap = ySurf + wallH + 0.045;
+      const yMulch = ySurf + wallH - 0.04;
+      const wallT = 0.24;
+
+      // Cast-in-place architectural concrete perimeter retaining walls (deeply grounded below sloped pavement!)
+      chBox(len, totalH, wallT, sm, yWallMid, e0 + wallT * 0.5, concrete, 4);
+      chBox(len, totalH, wallT, sm, yWallMid, e1 - wallT * 0.5, concrete, 4);
+      chBox(wallT, totalH, wid - wallT * 2 + 0.02, s0 + wallT * 0.5, yWallMid, em, concrete, 4);
+      chBox(wallT, totalH, wid - wallT * 2 + 0.02, s1 - wallT * 0.5, yWallMid, em, concrete, 4);
+
+      // Overhanging beveled Indiana limestone / precast concrete coping seat-cap on all 4 sides
+      const capT = 0.34, capH = 0.095;
+      chBox(len + 0.14, capH, capT, sm, yCap, e0 + wallT * 0.5 - 0.02, copingStone, 4);
+      chBox(len + 0.14, capH, capT, sm, yCap, e1 - wallT * 0.5 + 0.02, copingStone, 4);
+      chBox(capT, capH, wid + 0.14, s0 + wallT * 0.5 - 0.02, yCap, em, copingStone, 4);
+      chBox(capT, capH, wid + 0.14, s1 - wallT * 0.5 + 0.02, yCap, em, copingStone, 4);
+
+      // Optional warm slatted hardwood bench ledge integrated onto the east sidewalk-facing wall
+      if (opts.benchS) {
+        const [bs0, bs1] = opts.benchS;
+        chBox(bs1 - bs0, 0.075, 0.46, (bs0 + bs1) * 0.5, yCap + 0.08, e1 - 0.08, woodBench, 0);
+      }
+
+      // Recessed dark cedar mulch & planting soil bed
+      chBox(len - wallT * 1.9, 0.26, wid - wallT * 1.9, sm, yMulch - 0.11, em, '#3a2a1e', 0);
+
+      // Layered urban perennials: boxwood/spirea shrubs, Karl Foerster ornamental grasses & seasonal flower accents
+      const treeAvoid = opts.treeSE || null;
+      const step = 1.65;
+      let idx = opts.seed || 1;
+      for (let s = s0 + 0.88; s <= s1 - 0.82; s += step) {
+        idx++;
+        const eOffsets = wid > 2.5 ? [-0.68, 0.48] : [-0.28, 0.30];
+        for (let k = 0; k < eOffsets.length; k++) {
+          const pe = em + eOffsets[k];
+          const ps = s + (k === 1 ? 0.52 : 0);
+          if (ps > s1 - 0.65) continue;
+          if (treeAvoid && Math.hypot(ps - treeAvoid[0], pe - treeAvoid[1]) < 1.05) continue;
+          if ((idx + k) % 3 === 0) {
+            grassBlades(ps, yMulch, pe, idx * 3 + k);
+          } else {
+            shrubCluster(ps, yMulch, pe, 1.05 + ((idx + k) % 2) * 0.28, 0.48 + ((idx + k) % 3) * 0.11, 0.82 + (k % 2) * 0.14, idx + k);
+            // Warm seasonal blooms (Purdue gold black-eyed Susans, soft lavender salvia, ivory hydrangea)
+            if ((idx + k) % 2 === 0) {
+              const bloomCol = ['#e0b548', '#896399', '#ece6d8'][(idx + k) % 3];
+              const [bx, bz] = chPt(ps + 0.14, pe - 0.05);
+              kit.foliage(0.18, 1.15, 0.72, 1.05, bx, yMulch + 0.48, bz, bloomCol, chYaw + idx);
+            }
+          }
+        }
+      }
+    };
+
+    // 1) Prominent SE Corner Raised Planter Terrace wrapping existing street tree (579.8, 606.9) at s=5.88, e=7.51
+    //    Trimmed at s=8.9 / e=7.92 so The Tap Suite 120 arrival promenade (s=9.6..13.0) stays 100% open & unobstructed!
+    addRaisedBed(2.4, 8.9, 5.05, 7.92, { wallH: 0.54, benchS: [3.1, 8.2], treeSE: [5.88, 7.51], seed: 3 });
+    // 2) S Chauncey Ave Raised Curbside Planter Bed A (outside The Tap Chauncey patio; leaves 3.4m entrance promenade at s=9.6..13.0)
+    addRaisedBed(13.0, 25.5, 4.95, 7.05, { wallH: 0.48, benchS: [15.5, 22.8], seed: 11 });
+    // 3) S Chauncey Ave Raised Curbside Planter Bed B (outside The Tap food murals & RISE lobby; 3.0m pedestrian crossing gap at s=25.5..28.5)
+    addRaisedBed(28.5, 41.5, 4.95, 7.05, { wallH: 0.48, seed: 23 });
+  }
 
   // 5) YGF MALATANG (Suite 110 — west half of courtyard bridge: u = +0.6..+9.2)
   // Buff-brick bridge backing wall sits cleanly at front face +0.12 m, leaving curtain wall (+0.16..+0.32) & signs (+0.22..+0.26) 100% uncovered!
@@ -1507,7 +1633,7 @@ export function buildChaunceyPodiums(scene, world, finishMaterial) {
   if (!hasRise && !hasHub) return () => {};
 
   const kit = createPodiumKit();
-  if (hasRise) buildRisePodium(kit);
+  if (hasRise) buildRisePodium(kit, world);
   if (hasHub) buildHubPodium(kit);
 
   const { group, signMat } = kit.finish(scene, finishMaterial, 'Chauncey Rise and Hub Retail Podiums');

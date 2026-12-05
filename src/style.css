@@ -368,7 +368,7 @@ body.riding #brake-hint{display:inline}
 .major-choice{justify-content:start;gap:.75rem;font-size:.89rem;margin:0 0 .9rem}
 .major-choice select,#settings-major{max-width:68%;min-width:0;text-overflow:ellipsis;font-size:.86rem}
 #hud-major{display:block;color:var(--gold);font-size:.72rem;max-width:225px}
-#student-talk,#info-kiosk{
+#student-talk,#info-kiosk,#ampm-sleeper-btn{
   position:absolute;left:50%;bottom:112px;transform:translateX(-50%);pointer-events:auto;
   white-space:nowrap;border-radius:999px;border-color:rgba(223,185,120,.52);
   padding:.52rem 1.05rem;font-weight:650;
@@ -413,7 +413,7 @@ body.riding #brake-hint{display:inline}
 }
 #chat-draft:focus{border-color:rgba(223,185,120,.72);outline:none}
 #chat-unmute{margin-top:.65rem;font-size:.82rem}
-@media(pointer:coarse){#student-talk{bottom:155px;min-height:44px}#info-kiosk{bottom:206px;min-height:44px}#pond-actions{bottom:158px}#pond-actions button{min-height:44px}#slayter-sled{bottom:158px;min-height:44px}#student-talk kbd,#info-kiosk kbd,#pond-actions kbd,#slayter-sled kbd{display:none}#chat button{min-height:44px}}
+@media(pointer:coarse){#student-talk,#ampm-sleeper-btn{bottom:155px;min-height:44px}#info-kiosk{bottom:206px;min-height:44px}#pond-actions{bottom:158px}#pond-actions button{min-height:44px}#slayter-sled{bottom:158px;min-height:44px}#student-talk kbd,#ampm-sleeper-btn kbd,#info-kiosk kbd,#pond-actions kbd,#slayter-sled kbd{display:none}#chat button{min-height:44px}}
 @media(pointer:coarse){
   #earhart-luke-actions{bottom:158px}
   #earhart-luke-actions button,#student-report-luke{min-height:44px}

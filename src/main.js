@@ -1203,6 +1203,7 @@ async function boot(){
   pondDiveButton.addEventListener('click',diveInPond);
   const slayterSledButton=$('#slayter-sled');
   const earhartLukeActions=$('#earhart-luke-actions'), studentReportLuke=$('#student-report-luke');
+  const ampmSleeperBtn=$('#ampm-sleeper-btn'), studentGiveAmpm=$('#student-give-ampm');
   function toggleSlayterSled(){
     if(!playing||indoors||bus||anchor||isCaught()||ampmArrest!==null||special.driving())return false;
     const sled=slayterSled();
@@ -1235,6 +1236,15 @@ async function boot(){
   function canApproachEarhartLuke(){
     return !policeChase&&!photoMode.active&&neighborhood.earhartLuke.nearby(position)&&canSpeakNearby();
   }
+  function canApproachAmpmSleeper(){
+    return !policeChase&&!photoMode.active&&!special.driving()&&!flyable.flying()&&neighborhood.ampmSleeper.nearby(position)&&canSpeakNearby();
+  }
+  function nextBagItem(){
+    if(shoppingBag.snack>0)return 'snack';
+    if(shoppingBag.beer>0)return 'beer';
+    if(shoppingBag.vape>0)return 'vape';
+    return null;
+  }
   function studentNearby(){
     if(!canSpeakNearby())return null;
     const walking=pedestrians.nearby(position);
@@ -1251,6 +1261,12 @@ async function boot(){
       talkToEarhartLuke();
       return;
     }
+    if(canApproachAmpmSleeper()){
+      const item=!neighborhood.ampmSleeper.helped()?nextBagItem():null;
+      if(item)giveToAmpmSleeper(item);
+      else talkToAmpmSleeper();
+      return;
+    }
     const student=studentNearby();
     if(!student)return;
     const {name,major,complaint}=student.profile;
@@ -1259,9 +1275,35 @@ async function boot(){
     $('#student-line').textContent=complaint;
     studentReply.hidden=false;
     studentReportLuke.hidden=true;
+    studentGiveAmpm.hidden=true;
     talking=student;
     open(studentDialog);
     velocity.set(0,0,0);
+  }
+  function talkToAmpmSleeper(){
+    if(!canApproachAmpmSleeper())return;
+    const helped=neighborhood.ampmSleeper.helped();
+    const item=nextBagItem();
+    $('#student-heading').textContent=helped?'South St Friend':'Man Sleeping by AM:PM';
+    $('#student-major').textContent='208 South St · Raised Planter';
+    $('#student-line').textContent=helped
+      ?'Thanks again for grabbing me that '+neighborhood.ampmSleeper.givenItem()+' from AM:PM. Stay warm out here — Boiler Up!'
+      :'*yawn* Hey… sorry to ask, I’ve been crashing on this ledge by the tree. Think you could head up the brick steps into AM:PM and buy me a snack or a drink?';
+    studentReply.hidden=true;
+    studentReportLuke.hidden=true;
+    studentGiveAmpm.hidden=helped||!item;
+    if(!studentGiveAmpm.hidden)studentGiveAmpm.textContent='Give '+item+' from AM:PM';
+    talking=null;
+    open(studentDialog);
+    velocity.set(0,0,0);
+  }
+  function giveToAmpmSleeper(item=nextBagItem()){
+    if(!item||shoppingBag[item]<=0||neighborhood.ampmSleeper.helped())return;
+    shoppingBag[item]--;
+    const msg=neighborhood.ampmSleeper.giveItem(item);
+    if(studentDialog.open)studentDialog.close();
+    worldNotice(msg);
+    nextHud=0;
   }
   function talkToEarhartLuke(){
     if(!canApproachEarhartLuke())return;
@@ -1270,6 +1312,7 @@ async function boot(){
     $('#student-line').textContent='I keep a notebook of who gets back after quiet hours. I already have a page for you.';
     studentReply.hidden=true;
     studentReportLuke.hidden=false;
+    studentGiveAmpm.hidden=true;
     talking=null;
     open(studentDialog);
     earhartLukeActions.hidden=true;
@@ -1284,6 +1327,12 @@ async function boot(){
     worldNotice('You reported Luke to your RA. He has been removed from the Earhart plaza.');
   }
   talkButton.addEventListener('click',talk);
+  ampmSleeperBtn.addEventListener('click',()=>{
+    const item=!neighborhood.ampmSleeper.helped()?nextBagItem():null;
+    if(item)giveToAmpmSleeper(item);
+    else talkToAmpmSleeper();
+  });
+  studentGiveAmpm.addEventListener('click',()=>giveToAmpmSleeper());
   $('#earhart-talk').addEventListener('click',talkToEarhartLuke);
   $('#earhart-report').addEventListener('click',reportEarhartLuke);
   studentReportLuke.addEventListener('click',reportEarhartLuke);
@@ -1970,7 +2019,14 @@ async function boot(){
     if(squirrelScore.textContent!==squirrelText)squirrelScore.textContent=squirrelText;
     const lukeNearby=canApproachEarhartLuke();
     earhartLukeActions.hidden=!lukeNearby;
-    const nearby=lukeNearby?null:studentNearby();
+    const sleeperNear=!lukeNearby&&canApproachAmpmSleeper();
+    ampmSleeperBtn.hidden=!sleeperNear;
+    if(sleeperNear){
+      const item=!neighborhood.ampmSleeper.helped()?nextBagItem():null;
+      const lbl=item?'Give '+item+' from AM:PM ':neighborhood.ampmSleeper.helped()?'Talk to South St friend ':'Talk to sleeping man ';
+      if(ampmSleeperBtn.firstChild.textContent!==lbl)ampmSleeperBtn.firstChild.textContent=lbl;
+    }
+    const nearby=(lukeNearby||sleeperNear)?null:studentNearby();
     talkButton.hidden=!nearby;
     if(nearby&&$('#student-name').textContent!==nearby.profile.name)$('#student-name').textContent=nearby.profile.name;
     const kiosk=(!indoors&&!bus&&!anchor&&!isCaught()&&!special.driving()&&!closestBus()&&special.nearPlayer(position)>11.5)?campusRealProps.nearbyInfoKiosk(position):null;
