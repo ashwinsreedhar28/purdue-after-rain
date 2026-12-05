@@ -420,9 +420,30 @@ function buildDrumModel() {
   malletMesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
   root.add(malletMesh);
 
+  // Expanding Old Gold shockwave ring on player strike (hidden when idle -> +0 idle draw calls!)
+  const shockGeo = new T.RingGeometry(0.58, 0.78, 24);
+  shockGeo.rotateY(Math.PI / 2);
+  const shockMat = new T.MeshBasicMaterial({
+    color: '#ffd86b',
+    transparent: true,
+    opacity: 0,
+    side: T.DoubleSide,
+    blending: T.AdditiveBlending,
+    depthWrite: false,
+  });
+  const shockMesh = new T.Mesh(shockGeo, shockMat);
+  shockMesh.position.set(drumWidth * 0.56, drumY, 0);
+  shockMesh.visible = false;
+  carriage.add(shockMesh);
+
   return {
     root,
     carriage,
+    headMesh,
+    shockMesh,
+    shockMat,
+    drumY,
+    drumWidth,
     wheelMesh,
     crewBodyMesh,
     limbMesh,
@@ -431,6 +452,7 @@ function buildDrumModel() {
       bodyGeo.dispose(); bodyMat.dispose();
       headGeo.dispose(); headMat.dispose();
       if (headTex) headTex.dispose();
+      shockGeo.dispose(); shockMat.dispose();
       wheelGeo.dispose(); wheelMat.dispose();
       crewBodyGeo.dispose(); crewBodyMat.dispose();
       limbGeo.dispose(); limbMat.dispose();
@@ -472,6 +494,16 @@ export function buildWorldsLargestDrum(scene, world) {
   let hitPulseR = 0;
   let stridePhase = 0;
   let rehearsing = false;
+  let drumRecoil = 0;
+  let recoilSide = 1;
+  let shockAge = 1;
+  let shockSide = 1;
+  let playerHoldTimer = 0;
+  let playerHitCooldown = 0;
+  let playerCombo = 0;
+  let comboTimer = 0;
+  let totalPlayerHits = 0;
+  let boomingTimer = 0;
 
   let x = path.length ? path[segIndex].a[0] : -26;
   let z = path.length ? path[segIndex].a[1] : 72;
@@ -481,8 +513,26 @@ export function buildWorldsLargestDrum(scene, world) {
 
   function updateVisuals(dt, visible) {
     if (!visible) return;
-    // Update carriage spin & wheel matrices
+    // Update carriage spin, player-strike recoil rock, drumhead membrane pulse & shockwave ring
     model.carriage.rotation.y = spinAngle;
+    model.carriage.rotation.z = drumRecoil > 0.001
+      ? Math.sin(drumRecoil * Math.PI * 3.0) * drumRecoil * 0.095 * (-recoilSide)
+      : 0;
+    const headBump = 1 + drumRecoil * 0.045;
+    model.headMesh.scale.set(headBump, 1, 1);
+
+    if (shockAge < 0.42) {
+      const u = shockAge / 0.42;
+      const sc = 0.85 + u * 2.65;
+      model.shockMesh.visible = true;
+      model.shockMesh.position.set(shockSide * (model.drumWidth * 0.54 + u * 0.48), model.drumY, 0);
+      model.shockMesh.scale.set(1, sc, sc);
+      model.shockMat.opacity = (1 - u) * (1 - u) * 0.85;
+    } else if (model.shockMesh.visible) {
+      model.shockMesh.visible = false;
+      model.shockMat.opacity = 0;
+    }
+
     for (let i = 0; i < WHEEL_OFFSETS.length; i++) {
       const [wx, wy, wz] = WHEEL_OFFSETS[i];
       _dummy.position.set(wx, wy, wz);
@@ -572,15 +622,25 @@ export function buildWorldsLargestDrum(scene, world) {
   }
 
   function update(dt, runtime, hour, player, cameraYaw = 0, tier = 1, indoors = false, soundEnabled = true) {
+    const stepDt = Math.min(0.05, Math.max(0, dt));
+    playerHitCooldown = Math.max(0, playerHitCooldown - stepDt);
+    boomingTimer = Math.max(0, boomingTimer - stepDt);
+    if (comboTimer > 0) {
+      comboTimer = Math.max(0, comboTimer - stepDt);
+      if (comboTimer === 0) playerCombo = 0;
+    }
+    drumRecoil = Math.max(0, drumRecoil - stepDt * 2.6);
+    if (shockAge < 1) shockAge = Math.min(1, shockAge + stepDt);
+
     rehearsing = isMarchingBandHour(hour);
     if (rehearsing || !path.length) {
       model.root.visible = false;
       return;
     }
 
-    const stepDt = Math.min(0.05, Math.max(0, dt));
     hitPulseL = Math.max(0, hitPulseL - stepDt * 5.2);
     hitPulseR = Math.max(0, hitPulseR - stepDt * 5.2);
+    playerHoldTimer = Math.max(0, playerHoldTimer - stepDt);
 
     // Celebratory 360° Purdue Big Bass Drum spin at iconic landmarks
     spinCooldown = Math.max(0, spinCooldown - stepDt);
@@ -613,7 +673,8 @@ export function buildWorldsLargestDrum(scene, world) {
       const nextEdge = path[(segIndex + 1) % path.length];
       const dot = edge.dx * nextEdge.dx + edge.dz * nextEdge.dz;
       const distToCorner = Math.max(0, edge.length - offset);
-      const targetSpeed = (distToCorner < 4.5 && dot < 0.85) ? 2.1 : CRUISE_SPEED;
+      const baseSpeed = (distToCorner < 4.5 && dot < 0.85) ? 2.1 : CRUISE_SPEED;
+      const targetSpeed = playerHoldTimer > 0 ? 0.35 : baseSpeed;
       speed += (targetSpeed - speed) * Math.min(1, stepDt * 3.5);
     }
 
@@ -719,10 +780,85 @@ export function buildWorldsLargestDrum(scene, world) {
     };
   }
 
+  const HIT_RANGE = 7.4;
+  function currentDrumPos() {
+    if (rehearsing) {
+      return [HULL_FIELD_CENTER.x + 12.0, HULL_FIELD_CENTER.z - 22.5];
+    }
+    return [x, z];
+  }
+
+  function canHit(playerPos) {
+    if (!playerPos) return false;
+    const [dx0, dz0] = currentDrumPos();
+    const dx = playerPos.x - dx0, dz = playerPos.z - dz0;
+    return dx * dx + dz * dz <= HIT_RANGE * HIT_RANGE;
+  }
+
+  function strike(playerPos, cameraYaw = 0, soundEnabled = true) {
+    if (!canHit(playerPos) || playerHitCooldown > 0) return null;
+    const [drumX, drumZ] = currentDrumPos();
+    const dx = playerPos.x - drumX;
+    const dz = playerPos.z - drumZ;
+    const dist = Math.hypot(dx, dz);
+
+    // Determine which painted drumhead side (+X right or -X left) the player struck
+    const rightX = Math.cos(heading);
+    const rightZ = -Math.sin(heading);
+    const localX = dx * rightX + dz * rightZ;
+    const side = localX >= 0 ? 1 : -1;
+
+    playerHitCooldown = 0.24;
+    totalPlayerHits++;
+    playerCombo = comboTimer > 0 ? playerCombo + 1 : 1;
+    comboTimer = 2.6;
+    boomingTimer = 0.36;
+    playerHoldTimer = 3.2;
+
+    drumRecoil = 1.0;
+    recoilSide = side;
+    shockAge = 0;
+    shockSide = side;
+    if (side < 0) hitPulseL = 1.0;
+    else hitPulseR = 1.0;
+
+    // Trigger celebratory 360° Purdue Big Bass Drum spin on every 3rd combo hit!
+    let triggeredSpin = false;
+    if (!rehearsing && playerCombo >= 3 && playerCombo % 3 === 0 && spinRemaining <= 0) {
+      spinRemaining = Math.PI * 2;
+      triggeredSpin = true;
+    }
+
+    // Extra-punchy pre-baked bass boom (0 createOscillator() calls)
+    if (soundEnabled) {
+      audio.unlock();
+      const camRightX = Math.cos(cameraYaw);
+      const camRightZ = Math.sin(cameraYaw);
+      const pan = dist > 0.4 ? (-dx * camRightX - dz * camRightZ) / dist : 0;
+      const power = triggeredSpin ? 1.55 : 1.32;
+      audio.play(Math.max(0.5, dist * 0.5), pan, power);
+    }
+
+    return {
+      hit: true,
+      combo: playerCombo,
+      hits: totalPlayerHits,
+      triggeredSpin,
+      rehearsing,
+      side,
+      drumX,
+      drumZ,
+    };
+  }
+
   return {
     update,
     pose,
     nearby,
+    canHit,
+    strike,
+    hitCount: () => totalPlayerHits,
+    isBooming: () => boomingTimer > 0,
     unlockAudio: audio.unlock,
     silence: audio.silence,
     dispose() {

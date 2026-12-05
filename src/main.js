@@ -784,7 +784,7 @@ async function boot(){
   const dieMeterTrack=$('#die-meter-track'), dieMeterPin=$('#die-meter-pin'), dieMeterHint=$('#die-meter-hint');
   const dieActionButton=$('#die-action'), dieSwitchButton=$('#die-switch'), dieLeaveButton=$('#die-leave');
   let selectedDieTeammate='Colin';
-  const specialDriveButton=$('#special-drive'), specialBoostButton=$('#special-boost'), flyPlaneButton=$('#fly-plane'), photoButton=$('#photo-button'), passportButton=$('#passport-button');
+  const specialDriveButton=$('#special-drive'), specialBoostButton=$('#special-boost'), flyPlaneButton=$('#fly-plane'), drumHitButton=$('#drum-hit'), photoButton=$('#photo-button'), passportButton=$('#passport-button');
   const passportDialog=$('#passport-dialog'), liveWeatherToggle=$('#live-weather-toggle'), firstPersonToggle=$('#first-person-toggle');
   let firstPerson=false;
   const liveWeather=createLiveWeather({onChange:()=>{nextClimate=-1;nextHud=0;}});
@@ -893,6 +893,30 @@ async function boot(){
     else{const near=flyable.nearestParked(position);if(near)enterFlyable(near.index);}
   });
   $('#settings-fly-airport').addEventListener('click',()=>{settings.close();if(!playing)start();enterFlyable(0,{onRunway:true,runway:'05'});});
+  function canHitBigDrum(){
+    return playing&&!indoors&&!bus&&!riding&&!special.driving()&&!flyable.flying()&&!anchor&&!isCaught()&&ampmArrest===null&&!policeChase&&bigDrum.canHit(position);
+  }
+  function hitBigDrum(){
+    if(!canHitBigDrum())return null;
+    const res=bigDrum.strike(position,yaw,soundSetting.checked);
+    if(!res)return null;
+    if(grounded&&!crouching){
+      handAction=punchFlag;
+      handAt=runtime;
+      avatar.model.rotation.y=Math.atan2(res.drumX-position.x,res.drumZ-position.z);
+    }
+    if(!reducedMotion)leapRumble=Math.max(leapRumble,res.triggeredSpin?.52:.30);
+    if(res.triggeredSpin){
+      worldNotice('🥁 BOOM ×'+res.combo+'! 360° World’s Largest Drum Spin — Boiler Up!');
+    }else if(res.combo>1){
+      worldNotice('🥁 BOOM ×'+res.combo+'! Keep hitting the drum!');
+    }else{
+      worldNotice(res.rehearsing?'🥁 BOOM! You struck the World’s Largest Drum on Hull Field!':'🥁 BOOM! World’s Largest Drum · Hit 3× for a 360° spin!');
+    }
+    nextHud=0;
+    return res;
+  }
+  drumHitButton?.addEventListener('click',hitBigDrum);
   const passport=createCampusPassport({
     dialog:passportDialog,
     toastEl:$('#passport-toast'),
@@ -1427,12 +1451,12 @@ async function boot(){
     pressed.add(event.code);
     if(event.code==='Space'&&!event.repeat){if(canUseFootball()&&woodStreetFootball.dieStatus(position).active&&woodStreetFootball.dieStatus(position).canAct){runDieAction();return;}jump=true;}
     if(event.code==='Escape'&&flyable.flying()){event.preventDefault();exitFlyable();return;}
-    if(event.code==='KeyE'&&!event.repeat){if(indoors)openCheckout();else if(flyable.flying())exitFlyable();else if(special.driving())exitSpecialDrive();else if(!bus&&!riding&&flyable.nearestParked(position))enterFlyable(flyable.nearestParked(position).index);else if(!bus&&!riding&&special.nearPlayer(position)<=11.5)enterSpecialDrive(false);else if(!bus&&!closestBus()&&!anchor&&!isCaught()&&campusRealProps.nearbyInfoKiosk(position))open(dialogMap);else if(!bus&&!closestBus()&&!anchor&&!isCaught()&&(pondInteract.active()||(!riding&&pondInteract.findNearestSeat(position))))togglePondSit();else ride();}
+    if(event.code==='KeyE'&&!event.repeat){if(indoors)openCheckout();else if(flyable.flying())exitFlyable();else if(special.driving())exitSpecialDrive();else if(!bus&&!riding&&flyable.nearestParked(position))enterFlyable(flyable.nearestParked(position).index);else if(!bus&&!riding&&special.nearPlayer(position)<=11.5)enterSpecialDrive(false);else if(!bus&&!closestBus()&&!anchor&&!isCaught()&&campusRealProps.nearbyInfoKiosk(position))open(dialogMap);else if(!bus&&!closestBus()&&!anchor&&!isCaught()&&(pondInteract.active()||(!riding&&pondInteract.findNearestSeat(position))))togglePondSit();else if(!bus&&!closestBus()&&canHitBigDrum())hitBigDrum();else ride();}
     if(event.code==='KeyF'&&!event.repeat){if(flyable.flying()){flightCockpitPov=!flightCockpitPov;snapCamera=true;worldNotice(flightCockpitPov?'Cockpit POV':'Chase Camera');}else if(bus?.leg===2&&bus.wait===0)joinParty();else if(canUseFootball()&&(woodStreetFootball.status(position).near||woodStreetFootball.status(position).joined))toggleFootball();else toggleFirstPerson();}
     if(event.code==='KeyR'&&!event.repeat){if(flyable.flying()){const r=flyable.alignOnRunway(flyable.activeIndex(),'next');if(r){lazy.updateProximity(r.x,r.z,{maxBuilds:12});lastCullX=Infinity;snapCamera=true;worldNotice('Lined up on KLAF '+r.runwayName+' · W/Shift throttle · Space to rotate!');}}else toggleScooter();}
     if(event.code==='KeyX'&&!event.repeat){if(canUseFootball()&&woodStreetFootball.dieStatus(position).active){runDieAction();}else if(!throwFootball())throwSnowball();}
     if(event.code==='KeyG'&&!event.repeat){if(canUseFootball()&&woodStreetFootball.dieStatus(position).active)leaveDieGame();else if(!ampmPrompt.hidden)acceptAmpmOffer();else if(slayterSled()?.active()||slayterSled()?.canSled(position,weather,world.snowCover.value))toggleSlayterSled();else if(pondInteract.canDiveFrom(position))diveInPond();else if(canUseFootball()&&woodStreetFootball.dieStatus(position).near)openDieDialog();else acceptAmpmOffer();}
-    if(event.code==='KeyH'&&!event.repeat){if(flyable.flying()){const on=flyable.toggleLandingLight();worldNotice(on?'Landing light ON':'Landing light OFF');}else if(special.driving())special.honk(position,yaw,soundSetting.checked);else declineAmpmOffer();}
+    if(event.code==='KeyH'&&!event.repeat){if(flyable.flying()){const on=flyable.toggleLandingLight();worldNotice(on?'Landing light ON':'Landing light OFF');}else if(special.driving())special.honk(position,yaw,soundSetting.checked);else if(!ampmPrompt.hidden)declineAmpmOffer();else if(canHitBigDrum())hitBigDrum();else declineAmpmOffer();}
   });
   addEventListener('keyup',event=>pressed.delete(event.code));
   function turn(dx,dy){yaw+=dx*.003;pitch=T.MathUtils.clamp(pitch-dy*.0028,-.72,.72);}
@@ -2054,6 +2078,11 @@ async function boot(){
     const nearPlane=!indoors&&!bus&&!riding&&!special.driving()&&!isCaught()&&ampmArrest===null?flyable.nearestParked(position):null;
     flyPlaneButton.hidden=!(flyable.flying()||nearPlane);
     if(!flyPlaneButton.hidden)flyPlaneButton.firstChild.textContent=flyable.flying()?'Exit Aircraft ':'Fly '+nearPlane.plane.tail+' '+nearPlane.plane.shortName+' ';
+    if(drumHitButton){
+      const nearDrum=canHitBigDrum();
+      drumHitButton.hidden=!nearDrum;
+      drumHitButton.classList.toggle('booming',nearDrum&&bigDrum.isBooming());
+    }
     const pondAllow=!indoors&&!bus&&!anchor&&!isCaught()&&ampmArrest===null&&!special.driving()&&(!riding||pondInteract.active())&&!nearby;
     const pondUi=pondAllow?pondInteract.uiState(position):{sitVisible:false,diveVisible:false,sitLabel:'',diveLabel:''};
     pondSitButton.hidden=!pondUi.sitVisible;
@@ -2425,6 +2454,7 @@ async function boot(){
       boilermakerSpecial:()=>special.pose(),
       worldsLargestDrum:()=>bigDrum.pose(),
       goToDrum(dist=6.5,side=4.5){const p=bigDrum.pose(),sh=Math.sin(p.heading),ch=Math.cos(p.heading);const sx=p.x+sh*dist+ch*side,sz=p.z+ch*dist-sh*side;position.set(sx,world.ground(sx,sz)+.3,sz);yaw=Math.atan2(p.x-sx,p.z-sz);pitch=.04;nextHud=0;},
+      hitDrum:()=>hitBigDrum(),
       driveSpecial:(summon=true)=>enterSpecialDrive(summon),
       exitSpecial:exitSpecialDrive,
       honkSpecial:()=>special.honk(position,yaw,soundSetting.checked),
