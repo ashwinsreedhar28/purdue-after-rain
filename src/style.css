@@ -238,6 +238,7 @@ input{accent-color:var(--gold)}
 #fraternity-name{margin:0 0 .35rem;color:var(--gold);font-size:.8rem}
 #fraternity-question{font-size:1.25rem}
 #fraternity-answers input{max-width:58%;padding:.46rem .6rem;color:inherit;background:#141b22;border:1px solid var(--edge);border-radius:6px;font:inherit}
+.fraternity-actions{display:flex;flex-wrap:wrap;gap:.55rem}
 #map .map-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(235px,23%);gap:14px;align-items:start}
 #map .map-stage{position:relative;min-width:0;width:min(100%,calc((100dvh - 122px) * 1.25));justify-self:center}
 #fullmap{

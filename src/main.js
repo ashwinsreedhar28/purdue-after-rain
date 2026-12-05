@@ -1346,7 +1346,8 @@ async function boot(){
   fraternityForm.addEventListener('submit',event=>{
     event.preventDefault();
     if(!challenger)return;
-    if(fiveBrotherNames(new FormData(fraternityForm).getAll('brother')))worldNotice('The greeter lets you pass.');
+    const askedToEnter=event.submitter?.value==='ask-to-enter';
+    if(!askedToEnter&&fiveBrotherNames(new FormData(fraternityForm).getAll('brother')))worldNotice('The greeter lets you pass.');
     else{
       challenger.punchAt=runtime;
       health=Math.max(1,health-18);
