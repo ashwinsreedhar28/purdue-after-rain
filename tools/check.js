@@ -392,7 +392,9 @@ try{
       assert.ok(scooterRun>9);
       await page.screenshot({path:'labs/snow-scooter.png'});
       await page.keyboard.press('KeyR');
-      await page.waitForFunction(()=>document.querySelector('#activity').textContent==='');
+      // The player can coast into the fountain during the screenshot, so the HUD may show wading.
+      await page.waitForFunction(()=>!document.body.classList.contains('riding')&&
+        !document.querySelector('#activity').textContent.startsWith('Scooter ·'));
       await page.evaluate(()=>{
         campusDebug.travel('Engineering Mall');
         campusDebug.aim(0);
