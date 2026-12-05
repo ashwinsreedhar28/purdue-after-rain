@@ -81,19 +81,35 @@ function earhartLuke(scene, world) {
   const luke = person('#74638e', '#ba8d71', 12);
   luke.model.name = 'Luke · Earhart Hall';
   luke.model.position.set(x, world.ground(x, z) + 0.3, z);
-  const bubble = npcLabel('Luke', ['man I love Freshman!', 'They are the best!']);
+  const bubble = npcLabel('Luke', ['man I loooove freshman!', 'They are the baddest']);
+  const reportKey = 'purdue-earhart-luke-reported';
+  let reported = localStorage.getItem(reportKey) === 'yes';
   bubble.visible = false;
   luke.model.add(bubble);
   luke.model.visible = false;
   scene.add(luke.model);
 
-  return (t, camera, player) => {
+  function nearby(player) {
+    return !reported && luke.model.position.distanceToSquared(player) < 11 * 11;
+  }
+
+  function update(t, camera, player) {
+    if (reported) return;
     luke.model.visible = luke.model.position.distanceToSquared(camera) < 55 * 55;
-    bubble.visible = luke.model.visible && luke.model.position.distanceToSquared(player) < 11 * 11;
+    bubble.visible = luke.model.visible && nearby(player);
     if (!luke.model.visible) return;
     luke.pose(0, false, false, 0, 0, t);
     if (bubble.visible) luke.model.rotation.y = Math.atan2(player.x - x, player.z - z);
-  };
+  }
+
+  function report() {
+    reported = true;
+    luke.model.visible = false;
+    bubble.visible = false;
+    localStorage.setItem(reportKey, 'yes');
+  }
+
+  return { nearby, report, update };
 }
 
 function dance(scene,world){
@@ -749,7 +765,7 @@ export function neighborhoodScenes(scene,world,material){
   const {crowd,update:danceAt,nearby:danceNearby}=dance(scene,world);
   const grill=barbecue(scene,world,material);
   const police=policeScene(scene,world);
-  const updateEarhartLuke=earhartLuke(scene,world);
+  const luke=earhartLuke(scene,world);
   const ampm=ampmCharacters(scene,world);
   const rawls=rawlsSmokers(scene,world);
   const chiller=chillerImSmoker(scene,world);
@@ -784,7 +800,7 @@ export function neighborhoodScenes(scene,world,material){
     const arrest=atOne&&nearVerve;
     const elapsed=arrest?Math.min(t-start,23.4):0;
     police(arrest,elapsed);
-    updateEarhartLuke(t,camera,player);
+    luke.update(t,camera,player);
     const nearRawls=Math.hypot(camera.x-rawlsLawnCenter.x,camera.z-rawlsLawnCenter.z)<115;
     rawls.update(t,nearRawls);
     const nearChiller=Math.hypot(camera.x-chillerImSpot.x,camera.z-chillerImSpot.z)<115;
@@ -834,5 +850,5 @@ export function neighborhoodScenes(scene,world,material){
     }
     return closest;
   }
-  return {update,nearby,state:()=>state,ampm};
+  return {update,nearby,state:()=>state,ampm,earhartLuke:luke};
 }

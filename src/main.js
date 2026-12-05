@@ -1144,6 +1144,7 @@ async function boot(){
   pondSitButton.addEventListener('click',togglePondSit);
   pondDiveButton.addEventListener('click',diveInPond);
   const slayterSledButton=$('#slayter-sled');
+  const earhartLukeActions=$('#earhart-luke-actions'), studentReportLuke=$('#student-report-luke');
   function toggleSlayterSled(){
     if(!playing||indoors||bus||anchor||isCaught()||ampmArrest!==null||special.driving())return false;
     const sled=slayterSled();
@@ -1169,9 +1170,15 @@ async function boot(){
     onlineSetting.checked=true;
     online.setEnabled(true);
   });
+  function canSpeakNearby(){
+    return playing&&!indoors&&!paintDialog.open&&!story?.modal&&grounded&&!riding&&!bus&&!anchor&&!isCaught()&&ampmArrest===null&&!slayterSled()?.active()&&
+      !dialogMap.open&&!settings.open&&!chatDialog.open&&!studentDialog.open&&!canAcceptAmpmOffer();
+  }
+  function canApproachEarhartLuke(){
+    return !policeChase&&!photoMode.active&&neighborhood.earhartLuke.nearby(position)&&canSpeakNearby();
+  }
   function studentNearby(){
-    if(!playing||indoors||paintDialog.open||story?.modal||!grounded||riding||bus||anchor||isCaught()||ampmArrest!==null||slayterSled()?.active()||
-        dialogMap.open||settings.open||chatDialog.open||studentDialog.open||canAcceptAmpmOffer())return null;
+    if(!canSpeakNearby())return null;
     const walking=pedestrians.nearby(position);
     const range=walking?position.distanceToSquared(walking.position):4.5**2;
     const hood=neighborhood.nearby(position,range);
@@ -1182,6 +1189,10 @@ async function boot(){
     return bigDrum.nearby(position,Math.max(drumRange,6.8*6.8))??slayterNear??fbNear??hood??walking;
   }
   function talk(){
+    if(canApproachEarhartLuke()){
+      talkToEarhartLuke();
+      return;
+    }
     const student=studentNearby();
     if(!student)return;
     const {name,major,complaint}=student.profile;
@@ -1189,11 +1200,35 @@ async function boot(){
     $('#student-major').textContent=major.name;
     $('#student-line').textContent=complaint;
     studentReply.hidden=false;
+    studentReportLuke.hidden=true;
     talking=student;
     open(studentDialog);
     velocity.set(0,0,0);
   }
+  function talkToEarhartLuke(){
+    if(!canApproachEarhartLuke())return;
+    $('#student-heading').textContent='Luke';
+    $('#student-major').textContent='Earhart Hall';
+    $('#student-line').textContent='I keep a notebook of who gets back after quiet hours. I already have a page for you.';
+    studentReply.hidden=true;
+    studentReportLuke.hidden=false;
+    talking=null;
+    open(studentDialog);
+    earhartLukeActions.hidden=true;
+    velocity.set(0,0,0);
+  }
+  function reportEarhartLuke(){
+    const talkingToLuke=studentDialog.open&&!studentReportLuke.hidden;
+    if(!talkingToLuke&&!canApproachEarhartLuke())return;
+    neighborhood.earhartLuke.report();
+    earhartLukeActions.hidden=true;
+    if(talkingToLuke)studentDialog.close();
+    worldNotice('You reported Luke to your RA. He has been removed from the Earhart plaza.');
+  }
   talkButton.addEventListener('click',talk);
+  $('#earhart-talk').addEventListener('click',talkToEarhartLuke);
+  $('#earhart-report').addEventListener('click',reportEarhartLuke);
+  studentReportLuke.addEventListener('click',reportEarhartLuke);
   studentDialog.addEventListener('close',()=>{if(!studentDialog.open)talking=null;});
   studentReply.addEventListener('click',()=>{
     if(!talking)return;
@@ -1802,7 +1837,9 @@ async function boot(){
     squirrelScore.hidden=story?.active;
     const squirrelText='Squirrels '+squirrels.found+'/'+squirrelCount;
     if(squirrelScore.textContent!==squirrelText)squirrelScore.textContent=squirrelText;
-    const nearby=studentNearby();
+    const lukeNearby=canApproachEarhartLuke();
+    earhartLukeActions.hidden=!lukeNearby;
+    const nearby=lukeNearby?null:studentNearby();
     talkButton.hidden=!nearby;
     if(nearby&&$('#student-name').textContent!==nearby.profile.name)$('#student-name').textContent=nearby.profile.name;
     const kiosk=(!indoors&&!bus&&!anchor&&!isCaught()&&!special.driving()&&!closestBus()&&special.nearPlayer(position)>11.5)?campusRealProps.nearbyInfoKiosk(position):null;
