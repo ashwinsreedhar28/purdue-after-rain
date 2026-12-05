@@ -2,7 +2,7 @@
 
 An unofficial 3D simulation of Purdue University's West Lafayette campus and the State Street corridor to Neon Cactus. Walk through Engineering Mall, swing between buildings, ride a scooter, or catch a campus bus to the Levee. The map includes modeled landmarks and mapped businesses along the corridor.
 
-[Play Purdue After Rain](https://purdue-after-rain.kim3649.workers.dev/)
+[Play Purdue After Rain](https://purdueafterrain.com/)
 
 The expanded campus features Ashwin Sreedhar’s landmark and streetscape updates, including Ross–Ade Stadium, the Dave Rankin Track & Field Complex, Greek and cooperative houses, Sinninger Pond, and redesigned walkways. [Contributor’s fork](https://github.com/ashwinsreedhar28/purdue-after-rain)
 
@@ -66,7 +66,7 @@ npm run build
 npx wrangler@4.170.0 deploy
 ```
 
-The public address is `purdue-after-rain.kim3649.workers.dev`. The original Worker, `rapid-shape-820d`, owns the same multiplayer room and redirects visits to the public address. Routine game updates use `wrangler.jsonc`. To deploy changes to the redirect or room server, use `npx wrangler@4.170.0 deploy --config wrangler.legacy.jsonc`. The assets in `dist/` can still be uploaded to a static host for solo play. The Cloudflare Free plan includes a quota for the multiplayer room. [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/)
+The public address is `purdueafterrain.com` (also reachable via `purdue-after-rain.kim3649.workers.dev`). The original Worker, `rapid-shape-820d`, owns the same multiplayer room and redirects visits to the public address. Routine game updates use `wrangler.jsonc`. To deploy changes to the redirect or room server, use `npx wrangler@4.170.0 deploy --config wrangler.legacy.jsonc`. The assets in `dist/` can still be uploaded to a static host for solo play. The Cloudflare Free plan includes a quota for the multiplayer room. [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/)
 
 ## Build and check
 

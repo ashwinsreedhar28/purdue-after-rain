@@ -39,8 +39,8 @@ export function roomMessage(text, player, broadcast, now = Date.now(), send = ()
   if (!Array.isArray(message)) return false;
   if (message[0] === 'pose' && (message.length === 8 || message.length === 9) && now - player.poseAt >= 142) {
     const [,x,y,z,heading,speed,mount,coat,emote=0] = message;
-    if (!limited(x,-1500,1800) || !limited(z,-1250,1650) || !limited(y,-150,160) ||
-        !limited(heading,-Math.PI,Math.PI) || !limited(speed,0,38) ||
+    if (!limited(x,-3600,1900) || !limited(z,-1400,2600) || !limited(y,-150,600) ||
+        !limited(heading,-Math.PI,Math.PI) || !limited(speed,0,80) ||
         ![0,1,2].includes(mount) || ![0,1,2].includes(coat) || !emoteFlags.includes(emote)) return false;
     player.poseAt = now;
     player.position = [x,y,z,heading,speed,mount,coat,mount===0?emote:0];
