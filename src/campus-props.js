@@ -1083,10 +1083,10 @@ export function buildProps(scene,world){
     const movedLamps=Math.abs(cx-lastLampX)+Math.abs(cz-lastLampZ)>=16;
     if(t!==lastLampTier||movedLamps||halosActive!==lastHaloOn){
       lastLampX=cx; lastLampZ=cz; lastLampTier=t; lastHaloOn=halosActive;
-      const rPed=t===0?140:t===1?175:220;
-      const rRoad=t===0?190:t===1?235:320;
-      const rProp=t===0?105:t===1?135:175;
-      const rRack=t===0?72:t===1?110:128;
+      const rPed=t===0?140:t===1?160:220;
+      const rRoad=t===0?190:t===1?225:320;
+      const rProp=t===0?105:t===1?118:175;
+      const rRack=t===0?72:t===1?92:128;
       const rPed2=rPed*rPed, rRoad2=rRoad*rRoad, rProp2=rProp*rProp, rRack2=rRack*rRack;
       for(let s=0;s<propStreams.length;s++){
         const ps=propStreams[s];
@@ -1108,7 +1108,7 @@ export function buildProps(scene,world){
         if(out>0)ps.mesh.instanceMatrix.needsUpdate=true;
       }
       if(veoStream){
-        const rVeo=t===0?75:t===1?115:128;
+        const rVeo=t===0?75:t===1?96:128;
         const rVeo2=rVeo*rVeo;
         let vOut=0;
         for(let i=0;i<veoStream.n;i++){
