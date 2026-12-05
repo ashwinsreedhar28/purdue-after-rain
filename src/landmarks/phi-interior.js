@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { landmarkBuilder } from '../landmark-builder.js';
+import { person } from '../people.js';
 
 const x=108.8,z=530,ground=-35;
 const wood='#764a30',trim='#442a20',brass='#b18b55',cream='#ded3be',felt='#2c7961',steel='#3a4147';
@@ -130,7 +131,7 @@ function wallSitters(builder,solids){
 
 function buildLevel(scene,finish,id,base){
   const {box,add,finish:complete}=landmarkBuilder(scene,{x,y:base,z},finish);
-  const solids=[],art=[];
+  const solids=[],art=[],glass=[],studying=[];
   const solid=(w,h,d,u,y,v,color)=>{
     box(w,h,d,u,y,v,color);
     solids.push([u-w/2,u+w/2,v-d/2,v+d/2]);
@@ -255,10 +256,32 @@ function buildLevel(scene,finish,id,base){
       add:(geometry,color)=>add(geometry.translate(-8.50,0,1.18),color),
     },sitterSolids);
     for(const [left,right,front,back] of sitterSolids)solids.push([left-8.5,right-8.5,front+1.18,back+1.18]);
-    solid(1.13,.20,.54,-2.01,1.03,.46,wood);
-    for(const dx of [-.49,.49])for(const dz of [-.23,.23])box(.064,1.57,.064,-2.01+dx,.82,.46+dz,wood);
-    box(1.13,.06,.55,-2.01,1.61,.46,wood);
-    panel(1.04,.53,-2.01,1.34,.18,astronaut);
+    // The gallery is on the player's right of the pool table, across an open doorway.
+    const galleryX=-8.16,galleryFront=-4.68,galleryBack=2.80;
+    const galleryEntry=-1.15,halfDoor=.78;
+    for(const [front,back] of [[galleryFront,galleryEntry-halfDoor],[galleryEntry+halfDoor,galleryBack]]){
+      const center=(front+back)/2,span=back-front;
+      solid(.13,.13,span,galleryX,.07,center,trim);
+      solids.push([galleryX-.07,galleryX+.07,front,back]);
+      box(.13,.14,span,galleryX,2.47,center,trim);
+      box(.095,.06,span,galleryX,1.09,center,'#926b47');
+      for(const v of [front,center,back])box(.105,2.38,.065,galleryX,1.24,v,wood);
+      for(const [a,b] of [[front,center],[center,back]]){
+        glass.push(new T.PlaneGeometry(b-a-.065,2.28).rotateY(Math.PI/2).translate(galleryX,1.25,(a+b)/2));
+      }
+    }
+    for(const v of [galleryFront,galleryBack]){
+      wall(2.28,.14,-9.30,v,cream);
+    }
+    box(.13,.18,1.61,galleryX,2.47,galleryEntry,trim);
+    panel(1.94,.39,galleryX+.07,2.76,galleryEntry,signArt('NEIL ARMSTRONG','EXHIBIT'),Math.PI/2);
+    box(.85,.016,5.58,-9.29,.029,-.93,'#4e555e');
+    solid(.49,.24,1.34,-9.91,.94,.78,wood);
+    for(const du of [-.22,.22])for(const dv of [-.59,.59])box(.064,1.45,.064,-9.91+du,.75,.78+dv,wood);
+    box(.50,.06,1.35,-9.91,1.46,.78,wood);
+    panel(1.20,.50,-9.66,1.19,.78,astronaut,Math.PI/2);
+    panel(1.23,1.25,-10.35,2.02,-2.81,astronaut,Math.PI/2);
+    panel(.79,.86,-10.34,1.89,.72,portraits,Math.PI/2);
     const studyX=7.12,studyZ=-3.78;
     box(4.9,.021,5.54,studyX,.029,studyZ,'#7c4239');
     for(const side of [-1,1]){
@@ -267,7 +290,41 @@ function buildLevel(scene,finish,id,base){
     }
     solid(1.64,.12,3.42,studyX,.77,studyZ,'#774432');
     for(const dx of [-.67,.67])for(const dz of [-1.40,1.40])box(.15,.70,.15,studyX+dx,.35,studyZ+dz,trim);
-    for(const dx of [-1.22,1.22])for(const dz of [-1.12,0,1.12])seat(studyX+dx,studyZ+dz,Math.sign(dx)*-Math.PI/2);
+    const tableSeats=[-1.30,-.43,.43,1.30];
+    for(const dx of [-1.18,1.18])for(const dz of tableSeats)seat(studyX+dx,studyZ+dz,Math.sign(dx)*-Math.PI/2);
+    seat(studyX,studyZ-2.11);
+    seat(studyX,studyZ+2.11,Math.PI);
+    const deskZ=.94;
+    solid(2.20,.11,.70,studyX,.77,deskZ,'#65432f');
+    for(const du of [-.99,.99])box(.11,.72,.59,studyX+du,.37,deskZ,trim);
+    for(const du of [-.52,.52])seat(studyX+du,.19);
+    const desktop=studyX-.52;
+    box(.29,.04,.21,desktop,.85,1.10,steel);
+    box(.067,.24,.06,desktop,.99,1.12,steel);
+    box(.52,.34,.076,desktop,1.19,1.10,'#27313b');
+    panel(.47,.29,desktop,1.19,1.057,ctx=>{
+      ctx.fillStyle='#243745';ctx.fillRect(0,0,256,256);
+      ctx.fillStyle='#b8d6dd';ctx.fillRect(13,20,230,17);
+      ctx.fillStyle='#6ea1a5';
+      for(let line=0;line<7;line++)ctx.fillRect(27,66+line*22,102+(line%3)*22,7);
+    });
+    box(.39,.026,.16,desktop,.84,.75,'#27313b');
+    box(.075,.029,.11,desktop+.34,.84,.76,'#27313b');
+    box(.18,.38,.35,studyX+.62,.251,.98,'#242b31');
+    const studyPeople=[
+      [studyX+1.18,studyZ-1.30,-Math.PI/2,'#685982','#9a674f',14],
+      [studyX+1.18,studyZ+.43,-Math.PI/2,'#3d6369','#c88d69',18],
+      [studyX-1.18,studyZ+1.30,Math.PI/2,'#8d5b44','#794f39',10],
+      [desktop,.19,0,'#3c526c','#bd936d',6],
+    ];
+    for(const [u,v,angle,jacket,skin,style] of studyPeople){
+      const worker=person(jacket,skin,style);
+      worker.model.position.set(u,-.045,v);
+      worker.model.rotation.y=angle;
+      worker.model.name='Student studying';
+      studying.push(worker);
+      solids.push([u-.23,u+.23,v-.23,v+.23]);
+    }
     for(const [dx,dz,color] of [[-.46,.66,'#395363'],[.42,-.80,'#aa9077'],[.40,1.16,'#b2a685']]){
       box(.33,.025,.46,studyX+dx,.85,studyZ+dz,color,0,.24);
     }
@@ -281,19 +338,21 @@ function buildLevel(scene,finish,id,base){
     wall(.15,3.25,1.17,2.19,'#d7c6aa',false);
     panel(1.77,.40,0,2.93,.15,signArt('SECOND FLOOR'));
     panel(1.66,.42,3.02,2.47,4.30,signArt('BASEMENT'),0);
-    lights.push(light(0,-3.98,36),light(-6.12,-1,37),light(7,-3.85,38),light(-5.3,6.8,30),light(2.15,3.10,28));
+    lights.push(light(0,-3.98,36),light(-6.12,-1,37),light(7,-3.85,38),light(-5.3,6.8,30),light(2.15,3.10,28),light(-9.23,-.50,16));
   }else if(id==='upper'){
     for(const u of [-10.32,10.32])for(const v of [-5.08,-1.62,2.43,6.33])window(u,v);
     panel(1.79,.39,0,2.45,3.04,signArt('FIRST FLOOR'),0);
     lights.push(light(-4.1,-2.4,36),light(4.1,3.7,36));
   }else{
-    wall(.22,7.9,-.30,-3.89,'#53565c');
-    wall(.22,6.35,-.30,5.84,'#4c4b50');
-    panel(1.58,.45,3.02,2.76,-6.69,signArt('FIRST FLOOR'),0);
-    panel(1.60,.36,3.65,2.85,8.98,signArt('POKER ROOM'));
-    panel(1.78,.36,-5.41,2.85,8.98,signArt('WEIGHT ROOM'));
+    wall(.22,4.30,0,6.92,'#4c4b50');
+    panel(1.58,.45,0,2.76,-6.69,signArt('FIRST FLOOR'),0);
+    for(const [u,title] of [[4.45,'POKER ROOM'],[-4.45,'WEIGHT ROOM']]){
+      box(4.70,.18,.18,u,3.29,1.54,trim);
+      panel(2.04,.45,u,2.95,1.42,signArt(title));
+    }
     // Table with six chairs, an inset felt top, chips, and cards.
-    const tableX=4.55,tableZ=.31;
+    const tableX=4.45,tableZ=2.12;
+    box(6.72,.023,7.68,4.48,.02,2.74,'#574c45');
     solids.push([tableX-1.43,tableX+1.43,tableZ-1.43,tableZ+1.43]);
     add(new T.CylinderGeometry(1.42,1.42,.16,8).translate(tableX,.752,tableZ),'#56332a');
     add(new T.CylinderGeometry(1.22,1.22,.024,8).translate(tableX,.843,tableZ),'#355b47');
@@ -308,23 +367,23 @@ function buildLevel(scene,finish,id,base){
       box(.083,.006,.115,tableX+du*.62,.863,tableZ+dv*.62,'#eee6ce',0,angle+.24);
     }
     solid(.50,.91,2.28,9.76,.46,.50,wood);
-    box(10.1,.026,12.6,-5.28,.028,.62,'#323235');
-    for(let row=0;row<15;row++)box(10,.008,.012,-5.3,.044,-5.10+row*.79,'#4b4848');
+    box(8.75,.026,9.84,-5.51,.028,3.16,'#323235');
+    for(let row=0;row<12;row++)box(8.71,.008,.012,-5.51,.044,-1.35+row*.79,'#4b4848');
     for(const du of [-1.0,1.0])for(const dv of [-1.13,1.13]){
-      const u=-6.29+du,v=3.42+dv;
+      const u=-4.45+du,v=3.42+dv;
       box(.11,2.67,.115,u,1.335,v,steel);
       for(let hole=0;hole<14;hole++)box(.031,.035,.008,u,.48+hole*.139,v-.061,'#b0aa9e');
       box(.24,.08,.34,u,.06,v,steel);
     }
-    for(const du of [-1,1])box(.085,.13,2.34,-6.29+du,2.62,3.42,steel);
-    for(const dv of [-1.13,1.13])box(2.11,.12,.12,-6.29,2.62,3.42+dv,steel);
-    panel(1.83,.25,-6.29,2.56,2.27,signArt('Φ Δ Θ'));
-    add(new T.CylinderGeometry(.031,.031,2.92,11).rotateZ(Math.PI/2).translate(-6.29,1.21,2.37),'#a6a4a0');
+    for(const du of [-1,1])box(.085,.13,2.34,-4.45+du,2.62,3.42,steel);
+    for(const dv of [-1.13,1.13])box(2.11,.12,.12,-4.45,2.62,3.42+dv,steel);
+    panel(1.83,.25,-4.45,2.56,2.27,signArt('Φ Δ Θ'));
+    add(new T.CylinderGeometry(.031,.031,2.92,11).rotateZ(Math.PI/2).translate(-4.45,1.21,2.37),'#a6a4a0');
     for(const side of [-1,1])for(const offset of [1.11,1.20]){
-      add(new T.CylinderGeometry(.29,.29,.072,16).rotateZ(Math.PI/2).translate(-6.29+side*offset,1.21,2.37),'#292a30');
+      add(new T.CylinderGeometry(.29,.29,.072,16).rotateZ(Math.PI/2).translate(-4.45+side*offset,1.21,2.37),'#292a30');
     }
-    solid(.64,.16,1.74,-6.28,.46,3.31,'#26252b');
-    box(.07,.39,1.48,-6.28,.23,3.31,steel);
+    solid(.64,.16,1.74,-4.44,.46,3.31,'#26252b');
+    box(.07,.39,1.48,-4.44,.23,3.31,steel);
     for(const y of [.41,.82]){
       box(.62,.09,4.15,-9.79,y,-.23,steel);
       for(let i=0;i<12;i++){
@@ -343,22 +402,36 @@ function buildLevel(scene,finish,id,base){
       ctx.fillStyle='#ceb576';ctx.font='26px sans-serif';ctx.fillText('IRON PHI',69,216);
     });
     panel(1.04,.70,-4.87,2.0,9.02,signArt('IRON PHI','INDIANA THETA'));
-    lights.push(light(4.55,.31,38),light(-6.28,2.48,36),light(-7.4,-3.55,27),light(1.5,-5.2,26));
+    lights.push(light(4.45,1.92,42),light(-4.44,2.48,36),light(-7.4,-3.55,27),light(0,-5.2,26));
   }
   const model=complete('Phi Delta Theta · '+levelLabels[id]);
   model.children[0].castShadow=model.children[0].receiveShadow=false;
-  model.add(...lights);
+  model.add(...lights,...studying.map(worker=>worker.model));
+  if(glass.length){
+    const material=new T.MeshStandardMaterial({color:'#a7c9d4',metalness:.10,roughness:.15,transparent:true,
+      opacity:.23,depthWrite:false,side:T.DoubleSide});
+    model.add(new T.Mesh(mergeGeometries(glass),material));
+    for(const pane of glass)pane.dispose();
+  }
   finishArt(model,art);
-  return {model,solids};
+  function update(time){
+    for(const [index,worker] of studying.entries()){
+      const phase=time+index*.82;
+      worker.pose(0,false,false,1,0,phase);
+      worker.gesture(-1.28+.07*Math.sin(phase*9),-1.22+.07*Math.cos(phase*11),.05,-.05);
+    }
+  }
+  update(0);
+  return {model,solids,update};
 }
 
 const stairs={
   main:[
     {point:[0,-.22],treads:[0,.22,1,1.12],title:'Go up to the second floor',target:'upper',arrival:[0,3.89],look:[0,7.8]},
-    {point:[3.02,4.86],treads:[3.02,4.25,-1,-.78],title:'Go down to the basement',target:'basement',arrival:[3.02,-4.08],look:[4.55,.31]},
+    {point:[3.02,4.86],treads:[3.02,4.25,-1,-.78],title:'Go down to the basement',target:'basement',arrival:[0,-5.06],look:[0,3.6]},
   ],
   upper:[{point:[0,3.23],treads:[0,3.0,-1,-.75],title:'Go down to the first floor',target:'main',arrival:[0,-1.10],look:[0,-5]}],
-  basement:[{point:[3.02,-4.83],treads:[3.02,-5.2,-1,1.12],title:'Go up to the first floor',target:'main',arrival:[3.02,5.84],look:[1.29,6.98]}],
+  basement:[{point:[0,-5.42],treads:[0,-5.94,-1,1.12],title:'Go up to the first floor',target:'main',arrival:[3.02,5.84],look:[1.29,6.98]}],
 };
 
 export function buildPhiInterior(scene,material){
@@ -382,6 +455,7 @@ export function buildPhiInterior(scene,material){
     get level(){return active;},
     get label(){return levelLabels[active];},
     enter(){show('main');},
+    update(time){floors.get(active)?.update(time);},
     hide(){model.visible=false;},
     surfaceAt(px,pz){
       for(const {treads:[u,start,direction,height]} of stairs[active]){
