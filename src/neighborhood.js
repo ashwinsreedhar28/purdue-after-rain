@@ -229,26 +229,29 @@ function modelPhi(scene,world){
   const x=104.7,z=513.9;
   const actor=person('#505d82','#b98f6f',9);
   const bubble=npcLabel('Model Phi',['DOOOOOOOOOD']);
-  actor.model.name='Model Phi';
-  actor.model.add(bubble);
-  actor.model.visible=false;
-  actor.model.position.set(x,world.ground(x,z)+.30,z);
-  scene.add(actor.model);
+  const group=new T.Group();
+  group.name='Model Phi';
+  actor.model.scale.set(1.35,.77,1.60);
+  bubble.position.y=1.56;
+  group.add(actor.model,bubble);
+  group.visible=false;
+  group.position.set(x,world.ground(x,z)+.30,z);
+  scene.add(group);
   let leavingAt=null;
   function nearby(player){
-    return leavingAt===null&&actor.model.position.distanceToSquared(player)<9**2;
+    return leavingAt===null&&group.position.distanceToSquared(player)<9**2;
   }
   function update(time,camera,player){
     const elapsed=leavingAt===null?0:time-leavingAt;
     const walking=leavingAt!==null&&elapsed>0;
     if(walking){
       const walkX=x-Math.min(elapsed,3.4)*2.75;
-      actor.model.position.set(walkX,world.ground(walkX,z)+.30,z);
-      actor.model.rotation.y=-Math.PI/2;
-    }else if(nearby(player))actor.model.rotation.y=Math.atan2(player.x-x,player.z-z);
-    actor.model.visible=elapsed<3.4&&actor.model.position.distanceToSquared(camera)<50**2;
-    bubble.visible=actor.model.visible&&(nearby(player)||(walking&&elapsed<1.7));
-    if(actor.model.visible)actor.pose(elapsed*2.75,walking,false,0,0,time);
+      group.position.set(walkX,world.ground(walkX,z)+.30,z);
+      group.rotation.y=-Math.PI/2;
+    }else if(nearby(player))group.rotation.y=Math.atan2(player.x-x,player.z-z);
+    group.visible=elapsed<3.4&&group.position.distanceToSquared(camera)<50**2;
+    bubble.visible=group.visible&&(nearby(player)||(walking&&elapsed<1.7));
+    if(group.visible)actor.pose(elapsed*2.75,walking,false,0,0,time);
   }
   return {nearby,update,ignore:time=>{leavingAt=time;},departed:()=>leavingAt!==null};
 }

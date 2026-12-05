@@ -1498,8 +1498,8 @@ async function boot(){
   function talkToModelPhi(){
     if(!canApproachModelPhi())return;
     $('#student-heading').textContent='Model Phi';
-    $('#student-major').textContent='Phi Delta Theta';
-    $('#student-line').textContent='Dude… door breathe after midnight. I put ear on wood. Now it know my name. Maybe it know yours too.';
+    $('#student-major').textContent='After Hours at the Bell Tower';
+    $('#student-line').textContent='“Doooooood. I wrote us a fanfic.” In his story, you catch Model Phi under the Bell Tower at midnight. He tries a pickup line, fumbles it, and makes you laugh. Then he asks if he can kiss you. When you say yes, he pulls you close and the kiss lasts through the last chime. “Chapter two?” he asks, going bright red. “I left that page blank for you.”';
     studentReply.hidden=studentReportLuke.hidden=studentGiveAmpm.hidden=phiResidentRequests.hidden=true;
     talking=null;
     open(studentDialog);
