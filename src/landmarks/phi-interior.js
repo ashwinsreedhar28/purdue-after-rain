@@ -409,26 +409,32 @@ function buildLevel(scene,finish,id,base){
     }
     box(2.34,.021,8.08,0,.021,-3.55,'#73504d');
     box(2.34,.021,4.60,0,.021,5.60,'#73504d');
-    for(const [v,blankets] of [[-5.49,['#587485','#76534c']],[-.11,['#687153','#77637e']]]){
+    for(const [v,upholstery] of [[-5.49,['#587485','#76534c']],[-.11,['#687153','#77637e']]]){
       for(const [i,side] of [-1,1].entries()){
-        const bedU=side*8.22,bedV=v-.93;
-        box(6.05,.018,3.52,side*6.37,.02,v,'#a99273');
-        solid(2.13,.31,1.20,bedU,.22,bedV,wood);
-        box(2.06,.19,1.15,bedU,.46,bedV,'#e2d7c4');
-        box(.105,.94,1.34,bedU+side*1.04,.48,bedV,trim);
-        box(1.53,.08,1.16,bedU-side*.25,.575,bedV,blankets[i]);
-        box(.40,.15,.84,bedU+side*.73,.60,bedV,'#ece1d0');
-        const deskU=side*7.82,deskV=v+1.49;
-        solid(1.92,.74,.64,deskU,.37,deskV,wood);
-        box(.44,.025,.31,deskU-.29,.757,deskV,'#b7a271');
-        box(.37,.028,.27,deskU+.27,.757,deskV,'#4f5c6d');
-        box(.32,.34,.045,deskU+.27,.95,deskV+.09,'#314451',0,.08);
-        seat(deskU,deskV-.67,0);
-        const closetU=side*4.36;
-        solid(1.19,2.18,.62,closetU,1.09,deskV,'#766048');
+        const u=side*6.45,couchV=v+1.62,tvV=v-1.94,color=upholstery[i];
+        box(4.52,.018,3.74,u,.022,v,'#a99273');
+        solid(3.54,.36,.99,u,.24,couchV,color);
+        box(3.52,.68,.23,u,.72,couchV+.39,color);
+        for(const du of [-1.61,1.61]){
+          box(.31,.41,1.00,u+du,.52,couchV,color);
+          for(const dv of [-.36,.36])box(.11,.13,.12,u+du,.065,couchV+dv,trim);
+        }
+        for(const du of [-1.03,0,1.03]){
+          box(.99,.14,.70,u+du,.48,couchV-.085,color);
+          box(.97,.48,.15,u+du,.77,couchV+.235,color);
+        }
+        solid(2.36,.48,.55,u,.29,tvV,wood);
+        for(const du of [-.78,0,.78])box(.69,.29,.045,u+du,.29,tvV+.28,'#654735');
+        box(.37,.045,.27,u,.55,tvV,steel);
+        box(.12,.28,.06,u,.69,tvV,steel);
+        box(1.93,1.10,.092,u,1.36,tvV,'#282c32');
+        box(1.83,1.00,.018,u,1.37,tvV+.05,'#39434b');
+        box(.023,.014,.009,u+.84,.842,tvV+.051,'#85998c');
+        const closetU=side*9.35,closetV=v+1.61;
+        solid(1.19,2.18,.62,closetU,1.09,closetV,'#766048');
         for(const dx of [-.29,.29]){
-          box(.48,2.02,.055,closetU+dx,1.11,deskV-.34,'#8b7155');
-          box(.072,.13,.06,closetU+dx*.31,1.02,deskV-.38,brass);
+          box(.48,2.02,.055,closetU+dx,1.11,closetV-.34,'#8b7155');
+          box(.072,.13,.06,closetU+dx*.31,1.02,closetV-.38,brass);
         }
         lights.push(light(side*6.14,v,20,3.29,6.7));
       }
@@ -449,26 +455,7 @@ function buildLevel(scene,finish,id,base){
     add(new T.CylinderGeometry(.255,.245,.06,14).scale(1.13,1,1).translate(9.56,.493,3.33),'#f0eadc');
     box(1.48,.075,1.52,9.42,.048,5.20,'#acb4a8');
     solid(.09,1.94,1.55,8.68,.97,5.28,'#8fa8a4');
-    lights.push(light(8.0,4.35,24,3.29,6),light(0,-4.8,23),light(0,5.7,33),light(-5.0,6.25,30));
-
-    // The lounge is open from the landing, with the bathroom tucked into one side.
-    box(6.58,.022,4.36,-5.29,.022,6.23,'#514f5c');
-    solid(3.18,.42,.92,-5.01,.27,8.14,'#566466');
-    box(3.18,.59,.18,-5.01,.66,8.48,'#4f5a5d');
-    for(const du of [-1.43,1.43])box(.26,.44,.96,-5.01+du,.48,8.14,'#465359');
-    for(const du of [-.91,0,.91])box(.83,.14,.64,-5.01+du,.54,8.04,'#697877');
-    solid(1.68,.12,.83,-5.08,.47,6.54,wood);
-    for(const du of [-.65,.65])box(.13,.42,.58,-5.08+du,.21,6.54,trim);
-    box(.49,.028,.31,-5.33,.55,6.49,'#927253');
-    solid(1.90,.61,.56,-5.05,.305,3.12,wood);
-    box(1.69,.91,.11,-5.05,1.13,3.07,'#282c32');
-    box(1.57,.79,.024,-5.05,1.13,3.14,'#3b444c');
-    for(const u of [-7.48,-2.65])seat(u,6.52,u< -5?Math.PI/2:-Math.PI/2,'#9b7a55');
-    solid(2.22,.79,.72,7.74,.395,7.83,wood);
-    for(const u of [7.15,8.31])seat(u,7.13,0);
-    box(.52,.045,.32,7.16,.81,7.85,'#776a84');
-    box(.42,.035,.29,8.29,.81,7.85,'#607783');
-    lights.push(light(7.73,7.9,19,3.29,5.6));
+    lights.push(light(8.0,4.35,24,3.29,6),light(0,-4.8,23),light(0,5.7,33));
   }else{
     // From the stair landing, the diagram's left wing is in the positive X direction.
     const {right,brickRight,wingJoint,wingLeft,roomsFront:front,hallFront,wingFront,back}=basement;
