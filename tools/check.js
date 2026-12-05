@@ -130,6 +130,7 @@ let snowyTime=Math.ceil(Date.now()/150000)*150000+14000;
 while(campusWeather(snowyTime).kind!=='snow')snowyTime+=150000;
 const server=spawn(process.execPath,['tools/serve.js',...(process.env.CHECK_DIST?['dist']:[])],{env:{...process.env,PORT:String(port),CAMPUS_TEST_TIME:String(snowyTime)},stdio:['ignore','pipe','inherit']});
 let browser;
+const startupTimeout=process.env.CI?120000:45000;
 try{
   await once(server.stdout,'data');
   browser=await chromium.launch({channel:process.env.PLAYWRIGHT_BUNDLED?undefined:'chrome',args:['--enable-webgl','--ignore-gpu-blocklist','--enable-unsafe-swiftshader']});
@@ -156,7 +157,7 @@ try{
       };
     });
     await page.goto('http://127.0.0.1:'+port);
-    await page.waitForFunction(()=>!document.querySelector('#play').disabled||document.querySelector('#loading span').textContent?.includes('could not'),{},{timeout:45000});
+    await page.waitForFunction(()=>!document.querySelector('#play').disabled||document.querySelector('#loading span').textContent?.includes('could not'),{},{timeout:startupTimeout});
     assert.equal(await page.locator('#loading span').textContent(),'Campus ready',errors.join('\n'));
     if(process.env.CHECK_DIST){
       assert.equal(await page.locator('[id^="story-"]').count(),0);
@@ -168,7 +169,7 @@ try{
     await page.screenshot({path:`labs/${mode}-title.png`});
     await page.locator('#title-major').selectOption('cm');
     await page.reload();
-    await page.locator('#play:not(:disabled)').waitFor({timeout:45000});
+    await page.locator('#play:not(:disabled)').waitFor({timeout:startupTimeout});
     assert.equal(await page.locator('#title-major').inputValue(),'cm');
     await page.locator('#play').click();
     assert.equal(await page.locator('#hud-major').textContent(),'Construction Management');
@@ -668,7 +669,7 @@ try{
       await page.addInitScript(()=>localStorage.setItem('purdue-pete','off'));
       await page.goto('http://127.0.0.1:'+port);
       const start=page.locator('#story-start:not(:disabled)');
-      await start.waitFor({timeout:45000});
+      await start.waitFor({timeout:startupTimeout});
       await start.click();
       return {page,setup:page.locator('#story-setup'),journal:page.locator('#story-journal')};
     }
@@ -768,7 +769,10 @@ try{
     },snowyTime);
   }
   try {
-    await Promise.all([a.goto('http://127.0.0.1:'+port),b.goto('http://127.0.0.1:'+port)]);
+    for (const tab of [a,b]){
+      await tab.goto('http://127.0.0.1:'+port);
+      await tab.locator('#play-online:not(:disabled)').waitFor({timeout:startupTimeout});
+    }
     await a.locator('#title-major').selectOption('cm');
     await Promise.all([
       a.getByRole('button',{name:'Play online'}).click({timeout:45000}),
@@ -863,10 +867,15 @@ try{
   }
   }
 
-  // Run desktop solo first so GPU-synced benchmarks and WebGL loss/restore have zero contention,
-  // then run the independent phone, Story Mode, and two-browser multiplayer suites in parallel.
+  // Hosted runners share rendering resources. Give each suite an uncontended browser.
   await runViewportSuite(false);
-  await Promise.all([runViewportSuite(true),runStorySuite(),runMultiplayerSuite()]);
+  if(process.env.CI){
+    await runViewportSuite(true);
+    await runStorySuite();
+    await runMultiplayerSuite();
+  }else{
+    await Promise.all([runViewportSuite(true),runStorySuite(),runMultiplayerSuite()]);
+  }
 } finally {
   await browser?.close();
   server.kill();
