@@ -52,17 +52,22 @@ function astronaut(ctx){
   ctx.fillStyle='#f4dcb4';ctx.font='14px Georgia';ctx.textAlign='center';ctx.fillText('NEIL A. ARMSTRONG',128,228);
 }
 
-function signArt(title,subtitle=''){
+function brickArt(columns){
   return ctx=>{
-    ctx.fillStyle='#25323b';ctx.fillRect(0,0,256,256);
-    ctx.strokeStyle='#bd955d';ctx.lineWidth=6;ctx.strokeRect(10,12,236,232);
-    ctx.fillStyle='#f2dcb4';ctx.textAlign='center';
-    ctx.font='bold 39px Georgia';ctx.fillText(title,128,subtitle?111:145,210);
-    if(subtitle){ctx.font='22px system-ui';ctx.fillText(subtitle,128,165,205);}
+    const rows=13,width=256/columns,height=256/rows;
+    const tones=['#804137','#8c493c','#704034','#985441','#86483a','#744238'];
+    ctx.fillStyle='#5c4840';ctx.fillRect(0,0,256,256);
+    for(let row=0;row<rows;row++)for(let column=-1;column<columns;column++){
+      const u=(column+(row%2)*.5)*width,v=row*height;
+      ctx.fillStyle=tones[(column+1+row*7)%tones.length];
+      ctx.fillRect(u+.8,v+1,width-1.6,height-2);
+      ctx.fillStyle='#ffffff11';ctx.fillRect(u+1,v+1.3,width-2,1.2);
+    }
   };
 }
 
 function finishArt(model,panels){
+  if(!panels.length)return;
   const canvas=document.createElement('canvas');
   canvas.width=1024;canvas.height=256*Math.ceil(panels.length/4);
   const ctx=canvas.getContext('2d'),rows=canvas.height/256;
@@ -79,6 +84,10 @@ function finishArt(model,panels){
   model.add(new T.Mesh(mergeGeometries(geometries),new T.MeshBasicMaterial({map})));
   for(const geometry of geometries)geometry.dispose();
 }
+
+const residentNames=['Owen','Miles','Elliot','Nathan','Drew'];
+const sitterWall={left:-8.08,right:-3.23,v:2.78};
+const sitterPositions=residentNames.map((name,index)=>({name,u:-3.79-index*.92,v:sitterWall.v+.43}));
 
 function wallSitters(builder,solids){
   const outfits=[
@@ -99,9 +108,9 @@ function wallSitters(builder,solids){
     const outline=new T.Shape(points.map(([x,y])=>new T.Vector2(x,y)));
     builder.add(new T.ShapeGeometry(outline).rotateY(Math.PI).translate(px,py,pz),color);
   }
-  const wall=7.73, azure='#007fff';
+  const wall=0,azure='#007fff';
   for(const [i,[shirt,pants,skin]] of outfits.entries()){
-    const px=.82+i*.895, hip=.49+(i%3)*.018;
+    const px=i*.92,hip=.49+(i%3)*.018;
     builder.add(new T.CapsuleGeometry(.18,.30,3,8).translate(px,hip+.29,wall),shirt);
     const front=wall-.171;
     lapel([[-.105,.466],[.105,.466],[.056,.231],[0,.156],[-.056,.231]],px,hip,front,'#e7e2da');
@@ -157,12 +166,15 @@ function buildLevel(scene,finish,id,base){
     bulb.position.set(u,2.99,v);
     return bulb;
   }
-  function door(u,v,title,subtitle){
-    box(1.55,2.48,.22,u,1.24,v,trim);
-    box(1.34,2.33,.07,u,1.16,v-.14,wood);
-    for(const y of [.54,1.64])box(1.05,.84,.025,u,y,v-.19,'#593723');
-    box(.11,.09,.07,u-.45,1.09,v-.24,brass);
-    panel(1.55,.37,u,2.70,v-.21,signArt(title,subtitle));
+  function door(u,v,facing){
+    const angle=facing==='right'?Math.PI/2:0;
+    function piece(w,h,d,du,y,dv,color){
+      box(w,h,d,u+Math.cos(angle)*du+Math.sin(angle)*dv,y,v-Math.sin(angle)*du+Math.cos(angle)*dv,color,0,angle);
+    }
+    piece(1.55,2.48,.22,0,1.24,0,trim);
+    piece(1.34,2.33,.07,0,1.16,.14,wood);
+    for(const y of [.54,1.64])piece(1.05,.84,.025,0,y,.19,'#593723');
+    piece(.11,.09,.07,.45,1.09,.24,brass);
   }
   function window(u,v){
     box(.11,1.83,1.74,u,2.02,v,trim);
@@ -219,13 +231,13 @@ function buildLevel(scene,finish,id,base){
     }
   }
   if(id==='main'){
-    door(0,-7.90,'FOYER','STATE STREET');
+    door(0,-7.90);
     box(2.28,.034,2.32,0,.025,-3.98,trim);
     panel(2.14,2.14,0,.045,-3.98,crest,Math.PI,true);
     wall(.20,3.10,3.6,-6.38);wall(.20,4.00,3.6,-.33);
     wall(6.85,.20,7.0,1.65);
-    panel(1.52,.37,3.48,2.68,-3.78,signArt('STUDY'),-Math.PI/2);
-    for(const u of [-10.32,10.32])for(const v of [-5.08,-1.62,2.43])window(u,v);
+    for(const v of [-5.08,-1.62,2.43])window(10.32,v);
+    for(const v of [-5.08,2.43])window(-10.32,v);
     // The player faces +Z at the entrance, so the billiards room is on the -X side.
     const poolX=-6.12,poolZ=-1.15;
     solid(1.60,.28,2.84,poolX,.69,poolZ,'#633220');
@@ -244,44 +256,43 @@ function buildLevel(scene,finish,id,base){
     for(const [dx,dz,color] of [[.11,-.56,'#f1eee0'],[-.26,.37,'#963f47'],[.35,.17,'#dd9d37'],[.33,-.82,'#272833'],[-.19,.83,'#32688c']]){
       add(new T.SphereGeometry(.047,10,7).translate(poolX+dx,.925,poolZ+dz),color);
     }
-    box(.04,.04,1.44,-9.99,1.43,-2.8,wood,0,.03);
-    panel(3.15,1.63,-6.05,2.14,9.01,portraits);
-    panel(1.21,.83,-10.35,2.00,6.57,portraits,Math.PI/2);
-    panel(1.13,.95,-8.50,2.08,9.00,portraits);
-    door(-8.84,8.94,'ROOMS','RESIDENTIAL HALL');
-    // Keep the existing five wall sitters beneath the composite.
-    const sitterSolids=[];
+    door(-10.22,-1.15,'right');
+    box(.06,1.27,.21,-10.25,1.25,-2.45,wood);
+    for(const v of [-2.59,-2.45,-2.31])box(.035,1.30,.035,-10.16,1.28,v,'#a98552',0,.03);
+
+    // The wall sitters face the gallery across the corridor beyond the pool table.
+    wall(sitterWall.right-sitterWall.left,.20,(sitterWall.left+sitterWall.right)/2,sitterWall.v);
+    panel(3.15,1.25,-5.65,2.08,sitterWall.v+.119,portraits,0);
+    const sitterSolids=[],firstSitter=sitterPositions[0].u,back=sitterWall.v+.27;
     wallSitters({
-      box:(w,h,d,u,y,v,color)=>box(w,h,d,u-8.50,y,v+1.18,color),
-      add:(geometry,color)=>add(geometry.translate(-8.50,0,1.18),color),
+      box:(w,h,d,u,y,v,color)=>box(w,h,d,firstSitter-u,y,back-v,color,0,Math.PI),
+      add:(geometry,color)=>add(geometry.rotateY(Math.PI).translate(firstSitter,0,back),color),
     },sitterSolids);
-    for(const [left,right,front,back] of sitterSolids)solids.push([left-8.5,right-8.5,front+1.18,back+1.18]);
-    // The gallery is on the player's right of the pool table, across an open doorway.
-    const galleryX=-8.16,galleryFront=-4.68,galleryBack=2.80;
-    const galleryEntry=-1.15,halfDoor=.78;
-    for(const [front,back] of [[galleryFront,galleryEntry-halfDoor],[galleryEntry+halfDoor,galleryBack]]){
-      const center=(front+back)/2,span=back-front;
-      solid(.13,.13,span,galleryX,.07,center,trim);
-      solids.push([galleryX-.07,galleryX+.07,front,back]);
-      box(.13,.14,span,galleryX,2.47,center,trim);
-      box(.095,.06,span,galleryX,1.09,center,'#926b47');
-      for(const v of [front,center,back])box(.105,2.38,.065,galleryX,1.24,v,wood);
-      for(const [a,b] of [[front,center],[center,back]]){
-        glass.push(new T.PlaneGeometry(b-a-.065,2.28).rotateY(Math.PI/2).translate(galleryX,1.25,(a+b)/2));
+    for(const [left,right,front,far] of sitterSolids)solids.push([firstSitter-right,firstSitter-left,back-far,back-front]);
+
+    const galleryZ=5.64,galleryLeft=-10.36,galleryRight=-3.35;
+    const galleryEntry=-8.79,halfDoor=.77;
+    for(const [left,right] of [[galleryLeft,galleryEntry-halfDoor],[galleryEntry+halfDoor,galleryRight]]){
+      const center=(left+right)/2,span=right-left;
+      solid(span,.13,.13,center,.07,galleryZ,trim);
+      box(span,.14,.13,center,2.47,galleryZ,trim);
+      box(span,.06,.095,center,1.09,galleryZ,'#926b47');
+      const panes=span>2.75?[left,center,right]:[left,right];
+      for(const u of panes)box(.067,2.38,.105,u,1.24,galleryZ,wood);
+      for(let i=1;i<panes.length;i++){
+        const a=panes[i-1],b=panes[i];
+        glass.push(new T.PlaneGeometry(b-a-.065,2.28).translate((a+b)/2,1.25,galleryZ));
       }
     }
-    for(const v of [galleryFront,galleryBack]){
-      wall(2.28,.14,-9.30,v,cream);
-    }
-    box(.13,.18,1.61,galleryX,2.47,galleryEntry,trim);
-    panel(1.94,.39,galleryX+.07,2.76,galleryEntry,signArt('NEIL ARMSTRONG','EXHIBIT'),Math.PI/2);
-    box(.85,.016,5.58,-9.29,.029,-.93,'#4e555e');
-    solid(.49,.24,1.34,-9.91,.94,.78,wood);
-    for(const du of [-.22,.22])for(const dv of [-.59,.59])box(.064,1.45,.064,-9.91+du,.75,.78+dv,wood);
-    box(.50,.06,1.35,-9.91,1.46,.78,wood);
-    panel(1.20,.50,-9.66,1.19,.78,astronaut,Math.PI/2);
-    panel(1.23,1.25,-10.35,2.02,-2.81,astronaut,Math.PI/2);
-    panel(.79,.86,-10.34,1.89,.72,portraits,Math.PI/2);
+    wall(.14,3.54,galleryRight,7.40);
+    box(1.56,.18,.13,galleryEntry,2.47,galleryZ,trim);
+    box(5.31,.016,2.17,-6.89,.029,7.40,'#4e555e');
+    solid(2.12,.24,.52,-6.31,.94,8.63,wood);
+    for(const du of [-.99,.99])for(const dv of [-.23,.23])box(.064,1.45,.064,-6.31+du,.75,8.63+dv,wood);
+    box(2.14,.06,.54,-6.31,1.46,8.63,wood);
+    panel(1.81,.50,-6.31,1.19,8.352,astronaut);
+    panel(1.25,1.25,-6.24,2.22,9.02,astronaut);
+    panel(.83,.89,-8.93,2.02,9.02,portraits);
     const studyX=7.12,studyZ=-3.78;
     box(4.9,.021,5.54,studyX,.029,studyZ,'#7c4239');
     for(const side of [-1,1]){
@@ -336,73 +347,130 @@ function buildLevel(scene,finish,id,base){
       }
     }
     wall(.15,3.25,1.17,2.19,'#d7c6aa',false);
-    panel(1.77,.40,0,2.93,.15,signArt('SECOND FLOOR'));
-    panel(1.66,.42,3.02,2.47,4.30,signArt('BASEMENT'),0);
-    lights.push(light(0,-3.98,36),light(-6.12,-1,37),light(7,-3.85,38),light(-5.3,6.8,30),light(2.15,3.10,28),light(-9.23,-.50,16));
+    lights.push(light(0,-3.98,36),light(-6.12,-1,37),light(7,-3.85,38),light(-5.3,6.8,30),light(2.15,3.10,28),light(-7.63,7.27,18));
   }else if(id==='upper'){
     for(const u of [-10.32,10.32])for(const v of [-5.08,-1.62,2.43,6.33])window(u,v);
-    panel(1.79,.39,0,2.45,3.04,signArt('FIRST FLOOR'),0);
     lights.push(light(-4.1,-2.4,36),light(4.1,3.7,36));
   }else{
-    wall(.22,4.30,0,6.92,'#4c4b50');
-    panel(1.58,.45,0,2.76,-6.69,signArt('FIRST FLOOR'),0);
-    for(const [u,title] of [[4.45,'POKER ROOM'],[-4.45,'WEIGHT ROOM']]){
-      box(4.70,.18,.18,u,3.29,1.54,trim);
-      panel(2.04,.45,u,2.95,1.42,signArt(title));
-    }
-    // Table with six chairs, an inset felt top, chips, and cards.
-    const tableX=4.45,tableZ=2.12;
-    box(6.72,.023,7.68,4.48,.02,2.74,'#574c45');
-    solids.push([tableX-1.43,tableX+1.43,tableZ-1.43,tableZ+1.43]);
-    add(new T.CylinderGeometry(1.42,1.42,.16,8).translate(tableX,.752,tableZ),'#56332a');
-    add(new T.CylinderGeometry(1.22,1.22,.024,8).translate(tableX,.843,tableZ),'#355b47');
-    add(new T.CylinderGeometry(.24,.36,.70,8).translate(tableX,.35,tableZ),trim);
-    for(let seatIndex=0;seatIndex<6;seatIndex++){
-      const angle=seatIndex*Math.PI/3;
-      const du=Math.sin(angle),dv=Math.cos(angle);
-      seat(tableX+du*1.8,tableZ+dv*1.8,angle+Math.PI,'#604237');
-      for(let stack=0;stack<3;stack++){
-        add(new T.CylinderGeometry(.04,.04,.021*(stack+1),9).translate(tableX+du*.94+stack*.092,.868,tableZ+dv*.94),['#c8cfca','#90514f','#4b6577'][stack]);
+    // From the stair landing the diagram's left side is +X.
+    const front=-5.18,brickLeft=-.74,brickRight=-5.65,gymDoor=6.02,doorHalf=.80;
+    const parts=(a,b,center,half)=>[[a,center-half],[center+half,b]];
+    function alongHall(left,right,entry,bricks=false){
+      for(const [a,b] of parts(left,right,entry,.91)){
+        const width=b-a,u=(a+b)/2;
+        wall(width,.17,u,front,bricks?'#79473d':wallPaint);
+        if(bricks)panel(width,3.28,u,1.65,front+.093,brickArt(Math.ceil(width*2.5)),0);
       }
-      box(.083,.006,.115,tableX+du*.62,.863,tableZ+dv*.62,'#eee6ce',0,angle+.24);
+      box(1.83,.90,.17,entry,2.93,front,bricks?'#754138':wallPaint);
+      for(const side of [-1,1])box(.11,2.50,.23,entry+side*.92,1.25,front,trim);
     }
-    solid(.50,.91,2.28,9.76,.46,.50,wood);
-    box(8.75,.026,9.84,-5.51,.028,3.16,'#323235');
-    for(let row=0;row<12;row++)box(8.71,.008,.012,-5.51,.044,-1.35+row*.79,'#4b4848');
-    for(const du of [-1.0,1.0])for(const dv of [-1.13,1.13]){
-      const u=-4.45+du,v=3.42+dv;
+    alongHall(brickLeft,10.37,6.33);
+    alongHall(brickRight,brickLeft,-3.15,true);
+    alongHall(-10.37,brickRight,-7.36);
+    wall(.18,14.22,brickLeft,1.91);
+    panel(14.19,3.28,brickLeft-.098,1.65,1.91,brickArt(31),-Math.PI/2);
+    for(const [a,b] of parts(front,9.02,gymDoor,doorHalf)){
+      const depth=b-a,v=(a+b)/2;
+      wall(.18,depth,brickRight,v,'#7e5547');
+      panel(depth,3.28,brickRight+.098,1.65,v,brickArt(Math.max(2,Math.ceil(depth*2.3))),Math.PI/2);
+    }
+    box(.18,.89,1.61,brickRight,2.93,gymDoor,'#754138');
+    for(const side of [-1,1])box(.25,2.50,.10,brickRight,1.25,gymDoor+side*.81,trim);
+    // An open door leaf marks the diagram's connection from the brick room into the gym.
+    box(1.26,2.30,.078,brickRight-.64,1.15,gymDoor+.81,wood);
+    box(.11,.075,.11,brickRight-1.14,1.08,gymDoor+.75,brass);
+    wall(4.68,.19,-8.03,-.35,'#6e6664');
+    panel(4.89,3.28,-3.19,1.65,9.06,brickArt(12));
+    box(4.70,.024,13.91,-3.19,.024,1.97,'#493532');
+    for(let row=0;row<23;row++)box(4.68,.008,.019,-3.19,.040,-4.75+row*.62,'#302524');
+
+    // The back of the brick room houses the raised DJ booth.
+    solid(4.32,.26,1.66,-3.19,.13,8.12,'#322827');
+    solid(2.46,.98,.61,-3.19,.75,7.83,'#29252b');
+    box(2.53,.069,.68,-3.19,1.254,7.83,'#52414a');
+    for(const du of [-.76,.76]){
+      box(.53,.064,.46,-3.19+du,1.32,7.82,'#282830');
+      add(new T.CylinderGeometry(.172,.172,.021,18).translate(-3.19+du,1.366,7.82),'#50515c');
+      add(new T.CylinderGeometry(.063,.063,.026,12).translate(-3.19+du,1.375,7.82),'#ac6975');
+    }
+    for(let row=0;row<3;row++)for(let i=0;i<5;i++){
+      box(.037,.022,.037,-3.45+i*.112,1.318,7.69+row*.104,['#d7a4aa','#97a4cd','#e9c48c'][row]);
+    }
+    for(const du of [-1.73,1.73]){
+      solid(.43,1.04,.47,-3.19+du,.78,8.48,'#25252b');
+      for(const y of [.54,1.01]){
+        add(new T.CylinderGeometry(.14,.14,.017,14).rotateX(Math.PI/2).translate(-3.19+du,y,8.236),'#4f4c58');
+      }
+    }
+
+    // Cafeteria tables and chairs, with a dish return counter at the rear.
+    for(const u of [2.00,7.07])for(const v of [-2.52,1.81,5.57]){
+      solid(2.86,.10,1.13,u,.78,v,'#9a6c49');
+      for(const du of [-1.20,1.20])for(const dv of [-.39,.39])box(.085,.72,.085,u+du,.36,v+dv,trim);
+      for(const du of [-.94,0,.94])for(const side of [-1,1])seat(u+du,v+side*.93,side>0?Math.PI:0,'#79523a');
+    }
+    solid(4.04,.92,.63,7.71,.46,8.50,'#755b4a');
+    box(4.14,.07,.68,7.71,.953,8.50,steel);
+    for(const u of [6.64,7.70,8.77]){
+      box(.74,.018,.42,u,.998,8.44,'#282c32');
+      for(let i=0;i<4;i++)add(new T.CylinderGeometry(.14,.15,.023,12).translate(u,1.01+i*.026,8.45),'#e2d9c8');
+    }
+
+    const pokerX=-8.04,pokerZ=-2.65;
+    box(4.52,.018,4.36,pokerX,.025,pokerZ,'#61534c');
+    add(new T.CylinderGeometry(1.15,1.15,.16,8).translate(pokerX,.752,pokerZ),'#56332a');
+    add(new T.CylinderGeometry(.99,.99,.024,8).translate(pokerX,.843,pokerZ),'#355b47');
+    add(new T.CylinderGeometry(.24,.36,.70,8).translate(pokerX,.35,pokerZ),trim);
+    solids.push([pokerX-1.15,pokerX+1.15,pokerZ-1.15,pokerZ+1.15]);
+    for(let index=0;index<6;index++){
+      const angle=index*Math.PI/3,du=Math.sin(angle),dv=Math.cos(angle);
+      seat(pokerX+du*1.54,pokerZ+dv*1.54,angle+Math.PI,'#604237');
+      for(let stack=0;stack<3;stack++){
+        add(new T.CylinderGeometry(.038,.038,.021*(stack+1),9).translate(pokerX+du*.7+stack*.082,.868,pokerZ+dv*.7),['#c8cfca','#90514f','#4b6577'][stack]);
+      }
+      box(.083,.006,.115,pokerX+du*.49,.863,pokerZ+dv*.49,'#eee6ce',0,angle+.24);
+    }
+
+    const rackX=-8.02,rackZ=3.32;
+    box(4.54,.026,8.68,-8.04,.027,4.34,'#323235');
+    for(let row=0;row<12;row++)box(4.51,.008,.012,-8.04,.045,.39+row*.70,'#4b4848');
+    for(const du of [-.89,.89])for(const dv of [-1.04,1.04]){
+      const u=rackX+du,v=rackZ+dv;
       box(.11,2.67,.115,u,1.335,v,steel);
       for(let hole=0;hole<14;hole++)box(.031,.035,.008,u,.48+hole*.139,v-.061,'#b0aa9e');
       box(.24,.08,.34,u,.06,v,steel);
+      solids.push([u-.085,u+.085,v-.09,v+.09]);
     }
-    for(const du of [-1,1])box(.085,.13,2.34,-4.45+du,2.62,3.42,steel);
-    for(const dv of [-1.13,1.13])box(2.11,.12,.12,-4.45,2.62,3.42+dv,steel);
-    panel(1.83,.25,-4.45,2.56,2.27,signArt('Φ Δ Θ'));
-    add(new T.CylinderGeometry(.031,.031,2.92,11).rotateZ(Math.PI/2).translate(-4.45,1.21,2.37),'#a6a4a0');
-    for(const side of [-1,1])for(const offset of [1.11,1.20]){
-      add(new T.CylinderGeometry(.29,.29,.072,16).rotateZ(Math.PI/2).translate(-4.45+side*offset,1.21,2.37),'#292a30');
+    for(const du of [-.89,.89])box(.085,.13,2.16,rackX+du,2.62,rackZ,steel);
+    for(const dv of [-1.04,1.04])box(1.91,.12,.12,rackX,2.62,rackZ+dv,steel);
+    add(new T.CylinderGeometry(.031,.031,2.65,11).rotateZ(Math.PI/2).translate(rackX,1.21,rackZ-1.03),'#a6a4a0');
+    for(const side of [-1,1])for(const offset of [1.05,1.15]){
+      add(new T.CylinderGeometry(.29,.29,.072,16).rotateZ(Math.PI/2).translate(rackX+side*offset,1.21,rackZ-1.03),'#292a30');
     }
-    solid(.64,.16,1.74,-4.44,.46,3.31,'#26252b');
-    box(.07,.39,1.48,-4.44,.23,3.31,steel);
+    solid(.64,.16,1.74,rackX,.46,rackZ,'#26252b');
+    box(.07,.39,1.48,rackX,.23,rackZ,steel);
     for(const y of [.41,.82]){
-      box(.62,.09,4.15,-9.79,y,-.23,steel);
-      for(let i=0;i<12;i++){
-        const v=-2.04+i*.323;
-        add(new T.CylinderGeometry(.024,.024,.40,8).rotateZ(Math.PI/2).translate(-9.78,y+.12,v),'#77747a');
-        for(const u of [-9.95,-9.61])add(new T.CylinderGeometry(.091+i*.002,.091+i*.002,.089,6).rotateZ(Math.PI/2).translate(u,y+.12,v),'#29292e');
+      box(.58,.09,3.23,-9.96,y,6.91,steel);
+      for(let i=0;i<9;i++){
+        const v=5.57+i*.334;
+        add(new T.CylinderGeometry(.024,.024,.37,8).rotateZ(Math.PI/2).translate(-9.95,y+.12,v),'#77747a');
+        for(const u of [-10.11,-9.79])add(new T.CylinderGeometry(.091+i*.002,.091+i*.002,.078,6).rotateZ(Math.PI/2).translate(u,y+.12,v),'#29292e');
       }
     }
-    solid(.08,.92,4.21,-9.99,.46,-.23,steel);
-    panel(2.66,1.49,-7.95,1.83,9.03,ctx=>{
-      ctx.fillStyle='#5b4640';ctx.fillRect(0,0,256,256);
-      ctx.strokeStyle='#392f32';ctx.lineWidth=3;
-      for(let row=0;row<10;row++)for(let col=-1;col<7;col++)ctx.strokeRect(col*44+(row%2)*22,row*27,44,27);
-      ctx.font='bold 42px sans-serif';ctx.fillStyle='#d8a981';ctx.rotate(-.11);
-      ctx.fillText('INDIANA',19,105);ctx.fillStyle='#98b4b7';ctx.fillText('THETA',33,158);
-      ctx.fillStyle='#ceb576';ctx.font='26px sans-serif';ctx.fillText('IRON PHI',69,216);
-    });
-    panel(1.04,.70,-4.87,2.0,9.02,signArt('IRON PHI','INDIANA THETA'));
-    lights.push(light(4.45,1.92,42),light(-4.44,2.48,36),light(-7.4,-3.55,27),light(0,-5.2,26));
+    solid(.08,.92,3.25,-10.02,.46,6.91,steel);
+
+    // The bathroom opens off the short hall beside the stairs.
+    for(const [a,b] of parts(-8.04,front,-6.46,.61))wall(.15,b-a,-8.60,(a+b)/2,'#c4b599');
+    box(.15,.92,1.22,-8.60,2.92,-6.46,'#c4b599');
+    box(1.63,.019,2.72,-9.51,.015,-6.65,'#a7a0a1');
+    solid(.58,.75,.42,-9.64,.39,-5.47,'#776356');
+    box(.62,.105,.45,-9.64,.806,-5.47,'#e4dfd2');
+    add(new T.CylinderGeometry(.14,.115,.055,16).scale(1,1,.68).translate(-9.64,.867,-5.47),'#b9bebc');
+    box(.60,.63,.034,-9.64,1.51,-5.305,'#9eaeb0');
+    box(.45,.43,.48,-9.78,.25,-7.45,'#e2e0da');
+    box(.50,.39,.21,-9.78,.64,-7.70,'#e5dfd5');
+    add(new T.CylinderGeometry(.224,.212,.07,16).scale(1,1,1.17).translate(-9.78,.482,-7.36),'#f4eadd');
+    lights.push(light(4.13,-1.43,44),light(5.23,5.02,44),light(-3.15,.13,36),light(-3.15,7.10,31),light(-7.82,-2.57,33),light(-8.02,4.60,43),light(-4.37,-6.47,34));
   }
   const model=complete('Phi Delta Theta · '+levelLabels[id]);
   model.children[0].castShadow=model.children[0].receiveShadow=false;
@@ -428,10 +496,10 @@ function buildLevel(scene,finish,id,base){
 const stairs={
   main:[
     {point:[0,-.22],treads:[0,.22,1,1.12],title:'Go up to the second floor',target:'upper',arrival:[0,3.89],look:[0,7.8]},
-    {point:[3.02,4.86],treads:[3.02,4.25,-1,-.78],title:'Go down to the basement',target:'basement',arrival:[0,-5.06],look:[0,3.6]},
+    {point:[3.02,4.86],treads:[3.02,4.25,-1,-.78],title:'Go down to the basement',target:'basement',arrival:[-7.37,-6.02],look:[-7.37,-1.48]},
   ],
   upper:[{point:[0,3.23],treads:[0,3.0,-1,-.75],title:'Go down to the first floor',target:'main',arrival:[0,-1.10],look:[0,-5]}],
-  basement:[{point:[0,-5.42],treads:[0,-5.94,-1,1.12],title:'Go up to the first floor',target:'main',arrival:[3.02,5.84],look:[1.29,6.98]}],
+  basement:[{point:[-7.37,-6.04],treads:[-7.37,-6.18,-1,1.12],title:'Go up to the first floor',target:'main',arrival:[3.02,5.84],look:[1.29,6.98]}],
 };
 
 export function buildPhiInterior(scene,material){
@@ -443,9 +511,9 @@ export function buildPhiInterior(scene,material){
   let active='main';
   function show(id){
     const previous=floors.get(active);
+    if(!floors.has(id))floors.set(id,buildLevel(model,finish,id,floorHeight[id]));
     if(previous)previous.model.visible=false;
     active=id;
-    if(!floors.has(id))floors.set(id,buildLevel(model,finish,id,floorHeight[id]));
     model.visible=true;
     floors.get(id).model.visible=true;
   }
@@ -469,6 +537,16 @@ export function buildPhiInterior(scene,material){
         const distance=(position.z-z-start)*direction;
         return Math.abs(position.x-x-u)<.76&&distance>1.38&&distance<2.22;
       });
+    },
+    nearbyResident(position){
+      const u=position.x-x,v=position.z-z;
+      if(active!=='main'||v<=sitterWall.v+.18||v>=sitterWall.v+1.92)return null;
+      let closest=null,range=1.44;
+      for(const resident of sitterPositions){
+        const distance=Math.hypot(u-resident.u,v-resident.v);
+        if(distance<range){closest=resident;range=distance;}
+      }
+      return closest;
     },
     nearbyStair(position){
       return stairs[active].find(({point:[u,v]})=>Math.hypot(position.x-x-u,position.z-z-v)<1.45);

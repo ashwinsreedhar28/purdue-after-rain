@@ -409,6 +409,8 @@ body.riding #brake-hint{display:inline}
   pointer-events:auto;white-space:nowrap;border-radius:999px;
   border-color:rgba(223,185,120,.72);color:var(--gold);padding:.52rem 1.05rem;font-weight:650;
 }
+#phi-resident-requests:not([hidden]){display:grid;gap:8px}
+#phi-resident-requests button{text-align:left;white-space:normal;min-height:44px}
 #student-major{color:var(--gold);font-size:.88rem;font-weight:650}
 #student-line{min-height:3em;margin:1rem 0;color:inherit;line-height:1.55}
 

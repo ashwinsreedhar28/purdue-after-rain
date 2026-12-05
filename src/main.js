@@ -1296,6 +1296,7 @@ async function boot(){
   const slayterSledButton=$('#slayter-sled');
   const earhartLukeActions=$('#earhart-luke-actions'), studentReportLuke=$('#student-report-luke');
   const ampmSleeperBtn=$('#ampm-sleeper-btn'), studentGiveAmpm=$('#student-give-ampm');
+  const phiResidentRequests=$('#phi-resident-requests');
   function toggleSlayterSled(){
     if(!playing||indoors||bus||anchor||isCaught()||ampmArrest!==null||special.driving())return false;
     const sled=slayterSled();
@@ -1348,7 +1349,24 @@ async function boot(){
     const slayterNear=slayterResult()?.nearby(position);
     return bigDrum.nearby(position,Math.max(drumRange,6.8*6.8))??slayterNear??fbNear??hood??walking;
   }
+  function nearbyPhiResident(){
+    return indoorRoom===phi&&playing&&!paintDialog.open&&!studentDialog.open&&!dialogMap.open&&
+      !settings.open&&!chatDialog.open&&!photoMode.active&&!story?.modal?phi.nearbyResident(position):null;
+  }
   function talk(){
+    const resident=nearbyPhiResident();
+    if(resident){
+      $('#student-heading').textContent=resident.name;
+      $('#student-major').textContent='Phi Delta Theta';
+      $('#student-line').textContent='Hey. What do you need?';
+      studentReply.hidden=studentReportLuke.hidden=studentGiveAmpm.hidden=true;
+      phiResidentRequests.hidden=false;
+      talking=null;
+      open(studentDialog);
+      velocity.set(0,0,0);
+      return;
+    }
+    phiResidentRequests.hidden=true;
     if(canApproachEarhartLuke()){
       talkToEarhartLuke();
       return;
@@ -1373,6 +1391,7 @@ async function boot(){
     velocity.set(0,0,0);
   }
   function talkToAmpmSleeper(){
+    phiResidentRequests.hidden=true;
     if(!canApproachAmpmSleeper())return;
     const helped=neighborhood.ampmSleeper.helped();
     const item=nextBagItem();
@@ -1398,6 +1417,7 @@ async function boot(){
     nextHud=0;
   }
   function talkToEarhartLuke(){
+    phiResidentRequests.hidden=true;
     if(!canApproachEarhartLuke())return;
     $('#student-heading').textContent='Luke';
     $('#student-major').textContent='Earhart Hall';
@@ -1428,7 +1448,18 @@ async function boot(){
   $('#earhart-talk').addEventListener('click',talkToEarhartLuke);
   $('#earhart-report').addEventListener('click',reportEarhartLuke);
   studentReportLuke.addEventListener('click',reportEarhartLuke);
-  studentDialog.addEventListener('close',()=>{if(!studentDialog.open)talking=null;});
+  phiResidentRequests.addEventListener('click',event=>{
+    const request=event.target.closest('[data-phi-request]')?.dataset.phiRequest;
+    if(!request||phiResidentRequests.hidden||!studentDialog.open)return;
+    $('#student-line').textContent=request==='room'
+      ?'Sure. I’ll tidy it up after this set.'
+      :'Yeah, I can take your plates to the cafeteria when I’m done here.';
+    phiResidentRequests.hidden=true;
+    studentDialog.querySelector('[data-close]').focus();
+  });
+  studentDialog.addEventListener('close',()=>{
+    if(!studentDialog.open){talking=null;phiResidentRequests.hidden=true;}
+  });
   studentReply.addEventListener('click',()=>{
     if(!talking)return;
     $('#student-line').textContent=talking.profile.reply;
@@ -2244,9 +2275,9 @@ async function boot(){
       const lbl=item?'Give '+item+' from AM:PM ':neighborhood.ampmSleeper.helped()?'Talk to South St friend ':'Talk to sleeping man ';
       if(ampmSleeperBtn.firstChild.textContent!==lbl)ampmSleeperBtn.firstChild.textContent=lbl;
     }
-    const nearby=(lukeNearby||sleeperNear)?null:studentNearby();
-    talkButton.hidden=!nearby;
-    if(nearby&&$('#student-name').textContent!==nearby.profile.name)$('#student-name').textContent=nearby.profile.name;
+    const nearbyName=nearbyPhiResident()?.name??((lukeNearby||sleeperNear)?null:studentNearby()?.profile.name);
+    talkButton.hidden=!nearbyName;
+    if(nearbyName&&$('#student-name').textContent!==nearbyName)$('#student-name').textContent=nearbyName;
     const kiosk=(!indoors&&!bus&&!anchor&&!isCaught()&&!special.driving()&&!closestBus()&&special.nearPlayer(position)>11.5)?campusRealProps.nearbyInfoKiosk(position):null;
     infoKioskButton.hidden=!kiosk;
     if(kiosk&&$('#info-kiosk-name').textContent!==kiosk.name)$('#info-kiosk-name').textContent=kiosk.name;
@@ -2280,7 +2311,7 @@ async function boot(){
       drumHitButton.hidden=!nearDrum;
       drumHitButton.classList.toggle('booming',nearDrum&&bigDrum.isBooming());
     }
-    const pondAllow=!indoors&&!bus&&!anchor&&!isCaught()&&ampmArrest===null&&!special.driving()&&(!riding||pondInteract.active())&&!nearby;
+    const pondAllow=!indoors&&!bus&&!anchor&&!isCaught()&&ampmArrest===null&&!special.driving()&&(!riding||pondInteract.active())&&!nearbyName;
     const pondUi=pondAllow?pondInteract.uiState(position):{sitVisible:false,diveVisible:false,sitLabel:'',diveLabel:''};
     pondSitButton.hidden=!pondUi.sitVisible;
     if(pondUi.sitVisible&&pondSitButton.firstChild.textContent!==pondUi.sitLabel)pondSitButton.firstChild.textContent=pondUi.sitLabel;
