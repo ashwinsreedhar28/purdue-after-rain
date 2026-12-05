@@ -2,6 +2,7 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { person } from '../people.js';
 import { enhanceCharacterMaterial } from '../character-lighting.js';
+import { isBarNightHour } from '../bar-crowds.js';
 
 // West Wood Apartments / S Chauncey Ave parking lot football & beer-die hangout
 // Football circle sits toward S Chauncey Ave on the east side of the open asphalt lot;
@@ -111,6 +112,18 @@ const CREW = [
     reply: 'Hop in with F — I am cutting across the middle!',
     throwLines: ['Dot incoming!', 'Right to the chest!', 'Send it!'],
     catchLines: ['Snagged it!', 'Clean!', 'Easy catch!'],
+  },
+  {
+    name: 'DJ HAY:EL',
+    x: 509.6, z: 691.8,
+    jacket: '#cf9e7e', skin: '#cf9e7e', style: 0,
+    isDjHayel: true,
+    dayOnly: true,
+    major: { name: 'Purdue DJ · West Wood' },
+    complaint: 'Getting a few spirals and die games in at West Wood before my set at Where Else? tonight.',
+    reply: 'Catch me spinning upstairs at Where Else? after 7:30 PM — till then, press F and run a route!',
+    throwLines: ['Dropping a dime!', 'Catch the drop!', 'Coming in hot!'],
+    catchLines: ['Clean mix!', 'Locked in!', 'Right on beat!'],
   },
 ];
 
@@ -249,6 +262,166 @@ function compactPerson(avatar, mat, disposables) {
     for (const m of hp.children.filter(c => c.isMesh)) hp.remove(m);
   }
   return { hips, shoulders, armGeo: armSample?.geometry, legGeo: legSample?.geometry };
+}
+
+function makeDjHayelJerseyTexture() {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0, '#c81924');
+  g.addColorStop(0.14, '#e0212e');
+  g.addColorStop(0.84, '#cc1925');
+  g.addColorStop(1, '#ae131e');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 256);
+  // Subtle athletic mesh vertical stripes + darker side seams (matching bar-lighting.js)
+  ctx.fillStyle = 'rgba(255,255,255,0.055)';
+  for (let x = 13; x < 243; x += 10) ctx.fillRect(x, 0, 3, 242);
+  ctx.fillStyle = '#9c101a';
+  ctx.fillRect(0, 0, 7, 256);
+  ctx.fillRect(249, 0, 7, 256);
+  // Ribbed back collar dip
+  ctx.fillStyle = '#18191f';
+  ctx.beginPath(); ctx.ellipse(128, -2, 54, 21, 0, 0, Math.PI); ctx.fill();
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.ellipse(128, -2, 54, 21, 0, 0, Math.PI); ctx.stroke();
+  // Crisp bold white athletic jersey print: "DJ HAY:EL"
+  ctx.save();
+  ctx.translate(128, 76);
+  ctx.font = '900 42px "Arial Black", Impact, system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = '#4a060c';
+  ctx.strokeText('DJ HAY:EL', 0, 0, 222);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText('DJ HAY:EL', 0, 0, 222);
+  ctx.restore();
+  // Bottom jersey white + dark athletic hem trim
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 238, 256, 8);
+  ctx.fillStyle = '#18191f';
+  ctx.fillRect(0, 246, 256, 10);
+
+  const tex = new T.CanvasTexture(canvas);
+  tex.colorSpace = T.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function buildDjHayelDayAvatar(crewMat, disposables) {
+  // Exact same red DJ HAY:EL jersey, backwards snapback cap, skin tone & character build as Where Else? night booth!
+  const avatar = person('#cf9e7e', '#cf9e7e', 0);
+  const torso = avatar.model.children.find(c => c.isGroup && c.children.some(ch => ch.isGroup));
+  const hips = avatar.model.children.filter(c => c.isGroup && c !== torso);
+  const shoulders = torso ? torso.children.filter(c => c.isGroup) : [];
+  const armSample = shoulders[0]?.children.find(c => c.isMesh);
+  const legSample = hips[0]?.children.find(c => c.isMesh);
+  for (const sh of shoulders) {
+    for (const m of sh.children.filter(c => c.isMesh)) sh.remove(m);
+  }
+  for (const hp of hips) {
+    for (const m of hp.children.filter(c => c.isMesh)) hp.remove(m);
+  }
+  if (torso) {
+    for (const m of torso.children.filter(c => c.isMesh)) torso.remove(m);
+  }
+
+  const parts = [];
+  const tmpCol = new T.Color();
+  const pushGeo = (geo, lx, ly, lz, hex) => {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    if (g !== geo) geo.dispose();
+    g.translate(lx, ly, lz);
+    const count = g.attributes.position.count;
+    const arr = new Float32Array(count * 3);
+    tmpCol.set(hex);
+    for (let i = 0; i < count; i++) {
+      arr[i * 3] = tmpCol.r;
+      arr[i * 3 + 1] = tmpCol.g;
+      arr[i * 3 + 2] = tmpCol.b;
+    }
+    g.setAttribute('color', new T.BufferAttribute(arr, 3));
+    if (!g.attributes.normal) g.computeVertexNormals();
+    for (const k of Object.keys(g.attributes)) {
+      if (k !== 'position' && k !== 'normal' && k !== 'color') g.deleteAttribute(k);
+    }
+    parts.push(g);
+  };
+
+  const djRed = '#d61d29';
+  const djRedSleeve = '#d4202c';
+  const skin = '#cf9e7e';
+  const capCrown = '#242936';
+  const capBrim = '#151821';
+
+  // Dark jeans waistband + vivid red athletic jersey torso (front = +Z, back = -Z)
+  pushGeo(new T.BoxGeometry(0.36, 0.14, 0.21), 0, 0.94, 0, '#232934');
+  pushGeo(new T.BoxGeometry(0.42, 0.48, 0.22), 0, 1.24, 0, djRed);
+  // White + dark ribbed jersey collar & bottom hem trim
+  pushGeo(new T.TorusGeometry(0.115, 0.022, 6, 12).rotateX(Math.PI / 2), 0, 1.485, 0.01, '#18191f');
+  pushGeo(new T.TorusGeometry(0.122, 0.012, 6, 12).rotateX(Math.PI / 2), 0, 1.472, 0.01, '#ffffff');
+  pushGeo(new T.BoxGeometry(0.426, 0.022, 0.226), 0, 1.015, 0, '#ffffff');
+  pushGeo(new T.BoxGeometry(0.428, 0.024, 0.228), 0, 0.992, 0, '#18191f');
+  // Rounded red short jersey sleeves + crisp white sleeve cuffs framing bare athletic forearms
+  for (const side of [-1, 1]) {
+    pushGeo(new T.SphereGeometry(0.088, 8, 6).scale(1.0, 0.95, 0.88), side * 0.225, 1.41, 0, djRedSleeve);
+    pushGeo(new T.CylinderGeometry(0.078, 0.070, 0.17, 8).rotateZ(side * -0.14), side * 0.245, 1.32, 0, djRedSleeve);
+    pushGeo(new T.CylinderGeometry(0.073, 0.073, 0.028, 8).rotateZ(side * -0.14), side * 0.254, 1.235, 0, '#f5f2ec');
+  }
+  // Neck, sculpted head, dark hair & ears (matching bar-lighting.js)
+  pushGeo(new T.CylinderGeometry(0.064, 0.072, 0.12, 8), 0, 1.53, 0.015, skin);
+  pushGeo(new T.SphereGeometry(0.136, 12, 10).scale(0.96, 1.04, 0.94), 0, 1.66, 0.02, skin);
+  pushGeo(new T.SphereGeometry(0.140, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.58).rotateX(-Math.PI * 0.32), 0, 1.655, 0.006, '#1e1917');
+  for (const side of [-1, 1]) {
+    pushGeo(new T.SphereGeometry(0.034, 7, 6).scale(0.65, 1.15, 0.8), side * 0.134, 1.65, 0.015, '#c49272');
+  }
+  // Unmistakable backwards baseball snapback cap: crown + band + red top button + flat bill jutting backward (-Z)
+  pushGeo(new T.SphereGeometry(0.150, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.54).scale(1.02, 0.95, 1.04), 0, 1.715, 0.018, capCrown);
+  pushGeo(new T.CylinderGeometry(0.151, 0.151, 0.034, 12), 0, 1.715, 0.018, capBrim);
+  pushGeo(new T.SphereGeometry(0.021, 6, 5), 0, 1.855, 0.018, djRed);
+  pushGeo(new T.CylinderGeometry(0.132, 0.138, 0.020, 12, 1, false, Math.PI * 0.5, Math.PI).scale(1.05, 1, 1.32).rotateX(0.10), 0, 1.712, -0.072, capBrim);
+  pushGeo(new T.CylinderGeometry(0.126, 0.130, 0.012, 12, 1, false, Math.PI * 0.5, Math.PI).scale(1.02, 1, 1.26).rotateX(0.10), 0, 1.698, -0.072, djRed);
+  pushGeo(new T.CylinderGeometry(0.135, 0.135, 0.010, 12, 1, true, Math.PI * 0.52, Math.PI * 0.96).scale(1.06, 1, 1.33).rotateX(0.10), 0, 1.706, -0.072, '#e8e4dc');
+
+  const bodyGeo = mergeGeometries(parts, false);
+  for (const g of parts) g.dispose();
+  const bodyMesh = new T.Mesh(bodyGeo, crewMat);
+  bodyMesh.name = 'DJ HAY:EL daytime body';
+  if (torso) torso.add(bodyMesh);
+  disposables.push(bodyGeo);
+
+  // Crisp street-readable red "DJ HAY:EL" jersey back plate facing outward (-Z)
+  let jerseyTex = null;
+  let jerseyMat = null;
+  let jerseyGeo = null;
+  if (torso) {
+    jerseyTex = makeDjHayelJerseyTexture();
+    jerseyMat = enhanceCharacterMaterial(new T.MeshLambertMaterial({ map: jerseyTex }));
+    jerseyGeo = new T.PlaneGeometry(0.41, 0.47);
+    jerseyGeo.rotateY(Math.PI);
+    jerseyGeo.translate(0, 1.235, -0.114);
+    const jerseyMesh = new T.Mesh(jerseyGeo, jerseyMat);
+    jerseyMesh.name = 'DJ HAY:EL red jersey back (West Wood)';
+    torso.add(jerseyMesh);
+    disposables.push(jerseyGeo);
+  }
+
+  return {
+    avatar,
+    hips,
+    shoulders,
+    armGeo: armSample?.geometry,
+    legGeo: legSample?.geometry,
+    disposeExtra() {
+      jerseyMat?.dispose();
+      jerseyTex?.dispose();
+    },
+  };
 }
 
 function buildFootballMesh() {
@@ -585,8 +758,16 @@ export function buildWoodStreetFootball(scene, world) {
   const handGeo = new T.IcosahedronGeometry(0.049, 1).translate(0, -0.47, 0.01);
 
   const buildMember = (spec, idx, faceX, faceZ) => {
-    const avatar = person(spec.jacket, spec.skin, spec.style);
-    const rig = compactPerson(avatar, crewMat, crewGeos);
+    let avatar, rig, disposeExtra = null;
+    if (spec.isDjHayel) {
+      const dj = buildDjHayelDayAvatar(crewMat, crewGeos);
+      avatar = dj.avatar;
+      rig = dj;
+      disposeExtra = dj.disposeExtra;
+    } else {
+      avatar = person(spec.jacket, spec.skin, spec.style);
+      rig = compactPerson(avatar, crewMat, crewGeos);
+    }
     if (!sharedArmGeo && rig.armGeo) sharedArmGeo = rig.armGeo;
     if (!sharedLegGeo && rig.legGeo) sharedLegGeo = rig.legGeo;
     const gy = world.ground(spec.x, spec.z) + 0.22;
@@ -604,6 +785,7 @@ export function buildWoodStreetFootball(scene, world) {
       depthTest: true,
     });
     const badge = new T.Sprite(badgeMat);
+    badge.raycast = () => {};
     badge.scale.set(1.55, 0.39, 1);
     badge.position.set(0, 2.22, 0);
     avatar.model.add(badge);
@@ -612,6 +794,7 @@ export function buildWoodStreetFootball(scene, world) {
       idx,
       spec,
       avatar,
+      disposeExtra,
       shoulders: rig.shoulders,
       hips: rig.hips,
       badge,
@@ -619,6 +802,7 @@ export function buildWoodStreetFootball(scene, world) {
       texNormal,
       texActive,
       highlighted: false,
+      present: true,
       homeX: spec.x,
       homeZ: spec.z,
       position: avatar.model.position,
@@ -686,12 +870,18 @@ export function buildWoodStreetFootball(scene, world) {
   let aimTargetIdx = -1;
   let lineSeed = 0;
 
-  // Scratch vectors (zero per-frame allocations)
+  // Scratch vectors & zero-scale hide matrix (zero per-frame allocations)
   const _ballPos = new T.Vector3();
   const _ballNext = new T.Vector3();
   const _fwd = new T.Vector3();
   const _toMember = new T.Vector3();
   const _up = new T.Vector3(0, 1, 0);
+  const _zeroMat = new T.Matrix4().makeScale(0, 0, 0);
+
+  function isDayOnlyPresent() {
+    const hour = world.evening?.clock?.value?.x;
+    return typeof hour === 'number' ? !isBarNightHour(hour) : true;
+  }
 
   function pickLine(list) {
     lineSeed = (lineSeed + 1) % 997;
@@ -740,9 +930,14 @@ export function buildWoodStreetFootball(scene, world) {
     if (canPassToPlayer && lastThrower !== -1 && (throwCount % 2 === 0 || Math.hypot(playerPos.x - lotX, playerPos.z - lotZ) < 16)) {
       return -1;
     }
-    // Prefer a teammate across the circle (not immediate neighbor) for satisfying long spirals
-    const step = 2 + ((throwCount * 3 + fromIdx) % 5);
-    return (fromIdx + step) % members.length;
+    // Prefer a present teammate across the circle (skip day-only members like DJ HAY:EL at night!)
+    const activeIdxs = [];
+    for (let i = 0; i < members.length; i++) {
+      if (i !== fromIdx && members[i].present) activeIdxs.push(i);
+    }
+    if (!activeIdxs.length) return 0;
+    const step = 2 + ((throwCount * 3 + fromIdx) % Math.max(1, activeIdxs.length - 1));
+    return activeIdxs[step % activeIdxs.length];
   }
 
   function bestAimTarget(playerPos, playerYaw) {
@@ -751,6 +946,7 @@ export function buildWoodStreetFootball(scene, world) {
     let bestScore = -Infinity;
     for (let i = 0; i < members.length; i++) {
       const m = members[i];
+      if (!m.present) continue;
       const dx = m.position.x - playerPos.x;
       const dz = m.position.z - playerPos.z;
       const dist = Math.hypot(dx, dz) || 1;
@@ -780,7 +976,10 @@ export function buildWoodStreetFootball(scene, world) {
       if (mode === 'held' && holder >= 0) {
         holdTimer = Math.min(holdTimer, 0.75);
       }
-      notice?.('Joined West Wood football catch with Xavier, Abhiram, Hayyan, Samarth, Rahul, Ashwin, Shiv, Kirby & Enzo!');
+      const names = isDayOnlyPresent()
+        ? 'Xavier, Abhiram, Hayyan, Samarth, Rahul, Ashwin, Shiv, Kirby, Enzo & DJ HAY:EL'
+        : 'Xavier, Abhiram, Hayyan, Samarth, Rahul, Ashwin, Shiv, Kirby & Enzo';
+      notice?.(`Joined West Wood football catch with ${names}!`);
       return true;
     }
     leave(playerPos, notice, 'Left the West Wood football catch.');
@@ -834,6 +1033,23 @@ export function buildWoodStreetFootball(scene, world) {
     if (!visible) {
       if (joined) leave(playerPos, null);
       return;
+    }
+
+    // Sync day-only schedule (DJ HAY:EL plays at West Wood during the day and spins at Where Else? 19:30–03:30)
+    const djHere = isDayOnlyPresent();
+    for (let i = 0; i < members.length; i++) {
+      const m = members[i];
+      const wantPresent = m.spec.dayOnly ? djHere : true;
+      m.present = wantPresent;
+      m.avatar.model.visible = wantPresent;
+      if (!wantPresent) {
+        m.badge.visible = false;
+        if (mode === 'held' && holder === i) holder = 0;
+        if (mode === 'flight' && flightTarget === i) {
+          flightTarget = 0;
+          flightTo.copy(members[0].position).setY(members[0].position.y + 1.42);
+        }
+      }
     }
 
     const playerDistSq = (playerPos.x - lotX) ** 2 + (playerPos.z - lotZ) ** 2;
@@ -926,9 +1142,19 @@ export function buildWoodStreetFootball(scene, world) {
     // Animate all crew members & floating name badges
     const showBadges = camDistSq < 34 * 34;
     const badgeOpacity = showBadges ? T.MathUtils.clamp(1 - (Math.sqrt(camDistSq) - 24) / 10, 0, 1) : 0;
+    const dieCycleDur = 3.0;
+    const diePhasePreview = (runtime % dieCycleDur) / dieCycleDur;
 
     for (let i = 0; i < members.length; i++) {
       const m = members[i];
+      if (!m.present) {
+        for (let s = 0; s < 2; s++) {
+          armInst.setMatrixAt(i * 2 + s, _zeroMat);
+          handInst.setMatrixAt(i * 2 + s, _zeroMat);
+          legInst.setMatrixAt(i * 2 + s, _zeroMat);
+        }
+        continue;
+      }
       if (m.throwTimer > 0) m.throwTimer = Math.max(0, m.throwTimer - dt);
       if (m.catchTimer > 0) m.catchTimer = Math.max(0, m.catchTimer - dt);
 
@@ -943,10 +1169,16 @@ export function buildWoodStreetFootball(scene, world) {
       m.position.y = world.ground(tx, tz) + 0.22;
       m.walkDist += moveStep;
 
-      // Turn smoothly toward the football (or toward the player when they're holding it!)
-      let lookX = _ballPos.x;
-      let lookZ = _ballPos.z;
-      if (mode === 'held' && holder === i) {
+      // Turn smoothly toward the football (or glance over to hype the beer-die table for DJ HAY:EL between passes!)
+      const isThrowing = m.throwTimer > 0;
+      const isIncoming = mode === 'flight' && flightTarget === i;
+      const isHolding = mode === 'held' && holder === i;
+      const isTarget = aimTargetIdx === i;
+      const hypingDie = Boolean(m.spec.isDjHayel && !isHolding && !isIncoming && !isThrowing && !isTarget && diePhasePreview >= 0.62 && diePhasePreview < 0.92);
+
+      let lookX = hypingDie ? dieTable.cx : _ballPos.x;
+      let lookZ = hypingDie ? dieTable.cz : _ballPos.z;
+      if (isHolding) {
         if (canPassToPlayer && holdTimer < 0.75) {
           lookX = playerPos.x;
           lookZ = playerPos.z;
@@ -962,12 +1194,7 @@ export function buildWoodStreetFootball(scene, world) {
       // Base idle / step pose
       m.avatar.pose(m.walkDist, moveStep > 0.004, false, 0, 0, runtime + m.wavePhase);
 
-      // Expressive football gestures!
-      const isThrowing = m.throwTimer > 0;
-      const isIncoming = mode === 'flight' && flightTarget === i;
-      const isHolding = mode === 'held' && holder === i;
-      const isTarget = aimTargetIdx === i;
-
+      // Expressive football & die-table sideline gestures!
       if (isThrowing) {
         // Overhead quarterback follow-through
         const p = 1 - m.throwTimer / 0.55;
@@ -988,6 +1215,10 @@ export function buildWoodStreetFootball(scene, world) {
         // Waving "I'm open!" when the player aims at them!
         const wave = -2.25 + Math.sin(runtime * 11 + i) * 0.28;
         m.avatar.gesture(-0.25, wave, -0.10, 0.34);
+      } else if (hypingDie) {
+        // DJ HAY:EL hyping a big bounce/snag at the Purdue beer-die table!
+        const cheer = -1.45 - Math.sin(runtime * 10 + i) * 0.24;
+        m.avatar.gesture(cheer, -0.35, -0.16, 0.18);
       }
 
       // Update floating name badge visibility & gold highlight
@@ -1012,9 +1243,8 @@ export function buildWoodStreetFootball(scene, world) {
 
     // Animate Purdue beer-die table toss cycle & Ryan/Mark/Colin/Karthik/Matt/Bobby!
     // Players at ends: 0=Ryan (N), 1=Mark (N), 2=Colin (S), 3=Karthik (S); spectators: 4=Matt (W), 5=Bobby (E)
-    const dieCycleDur = 3.0;
     const dieTurn = Math.floor(runtime / dieCycleDur);
-    const diePhase = (runtime % dieCycleDur) / dieCycleDur; // 0..1
+    const diePhase = diePhasePreview; // 0..1
     const tossOrder = [0, 2, 1, 3]; // Ryan -> Colin -> Mark -> Karthik
     const tosserIdx = tossOrder[dieTurn % 4];
     const defenderIdx = tossOrder[(dieTurn + 1) % 4];
@@ -1125,10 +1355,12 @@ export function buildWoodStreetFootball(scene, world) {
   }
 
   function nearby(playerPos, rangeSq = 4.5 * 4.5) {
+    const djHere = isDayOnlyPresent();
     let best = null;
     let bestD = rangeSq;
     for (let i = 0; i < allMembers.length; i++) {
       const m = allMembers[i];
+      if (m.spec.dayOnly && !djHere) continue;
       const dx = playerPos.x - m.position.x;
       const dz = playerPos.z - m.position.z;
       const d = dx * dx + dz * dz;
@@ -1162,6 +1394,7 @@ export function buildWoodStreetFootball(scene, world) {
     for (const g of crewGeos) g.dispose();
     for (const m of allMembers) {
       m.avatar.dispose();
+      m.disposeExtra?.();
       m.texNormal?.dispose();
       m.texActive?.dispose();
       m.badgeMat.dispose();
