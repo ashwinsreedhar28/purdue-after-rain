@@ -1400,6 +1400,16 @@ function addRooftopChimneys(batch, b, h, eavesY, topY, edge) {
   }
 }
 
+export function fraternityFronts(world) {
+  const byId=new Map(world.buildings.map(building=>[building.id,building]));
+  return HOUSES.flatMap(house=>{
+    if(house.kind!=='frat'||house.arch==='zbt-wing'||['Evans Scholars','River Bluff House','Littleton Bluff Manor'].includes(house.name))return [];
+    const building=byId.get(house.id);
+    const edge=building&&findFrontEdge(building,house.face,world);
+    return edge?[{name:house.name,x:edge.mx,z:edge.mz,nx:edge.nx,nz:edge.nz}]:[];
+  });
+}
+
 export function buildGreekCoop(scene, world, finishMaterial) {
   const byId = new Map(world.buildings.map(b => [b.id, b]));
   const byDist = new Map();

@@ -62,6 +62,7 @@ import { buildChapters } from './landmarks/chapters.js';
 import { buildGreekCoop, greekCoopLandmarks } from './landmarks/greek-coop.js';
 import { buildMcDonalds, mcdonaldBranches } from './landmarks/dining.js';
 import { neighborhoodScenes,parkCenter,ampmOfficerPoint,ampmOfferDistance,distanceToAmpmGuest } from './neighborhood.js';
+import { fiveBrotherNames, fraternityGreeters } from './fraternity-greeters.js';
 import { landmarkMaterialLibrary } from './landmark-builder.js';
 import { buildHicks } from './landmarks/hicks.js';
 import { buildStewart } from './landmarks/stewart.js';
@@ -343,6 +344,7 @@ async function boot(){
   const fountainRun=createFountainRun(scene,world);
   const pondInteract=createPondInteract(world,fountainRun);
   const neighborhood=neighborhoodScenes(scene,world,finishMaterial);
+  const fraternity=fraternityGreeters(scene,world);
   const lazyWoodStreetFootball=lazy.register({name:'woodStreetFootball',x:395,z:760,radius:420,paintableGroup:false,build:s=>buildWoodStreetFootball(s,world)});
   const woodStreetFootball={
     update:(...a)=>lazyWoodStreetFootball.update(...a),
@@ -405,9 +407,11 @@ async function boot(){
   const ampm=shops.find(shop=>shop.name==='ampm');
   if(ampm)Object.assign(ampm,{name:'AM:PM General Store',address:'208 South St.',arrival:[548.7,514.7,.04],
     approach:[554.6,507.3],lookAt:[554.9,509.0]});
-  const map=campusMap(world,poi,shops,guide,{walk:follow,visit:travel});
+  const map=campusMap(world,poi,shops,guide,{walk:follow,visit:travel,onlinePositions:()=>online.mapPositions()});
   const position=avatar.model.position, velocity=new T.Vector3();
   const phiStairs=$('#phi-stairs'), phiDoor=$('#phi-door'), phiEntry=$('#phi-entry'), phiForm=$('#phi-entry-form');
+  const fraternityDialog=$('#fraternity-challenge'), fraternityForm=$('#fraternity-answers');
+  let challenger=null;
   const storeDoor=$('#ampm-door'), checkoutButton=$('#ampm-checkout'), shopDialog=$('#ampm-shop');
   const policeAlert=$('#police-alert'), ampmRun=$('#ampm-run');
   const phiAnswer=$('#phi-answer'), phiSubmit=$('#phi-submit'), phiFeedback=$('#phi-entry-feedback');
@@ -690,6 +694,7 @@ async function boot(){
     if(studentDialog.open)studentDialog.close();
     if(paintDialog.open)paintDialog.close();
     if(phiEntry.open)phiEntry.close();
+    if(fraternityDialog.open){fraternityDialog.close();challenger=null;}
     if(shopDialog.open)shopDialog.close();
     if(characterDialog.open)characterStudio.close();
     if(passportDialog?.open)passportDialog.close();
@@ -1326,6 +1331,33 @@ async function boot(){
     return playing&&!indoors&&!paintDialog.open&&!story?.modal&&grounded&&!riding&&!bus&&!anchor&&!isCaught()&&ampmArrest===null&&!slayterSled()?.active()&&
       !dialogMap.open&&!settings.open&&!chatDialog.open&&!studentDialog.open&&!canAcceptAmpmOffer();
   }
+  function challengeFraternity(greeter){
+    if(!greeter||!canSpeakNearby()||story?.active||policeChase||special.driving()||
+      flyable.flying()||parachute.active()||document.querySelector('dialog[open]'))return;
+    $('#fraternity-name').textContent=greeter.name;
+    fraternityForm.reset();
+    open(fraternityDialog);
+    if(!fraternityDialog.open)return;
+    challenger=greeter;
+    greeter.armed=false;
+    velocity.set(0,0,0);
+  }
+  fraternityDialog.addEventListener('cancel',event=>event.preventDefault());
+  fraternityForm.addEventListener('submit',event=>{
+    event.preventDefault();
+    if(!challenger)return;
+    if(fiveBrotherNames(new FormData(fraternityForm).getAll('brother')))worldNotice('The greeter lets you pass.');
+    else{
+      challenger.punchAt=runtime;
+      health=Math.max(1,health-18);
+      lastHeat=runtime;
+      impact=.55;
+      worldNotice('The greeter punched you.');
+    }
+    challenger=null;
+    fraternityDialog.close();
+    nextHud=0;
+  });
   function canApproachEarhartLuke(){
     return !policeChase&&!photoMode.active&&neighborhood.earhartLuke.nearby(position)&&canSpeakNearby();
   }
@@ -1531,7 +1563,7 @@ async function boot(){
   addEventListener('blur',clear);
   document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==canvas)clear();});
   addEventListener('keydown',event=>{
-    if(story?.modal||dialogMap.open||settings.open||chatDialog.open||studentDialog.open||paintDialog.open||phiEntry.open||shopDialog.open||characterDialog.open||passportDialog.open||dieDialog.open||photoMode.active||isCaught()||ampmArrest!==null)return;
+    if(story?.modal||dialogMap.open||settings.open||chatDialog.open||studentDialog.open||paintDialog.open||phiEntry.open||fraternityDialog.open||shopDialog.open||characterDialog.open||passportDialog.open||dieDialog.open||photoMode.active||isCaught()||ampmArrest!==null)return;
     if(event.code==='KeyM'){event.preventDefault();open(dialogMap);return;}
     if(!playing)return;
     if(event.code==='KeyO'&&!event.repeat){event.preventDefault();photoMode.toggle(yaw);return;}
@@ -2434,10 +2466,11 @@ async function boot(){
     const tier=materials.tier.value, evening=world.evening.value;
     if((import.meta.env?.PROD||!reviewView)&&!dialogMap.open&&!settings.open&&!characterDialog.open){
       transit.update(dt,evening);pedestrians.update(dt,clock,position,talking,tier,weather);vehicles.update(dt,runtime,position,evening,tier);special.update(dt,runtime,position,yaw,evening,tier,indoors,soundSetting.checked);bigDrum.update(dt,runtime,clock,position,yaw,tier,indoors,soundSetting.checked);campusMusic.update(dt,clock,position,yaw,indoors,weather,soundSetting.checked);
-      if(!studentDialog.open)updatePlayer(dt);
+      if(!studentDialog.open&&!fraternityDialog.open)updatePlayer(dt);
     }
     if(playing)online.update(dt,position,avatar.model.rotation.y,
       Math.min(38,Math.hypot(velocity.x,velocity.z)),bus?2:riding?1:0,legacyCoatIndex(playerProfile),(crouching?crouchFlag:0)|currentGesture());
+    challengeFraternity(fraternity.update(position,runtime,playing&&!indoors));
     if(impact>0){
       impact=Math.max(0,impact-dt*3.6);
       peteImpact.style.opacity=impact*(reducedMotion?.24:.66);
@@ -2698,6 +2731,7 @@ async function boot(){
       togglePhotoMode:()=>photoMode.toggle(yaw),
       snapPhoto:()=>photoMode.snap(),
       phiFloor:()=>indoorRoom===phi?phi.level:null,
+      fraternityGreeters:()=>fraternity.greeters.map(({name,x,y,z})=>({name,x,y,z})),
       firstPerson:()=>firstPerson,
       setFirstPerson,
       liveWeather:()=>liveWeather.snapshot(),

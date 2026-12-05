@@ -93,7 +93,7 @@ function finishArt(model,panels){
   for(const geometry of geometries)geometry.dispose();
 }
 
-const residentNames=['Owen','Miles','Elliot','Nathan','Drew'];
+const residentNames=['Owen','Miles','Caleb','Nathan','Drew'];
 const sitterBack=-10.21;
 const sitterStart=.39;
 const sitterPositions=residentNames.map((name,index)=>({name,u:sitterBack+.46,v:sitterStart+index*.92}));
@@ -277,6 +277,16 @@ function buildLevel(scene,finish,id,base){
     door(0,-7.90);
     box(2.28,.034,2.32,0,.025,-3.98,trim);
     panel(2.14,2.14,0,.045,-3.98,crest,Math.PI,true);
+    panel(.77,.26,1.45,1.27,-4.12,ctx=>{
+      ctx.fillStyle='#272631';ctx.fillRect(13,31,230,194);
+      ctx.fillStyle='#f1e3c8';ctx.font='bold 49px system-ui';
+      ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('Elliot',128,131);
+    });
+    for(const v of [-4.10,-3.86]){
+      box(.44,.19,.20,1.63,.108,v,'#302c38',0,.10);
+      box(.21,.21,.21,1.49,.219,v,'#34303a',0,.27);
+      box(.23,.094,.16,1.87,.053,v,'#242328');
+    }
     wall(.20,3.10,3.6,-6.38);wall(.20,4.00,3.6,-.33);
     wall(6.85,.20,7.0,1.65);
     for(const v of [-5.08,-1.62,2.43])window(10.32,v);
@@ -695,7 +705,26 @@ function buildLevel(scene,finish,id,base){
     for(const pane of glass)pane.dispose();
   }
   finishArt(model,art);
+  let elliot;
+  if(id==='main'){
+    const torso=landmarkBuilder(model,{x:1.44,y:.27,z:-3.98},finish);
+    torso.box(.39,.46,.23,0,.27,0,'#343b50');
+    torso.box(.20,.31,.026,0,.30,.125,'#dfdbd2');
+    torso.box(.047,.22,.038,0,.31,.148,'#007fff');
+    torso.add(new T.IcosahedronGeometry(.147,2).translate(0,.655,.087),'#79523c');
+    torso.add(new T.SphereGeometry(.148,9,6).scale(1,.37,.99).translate(0,.755,.074),'#30272b');
+    torso.box(.057,.036,.063,0,.620,.219,'#754638');
+    for(const side of [-1,1]){
+      torso.box(.098,.32,.10,side*.24,.28,.11,'#343b50',0,side*.17);
+      torso.box(.087,.24,.089,side*.205,.166,.184,'#343b50');
+      torso.box(.095,.079,.13,side*.205,.092,.229,'#79523c');
+    }
+    elliot=torso.finish('Elliot');
+    elliot.rotation.order='YXZ';
+    elliot.rotation.y=-Math.PI/2;
+  }
   function update(time){
+    if(elliot)elliot.rotation.x=1.07+.45*Math.cos(time*2.1);
     for(const [index,worker] of studying.entries()){
       const phase=time+index*.82;
       worker.pose(0,false,false,1,0,phase);

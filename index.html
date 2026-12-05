@@ -317,7 +317,19 @@
   <button id="ampm-retry" class="primary" type="button" autofocus>Return to Engineering Mall</button>
   </div>
 </dialog>
-<dialog id="map"><div class="dialog-head"><h2>Campus map</h2><button data-close>Close</button></div>
+<dialog id="fraternity-challenge" aria-labelledby="fraternity-question">
+  <p id="fraternity-name"></p>
+  <h2 id="fraternity-question">Name 5 brothers you know squid</h2>
+  <form id="fraternity-answers" autocomplete="off">
+    <label>First name <input name="brother" maxlength="50"></label>
+    <label>Second name <input name="brother" maxlength="50"></label>
+    <label>Third name <input name="brother" maxlength="50"></label>
+    <label>Fourth name <input name="brother" maxlength="50"></label>
+    <label>Fifth name <input name="brother" maxlength="50"></label>
+    <button type="submit" class="primary">Answer</button>
+  </form>
+</dialog>
+<dialog id="map"><div class="dialog-head"><h2>Campus map</h2><span id="map-online-players" hidden>● Other players</span><button data-close>Close</button></div>
 <div class="map-body">
   <div class="map-stage">
     <canvas id="fullmap" width="1200" height="960" aria-label="Campus map with building names and walking route"></canvas>

@@ -238,5 +238,8 @@ export function onlineCampus(scene, events) {
   }
   const peerName = (id, mine = false) => mine ? localProfile.name : (peerProfiles.get(id)?.name || '');
   const peerEmotes=()=>[...peers.values()].map(peer=>peer.emote);
-  return { setEnabled, setProfile, peerName, update, toss, hit, chat, sendEffect, whoseTime, peerEmotes, get connected(){return localId!==null; }, get enabled(){return enabled;}, get count(){return localId ? 1 + peers.size : 0;} };
+  function mapPositions(){
+    return localId ? Array.from(peers.values(),({target})=>[target.x,target.z]) : [];
+  }
+  return { setEnabled, setProfile, peerName, update, toss, hit, chat, sendEffect, whoseTime, peerEmotes, mapPositions, get connected(){return localId!==null; }, get enabled(){return enabled;}, get count(){return localId ? 1 + peers.size : 0;} };
 }
