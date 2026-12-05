@@ -64,18 +64,18 @@ const buildingsSpec = [
     roof: '#574a40', roofRidge: '#463b33', railing: '#2d3338', deck: '#7a7165',
     style: 'hybrid', streetFacing: false, walkKind: 'none',
   },
-  // 210 W Wood St — 2-story hipped-roof pavilion with projecting SW hipped entry wing
+  // 210 W Wood St — 3-story brick hipped-roof main block + 2-story SW wing (Jul 2023 Street View verified)
   {
     id: -3103,
     name: '210 W Wood Street (Marathon)',
     label: '210 W WOOD',
-    sublabel: 'MARATHON APTS',
+    sublabel: 'WEST WOOD',
     left: 482.8, right: 497.4, north: 684.6, south: 702.6,
-    floors: 2, eaves: 6.65, rise: 2.55,
-    lowerColor: '#91634e', upperColor: '#b3a38c', trim: '#e0d8c8',
-    roof: '#675c51', roofRidge: '#524940', railing: '#2c3237', deck: '#82786c',
-    style: 'marathon', streetFacing: true, walkKind: 'diag',
-    swWing: { left: 483.0, right: 491.4, north: 702.5, south: 708.8, eaves: 4.85, rise: 1.75 },
+    floors: 3, eaves: 9.25, rise: 2.35,
+    lowerColor: '#946850', upperColor: '#946850', trim: '#ebe7de',
+    roof: '#6d5a4b', roofRidge: '#54453a', railing: '#2c3237', deck: '#82786c',
+    style: 'marathon', streetFacing: true, walkKind: 'westSide',
+    swWing: { left: 483.0, right: 491.4, north: 702.5, south: 708.8, eaves: 6.55, rise: 1.85 },
   },
 ];
 
@@ -196,6 +196,58 @@ function addHippedRoof(builder, cx, cz, width, depth, eaves, rise, roofColor, ri
   builder.box(0.40, 0.08, 0.40, cx - 1.4, y1 - 0.12, cz - 1.1, acMetal, 4);
 }
 
+// Extrude a 2D (z, y) polygon along X in [x0, x1] with verified outward CCW normals (for brick windbreak & cheek walls)
+function addProfileExtrudeX(builder, x0, x1, pts, color, finish = 1) {
+  const pos = [];
+  const tri = (a, b, c) => pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+  const quad = (a, b, c, d) => { tri(a, b, c); tri(a, c, d); };
+  // East (+X) and West (-X) faces triangulated as fan/quads for convex/monotone 6-pt or 4-pt profiles
+  if (pts.length === 6) {
+    const [p0, p1, p2, p3, p4, p5] = pts;
+    // Lower rectangle & upper trapezoid on East (+X)
+    quad([x1, p0[1], p0[0]], [x1, p5[1], p5[0]], [x1, p4[1], p4[0]], [x1, p1[1], p1[0]]);
+    quad([x1, p1[1], p1[0]], [x1, p4[1], p4[0]], [x1, p3[1], p3[0]], [x1, p2[1], p2[0]]);
+    // Mirrored on West (-X)
+    quad([x0, p5[1], p5[0]], [x0, p0[1], p0[0]], [x0, p1[1], p1[0]], [x0, p4[1], p4[0]]);
+    quad([x0, p4[1], p4[0]], [x0, p1[1], p1[0]], [x0, p2[1], p2[0]], [x0, p3[1], p3[0]]);
+  } else if (pts.length === 4) {
+    const [p0, p1, p2, p3] = pts;
+    quad([x1, p0[1], p0[0]], [x1, p3[1], p3[0]], [x1, p2[1], p2[0]], [x1, p1[1], p1[0]]);
+    quad([x0, p3[1], p3[0]], [x0, p0[1], p0[0]], [x0, p1[1], p1[0]], [x0, p2[1], p2[0]]);
+  }
+  // Outer perimeter rim (pts ordered clockwise viewed from +X: p0->p1->...->p_{n-1})
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i], b = pts[(i + 1) % pts.length];
+    quad([x1, a[1], a[0]], [x1, b[1], b[0]], [x0, b[1], b[0]], [x0, a[1], a[0]]);
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+  geo.computeVertexNormals();
+  builder.add(geo, color, finish);
+}
+
+// Extrude a 2D (x, y) polygon along Z in [z0, z1] (pts ordered clockwise viewed from +Z: p0->p1->...->p_{n-1})
+function addProfileExtrudeZ(builder, z0, z1, pts, color, finish = 1) {
+  const pos = [];
+  const tri = (a, b, c) => pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+  const quad = (a, b, c, d) => { tri(a, b, c); tri(a, c, d); };
+  if (pts.length === 4) {
+    const [p0, p1, p2, p3] = pts;
+    // South (+Z) face
+    quad([p0[0], p0[1], z1], [p3[0], p3[1], z1], [p2[0], p2[1], z1], [p1[0], p1[1], z1]);
+    // North (-Z) face
+    quad([p3[0], p3[1], z0], [p0[0], p0[1], z0], [p1[0], p1[1], z0], [p2[0], p2[1], z0]);
+  }
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i], b = pts[(i + 1) % pts.length];
+    quad([a[0], a[1], z1], [b[0], b[1], z1], [b[0], b[1], z0], [a[0], a[1], z0]);
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+  geo.computeVertexNormals();
+  builder.add(geo, color, finish);
+}
+
 function addWindow(builder, x, y, z, w, h, yaw, warm, trimColor, shutters = false) {
   const c = Math.cos(yaw), s = Math.sin(yaw);
   const put = (bw, bh, bd, u, dy, out, color, finish = 0) => {
@@ -279,7 +331,7 @@ function buildApartment(scene, world, material, spec, index, signs) {
   const baseDrop = -1.35;
   b.box(width + 0.18, 1.85, depth + 0.18, cx, baseDrop + 0.925, cz, foundation, 4);
 
-  if (spec.style === 'hybrid' || spec.style === 'marathon') {
+  if (spec.style === 'hybrid') {
     // Classic Purdue student walk-up: brick first floor + crisp horizontal lap siding upper floors
     const lowerH = floorH + 0.48;
     b.box(width, lowerH, depth, cx, 0.25 + lowerH * 0.5, cz, spec.lowerColor, 1);
@@ -293,6 +345,9 @@ function buildApartment(scene, world, material, spec, index, signs) {
         b.box(0.24, upperH, 0.24, cx + sx * (halfW - 0.08), 0.25 + lowerH + upperH * 0.5, cz + sz * (halfD - 0.08), spec.trim, 3);
       }
     }
+  } else if (spec.style === 'marathon') {
+    // 210 W Wood St: full-height warm variegated tan/red-brown brick across all 3 stories + half-basement
+    b.box(width, spec.eaves - 0.05, depth, cx, 0.05 + (spec.eaves - 0.05) * 0.5, cz, spec.lowerColor, 1);
   } else {
     // Full warm Purdue red-brown brick 3-story Westwood pavilion with subtle horizontal brick courses
     b.box(width, spec.eaves - 0.25, depth, cx, 0.25 + (spec.eaves - 0.25) * 0.5, cz, spec.lowerColor, 1);
@@ -302,28 +357,106 @@ function buildApartment(scene, world, material, spec, index, signs) {
   }
 
   // Downspouts cleanly tucked at building corners
+  const dsColor = spec.style === 'marathon' ? spec.trim : gutterDark;
   for (const sx of [-1, 1]) {
-    b.box(0.11, spec.eaves - 0.35, 0.11, cx + sx * (halfW + 0.06), spec.eaves * 0.5, cz + halfD + 0.04, gutterDark, 0);
+    b.box(0.11, spec.eaves - 0.35, 0.11, cx + sx * (halfW + 0.06), spec.eaves * 0.5, cz + halfD + 0.04, dsColor, 0);
   }
 
   // True 4-sided hipped shingle roof matching real pre-demolition aerial!
   addHippedRoof(b, cx, cz, width, depth, spec.eaves, spec.rise, spec.roof, spec.roofRidge, spec.trim);
 
-  // Projecting SW hipped-roof front wing on 210 W Wood St (visible directly on ESRI ortho!)
+  // Projecting 2-story SW hipped-roof wing on 210 W Wood St (verified Jul 2023 Street View!)
   if (spec.swWing) {
     const wSpec = spec.swWing;
     const wW = wSpec.right - wSpec.left;
     const wD = wSpec.south - wSpec.north;
     const wCx = (wSpec.left + wSpec.right) * 0.5 - building.x;
     const wCz = (wSpec.north + wSpec.south) * 0.5 - building.z;
+    const wingFloorY0 = 2.02;
+    const wingFloorY1 = 4.82;
     b.box(wW + 0.14, 1.85, wD + 0.14, wCx, baseDrop + 0.925, wCz, foundation, 4);
-    b.box(wW, wSpec.eaves - 0.25, wD, wCx, 0.25 + (wSpec.eaves - 0.25) * 0.5, wCz, spec.lowerColor, 1);
-    b.box(wW + 0.16, 0.14, wD + 0.16, wCx, 0.40, wCz, spec.trim, 3);
+    b.box(wW, wSpec.eaves - 0.05, wD, wCx, 0.05 + (wSpec.eaves - 0.05) * 0.5, wCz, spec.lowerColor, 1);
     addHippedRoof(b, wCx, wCz, wW, wD, wSpec.eaves, wSpec.rise, spec.roof, spec.roofRidge, spec.trim);
-    // Front windows on the SW wing facing W Wood St & Tommy Johnston Park
-    addWindow(b, wCx - 2.0, 2.05, wCz + wD * 0.5, 1.55, 1.28, 0, paneColor(index * 19 + 3), spec.trim, true);
-    addWindow(b, wCx + 1.9, 2.05, wCz + wD * 0.5, 1.55, 1.28, 0, paneColor(index * 19 + 7), spec.trim, true);
-    addWindow(b, wCx - wW * 0.5, 2.05, wCz, 1.55, 1.28, -Math.PI / 2, paneColor(index * 19 + 11), spec.trim, false);
+    // White SW corner downspout matching Street View
+    b.box(0.11, wSpec.eaves - 0.25, 0.11, wCx - wW * 0.5 - 0.04, wSpec.eaves * 0.5, wCz + wD * 0.5 + 0.04, spec.trim, 0);
+
+    // South face (facing W Wood St & Tommy Johnston Park): 2nd-floor pair, 1st-floor left short window + center AC + right tall window, limestone "210 WEST WOOD" plaque
+    addWindow(b, wCx - 2.15, wingFloorY1, wCz + wD * 0.5, 1.24, 1.48, 0, paneColor(index * 19 + 1), spec.trim, false);
+    addWindow(b, wCx + 2.15, wingFloorY1, wCz + wD * 0.5, 1.24, 1.48, 0, paneColor(index * 19 + 2), spec.trim, false);
+    addWindow(b, wCx - 2.15, wingFloorY0 + 0.16, wCz + wD * 0.5, 1.24, 1.06, 0, paneColor(index * 19 + 3), spec.trim, false);
+    addWindow(b, wCx + 2.15, wingFloorY0, wCz + wD * 0.5, 1.24, 1.48, 0, paneColor(index * 19 + 7), spec.trim, false);
+    // Through-wall AC sleeve centered between the two 1st-floor windows
+    b.box(0.76, 0.50, 0.24, wCx + 0.25, wingFloorY0 + 0.18, wCz + wD * 0.5 + 0.10, frameDark, 0);
+    b.box(0.68, 0.42, 0.06, wCx + 0.25, wingFloorY0 + 0.18, wCz + wD * 0.5 + 0.22, '#5a6066', 4);
+    // Carved Indiana-limestone "210 WEST WOOD" plaque inset below left 1st-floor window
+    b.box(1.36, 0.62, 0.12, wCx - 2.15, 1.06, wCz + wD * 0.5 + 0.05, '#ded7c8', 3);
+    signs.push({
+      x: building.x + wCx - 2.15,
+      y: building.y + 1.06,
+      z: building.z + wCz + wD * 0.5 + 0.125,
+      w: 1.24,
+      h: 0.50,
+      label: spec.label,
+      sublabel: spec.sublabel,
+    });
+
+    // West side windows + simple 3-step west concrete stoop
+    addWindow(b, wCx - wW * 0.5, wingFloorY0, wCz, 1.18, 1.38, -Math.PI / 2, paneColor(index * 19 + 11), spec.trim, false);
+    addWindow(b, wCx - wW * 0.5, wingFloorY1, wCz, 1.18, 1.38, -Math.PI / 2, paneColor(index * 19 + 13), spec.trim, false);
+
+    // East face of 2-story SW wing (facing West Wood parking lot — Jul 2023 Street View verified!):
+    // 2nd-floor small window, 1st-floor paired window on south + white entry door on north w/ 5 straight concrete steps & twin sloped brick cheek walls
+    const wingEastX = wCx + wW * 0.5;
+    addWindow(b, wingEastX, wingFloorY1, wCz - 0.55, 1.10, 1.02, Math.PI / 2, paneColor(index * 19 + 17), spec.trim, false);
+    // Paired double window on south half + 2 small horizontal basement windows underneath
+    addWindow(b, wingEastX, wingFloorY0, wCz + 1.55, 0.96, 1.38, Math.PI / 2, paneColor(index * 19 + 21), spec.trim, false);
+    addWindow(b, wingEastX, wingFloorY0, wCz + 0.45, 0.96, 1.38, Math.PI / 2, paneColor(index * 19 + 23), spec.trim, false);
+    const wingBaseY = world.ground(building.x + wingEastX + 1.0, building.z + wCz + 1.0) - building.y;
+    for (const bz of [wCz + 1.55, wCz + 0.55]) {
+      addWindow(b, wingEastX, wingBaseY + 0.34, bz, 0.78, 0.44, Math.PI / 2, glassDark, spec.trim, false);
+    }
+    // White entry door on north half of SW wing east face + straight 5-step concrete stair & sloped brick cheek walls
+    const wingDoorZ = wCz - 1.55;
+    const wingDoorBase = world.ground(building.x + wingEastX + 1.4, building.z + wingDoorZ) - building.y;
+    const wingLandY = wingDoorBase + 0.92;
+    b.box(0.14, 2.16, 1.08, wingEastX + 0.04, wingLandY + 1.08, wingDoorZ, frameDark, 0);
+    b.box(0.10, 2.08, 0.96, wingEastX + 0.08, wingLandY + 1.06, wingDoorZ, '#edeae3', 0);
+    // Small warm wall sconce beside door
+    b.box(0.16, 0.22, 0.16, wingEastX + 0.12, wingLandY + 1.88, wingDoorZ + 0.74, glassWarmB, 5);
+    // 5 straight concrete steps + top landing descending east into parking lot apron
+    b.box(0.88, wingLandY - wingDoorBase + 0.42, 1.18, wingEastX + 0.44, wingDoorBase + (wingLandY - wingDoorBase - 0.42) * 0.5, wingDoorZ, concrete, 4);
+    for (let s = 0; s < 5; s++) {
+      const sy = wingLandY - (s + 1) * 0.184;
+      const sx = wingEastX + 0.88 + s * 0.28 + 0.14;
+      const hStep = Math.max(0.18, sy - wingDoorBase + 0.40);
+      b.box(0.30, hStep, 1.18, sx, sy - hStep * 0.5, wingDoorZ, concrete, 4);
+    }
+    // Twin sloped brick cheek walls flanking the 5 steps + sloped black metal handrails
+    const cheekPts = [
+      [wingEastX, wingDoorBase - 0.36],
+      [wingEastX, wingLandY + 0.62],
+      [wingEastX + 0.92, wingLandY + 0.62],
+      [wingEastX + 2.34, wingDoorBase + 0.48],
+    ];
+    const railSlope = Math.atan2((wingDoorBase + 0.48) - (wingLandY + 0.62), 2.34 - 0.92);
+    const railLen = Math.hypot(2.34 - 0.92, (wingDoorBase + 0.48) - (wingLandY + 0.62));
+    for (const side of [-1, 1]) {
+      const z0 = wingDoorZ + side * 0.60 - 0.14;
+      const z1 = wingDoorZ + side * 0.60 + 0.14;
+      addProfileExtrudeZ(b, z0, z1, cheekPts, spec.lowerColor, 1);
+      // Sloped brick coping along cheek ramp & top
+      b.box(0.96, 0.07, 0.32, wingEastX + 0.46, wingLandY + 0.65, wingDoorZ + side * 0.60, '#7b523d', 1);
+      const cheekCope = new T.BoxGeometry(railLen + 0.08, 0.07, 0.32).rotateZ(railSlope).translate(wingEastX + 1.63, (wingLandY + 0.62 + wingDoorBase + 0.48) * 0.5 + 0.03, wingDoorZ + side * 0.60);
+      b.add(cheekCope, '#7b523d', 1);
+      // Thin dark handrail sloping cleanly along inner cheek face
+      const railGeo = new T.BoxGeometry(railLen, 0.04, 0.04).rotateZ(railSlope).translate(wingEastX + 1.63, (wingLandY + 0.62 + wingDoorBase + 0.48) * 0.5 + 0.14, wingDoorZ + side * 0.52);
+      b.add(railGeo, spec.railing, 0);
+    }
+    // Concrete walk connecting SW wing steps out to the east sidewalk & W Wood St
+    b.box(5.6, 0.16, 1.55, wingEastX + 3.4, wingDoorBase + 0.05, wingDoorZ, concrete, 4);
+    const westWalkLen = Math.max(2.0, 712.8 - (building.z + wCz + wD * 0.5));
+    const westWalkY = world.ground(building.x + wCx - wW * 0.5 - 1.1, building.z + wCz + wD * 0.5 + westWalkLen * 0.5) - building.y;
+    b.box(1.45, 0.16, westWalkLen + wD * 0.55, wCx - wW * 0.5 - 0.95, westWalkY + 0.08, wCz + wD * 0.25 + westWalkLen * 0.5, concrete, 4);
   }
 
   // South (W Wood St / courtyard) & North facades
@@ -340,14 +473,14 @@ function buildApartment(scene, world, material, spec, index, signs) {
         addWindow(
           b, cx + cols[c], fy, facingZ, 1.72, 1.32, yaw,
           paneColor(index * 31 + floor * 7 + c * 3 + (isFront ? 1 : 2)),
-          spec.trim, isStreet && spec.style !== 'westwood'
+          spec.trim, isStreet && spec.style === 'hybrid'
         );
       }
     }
 
-    if (isStreet) {
-      const entryX = spec.swWing ? cx + width * 0.25 : cx;
-      const entryZ = spec.swWing ? facingZ : facingZ;
+    if (isStreet && !spec.swWing) {
+      const entryX = cx;
+      const entryZ = facingZ;
       const groundFront = world.ground(building.x + entryX, building.z + entryZ + 1.4) - building.y;
       const porchY = Math.max(groundFront + 0.32, 0.24);
 
@@ -407,23 +540,120 @@ function buildApartment(scene, world, material, spec, index, signs) {
   }
 
   // East & West side facades facing the courtyards & parking lot
-  const sideBays = Math.max(3, Math.round(depth / 4.2));
+  const is210 = spec.style === 'marathon';
+  const sideBays = is210 ? 5 : Math.max(3, Math.round(depth / 4.2));
   for (const side of [-1, 1]) {
     const faceX = cx + side * halfW;
     const yaw = side > 0 ? Math.PI / 2 : -Math.PI / 2;
     for (let floor = 0; floor < spec.floors; floor++) {
-      const fy = 0.42 + (floor + 0.52) * floorH;
+      const fy = is210 ? (2.15 + floor * 2.78) : (0.42 + (floor + 0.52) * floorH);
       for (let i = 0; i < sideBays; i++) {
+        // Center 1st-floor bay on 210 W Wood east facade is the recessed doorway behind the trapezoidal brick wall
+        if (is210 && side > 0 && floor === 0 && i === 2) continue;
         const dz = cz - halfD + ((i + 0.5) / sideBays) * depth;
         addWindow(
-          b, faceX, fy, dz, 1.58, 1.28, yaw,
+          b, faceX, fy, dz, is210 ? 1.22 : 1.58, is210 ? 1.46 : 1.28, yaw,
           paneColor(index * 47 + floor * 13 + i * 5 + (side > 0 ? 3 : 0)),
           spec.trim, false
         );
+        // Authentic window A/C units tucked in scattered 2nd-floor east windows of 210 W Wood St
+        if (is210 && side > 0 && floor === 1 && (i === 1 || i === 4)) {
+          b.box(0.32, 0.36, 0.58, faceX + 0.16, fy - 0.46, dz, frameDark, 0);
+          b.box(0.06, 0.30, 0.50, faceX + 0.32, fy - 0.46, dz, acMetal, 4);
+        }
       }
     }
-    // Realistic ground-level A/C condenser units tucked along courtyard walls
-    if (side > 0) {
+
+    if (is210 && side > 0) {
+      // 210 W Wood St East (Parking-Lot) Entrance — Jul 2023 Google Street View verified!
+      // Flush concrete sidewalk apron running the full length of the 3-story east facade
+      const eastBase = world.ground(building.x + faceX + 1.2, building.z + cz) - building.y;
+      b.box(2.15, 0.56, depth + 0.5, faceX + 1.07, eastBase - 0.21, cz, concrete, 4);
+
+      // 2 garden-level half-basement windows below the north & south end bays (bays 0 & 4)
+      for (const bi of [0, 4]) {
+        const dz = cz - halfD + ((bi + 0.5) / sideBays) * depth;
+        addWindow(b, faceX, eastBase + 0.42, dz, 1.08, 0.68, yaw, glassDark, spec.trim, false);
+      }
+
+      // 4 small white exterior wall lights mounted between the 1st and 2nd floors
+      for (const bi of [0.5, 1.5, 3.5, 4.5]) {
+        const dz = cz - halfD + (bi / sideBays) * depth;
+        b.box(0.18, 0.16, 0.22, faceX + 0.09, 3.58, dz, '#f3eee2', 5);
+      }
+
+      // Deeply recessed brick entrance alcove in center bay (i = 2) with white glass-lite entry door
+      const doorZ = cz;
+      const landY = eastBase + 0.96;
+      const alcoveH = 2.48;
+      const alcoveW = 2.12;
+      // Dark shadowed recessed frame & lintel surround (clean Z separation — zero door Z-fighting)
+      b.box(0.24, alcoveH + 0.12, alcoveW + 0.20, faceX + 0.04, landY + alcoveH * 0.5, doorZ, '#3e2920', 1);
+      b.box(0.10, alcoveH - 0.04, alcoveW - 0.06, faceX + 0.14, landY + alcoveH * 0.5, doorZ, '#2d1e17', 0);
+      // Crisp white painted entry door with upper dark/warm glass lite
+      b.box(0.08, 2.14, 1.02, faceX + 0.22, landY + 1.08, doorZ, '#edeae3', 0);
+      b.box(0.05, 0.80, 0.60, faceX + 0.265, landY + 1.48, doorZ, glassWarmA, 5);
+      // Recessed soffit entrance light above doorway
+      b.box(0.18, 0.07, 0.22, faceX + 0.28, landY + alcoveH - 0.05, doorZ, glassWarmB, 5);
+
+      // Raised central concrete landing right outside the recessed doorway
+      const landDepth = 1.38;
+      const landLen = 2.48;
+      const landH = landY - eastBase + 0.44;
+      b.box(landDepth, landH, landLen, faceX + landDepth * 0.5, landY - landH * 0.5, doorZ, concrete, 4);
+
+      // 5 crisp concrete steps ascending from BOTH sides (south AND north) behind the trapezoidal windbreak wall
+      const stepCount = 5;
+      const stepRun = 0.29;
+      const stepRise = (landY - (eastBase + 0.07)) / (stepCount + 0.2);
+      for (const dir of [-1, 1]) {
+        for (let s = 0; s < stepCount; s++) {
+          const topY = landY - (s + 1) * stepRise;
+          const sz = doorZ + dir * (landLen * 0.5 + s * stepRun + stepRun * 0.5);
+          const sh = Math.max(0.16, topY - (eastBase - 0.36));
+          b.box(landDepth, sh, stepRun + 0.02, faceX + landDepth * 0.5, topY - sh * 0.5, sz, concrete, 4);
+        }
+      }
+
+      // Iconic Free-Standing Trapezoidal Brick Windbreak Wall in front of the landing & twin stairs!
+      const wallX0 = faceX + landDepth;
+      const wallX1 = wallX0 + 0.34;
+      const yWallBot = eastBase - 0.36;
+      const yShoulder = eastBase + 0.44; // ~4-5 brick courses above sidewalk at foot of steps
+      const yCrest = eastBase + 1.66;    // ~5.4 ft flat horizontal crest shielding the doorway
+      const zSouthBase = doorZ + 3.25;
+      const zSouthTop = doorZ + 1.62;
+      const zNorthTop = doorZ - 1.62;
+      const zNorthBase = doorZ - 3.25;
+      const trapPts = [
+        [zSouthBase, yWallBot],
+        [zSouthBase, yShoulder],
+        [zSouthTop, yCrest],
+        [zNorthTop, yCrest],
+        [zNorthBase, yShoulder],
+        [zNorthBase, yWallBot],
+      ];
+      addProfileExtrudeX(b, wallX0, wallX1, trapPts, spec.lowerColor, 1);
+
+      // Brick rowlock coping cap along the flat top crest and both ~35° diagonal slopes
+      const copingColor = '#7b523d';
+      const copeT = 0.09;
+      // Flat top crest rowlock coping
+      b.box(0.40, copeT, zSouthTop - zNorthTop + 0.06, (wallX0 + wallX1) * 0.5, yCrest + copeT * 0.42, doorZ, copingColor, 1);
+      // South & North sloped ramp rowlock coping bars
+      for (const [za, zb] of [[zSouthBase, zSouthTop], [zNorthBase, zNorthTop]]) {
+        const dzRamp = zb - za;
+        const dyRamp = yCrest - yShoulder;
+        const rampLen = Math.hypot(dzRamp, dyRamp);
+        const midZ = (za + zb) * 0.5;
+        const midY = (yShoulder + yCrest) * 0.5 + copeT * 0.38;
+        // Rotate around X so local +Z aligns with (dzRamp, dyRamp)
+        const pitch = Math.atan2(-dyRamp, dzRamp);
+        const rampGeo = new T.BoxGeometry(0.40, copeT, rampLen + 0.08).rotateX(pitch).translate((wallX0 + wallX1) * 0.5, midY, midZ);
+        b.add(rampGeo, copingColor, 1);
+      }
+    } else if (side > 0) {
+      // Realistic ground-level A/C condenser units tucked along courtyard walls (for 216 & 222 W Wood St)
       const acGround = world.ground(building.x + faceX + 0.65, building.z + cz) - building.y;
       for (const dz of [-2.4, 2.4]) {
         b.box(0.68, 0.62, 0.68, faceX + 0.55, acGround + 0.45, cz + dz, acMetal, 4);

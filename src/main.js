@@ -92,6 +92,7 @@ import { addEverFootprint, buildEver, everLandmark } from './landmarks/ever.js';
 import { buildParkingLots } from './parking-lots.js';
 import { buildAircraft } from './aircraft.js';
 import { buildBoilermakerSpecial } from './boilermaker-special.js';
+import { buildWorldsLargestDrum } from './worlds-largest-drum.js';
 import { buildRoadMarkings } from './road-markings.js';
 import { createCampusMusic } from './campus-music.js';
 import { createFountainRun } from './fountain-run.js';
@@ -319,6 +320,11 @@ async function boot(){
     status:(...a)=>lazyWoodStreetFootball.result?.status?.(...a)??{near:false,joined:false,hasBall:false,targetName:null,streak:0},
     toggleJoin:(...a)=>lazyWoodStreetFootball.result?.toggleJoin?.(...a)??false,
     throwFromPlayer:(...a)=>lazyWoodStreetFootball.result?.throwFromPlayer?.(...a)??false,
+    dieTeammates:()=>lazyWoodStreetFootball.result?.dieTeammates?.()??[],
+    dieStatus:(...a)=>lazyWoodStreetFootball.result?.dieStatus?.(...a)??{near:false,active:false,phase:'idle',youScore:0,oppScore:0,teammateName:'Colin',turnOwner:'player',turnLabel:'',actionLabel:'',canAct:false,meterType:'none',meterPos:0,callout:'',winner:null,isNight:false},
+    startDieMatch:(...a)=>lazyWoodStreetFootball.result?.startDieMatch?.(...a)??{ok:false},
+    dieAction:(...a)=>lazyWoodStreetFootball.result?.dieAction?.(...a)??{acted:false,type:null},
+    leaveDieMatch:(...a)=>lazyWoodStreetFootball.result?.leaveDieMatch?.(...a)??false,
   };
   if(touch){
     compactMobileScene(scene);
@@ -335,6 +341,7 @@ async function boot(){
   const pedestrians=students(scene,world,poi), transit=campusBuses(scene,world,poi);
   const traffic=buildTraffic(scene,world), vehicles=streetLife(scene,world,traffic);
   const special=buildBoilermakerSpecial(scene,world,traffic);
+  const bigDrum=buildWorldsLargestDrum(scene,world);
   const guide=navigation(world);
   const shops=corridorShops(world,poi);
   shops.push({name:'Red Wok',x:399.4,z:603.8,type:'restaurant',shop:true,buildingId:1040689750,address:'128 Pierce St.'});
@@ -636,6 +643,7 @@ async function boot(){
     if(shopDialog.open)shopDialog.close();
     if(characterDialog.open)characterStudio.close();
     if(passportDialog?.open)passportDialog.close();
+    if(dieDialog?.open)dieDialog.close();
     photoMode?.exit();
     talking=null;
   }
@@ -711,7 +719,7 @@ async function boot(){
   }
   function start(join=false){
     if(playing)return;
-    playing=true;if(soundSetting.checked){sound.unlock();special.unlockAudio();campusMusic.unlock();fountainRun.unlockAudio();}document.body.classList.add('playing');
+    playing=true;if(soundSetting.checked){sound.unlock();special.unlockAudio();bigDrum.unlockAudio();campusMusic.unlock();fountainRun.unlockAudio();}document.body.classList.add('playing');
     $('#title').hidden=true;$('#hud').hidden=false;chatButton.hidden=false;photoButton.hidden=false;passportButton.hidden=false;avatar.model.visible=!firstPerson;
     travel(spawn);
     if(join){onlineSetting.checked=true;online.setEnabled(true);}
@@ -753,7 +761,13 @@ async function boot(){
   }
   const distanceTo=point=>Math.hypot(position.x-point[0],position.z-point[1]);
   const squirrelButton=$('#squirrel-collect'), squirrelScore=$('#squirrel-score');
-  const footballJoinButton=$('#football-join'), footballThrowButton=$('#football-throw');
+  const footballJoinButton=$('#football-join'), footballThrowButton=$('#football-throw'), diePlayButton=$('#die-play');
+  const dieDialog=$('#die-dialog'), dieTeammateGrid=$('#die-teammate-grid'), dieStartButton=$('#die-start');
+  const dieHud=$('#die-hud'), dieYouLabel=$('#die-you-label'), dieYouScore=$('#die-you-score'), dieOppScore=$('#die-opp-score');
+  const dieTurnBadge=$('#die-turn-badge'), dieCallout=$('#die-callout'), dieMeterWrap=$('#die-meter-wrap');
+  const dieMeterTrack=$('#die-meter-track'), dieMeterPin=$('#die-meter-pin'), dieMeterHint=$('#die-meter-hint');
+  const dieActionButton=$('#die-action'), dieSwitchButton=$('#die-switch'), dieLeaveButton=$('#die-leave');
+  let selectedDieTeammate='Colin';
   const specialDriveButton=$('#special-drive'), photoButton=$('#photo-button'), passportButton=$('#passport-button');
   const passportDialog=$('#passport-dialog'), liveWeatherToggle=$('#live-weather-toggle'), firstPersonToggle=$('#first-person-toggle');
   let firstPerson=false;
@@ -825,7 +839,7 @@ async function boot(){
   passportButton.addEventListener('click',()=>{if(playing){passport.render();open(passportDialog);}});
   function canUseFootball(){
     return playing&&!indoors&&!bus&&!riding&&!anchor&&!isCaught()&&!policeChase&&ampmArrest===null&&
-      !dialogMap.open&&!settings.open&&!chatDialog.open&&!studentDialog.open&&!paintDialog.open&&!characterDialog.open&&!story?.modal;
+      !dialogMap.open&&!settings.open&&!chatDialog.open&&!studentDialog.open&&!paintDialog.open&&!characterDialog.open&&!dieDialog.open&&!story?.modal;
   }
   function toggleFootball(){
     if(!canUseFootball())return false;
@@ -839,8 +853,99 @@ async function boot(){
     if(acted){emote(punchFlag);nextHud=0;}
     return acted;
   }
+  function renderDieTeammates(){
+    const mates=woodStreetFootball.dieTeammates();
+    if(!mates.some(m=>m.name===selectedDieTeammate)&&mates.length)selectedDieTeammate=mates[0].name;
+    dieTeammateGrid.innerHTML='';
+    for(const m of mates){
+      const btn=document.createElement('button');
+      btn.type='button';
+      btn.className='die-mate-card';
+      btn.setAttribute('role','option');
+      btn.setAttribute('aria-selected',String(m.name===selectedDieTeammate));
+      btn.innerHTML=`<strong>${m.name}</strong><span>${m.major}</span><em>${m.tag}</em>`;
+      btn.addEventListener('click',()=>{
+        selectedDieTeammate=m.name;
+        for(const el of dieTeammateGrid.children)el.setAttribute('aria-selected',String(el===btn));
+      });
+      btn.addEventListener('dblclick',()=>{
+        selectedDieTeammate=m.name;
+        beginDieMatch(selectedDieTeammate);
+      });
+      dieTeammateGrid.appendChild(btn);
+    }
+  }
+  function openDieDialog(){
+    if(!playing||indoors||bus||riding||anchor||isCaught()||policeChase||ampmArrest!==null||story?.modal)return false;
+    const ds=woodStreetFootball.dieStatus(position);
+    if(ds.isNight){worldNotice('Everyone from West Wood is in line under the Harry’s mural right now!');return false;}
+    if(!ds.near&&!ds.active)return false;
+    renderDieTeammates();
+    open(dieDialog);
+    return true;
+  }
+  function beginDieMatch(teammateName=selectedDieTeammate){
+    if(dieDialog.open)dieDialog.close();
+    const res=woodStreetFootball.startDieMatch(teammateName,position,worldNotice);
+    if(!res?.ok)return false;
+    position.set(res.spawnX,world.ground(res.spawnX,res.spawnZ)+.3,res.spawnZ);
+    velocity.set(0,0,0);
+    yaw=res.spawnYaw;pitch=-0.19;
+    avatar.model.rotation.y=Math.PI-yaw;
+    grounded=true;snapCamera=true;
+    passport.earn('west-wood');
+    nextHud=0;
+    syncDieHud();
+    return true;
+  }
+  function runDieAction(){
+    if(!canUseFootball())return false;
+    const res=woodStreetFootball.dieAction(position,yaw,worldNotice);
+    if(res.acted){
+      if(res.type==='toss'||res.type==='catch')emote(res.type==='catch'?waveFlag:punchFlag);
+      nextHud=0;
+      syncDieHud();
+      return true;
+    }
+    return false;
+  }
+  function leaveDieGame(){
+    const left=woodStreetFootball.leaveDieMatch(worldNotice,false);
+    if(left){nextHud=0;syncDieHud();}
+    return left;
+  }
+  function syncDieHud(){
+    const ds=canUseFootball()?woodStreetFootball.dieStatus(position):{near:false,active:false,meterType:'none'};
+    dieHud.hidden=!ds.active;
+    if(!ds.active)return;
+    const youText=`YOU & ${ds.teammateName.toUpperCase()}`;
+    if(dieYouLabel.textContent!==youText)dieYouLabel.textContent=youText;
+    if(dieYouScore.textContent!==String(ds.youScore))dieYouScore.textContent=String(ds.youScore);
+    if(dieOppScore.textContent!==String(ds.oppScore))dieOppScore.textContent=String(ds.oppScore);
+    if(dieTurnBadge.textContent!==ds.turnLabel)dieTurnBadge.textContent=ds.turnLabel;
+    if(dieCallout.textContent!==ds.callout)dieCallout.textContent=ds.callout;
+    const showMeter=ds.meterType==='aim'||ds.meterType==='catch';
+    dieMeterWrap.hidden=!showMeter;
+    if(showMeter){
+      dieMeterTrack.dataset.mode=ds.meterType;
+      const pct=ds.meterType==='aim'?((ds.meterPos+1)*50):(ds.meterPos*100);
+      dieMeterPin.style.left=T.MathUtils.clamp(pct,2,98).toFixed(2)+'%';
+      const hint=ds.meterType==='aim'?'Press X or Space in the gold center to plunk / sink!':'Press X or Space in the green/gold catch zone!';
+      if(dieMeterHint.textContent!==hint)dieMeterHint.textContent=hint;
+    }
+    dieActionButton.hidden=!ds.canAct;
+    if(ds.canAct){
+      const lbl=ds.actionLabel+' ';
+      if(dieActionButton.firstChild.textContent!==lbl)dieActionButton.firstChild.textContent=lbl;
+    }
+  }
   footballJoinButton.addEventListener('click',toggleFootball);
   footballThrowButton.addEventListener('click',throwFootball);
+  diePlayButton.addEventListener('click',()=>woodStreetFootball.dieStatus(position).active?leaveDieGame():openDieDialog());
+  dieStartButton.addEventListener('click',()=>beginDieMatch(selectedDieTeammate));
+  dieActionButton.addEventListener('click',runDieAction);
+  dieSwitchButton.addEventListener('click',openDieDialog);
+  dieLeaveButton.addEventListener('click',leaveDieGame);
   function squirrelNearby(){
     return playing&&!story?.active&&!indoors&&grounded&&!riding&&!bus&&!anchor&&!isCaught()&&
       !policeChase&&ampmArrest===null&&squirrels.nearby(position);
@@ -900,7 +1005,7 @@ async function boot(){
     yaw=Math.atan2(targetX-x,z-targetZ);pitch=-.02;
     avatar.model.rotation.y=Math.PI-yaw;
     grounded=true;focus=room===phi?'Phi Delta Theta':'AM:PM General Store';nextHud=0;
-    if(enter){pete.reset(true);sound.silence();special.silence();campusMusic.silence();fountainRun.silenceAudio();}
+    if(enter){pete.reset(true);sound.silence();special.silence();bigDrum.silence();campusMusic.silence();fountainRun.silenceAudio();}
   }
   phiDoor.addEventListener('click',useDoor);
   function useStoreDoor(){
@@ -987,7 +1092,7 @@ async function boot(){
   }
   igniteButton.addEventListener('click',ignite);
 
-  $('#pete-retry').addEventListener('click',()=>{if(soundSetting.checked){sound.unlock();special.unlockAudio();campusMusic.unlock();fountainRun.unlockAudio();}travel(spawn);});
+  $('#pete-retry').addEventListener('click',()=>{if(soundSetting.checked){sound.unlock();special.unlockAudio();bigDrum.unlockAudio();campusMusic.unlock();fountainRun.unlockAudio();}travel(spawn);});
   $('#pete-disable').addEventListener('click',()=>{setPeteEnabled(false);travel(spawn);});
   caught.addEventListener('cancel',event=>event.preventDefault());
   chaseSetting.addEventListener('change',()=>setPeteEnabled(chaseSetting.checked));
@@ -995,7 +1100,7 @@ async function boot(){
   peteToggle.addEventListener('click',()=>setPeteEnabled(!chaseSetting.checked));
   soundSetting.addEventListener('change',()=>{
     localStorage.setItem('purdue-pete-sound',soundSetting.checked?'on':'off');
-    if(soundSetting.checked){sound.unlock();special.unlockAudio();campusMusic.unlock();fountainRun.unlockAudio();}else{sound.silence();special.silence();campusMusic.silence();fountainRun.silenceAudio();}
+    if(soundSetting.checked){sound.unlock();special.unlockAudio();bigDrum.unlockAudio();campusMusic.unlock();fountainRun.unlockAudio();}else{sound.silence();special.silence();bigDrum.silence();campusMusic.silence();fountainRun.silenceAudio();}
     syncPhiMusic();
   });
   $('#settings-button').addEventListener('click',()=>open(settings));
@@ -1045,7 +1150,9 @@ async function boot(){
     const range=walking?position.distanceToSquared(walking.position):4.5**2;
     const hood=neighborhood.nearby(position,range);
     const nextRange=hood?position.distanceToSquared(hood.position):range;
-    return woodStreetFootball.nearby(position,nextRange)??hood??walking;
+    const fbNear=woodStreetFootball.nearby(position,nextRange);
+    const drumRange=fbNear?position.distanceToSquared(fbNear.position):nextRange;
+    return bigDrum.nearby(position,Math.max(drumRange,6.8*6.8))??fbNear??hood??walking;
   }
   function talk(){
     const student=studentNearby();
@@ -1073,7 +1180,7 @@ async function boot(){
     document.exitPointerLock?.();
     clear();
     dialog.showModal();
-    if(dialog===dialogMap)map.open(position,pete.marker(),special.pose());
+    if(dialog===dialogMap)map.open(position,pete.marker(),special.pose(),bigDrum.pose());
     if(dialog===settings){time.value=clock;syncTimeUI();}
     if(dialog===chatDialog){
       const log=$('#chat-log');
@@ -1132,7 +1239,7 @@ async function boot(){
   addEventListener('blur',clear);
   document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==canvas)clear();});
   addEventListener('keydown',event=>{
-    if(story?.modal||dialogMap.open||settings.open||chatDialog.open||studentDialog.open||paintDialog.open||phiEntry.open||shopDialog.open||characterDialog.open||passportDialog.open||photoMode.active||isCaught()||ampmArrest!==null)return;
+    if(story?.modal||dialogMap.open||settings.open||chatDialog.open||studentDialog.open||paintDialog.open||phiEntry.open||shopDialog.open||characterDialog.open||passportDialog.open||dieDialog.open||photoMode.active||isCaught()||ampmArrest!==null)return;
     if(event.code==='KeyM'){event.preventDefault();open(dialogMap);return;}
     if(!playing)return;
     if(event.code==='KeyO'&&!event.repeat){event.preventDefault();photoMode.toggle(yaw);return;}
@@ -1149,12 +1256,12 @@ async function boot(){
     if(event.code==='Space'&&event.target.closest?.('#emote-menu'))return;
     if(['KeyQ','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.code))event.preventDefault();
     pressed.add(event.code);
-    if(event.code==='Space'&&!event.repeat)jump=true;
+    if(event.code==='Space'&&!event.repeat){if(canUseFootball()&&woodStreetFootball.dieStatus(position).active&&woodStreetFootball.dieStatus(position).canAct){runDieAction();return;}jump=true;}
     if(event.code==='KeyE'&&!event.repeat){if(indoors)openCheckout();else if(special.driving())exitSpecialDrive();else if(!bus&&!riding&&special.nearPlayer(position)<=11.5)enterSpecialDrive(false);else if(!bus&&!closestBus()&&!anchor&&!isCaught()&&campusRealProps.nearbyInfoKiosk(position))open(dialogMap);else if(!bus&&!closestBus()&&!anchor&&!isCaught()&&(pondInteract.active()||(!riding&&pondInteract.findNearestSeat(position))))togglePondSit();else ride();}
     if(event.code==='KeyF'&&!event.repeat){if(bus?.leg===2&&bus.wait===0)joinParty();else if(canUseFootball()&&(woodStreetFootball.status(position).near||woodStreetFootball.status(position).joined))toggleFootball();else toggleFirstPerson();}
     if(event.code==='KeyR'&&!event.repeat)toggleScooter();
-    if(event.code==='KeyX'&&!event.repeat){if(!throwFootball())throwSnowball();}
-    if(event.code==='KeyG'&&!event.repeat){if(!ampmPrompt.hidden)acceptAmpmOffer();else if(pondInteract.canDiveFrom(position))diveInPond();else acceptAmpmOffer();}
+    if(event.code==='KeyX'&&!event.repeat){if(canUseFootball()&&woodStreetFootball.dieStatus(position).active){runDieAction();}else if(!throwFootball())throwSnowball();}
+    if(event.code==='KeyG'&&!event.repeat){if(canUseFootball()&&woodStreetFootball.dieStatus(position).active)leaveDieGame();else if(!ampmPrompt.hidden)acceptAmpmOffer();else if(pondInteract.canDiveFrom(position))diveInPond();else if(canUseFootball()&&woodStreetFootball.dieStatus(position).near)openDieDialog();else acceptAmpmOffer();}
     if(event.code==='KeyH'&&!event.repeat){if(special.driving())special.honk(position,yaw,soundSetting.checked);else declineAmpmOffer();}
   });
   addEventListener('keyup',event=>pressed.delete(event.code));
@@ -1673,10 +1780,14 @@ async function boot(){
     $('#throw-hint').hidden=!snowReady;
     if(runtime>=snowMessageUntil)$('#snow-message').textContent='';
     const fb=canUseFootball()?woodStreetFootball.status(position):{near:false,joined:false,hasBall:false,targetName:null,streak:0};
-    footballJoinButton.hidden=!(fb.near||fb.joined);
+    const die=canUseFootball()?woodStreetFootball.dieStatus(position):{near:false,active:false};
+    footballJoinButton.hidden=!(fb.near||fb.joined)||die.active;
     if(!footballJoinButton.hidden)footballJoinButton.firstChild.textContent=fb.joined?'Leave football catch ':'Join football catch ';
-    footballThrowButton.hidden=!fb.hasBall;
+    footballThrowButton.hidden=!fb.hasBall||die.active;
     if(fb.hasBall)footballThrowButton.firstChild.textContent=fb.targetName?'Throw to '+fb.targetName+' ':'Throw football ';
+    diePlayButton.hidden=!(die.near||die.active);
+    if(!diePlayButton.hidden)diePlayButton.firstChild.textContent=die.active?'Leave Beer Die ':'Play Beer Die vs Mark & Kirby ';
+    syncDieHud();
     const nearSpecial=!indoors&&!bus&&!riding&&!isCaught()&&ampmArrest===null&&special.nearPlayer(position)<=11.5;
     specialDriveButton.hidden=!(special.driving()||nearSpecial);
     if(!specialDriveButton.hidden)specialDriveButton.firstChild.textContent=special.driving()?'Exit Boilermaker Special ':'Drive Boilermaker Special ';
@@ -1690,7 +1801,7 @@ async function boot(){
     const fountainText=fountainRun.statusText();
     if(fountainRun.debugState?.().bestSeconds)passport.earn('fountain-run');
     const spPose=special.driving()?special.cabPose():null;
-    $('#activity').textContent=spPose?'Boilermaker Special · '+Math.round(Math.abs(spPose.speed)*3.6)+' km/h · H Horn · E Exit':anchor?'Web attached':bus?'Campus Loop · '+transit.destinations[(bus.leg+1)%transit.destinations.length]:riding?'Scooter · '+Math.round(Math.abs(driveSpeed)*3.6)+' km/h':fb.joined?'West Wood Catch · '+(fb.hasBall?(fb.targetName?'Aim: '+fb.targetName+' · Press X':'Hold ball · Press X'):'Open for pass')+(fb.streak?' · Streak '+fb.streak:''):pondText||fountainText;
+    $('#activity').textContent=spPose?'Boilermaker Special · '+Math.round(Math.abs(spPose.speed)*3.6)+' km/h · H Horn · E Exit':anchor?'Web attached':bus?'Campus Loop · '+transit.destinations[(bus.leg+1)%transit.destinations.length]:riding?'Scooter · '+Math.round(Math.abs(driveSpeed)*3.6)+' km/h':die.active?`West Wood Beer Die · You & ${die.teammateName} ${die.youScore}–${die.oppScore} Mark & Kirby`:fb.joined?'West Wood Catch · '+(fb.hasBall?(fb.targetName?'Aim: '+fb.targetName+' · Press X':'Hold ball · Press X'):'Open for pass')+(fb.streak?' · Streak '+fb.streak:''):pondText||fountainText;
     const party=bus?.leg===2&&bus.wait===0;
     $('#bus-party').hidden=!party||busParty>0;
     $('#bus-prompt').textContent=bus?(bus.wait>0?'Stop · '+transit.destinations[bus.arrived]+' · '+(touch?'Tap Bus':'Press E')+' to get off':'Campus Loop · '+(bus.leg===2?(busParty?'You raise a 44-ounce cup with the Levee crew.':'The Levee crew passes around 44-ounce cups.'):'Next stop '+transit.destinations[(bus.leg+1)%transit.destinations.length])):closestBus()?(touch?'Tap Bus':'Press E')+' to board the Campus Loop':'';
@@ -1711,7 +1822,7 @@ async function boot(){
     if(peteAlert.textContent!==danger)peteAlert.textContent=danger;
     peteAlert.dataset.hard=String(Boolean(threat&&hardPete));
     if(runtime>=yellUntil&&peteYell.textContent)peteYell.textContent='';
-    map.renderMini(position,mapYaw,transit.buses,route?.path,threat,special.pose());
+    map.renderMini(position,mapYaw,transit.buses,route?.path,threat,special.pose(),bigDrum.pose());
   }
   props();
   function props(){
@@ -1795,7 +1906,7 @@ async function boot(){
     runtime+=dt;climate();passport.step(dt);
     const tier=materials.tier.value, evening=world.evening.value;
     if((import.meta.env?.PROD||!reviewView)&&!dialogMap.open&&!settings.open&&!characterDialog.open){
-      transit.update(dt,evening);pedestrians.update(dt,clock,position,talking,tier,weather);vehicles.update(dt,runtime,position,evening,tier);special.update(dt,runtime,position,yaw,evening,tier,indoors,soundSetting.checked);campusMusic.update(dt,clock,position,yaw,indoors,weather,soundSetting.checked);
+      transit.update(dt,evening);pedestrians.update(dt,clock,position,talking,tier,weather);vehicles.update(dt,runtime,position,evening,tier);special.update(dt,runtime,position,yaw,evening,tier,indoors,soundSetting.checked);bigDrum.update(dt,runtime,clock,position,yaw,tier,indoors,soundSetting.checked);campusMusic.update(dt,clock,position,yaw,indoors,weather,soundSetting.checked);
       if(!studentDialog.open)updatePlayer(dt);
     }
     if(playing)online.update(dt,position,avatar.model.rotation.y,
@@ -1819,6 +1930,7 @@ async function boot(){
     fountainRun.update(dt,runtime,position,velocity,grounded,{playing,indoors,bus:Boolean(bus),storyActive:Boolean(story?.active),soundEnabled:soundSetting.checked,worldNotice,guide});
     deliveries.update(dt,position,playing&&!indoors);
     traffic.update(runtime,evening);updateMall(dt);updateSinningerPond(dt);updateMonuments(dt);view(dt);neighborhood.update(clock,runtime,camera.position,position,ampmArrest===null?null:runtime-ampmArrest);woodStreetFootball.update(dt,runtime,camera.position,position,yaw,canUseFootball(),worldNotice);
+    if(playing&&woodStreetFootball.dieStatus(position).active)syncDieHud();
     lazy.updateProximity(camera.position.x,camera.position.z,{maxBuilds:touch?1:2});
     const cx=camera.position.x, cz=camera.position.z;
     if((cullFrame++&3)===0||Math.hypot(cx-lastCullX,cz-lastCullZ)>3||tier!==lastCullTier||indoors!==lastCullIndoors){
@@ -1835,7 +1947,7 @@ async function boot(){
   function loop(now){
     if(document.hidden){last=now;requestAnimationFrame(loop);return;}
     const interval=now-last;
-    const idle=!playing||dialogMap.open||settings.open||characterDialog.open||passportDialog.open;
+    const idle=!playing||dialogMap.open||settings.open||characterDialog.open||passportDialog.open||dieDialog.open;
     const minStep=idle?66:(quality.value==='Auto'?(touch?30.5:14.5):0);
     if(minStep&&interval<minStep){requestAnimationFrame(loop);return;}
     last=now;
@@ -1951,7 +2063,7 @@ async function boot(){
         quality.value=mode;qualityScale=1;autoTierOffset=0;resize();clockPreview=hour;
         weatherOverride={kind:weatherKind,strength:weatherKind==='clear'?0:1};nextClimate=-1;
         sky(hour,camera,world,weatherOverride,position,runtime);
-        transit.update(0,world.evening.value);pedestrians.update(0,hour,position,null,materials.tier.value,weatherOverride);vehicles.update(0,0,position,world.evening.value,materials.tier.value);special.update(0,0,position,yaw,world.evening.value,materials.tier.value,false,false);
+        transit.update(0,world.evening.value);pedestrians.update(0,hour,position,null,materials.tier.value,weatherOverride);vehicles.update(0,0,position,world.evening.value,materials.tier.value);special.update(0,0,position,yaw,world.evening.value,materials.tier.value,false,false);bigDrum.update(0,0,hour,position,yaw,materials.tier.value,false,false);
         updateStorefronts(x,z,true,materials.tier.value);
         await (world.detailsReady??Promise.resolve());
         const frames=[];
@@ -2025,6 +2137,8 @@ async function boot(){
       goToBus(index=1){const b=transit.buses[index];position.set(b.x+6,world.ground(b.x+6,b.z)+.3,b.z);nextHud=0;},
       buses:()=>transit.buses.map(({x,z,wait,arrived})=>({x,z,wait,stop:transit.destinations[arrived]})),
       boilermakerSpecial:()=>special.pose(),
+      worldsLargestDrum:()=>bigDrum.pose(),
+      goToDrum(dist=6.5,side=4.5){const p=bigDrum.pose(),sh=Math.sin(p.heading),ch=Math.cos(p.heading);const sx=p.x+sh*dist+ch*side,sz=p.z+ch*dist-sh*side;position.set(sx,world.ground(sx,sz)+.3,sz);yaw=Math.atan2(p.x-sx,p.z-sz);pitch=.04;nextHud=0;},
       driveSpecial:(summon=true)=>enterSpecialDrive(summon),
       exitSpecial:exitSpecialDrive,
       honkSpecial:()=>special.honk(position,yaw,soundSetting.checked),
@@ -2041,6 +2155,12 @@ async function boot(){
       pondInteract:()=>pondInteract.debugState(),
       sitAtPond:togglePondSit,
       diveInPond,
+      beerDie:()=>woodStreetFootball.dieStatus(position),
+      beerDieTeammates:()=>woodStreetFootball.dieTeammates(),
+      openBeerDie:openDieDialog,
+      startBeerDie:name=>beginDieMatch(name),
+      dieAction:runDieAction,
+      leaveBeerDie:leaveDieGame,
       character:()=>({...playerProfile}),
       openCharacter:openCharacterStudio,
       setPosition(x,z,y){position.set(x,y??Math.max(world.ground(x,z)+.3,fountainRun.floorAt(x,z)),z);velocity.set(0,0,0);grounded=true;nextHud=0;},

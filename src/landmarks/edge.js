@@ -10,6 +10,9 @@ const shadowBrick='#76473e';
 const palePanel='#b7b2a5';
 const steel='#797c7c';
 const dark='#303a43';
+const balconySlab='#c8c3b8';
+const balconyRail='#1d2228';
+const balconyGlass='#4b6472';
 const glass='#5a737d';
 const warmGlass='#d9a054';
 const upperStart=7.25;
@@ -71,17 +74,42 @@ function facade(model,a,b,outX,outZ,base){
   };
 }
 
-function windows(face,kind,phase=0){
+function addBalcony(face,u,yFloor,width,depth=1.26){
+  const out0=.04;
+  const railH=1.00;
+  const dFront=out0+depth-.05;
+  // 1) Cantilevered concrete slab
+  face.panel(u,yFloor-.095,width,.19,depth,balconySlab,out0+depth*.5);
+  // 2) Matte-black top handrail along front
+  face.panel(u,yFloor+railH,width+.04,.06,.06,balconyRail,dFront);
+  // 3) Tinted architectural glass front balustrade
+  face.panel(u,yFloor+railH*.49,width-.10,railH-.14,.045,balconyGlass,dFront-.01);
+  // 4) Side return rails
+  for(const side of [-1,1]){
+    face.panel(u+side*(width*.5-.035),yFloor+railH*.50,.06,railH,depth-.04,balconyRail,out0+depth*.5);
+  }
+}
+
+function windows(face,kind,phase=0,opts={}){
   const paneCount=Math.max(1,Math.round(face.length/2.9));
   const bay=face.length/paneCount;
+  const balconySet=opts.balconyCols?new Set(opts.balconyCols):null;
+  const minBalconyFloor=opts.minBalconyFloor??0;
+  const balDepth=opts.balconyDepth??1.26;
+  const signClearU=opts.signClearU??0;
   for(let i=0;i<paneCount;i++){
     const u=(i+.5)*bay;
     const metal=kind==='pierce'&&(i+phase)%9<7;
     const tall=metal&&(i+phase)%8<5;
     if(metal)face.flat(u,19.75,bay-.025,24.9,(i+phase)%5===3?palePanel:steel,.035);
+    const colHasBalcony=balconySet?balconySet.has(i):false;
     for(let floor=0;floor<8;floor++){
-      const y=upperStart+1.57+floor*floorHeight;
-      const w=bay*(tall?.79:metal?.67:.61),h=tall?2.59:1.49;
+      const yFloor=upperStart+floor*floorHeight;
+      const clearOfSign=!(floor===0&&signClearU>0&&u<signClearU);
+      const hasBalcony=colHasBalcony&&floor>=minBalconyFloor&&clearOfSign;
+      const y=hasBalcony?yFloor+1.26:yFloor+1.57;
+      const w=hasBalcony?Math.min(bay*.84,2.38):bay*(tall?.79:metal?.67:.61);
+      const h=hasBalcony?2.36:(tall?2.59:1.49);
       const lite=(i*19+floor*7+phase)%9===0?warmGlass:glass;
       const suite=((i+floor+phase)%3!==0)?Math.floor((i+(floor&1))*.5):i+50;
       const [wx,wy,wz]=face.point(suite*bay,y,0);
@@ -89,14 +117,10 @@ function windows(face,kind,phase=0){
       face.flat(u,y,w+.12,h+.13,dark,.073);
       face.flat(u,y,w-.02,h-.03,lite,.084,rSeed);
       if(w>1.45)face.flat(u,y,.055,h,dark,.097);
-      if(tall)face.flat(u,y+.44,w,.055,dark,.099);
-      if(kind==='end'&&(i+phase)%5===1&&floor>0){
-        face.panel(u,y-.79,w+.63,.15,1.55,dark,.73);
-        face.panel(u,y-.28,w+.63,.08,.08,dark,1.46);
-        for(const side of [-1,1]){
-          face.panel(u+side*(w+.54)/2,y-.48,.065,.59,.07,dark,1.46);
-          face.panel(u+side*(w+.54)/2,y-.27,.063,.08,1.47,dark,.74);
-        }
+      if(tall&&!hasBalcony)face.flat(u,y+.44,w,.055,dark,.099);
+      if(hasBalcony){
+        const balW=Math.min(Math.max(w+.82,3.05),face.length-.6);
+        addBalcony(face,u,yFloor,balW,balDepth);
       }
     }
   }
@@ -176,9 +200,12 @@ export function buildEdge(scene,world){
   const street=facade(model,rearNorth,rearSouth,-1,0,y);
   podium(street);
   windows(street,'inset',3);
-  windows(facade(model,ne,se,1,0,y),'inset',6);
-  windows(facade(model,rearNorth,ne,.38,-.93,y),'end',4);
-  windows(facade(model,se,rearSouth,0,1,y),'end',2);
+  // East driveway facade (73.3m, ~25 bays): 5 stacked balcony columns verified on aerial
+  windows(facade(model,ne,se,1,0,y),'inset',6,{balconyCols:[2,7,12,17,22],balconyDepth:1.20});
+  // North angled facade (~36m, ~12 bays): 3 stacked balcony columns
+  windows(facade(model,rearNorth,ne,.38,-.93,y),'end',4,{balconyCols:[2,6,10],balconyDepth:1.24});
+  // South W Wood St facade (~33m, ~11 bays): 3 stacked balcony columns above podium/garage
+  windows(facade(model,se,rearSouth,0,1,y),'end',2,{balconyCols:[2,5,8],balconyDepth:1.28});
 
   // The recesses between the three upper wings are visible from Pierce Street.
   const wings=[[0,.32],[.40,.66],[.74,1]];
@@ -193,10 +220,21 @@ export function buildEdge(scene,world){
     model.block(wing,y+EDGE_HEIGHT-.19,.19,roof);
     const front=facade(model,a,b,-1,0,y);
     front.flat(front.length/2,6.8,front.length,1.32,brick,.115);
-    windows(front,'pierce',i*5);
+    windows(front,'pierce',i*5,{
+      balconyCols:i===0?[2,5,8]:[2,5],
+      balconyDepth:1.26,
+      signClearU:i===0?11.5:0,
+    });
     const northReturn=facade(model,a,d,.38,-.93,y);
-    windows(northReturn,'end',i+2);
-    windows(facade(model,c,b,0,1,y),'end',i+3);
+    // Keep Wing 0 north return clear for the upper CAMPUS EDGE ON PIERCE sign; add courtyard balconies on Wings 1 & 2
+    windows(northReturn,'end',i+2,i>0?{balconyCols:[0],minBalconyFloor:1,balconyDepth:1.14}:{});
+    const southReturn=facade(model,c,b,0,1,y);
+    // Wing 2 south return aligns with W Wood St; Wings 0 & 1 face the recessed Pierce St sky-courtyards
+    windows(southReturn,'end',i+3,{
+      balconyCols:[0],
+      minBalconyFloor:i===2?0:1,
+      balconyDepth:i===2?1.24:1.14,
+    });
     if(i===0){
       northReturn.flat(northReturn.length/2,EDGE_HEIGHT-1.31,northReturn.length-.17,1.26,'#a7a6a0',.18);
       lettering(scene,front,northReturn);

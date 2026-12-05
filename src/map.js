@@ -149,7 +149,7 @@ export function campusMap(world, landmarks, shops, guide, actions) {
   const keyBuildings = [...landmarks, ...buildings];
   let labelBoxes = [];
 
-  let threat = null, train = null, trainHit = null, selected = null, player = { x: 0, z: 0 }, route = [], zoom = 1, panX = 0, panY = 0, drag = null;
+  let threat = null, train = null, trainHit = null, drum = null, drumHit = null, selected = null, player = { x: 0, z: 0 }, route = [], zoom = 1, panX = 0, panY = 0, drag = null;
   const fx = full.width / baseW, fy = full.height / baseH;
   const X = x => px(x) * fx * zoom + panX, Y = z => py(z) * fy * zoom + panY;
   const destinationPoint = p => route.at(-1) || p.approach || p.arrival || [p.x, p.z];
@@ -259,6 +259,59 @@ export function campusMap(world, landmarks, shops, guide, actions) {
       context.fillStyle = '#171410';
       context.fill();
     }
+    context.restore();
+  }
+  function drumMarker(context, x, y, size, heading = NaN, unrotate = 0) {
+    context.save();
+    context.translate(x, y);
+    // Warm cream-gold radar halo
+    context.beginPath();
+    context.arc(0, 0, size * 1.48, 0, 2 * Math.PI);
+    context.fillStyle = 'rgba(244, 218, 146, 0.28)';
+    context.fill();
+    // Directional heading pointer on rim
+    if (Number.isFinite(heading)) {
+      const ang = Math.PI / 2 - heading;
+      context.save();
+      context.rotate(ang);
+      context.beginPath();
+      context.moveTo(size * 1.46, 0);
+      context.lineTo(size * 0.96, -size * 0.36);
+      context.lineTo(size * 0.96, size * 0.36);
+      context.closePath();
+      context.fillStyle = '#f8df9c';
+      context.fill();
+      context.strokeStyle = '#171410';
+      context.lineWidth = Math.max(1, size * 0.11);
+      context.stroke();
+      context.restore();
+    }
+    // Keep drumhead upright even on rotated minimap
+    if (unrotate) context.rotate(unrotate);
+    // Black outer shell rim + Old Gold tension hoop + cream drumhead
+    context.beginPath();
+    context.arc(0, 0, size, 0, 2 * Math.PI);
+    context.fillStyle = '#f5ecd4';
+    context.fill();
+    context.lineWidth = Math.max(1.8, size * 0.22);
+    context.strokeStyle = '#171410';
+    context.stroke();
+    context.beginPath();
+    context.arc(0, 0, size * 0.80, 0, 2 * Math.PI);
+    context.lineWidth = Math.max(1.1, size * 0.12);
+    context.strokeStyle = '#cfa751';
+    context.stroke();
+    // Tiny carriage wheels peeking at bottom
+    const u = size / 10;
+    context.fillStyle = '#171410';
+    context.beginPath(); context.arc(-4.2 * u, 9.5 * u, 1.7 * u, 0, 2 * Math.PI); context.fill();
+    context.beginPath(); context.arc(4.2 * u, 9.5 * u, 1.7 * u, 0, 2 * Math.PI); context.fill();
+    // Bold Purdue Block "P" on the drumhead
+    context.fillStyle = '#171410';
+    context.font = `900 ${Math.round(size * 1.08)}px Georgia, serif`;
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.fillText('P', 0, size * 0.06);
     context.restore();
   }
   function threatMarker(context, x, y, size, pulse = .5) {
@@ -379,6 +432,26 @@ export function campusMap(world, landmarks, shops, guide, actions) {
       c.fillStyle = '#f8df9c'; c.fillText(label, left + 7, top);
       trainHit = { x, y, r: 18, bx: left, by: top - pillH / 2, bw: pillW, bh: pillH };
     }
+    drumHit = null;
+    if (drum && Number.isFinite(drum.x) && Number.isFinite(drum.z)) {
+      const x = Math.max(18, Math.min(full.width - 18, X(drum.x)));
+      const y = Math.max(24, Math.min(full.height - 54, Y(drum.z)));
+      drumMarker(c, x, y, 12.2, drum.rehearsing ? NaN : drum.heading);
+      c.font = '700 15px system-ui'; c.textBaseline = 'middle';
+      const label = "World's Largest Drum";
+      const pillW = c.measureText(label).width + 14;
+      const pillH = 23;
+      const left = x + 18 + pillW > full.width - 6 ? x - 18 - pillW : x + 17;
+      let top = Math.max(16, Math.min(full.height - 58, y));
+      if (trainHit && Math.abs(top - (trainHit.by + trainHit.bh / 2)) < 26 && Math.abs(left - trainHit.bx) < pillW) {
+        top = Math.max(16, Math.min(full.height - 58, top + 28));
+      }
+      roundedRect(c, left, top - pillH / 2, pillW, pillH, 5);
+      c.fillStyle = 'rgba(24, 20, 15, 0.94)'; c.fill();
+      c.strokeStyle = 'rgba(232, 193, 102, 0.85)'; c.lineWidth = 1.3; c.stroke();
+      c.fillStyle = '#f8df9c'; c.fillText(label, left + 7, top);
+      drumHit = { x, y, r: 18, bx: left, by: top - pillH / 2, bw: pillW, bh: pillH };
+    }
     if (threat) {
       const x = Math.max(16, Math.min(full.width - 16, X(threat.x)));
       const y = Math.max(34, Math.min(full.height - 52, Y(threat.z)));
@@ -479,6 +552,16 @@ export function campusMap(world, landmarks, shops, guide, actions) {
       }, false);
       return;
     }
+    if (drum && drumHit && (Math.hypot(x - drumHit.x, y - drumHit.y) <= drumHit.r ||
+      (x >= drumHit.bx && x <= drumHit.bx + drumHit.bw && y >= drumHit.by && y <= drumHit.by + drumHit.bh))) {
+      select({
+        name: "World's Largest Drum",
+        address: drum.rehearsing ? 'Rehearsing at Hull Field (3–5 PM)' : 'Rolling around campus · Big Bass Drum Crew',
+        x: drum.x,
+        z: drum.z,
+      }, false);
+      return;
+    }
     const label = labelBoxes.find(o => x >= o.x && x <= o.x + o.width && y >= o.y && y <= o.y + o.height);
     if (label) { select(label.p); return; }
     let nearest = null, distance = 18;
@@ -489,15 +572,15 @@ export function campusMap(world, landmarks, shops, guide, actions) {
     if (nearest) select(nearest);
   });
   full.addEventListener('lostpointercapture', () => drag = null);
-  function open(position, encounter, special = null) {
-    player = position; threat = encounter; train = special;
+  function open(position, encounter, special = null, bigDrum = null) {
+    player = position; threat = encounter; train = special; drum = bigDrum;
     locatePete.hidden = !threat;
     if (selected) select(selected, false); else renderFull();
   }
 
   // Reusable mini-map projection tuple to avoid per-frame allocations
   const miniPt = [0, 0];
-  function renderMini(player, yaw, buses, activeLine = [], hunter = null, special = null) {
+  function renderMini(player, yaw, buses, activeLine = [], hunter = null, special = null, bigDrum = null) {
     const baseCanvas = ensureBase();
     const s = mini.width, half = s / 2;
     mc.fillStyle = '#182120'; mc.fillRect(0, 0, s, s);
@@ -538,6 +621,14 @@ export function campusMap(world, landmarks, shops, guide, actions) {
       const pt = project(special.x, special.z);
       if (Math.abs(pt[0]) <= half + 16 && Math.abs(pt[1]) <= half + 16) {
         trainMarker(mc, pt[0], pt[1], 8.5, special.heading, yaw);
+      }
+    }
+
+    // World's Largest Drum live drumhead icon (clamped to rim if within 420m so players can spot it!)
+    if (bigDrum && Number.isFinite(bigDrum.x) && Number.isFinite(bigDrum.z)) {
+      const pt = project(bigDrum.x, bigDrum.z);
+      if (Math.abs(pt[0]) <= half + 16 && Math.abs(pt[1]) <= half + 16) {
+        drumMarker(mc, pt[0], pt[1], 8.2, bigDrum.rehearsing ? NaN : bigDrum.heading, yaw);
       }
     }
 

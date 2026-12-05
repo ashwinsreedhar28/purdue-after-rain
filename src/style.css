@@ -490,7 +490,7 @@ body.inside #minimap,body.inside #touch-web,body.inside #touch-bus,body.inside #
 @media(max-width:620px){#police-alert{top:125px}}
 
 #squirrel-score{display:block;color:#e3c59b;font-size:.74rem}
-#squirrel-collect,#football-join,#football-throw{color:#f2d6ad;border-color:#d4b7828a}
+#squirrel-collect,#football-join,#football-throw,#die-play{color:#f2d6ad;border-color:#d4b7828a}
 
 #hud-player{display:block;color:#f5efe6;font-size:.76rem;font-weight:720;letter-spacing:.01em;margin-top:2px}
 .title-character-row{margin:0 0 .9rem;display:flex;align-items:center;gap:8px}
@@ -633,4 +633,75 @@ body.photo-mode #hud,body.photo-mode header,body.photo-mode footer{opacity:0;poi
 @media(max-width:740px){
   #landmark-card{top:auto;bottom:148px;left:10px;right:10px;max-width:none}
   .photo-bar{width:100%;font-size:.74rem}
+}
+
+#die-dialog{width:min(640px,94vw);max-height:90dvh;padding:18px 20px}
+.die-dialog-sub{margin:0 0 12px;font-size:.86rem;color:#d5dce7;line-height:1.45}
+.die-teammate-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px;
+  max-height:58dvh;overflow-y:auto;padding-right:2px;margin-bottom:14px;
+}
+.die-mate-card{
+  display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;
+  padding:9px 11px;border-radius:10px;background:rgba(255,255,255,.04);
+  border:1px solid rgba(255,255,255,.12);color:#eef2f7;cursor:pointer;
+}
+.die-mate-card:hover{border-color:rgba(223,185,120,.55);background:rgba(223,185,120,.09)}
+.die-mate-card[aria-selected="true"]{
+  border-color:#e8c474;background:rgba(223,185,120,.18);
+  box-shadow:0 0 0 1px rgba(232,196,116,.45);
+}
+.die-mate-card strong{font-size:.88rem;color:#f7e4b6}
+.die-mate-card span{font-size:.72rem;color:#aeb7c6}
+.die-mate-card em{
+  font-style:normal;font-size:.69rem;font-weight:700;letter-spacing:.04em;
+  color:#15181e;background:#dfc07e;padding:1px 7px;border-radius:999px;margin-top:3px;
+}
+.die-dialog-footer{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+
+#die-hud{
+  position:absolute;left:50%;bottom:84px;transform:translateX(-50%);pointer-events:auto;
+  width:min(520px,calc(100% - 24px));padding:11px 14px;border-radius:13px;
+  background:rgba(16,20,27,.90);border:1px solid rgba(223,185,120,.54);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  box-shadow:0 12px 32px rgba(4,7,12,.58);color:#f2ede2;
+}
+.die-hud-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px}
+.die-team{display:inline-flex;align-items:center;gap:7px;font-size:.78rem;letter-spacing:.03em}
+.die-team em{
+  font-style:normal;font-weight:900;font-size:1.05rem;min-width:24px;text-align:center;
+  padding:1px 7px;border-radius:7px;background:rgba(255,255,255,.08);color:#f7e4b6;
+}
+.die-turn-badge{
+  font-size:.70rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;
+  color:#16191f;background:#e5c377;padding:3px 9px;border-radius:999px;white-space:nowrap;
+}
+.die-callout{font-size:.80rem;color:#d6dde8;text-align:center;min-height:1.25em;margin-bottom:7px}
+.die-meter-wrap{margin:0 0 9px}
+.die-meter-track{
+  position:relative;height:14px;border-radius:999px;overflow:hidden;
+  background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.18);
+}
+.die-meter-good{
+  position:absolute;top:0;bottom:0;left:21%;width:58%;
+  background:rgba(116,196,154,.36);
+}
+.die-meter-gold{
+  position:absolute;top:0;bottom:0;left:36%;width:28%;
+  background:linear-gradient(90deg,rgba(232,196,116,.55),rgba(252,226,148,.95),rgba(232,196,116,.55));
+}
+.die-meter-track[data-mode="catch"] .die-meter-good{left:38%;width:54%;background:rgba(98,214,154,.46)}
+.die-meter-track[data-mode="catch"] .die-meter-gold{left:54%;width:24%;background:rgba(248,214,126,.82)}
+.die-meter-pin{
+  position:absolute;top:-2px;bottom:-2px;left:50%;width:6px;margin-left:-3px;
+  border-radius:999px;background:#ffffff;box-shadow:0 0 10px rgba(255,244,200,.95);
+}
+.die-meter-hint{font-size:.69rem;color:#aeb7c5;text-align:center;margin-top:4px}
+.die-hud-actions{display:flex;justify-content:center;gap:7px;flex-wrap:wrap}
+.die-hud-actions button{font-size:.79rem;padding:.42rem .82rem}
+#die-action.primary kbd{background:rgba(18,20,24,.22);color:#14171c;border-color:rgba(18,20,24,.38)}
+@media(pointer:coarse){
+  #die-hud{bottom:154px}
+  #die-hud kbd{display:none}
+  .die-hud-actions button{min-height:42px}
 }
