@@ -1402,6 +1402,145 @@ function buildHailPurdueWall(scene, world, material) {
   freezeStatic(model);
 }
 
+function addMemorialMallFurnishings(b, world, origin) {
+  const { x: gx, z: gz, yaw: gyaw } = origin;
+  const gy = world.ground(gx, gz) + .30;
+  const cInv = Math.cos(-gyaw), sInv = Math.sin(-gyaw);
+  const toLocal = (wx, wz, yOff = 0) => {
+    const dx = wx - gx, dz = wz - gz;
+    return [
+      dx * cInv + dz * sInv,
+      world.ground(wx, wz) + .30 - gy + yOff,
+      -dx * sInv + dz * cInv,
+    ];
+  };
+  const place = (geo, wx, wz, yOff, wYaw, color, finish = 0) => {
+    const [lx, ly, lz] = toLocal(wx, wz, yOff);
+    b.add(geo.rotateY(wYaw - gyaw).translate(lx, ly, lz), color, finish);
+  };
+
+  // Authentic Purdue Memorial Mall black cast-iron & steel-slat park bench
+  const addBench = (wx, wz, wYaw, width = 2.1, hasBack = true) => {
+    const metal = '#25292e';
+    const slat = '#2f343a';
+    const foot = '#1c1f24';
+    const legCount = width > 3.2 ? 3 : 2;
+    const halfW = width * .5;
+    for (let i = 0; i < legCount; i++) {
+      const ox = legCount === 2 ? (i === 0 ? -halfW + .16 : halfW - .16) : (i - 1) * (halfW - .18);
+      // Front & rear cast-iron leg posts + foot pads + horizontal tie bar
+      place(new T.BoxGeometry(.055, .44, .055).translate(ox, .22, .20), wx, wz, 0, wYaw, metal);
+      place(new T.BoxGeometry(.055, hasBack ? .86 : .44, .055).translate(ox, hasBack ? .43 : .22, -.22), wx, wz, 0, wYaw, metal);
+      place(new T.BoxGeometry(.06, .05, .48).translate(ox, .41, -.01), wx, wz, 0, wYaw, metal);
+      place(new T.BoxGeometry(.10, .03, .12).translate(ox, .015, .20), wx, wz, 0, wYaw, foot);
+      place(new T.BoxGeometry(.10, .03, .12).translate(ox, .015, -.22), wx, wz, 0, wYaw, foot);
+      if (hasBack && (i === 0 || i === legCount - 1)) {
+        // Curved cast-iron side armrest bar
+        place(new T.BoxGeometry(.045, .04, .44).translate(ox, .64, -.01), wx, wz, 0, wYaw, metal);
+        place(new T.BoxGeometry(.045, .23, .045).translate(ox, .53, .20), wx, wz, 0, wYaw, metal);
+      }
+    }
+    // 4 contoured horizontal metal seat slats
+    for (let s = 0; s < 4; s++) {
+      const sz = -.17 + s * .125;
+      place(new T.BoxGeometry(width, .032, .085).translate(0, .455, sz), wx, wz, 0, wYaw, slat);
+    }
+    // 4 angled backrest slats
+    if (hasBack) {
+      for (let s = 0; s < 4; s++) {
+        const sy = .56 + s * .092;
+        const sz = -.22 - s * .018;
+        place(new T.BoxGeometry(width, .062, .028).rotateX(-.18).translate(0, sy, sz), wx, wz, 0, wYaw, slat);
+      }
+    }
+  };
+
+  // Sculpted trimmed dark-green boxwood hedge along a polyline (exact OSM Memorial Mall arcs)
+  const addHedge = (pts, width = .92, height = .82) => {
+    const hedgeMain = '#28442a';
+    const hedgeTop = '#355635';
+    const hedgeDark = '#1e3521';
+    const mulch = '#3f342a';
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
+      const mx = (ax + bx) * .5, mz = (az + bz) * .5;
+      const len = Math.hypot(bx - ax, bz - az);
+      if (len < .15) continue;
+      const segYaw = Math.atan2(bx - ax, bz - az);
+      // Dark mulch bed under the hedge
+      place(new T.BoxGeometry(width + .22, .06, len + .16).translate(0, .03, 0), mx, mz, 0, segYaw, mulch, 3);
+      // Lower fuller boxwood body + slightly tapered chamfered top crown
+      place(new T.BoxGeometry(width, height * .76, len + .12).translate(0, height * .38 + .04, 0), mx, mz, 0, segYaw, hedgeMain, 3);
+      place(new T.BoxGeometry(width * .84, height * .28, len + .06).translate(0, height * .86 + .04, 0), mx, mz, 0, segYaw, hedgeTop, 3);
+      // Subtle sculpted foliage joint bulge at interior vertices so curves look lush & organic
+      if (i > 0) {
+        place(new T.CylinderGeometry(width * .46, width * .52, height * .94, 8).translate(0, height * .47 + .04, 0), ax, az, 0, 0, hedgeDark, 3);
+      }
+    }
+  };
+
+  // Purdue hooded grey campus waste basket
+  const addWasteBasket = (wx, wz) => {
+    place(new T.CylinderGeometry(.25, .22, .74, 10).translate(0, .37, 0), wx, wz, 0, 0, '#5a5f64');
+    place(new T.CylinderGeometry(.27, .26, .08, 10).translate(0, .76, 0), wx, wz, 0, 0, '#44484d');
+    place(new T.SphereGeometry(.25, 10, 6, 0, Math.PI * 2, 0, Math.PI * .52).translate(0, .79, 0), wx, wz, 0, 0, '#52575c');
+    place(new T.BoxGeometry(.26, .16, .12).translate(0, .82, .19), wx, wz, 0, 0, '#1e2125');
+  };
+
+  // 1. 6 OSM-verified black metal benches ringing John Purdue Fountain (-76.3, 367.5) & Diamond Gravesite (-65.1, 367.5)
+  const faceToward = (bx, bz, tx, tz) => Math.atan2(tx - bx, tz - bz);
+  addBench(-80.0, 372.4, faceToward(-80.0, 372.4, -76.3, 367.5), 2.85, true);  // OSM 13097013497 (5-seat SW)
+  addBench(-76.5, 373.6, faceToward(-76.5, 373.6, -76.3, 367.5), 2.05, true);  // OSM 13097048415 (3-seat S)
+  addBench(-80.1, 362.7, faceToward(-80.1, 362.7, -76.3, 367.5), 2.85, true);  // OSM 13097048411 (5-seat NW)
+  addBench(-76.8, 361.7, faceToward(-76.8, 361.7, -76.3, 367.5), 2.05, true);  // OSM 13097013498 (3-seat N)
+  addBench(-65.9, 372.4, faceToward(-65.9, 372.4, -65.1, 367.5), 4.10, true);  // OSM 13097048403 (7-seat Grave S)
+  addBench(-65.9, 362.8, faceToward(-65.9, 362.8, -65.1, 367.5), 4.10, true);  // OSM 13097048414 (7-seat Grave N)
+
+  // 2. Flanking Hello Walk semicircle benches (West & East Memorial Mall) + 4 OSM South Mall benches
+  addBench(-72.6, 391.5, faceToward(-72.6, 391.5, -77.5, 396.0), 2.20, true);
+  addBench(-72.6, 400.5, faceToward(-72.6, 400.5, -77.5, 396.0), 2.20, true);
+  addBench(-16.5, 391.2, faceToward(-16.5, 391.2, -12.0, 396.0), 2.30, true);
+  addBench(-16.5, 400.8, faceToward(-16.5, 400.8, -12.0, 396.0), 2.30, true);
+  addBench(-69.2, 481.0, 0.45, 2.00, false);  // OSM 13097013496
+  addBench(-70.2, 479.5, 0.45, 2.00, false);  // OSM 13097048412
+  addBench(-17.5, 482.2, -0.45, 2.00, false); // OSM 13097048408
+  addBench(-16.6, 480.8, -0.45, 2.00, false); // OSM 13097048409
+
+  // 3. 2 OSM grey campus waste baskets along the Memorial Mall diagonal path curb
+  addWasteBasket(-55.6, 373.4); // OSM 13097048402
+  addWasteBasket(-59.5, 377.6); // OSM 13097048410
+
+  // 4. Exact OSM curved trimmed boxwood hedges around John Purdue Fountain, Statue, West & East Hello Walk
+  addHedge([[-81.2, 372.9], [-80.0, 374.1], [-78.1, 375.1], [-76.0, 375.4], [-73.8, 375.0]], .88, .78); // OSM 942935562
+  addHedge([[-81.3, 362.5], [-80.0, 361.5], [-77.8, 360.8], [-75.5, 360.9], [-73.5, 361.7]], .88, .78); // Fountain N symmetry
+  addHedge([[-81.7, 383.3], [-79.6, 383.4], [-77.8, 383.9], [-75.7, 385.1], [-74.2, 386.8]], .92, .84); // OSM 942935556 (behind John Statue)
+  addHedge([[-71.7, 389.5], [-71.0, 391.0], [-70.2, 393.2], [-70.0, 394.8]], .88, .82);                 // OSM 942935535
+  addHedge([[-70.0, 398.4], [-70.3, 400.2], [-71.2, 402.4], [-72.4, 404.2]], .88, .82);                 // OSM 942935533
+  addHedge([[-81.3, 409.8], [-78.0, 409.1], [-75.1, 407.7], [-73.8, 406.8]], .92, .84);                 // OSM 942935558
+  // East Hello Walk matching garden hedges (visible in satellite inside area#945 & area#946)
+  addHedge([[-19.8, 394.0], [-19.4, 391.6], [-18.3, 389.6], [-17.0, 388.2]], .86, .80);
+  addHedge([[-17.0, 404.2], [-18.3, 402.8], [-19.4, 400.6], [-19.8, 398.0]], .86, .80);
+  // Low manicured boxwood accents inside the East Chevron planting bed (area#955)
+  addHedge([[-59.2, 369.5], [-56.6, 372.0], [-51.0, 367.6], [-56.8, 363.0], [-59.2, 365.5]], .72, .56);
+
+  // 5. John Purdue Gravesite ceremonial granite & bronze memorial ledger inside the diamond bed (area#953, -65.1, 367.5)
+  const gdx = -65.15, gdz = 367.55, gdYaw = 0.34;
+  // Dark evergreen ivy/mulch carpet + beveled Indiana limestone curb diamond
+  place(new T.BoxGeometry(2.68, .08, 2.68).translate(0, .04, 0), gdx, gdz, 0, gdYaw, '#2a3d28', 3);
+  place(new T.BoxGeometry(2.88, .12, .16).translate(0, .07, 1.38), gdx, gdz, 0, gdYaw, stone, 3);
+  place(new T.BoxGeometry(2.88, .12, .16).translate(0, .07, -1.38), gdx, gdz, 0, gdYaw, stone, 3);
+  place(new T.BoxGeometry(.16, .12, 2.68).translate(1.38, .07, 0), gdx, gdz, 0, gdYaw, stone, 3);
+  place(new T.BoxGeometry(.16, .12, 2.68).translate(-1.38, .07, 0), gdx, gdz, 0, gdYaw, stone, 3);
+  // Sloped honed grey granite gravestone ledger + raised bronze commemorative inscription plate
+  place(new T.BoxGeometry(1.56, .20, .98).translate(0, .14, 0), gdx, gdz, 0, 0, '#787b7d', 3);
+  place(new T.BoxGeometry(1.42, .09, .86).rotateX(.10).translate(0, .27, 0), gdx, gdz, 0, 0, '#96999b', 4);
+  place(new T.BoxGeometry(1.12, .03, .58).rotateX(.10).translate(0, .325, 0), gdx, gdz, 0, 0, bronze, 0);
+  // Low ornamental ivy/boxwood corner shrubs inside the 4 corners of the diamond bed
+  for (const [cx, cz] of [[-.95, -.95], [.95, -.95], [-.95, .95], [.95, .95]]) {
+    place(new T.SphereGeometry(.32, 8, 6).scale(1, .68, 1).translate(cx, .18, cz), gdx, gdz, 0, gdYaw, '#254227', 3);
+  }
+}
+
 export function buildMonuments(scene, world, material) {
   // Neil Armstrong Statue & Apollo 11 Moon Footprints are built directly at their real NW Kirk Plaza
   // coordinates inside buildArmstrong() (src/landmarks/engineering-icons.js).
@@ -1411,6 +1550,7 @@ export function buildMonuments(scene, world, material) {
   const { x, z, yaw } = monuments.grave;
   const b = landmarkBuilder(scene, { x, y: world.ground(x, z) + .30, z }, material);
   b.model.rotation.y = yaw;
+  addMemorialMallFurnishings(b, world, monuments.grave);
   b.add(new T.CylinderGeometry(2.36, 2.36, .10, 32).translate(0, .095, 0), '#464941');
   b.add(new T.RingGeometry(2.12, 2.40, 32).rotateX(-Math.PI / 2).translate(0, .149, 0), stone, 3);
   // Stepped octagonal Indiana limestone pedestal & flared flash collar

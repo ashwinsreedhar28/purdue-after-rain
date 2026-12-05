@@ -20,7 +20,7 @@ import { createEngineeringMallTerraces } from './landmarks/eng-mall-terraces.js'
 import { createCampusLawnCurbs } from './landmarks/campus-lawn-curbs.js';
 import { mseeEmbankmentLift } from './landmarks/msee-embankments.js';
 import { potterPlazaLift } from './landmarks/potter-plaza.js';
-import { GATEWAY_ID, GATEWAY_HEIGHT } from './landmarks/grissom-potter-plaza.js';
+import { GATEWAY_ID, GATEWAY_HEIGHT, KNOY_ID, KNOY_HEIGHT } from './landmarks/grissom-potter-plaza.js';
 import { isUnionTerracePit, isUnionTerraceSurface, unionTerraceOffset } from './landmarks/union-terraces.js';
 import { pmuDrivewayLift, belowPmuPorteCochere, isPmuGrantIslandCycleway } from './landmarks/pmu-east-portecochere.js';
 import { isInHicksPit, isHicksPitSurface, hicksPitOffset } from './landmarks/hicks-pit.js';
@@ -403,7 +403,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
   const laboratoryHeights={...chemistryHeights,...chaneyHaleHeights,...woodStreetHeights,...skybridgeHeights,...centralCoreHeights,...engineeringIconHeights,...northwesternStadiumHeights,...campusLifeHeights,...standaloneRestaurantHeights,...athleticsHeights,...riverfrontHeights,...diningCourtHeights,...discoveryParkHeights,...golfCourseHeights,...NW_CHAPTER_HEIGHTS,[MATH_ID]:MATH_HEIGHT,[HAAS_ID]:HAAS_HEIGHT,[EVER_ID]:EVER_HEIGHT,[UNIVERSITY_CHURCH_ID]:UNIVERSITY_CHURCH_HEIGHT,[WINIFRED_PARKER_ID]:WINIFRED_PARKER_HEIGHT,[WANG_ID]:WANG_HEIGHT};
   const campusCalibratedHeights={
     [parkShelterId]:parkShelterHeight,[saintTomsId]:saintTomsHeight,[COREC_ID]:COREC_HEIGHT,[HICKS_ID]:HICKS_HEIGHT,[STEWART_ID]:STEWART_HEIGHT,[WALC_ID]:WALC_HEIGHT,[EDGE_ID]:EDGE_HEIGHT,[VERVE_ID]:VERVE_HEIGHT,[HI_VINE_ID]:HI_VINE_HEIGHT,
-    128488704:22.8,74144839:19.2,195521218:6,117396592:13.65,1558636642:27,[GATEWAY_ID]:GATEWAY_HEIGHT,
+    128488704:22.8,74144839:19.2,195521218:6,117396592:13.65,1558636642:27,[GATEWAY_ID]:GATEWAY_HEIGHT,[KNOY_ID]:KNOY_HEIGHT,
     71497486:5.0,116427250:6.3,107141384:3.85,116427257:9.2,71497496:5.0,71497514:11.8,117396621:6.2,117396625:11.4,
     116427224:13.6,116427226:10.4,116427249:11.0,116427263:5.0,116427239:11.2,71497515:9.8,301838019:17.2,671108497:8.6,
     860916353:5.2,1040689753:3.9,1040689754:7.4,1040689752:7.2,1040689751:8.3,1040689750:8.2,
@@ -414,7 +414,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     309492283:9.8,117396615:6.2,117396626:10.5,283275001:10.2,117396594:8.5,1106726514:9.5,
     301832273:9.0,301832276:7.5,283274993:8.0,159752235:8.2,117146486:10.8,283275010:10.5,13928949:11.5,
   };
-  const custom=new Set([parkShelterId,saintTomsId,UNIVERSITY_CHURCH_ID,...NW_CHAPTER_IDS,...Object.keys(laboratoryHeights).map(Number),...academicIds,...chapterIds,...woodStreetIds,...skybridgeIds,...centralCoreIds,...engineeringIconIds,...northwesternStadiumIds,...campusLifeIds,...standaloneRestaurantIds,...athleticsIds,...riverfrontIds,...diningCourtIds,...residenceHallIds,...discoveryParkIds,...golfCourseIds,MATH_ID,EVER_ID,...mcdonaldBranches.map(branch=>branch.id),COREC_ID,HICKS_ID,STEWART_ID,WALC_ID,EDGE_ID,VERVE_ID,HI_VINE_ID,GATEWAY_ID,301837711,128488704,117396592,74144839,195521218,116427236,230052563,-3001]);
+  const custom=new Set([parkShelterId,saintTomsId,UNIVERSITY_CHURCH_ID,...NW_CHAPTER_IDS,...Object.keys(laboratoryHeights).map(Number),...academicIds,...chapterIds,...woodStreetIds,...skybridgeIds,...centralCoreIds,...engineeringIconIds,...northwesternStadiumIds,...campusLifeIds,...standaloneRestaurantIds,...athleticsIds,...riverfrontIds,...diningCourtIds,...residenceHallIds,...discoveryParkIds,...golfCourseIds,MATH_ID,EVER_ID,...mcdonaldBranches.map(branch=>branch.id),COREC_ID,HICKS_ID,STEWART_ID,WALC_ID,EDGE_ID,VERVE_ID,HI_VINE_ID,GATEWAY_ID,KNOY_ID,301837711,128488704,117396592,74144839,195521218,116427236,230052563,-3001]);
   const bespokeCanopySkipIds=new Set([117146490,74340895,158307862,158307860,117147170,158307858,604071163,843163261,116427239,71497514,116427224,116427226,116427249,302408404,301838019,860916350,1040689750]);
   const shopPlacePts=data.places.filter(([, , ,t,shop])=>shop||t==='restaurant'||t==='cafe'||t==='fast_food'||t==='bar'||t==='pub'||t==='convenience'||t==='supermarket').map(([,x,z])=>[x/10,z/10]);
   const demolishedNwSet=new Set(DEMOLISHED_NW_IDS);

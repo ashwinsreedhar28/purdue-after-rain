@@ -609,6 +609,86 @@ function bakeGreekNight(audioCtx) {
   return buf;
 }
 
+// ---------------------------------------------------------------------------
+// 7. HULL FIELD — ALL-AMERICAN MARCHING BAND (128 BPM, daily 15:00-17:00)
+// Booming Big Bass Drum downbeats, crisp snare cadences, driving Sousaphone
+// bassline & bright Bb-major brass fanfare stabs echoing across West Campus!
+// ---------------------------------------------------------------------------
+function bakeMarchingBand(ctx) {
+  const bpm = 128;
+  const beat = 60 / bpm;
+  const bars = 4;
+  const totalSec = bars * 4 * beat;
+  const len = Math.round(totalSec * SAMPLE_RATE);
+  const buf = ctx.createBuffer(1, len, SAMPLE_RATE);
+  const data = buf.getChannelData(0);
+  const rng = makeRng(1921); // year of Purdue's World's Largest Drum!
+
+  // Classic upbeat college fight-song brass progression in Bb major (Bb -> F -> Eb -> F -> Bb)
+  const prog = [
+    { root: 34, fifth: 41, chord: [58, 62, 65, 70] }, // Bb major
+    { root: 41, fifth: 36, chord: [60, 65, 69, 72] }, // F major
+    { root: 39, fifth: 46, chord: [58, 63, 67, 70] }, // Eb major
+    { root: 41, fifth: 36, chord: [60, 65, 69, 74] }, // F6/F7 turnaround
+  ];
+  // Bright trumpet/mellophone fanfare melody
+  const melody = [
+    [0.0, 0.72, 70], [0.75, 0.25, 72], [1.0, 0.85, 74], [2.0, 0.45, 77], [2.5, 0.45, 74], [3.0, 0.85, 70],
+    [4.0, 0.72, 72], [4.75, 0.25, 74], [5.0, 0.85, 77], [6.0, 0.85, 72], [7.0, 0.80, 69],
+    [8.0, 0.72, 75], [8.75, 0.25, 74], [9.0, 0.85, 70], [10.0, 0.45, 75], [10.5, 0.45, 77], [11.0, 0.85, 79],
+    [12.0, 0.45, 77], [12.5, 0.45, 74], [13.0, 0.85, 72], [14.0, 0.75, 74], [15.0, 0.75, 77],
+  ];
+
+  for (let bar = 0; bar < bars; bar++) {
+    const b0 = bar * 4 * beat;
+    const { root, fifth, chord } = prog[bar];
+    for (let b = 0; b < 4; b++) {
+      const t = b0 + b * beat;
+      // World's Largest Drum booming march pulse on every beat (heavy accent on 1 & 3)
+      addKick(data, t, b % 2 === 0 ? 0.56 : 0.36, 98, 36, 0.28);
+      // Marching snare cadence (crisp 16th-note flam/drag accents)
+      addClapSnare(data, t + beat * 0.5, 0.22, rng, 260, 0.008);
+      if (b === 1 || b === 3) {
+        addClapSnare(data, t, 0.30, rng, 280, 0.009);
+        addClapSnare(data, t + beat * 0.75, 0.16, rng, 300, 0.006);
+      }
+      if (bar === 3 && b === 3) {
+        // Snare turnaround roll into next phrase
+        for (let r = 0; r < 4; r++) addClapSnare(data, t + r * beat * 0.24, 0.20, rng, 290, 0.006);
+      }
+      // Marching crash cymbals on beats 1 & 3
+      if (b % 2 === 0) addHat(data, t, 0.14, rng, true);
+    }
+    // Oom-pah Sousaphone bassline (root on 1 & 3, fifth on 2 & 4)
+    for (let b = 0; b < 4; b++) {
+      const note = b % 2 === 0 ? root : fifth;
+      addNote(data, b0 + b * beat, 0.72 * beat, note, 0.26, {
+        harmonics: [1, 0.78, 0.52, 0.30, 0.16],
+        attack: 0.014, decay: 0.14, sustain: 0.65, release: 0.07,
+      });
+    }
+    // Punchy brass horn section off-beat chords
+    for (const off of [0.5, 1.5, 2.5, 3.5]) {
+      for (const note of chord) {
+        addNote(data, b0 + off * beat, 0.38 * beat, note, 0.068, {
+          harmonics: [1, 0.82, 0.62, 0.42, 0.22, 0.10],
+          attack: 0.012, decay: 0.10, sustain: 0.58, release: 0.06, detune: 0.004,
+        });
+      }
+    }
+  }
+  // Lead trumpet/mellophone fanfare melody
+  for (const [pos, dur, note] of melody) {
+    addNote(data, pos * beat, dur * beat, note, 0.125, {
+      harmonics: [1, 0.88, 0.70, 0.48, 0.28, 0.14],
+      attack: 0.012, decay: 0.12, sustain: 0.68, release: 0.07, detune: 0.0035,
+    });
+  }
+  addRoomBed(data, 0.03, rng);
+  finishLoop(data, 0.90, 5200);
+  return buf;
+}
+
 export function createCampusMusic(world) {
   // Resolve exact world building centroids for all Greek houses when present
   const buildingById = new Map();
@@ -701,6 +781,18 @@ export function createCampusMusic(world) {
       maxHz: 3200,
       schedule: (hour) => hourEnvelope(hour, 19.5, 0.75, 3.75, 0.5),
     },
+    {
+      key: 'marchingBand',
+      name: 'Hull Field · All-American Marching Band',
+      x: -945.15,
+      z: 79.65,
+      inner: 26.0,
+      radius: 215,
+      baseGain: 0.22,
+      minHz: 420,
+      maxHz: 4600,
+      schedule: (hour) => hourEnvelope(hour, 14.96, 0.06, 17.04, 0.06),
+    },
   ];
 
   let ctx = null;
@@ -754,6 +846,7 @@ export function createCampusMusic(world) {
     cactus: { bake: bakeNeonCactus, offset: 0.8 },
     greekDay: { bake: bakeGreekDay, offset: 1.9 },
     greekNight: { bake: bakeGreekNight, offset: 0.4 },
+    marchingBand: { bake: bakeMarchingBand, offset: 0.0 },
   };
   let bakedThisFrame = false;
 

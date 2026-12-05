@@ -34,6 +34,29 @@ const hedgeBuildings=new Set([
   117146483,  // Union Club Hotel
 ]);
 
+// Satellite-verified towering old-growth oaks, maples & FarmHouse-side evergreen pine screen
+// for the Windsor South / Fowler Memorial House / Mitch Daniels Blvd wooded grove (+0 draw calls).
+const WINDSOR_FOWLER_GROVE_TREES=[
+  [-527.2,384,1], [-527.2,391,1], [-527.2,398,1], [-527.2,405,1], [-527.2,412,1], [-527.2,419,1],
+  [-527.2,426,1], [-527.2,433,1], [-527.2,440,1], [-527.2,447,1], [-527.2,461,1], [-614.3,405.9,0],
+  [-613.2,427.4,1], [-611.7,452.8,0], [-605.8,383.8,0], [-600.9,392.2,0], [-602.8,427.5,0], [-604.1,446.7,0],
+  [-600.7,453.6,0], [-596.5,381.2,0], [-594.2,424.3,0], [-591.7,437.0,0], [-594.9,444.0,0], [-592.5,456.6,0],
+  [-585.7,381.8,0], [-581.1,396.7,0], [-584.2,403.7,0], [-582.0,416.1,1], [-580.9,437.6,0], [-583.8,444.8,0],
+  [-581.6,457.3,0], [-572.5,396.7,0], [-575.1,404.3,1], [-572.6,417.0,0], [-574.4,425.3,0], [-574.7,445.5,0],
+  [-572.3,458.1,0], [-565.9,382.8,1], [-561.8,397.1,1], [-563.7,425.9,0], [-564.0,446.0,1], [-561.8,458.4,0],
+  [-551.8,466.7,0], [-692.7,405.4,1], [-661.5,381.0,0], [-662.6,391.4,0], [-659.5,405.9,1], [-648.0,449.4,0],
+  [-640.8,426.3,0], [-676.6,282.1,1], [-674.9,342.8,0], [-659.4,303.6,0], [-662.6,331.7,0], [-648.1,320.9,0],
+  [-641.6,354.2,0], [-625.8,356.5,1], [-618.6,304.9,0], [-601.3,354.1,0], [-566.4,268.5,0], [-559.8,275.1,0],
+  [-544.5,306.5,1], [-543.7,330.9,0], [-545.5,352.7,0], [-537.0,271.9,0], [-535.3,285.4,0], [-532.0,304.6,0],
+  [-532.6,315.9,0], [-518.6,286.7,0], [-518.2,298.9,0], [-523.0,305.8,1], [-523.6,340.7,0], [-512.3,281.4,0],
+  [-511.7,293.8,1], [-508.7,320.4,0], [-508.1,332.8,1], [-730.7,565.0,0], [-706.9,506.3,0], [-647.8,532.4,0],
+  [-642.4,499.3,0], [-634.8,511.5,0], [-639.4,519.9,0], [-623.9,496.4,0], [-622.1,537.2,1], [-630.2,563.5,0],
+  [-615.8,499.7,0], [-611.4,508.6,1], [-614.6,531.4,0], [-613.3,545.7,0], [-610.1,562.0,0], [-597.8,496.2,0],
+  [-601.1,505.9,0], [-595.9,537.2,0], [-603.0,551.4,0], [-583.5,499.4,0], [-571.8,500.2,1], [-575.3,509.7,0],
+  [-573.5,524.4,0], [-576.0,548.0,0], [-562.3,498.5,0], [-558.3,533.2,0], [-564.7,561.1,1], [-547.5,550.2,0],
+  [-536.8,498.8,1], [-525.2,499.6,1], [-518.2,511.1,1], [-508.2,509.9,0], [-508.9,522.2,0], [-496.6,545.4,0],
+];
+
 const hash=(x,z,s)=>((Math.imul(Math.round(x*131)^(Math.round(z*73)<<7)^s,1597334677)>>>0)%8191)/8190;
 const up=new T.Vector3(0,1,0);
 const pose=new T.Object3D(), tint=new T.Color(), dirTmp=new T.Vector3();
@@ -240,28 +263,34 @@ export function vegetation(scene,world,library){
     map.get(key).list.push(item);
   }
 
-  for(const [x,z] of world.trees){
+  function addTree(x,z,forcedConifer=null){
     const hox=x+54.30, hoz=z-40.05, hu=hox*.64475+hoz*.76439, hv=-hox*.76439+hoz*.64475;
     const hovdeElliottAlley=hu>-34&&hu<34&&hv>9&&hv<24;
     const bellGrove=!hovdeElliottAlley&&Math.hypot(x+22.7,z-145.9)<92;
     const centennialSpine=!hovdeElliottAlley&&x>-7&&x<24&&z>62&&z<235;
+    const windsorGrove=x>-735&&x<-485&&z>265&&z<572;
+    const stateBlvdCurb=windsorGrove&&z>=469&&z<=495;
+    const windsorTall=windsorGrove&&!stateBlvdCurb;
     const shape=hash(x,z,48);
-    const conifer=!hovdeElliottAlley&&!bellGrove&&!centennialSpine&&shape>.84;
-    const ornamental=hovdeElliottAlley||(!bellGrove&&shape<.11);
+    const conifer=forcedConifer!==null?Boolean(forcedConifer):!hovdeElliottAlley&&!bellGrove&&!centennialSpine&&(windsorTall?shape>.82:shape>.84);
+    const ornamental=!windsorGrove&&(hovdeElliottAlley||(!bellGrove&&shape<.11));
     const trimmed=(x>96&&x<123&&z>490&&z<523)||(x>-353&&x<-325&&z>-375&&z<-325);
     const urbanCurb=x>290&&x<630&&z>275&&z<565;
     const newChaunceyMature=x>120&&x<1240&&z>-1025&&z<195;
-    const baseScale=hovdeElliottAlley?.44:trimmed?.56:urbanCurb?.66:centennialSpine?.90:ornamental?.68:bellGrove?1.18:newChaunceyMature?1.06:1.0;
+    const baseScale=hovdeElliottAlley?.44:trimmed?.56:urbanCurb?.66:centennialSpine?.90:ornamental?.68:windsorTall?(conifer?1.36:1.32):stateBlvdCurb?1.10:bellGrove?1.18:newChaunceyMature?1.06:1.0;
     const r=hovdeElliottAlley?baseScale*(.88+hash(x,z,333)*.22)
       :centennialSpine?baseScale*(.88+hash(x,z,333)*.24)
+      :windsorTall?baseScale*(.92+hash(x,z,333)*.36)
       :bellGrove?baseScale*(.88+hash(x,z,333)*.34)
       :baseScale*(.80+hash(x,z,333)*.62);
-    const tall=conifer?1.0:hovdeElliottAlley?1.0:bellGrove&&!centennialSpine?1.24:centennialSpine?1.16:ornamental?1.05:1.12;
-    const spread=conifer?1.0:hovdeElliottAlley?1.0:bellGrove&&!centennialSpine?1.14:1.0;
+    const tall=conifer?1.0:hovdeElliottAlley?1.0:windsorTall?1.38:stateBlvdCurb?1.24:bellGrove&&!centennialSpine?1.24:centennialSpine?1.16:ornamental?1.05:1.12;
+    const spread=conifer?1.0:hovdeElliottAlley?1.0:windsorTall?1.18:stateBlvdCurb?1.06:bellGrove&&!centennialSpine?1.14:1.0;
     const palette=conifer?coniferColors:ornamental?ornamentalColors:deciduousColors;
     const color=palette[Math.floor(hash(x,z,1777)*(palette.length-.001))];
     collect(trees,x,z,130,{x,z,y:world.ground(x,z)+.30,r,tall,spread,conifer,ornamental,spin:hash(x,z,27)*tau,color});
   }
+  for(const [x,z] of world.trees)addTree(x,z);
+  for(const [x,z,isConifer] of WINDSOR_FOWLER_GROVE_TREES)addTree(x,z,isConifer);
 
   function cardBatch(list,close){
     const planes=new T.PlaneGeometry(1,1);

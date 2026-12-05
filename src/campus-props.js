@@ -106,9 +106,46 @@ function bin(){
   });
 }
 
-// Sleek Purdue inverted-U-loop campus bike rack (4 tubular steel hoops on twin anchor rails)
+// Helper: add a compact parked bicycle or turquoise Veo sit-down e-bike into a rack or corral
+function addParkedBike({box,cylinder},ox,oz,ry,frameColor){
+  const c=Math.cos(ry),s=Math.sin(ry);
+  const px=(lx,lz)=>ox+lx*c+lz*s, pz=(lx,lz)=>oz-lx*s+lz*c;
+  const tire='#1b2024',rim='#aeb7be',dark='#252b30';
+  // Front & rear 700c wheels (6-seg low-poly, crisp at campus scale)
+  for(const lz of [-.52,.52]){
+    cylinder(.30,.30,.048,px(0,lz),.30,pz(0,lz),tire,6,false,0,ry,Math.PI/2);
+    cylinder(.21,.21,.054,px(0,lz),.30,pz(0,lz),rim,6,false,0,ry,Math.PI/2);
+  }
+  // Lean box-tube diamond frame + fork + handlebars + saddle (~60% fewer tris than cylinders, identical silhouette)
+  box(.038,.038,.56,px(0,.08),.73,pz(0,.08),frameColor,-.06,ry,0);
+  box(.038,.038,.62,px(0,.10),.51,pz(0,.10),frameColor,.56,ry,0);
+  box(.038,.52,.038,px(0,-.14),.58,pz(0,-.14),frameColor,-.20,ry,0);
+  box(.040,.58,.040,px(0,.42),.60,pz(0,.42),frameColor,-.24,ry,0);
+  box(.48,.032,.038,px(0,.30),.91,pz(0,.30),dark,0,ry,0);
+  box(.13,.045,.22,px(0,-.17),.86,pz(0,-.17),dark,0,ry,0);
+}
+function addParkedVeo({box,cylinder},ox,oz,ry,lean=.08){
+  const c=Math.cos(ry),s=Math.sin(ry);
+  const px=(lx,lz)=>ox+lx*c+lz*s, pz=(lx,lz)=>oz-lx*s+lz*c;
+  const teal='#20c8a4',dark='#1b2024',seat='#202428';
+  // Chunky tires with signature matte-turquoise Veo wheel rims
+  for(const lz of [-.48,.48]){
+    cylinder(.19,.19,.082,px(0,lz),.19,pz(0,lz),dark,6,false,0,ry,Math.PI/2+lean);
+    cylinder(.115,.115,.090,px(0,lz),.19,pz(0,lz),teal,6,false,0,ry,Math.PI/2+lean);
+  }
+  // Step-through turquoise chassis, steering column, handlebars, black moped seat & battery box
+  box(.16,.075,.68,px(0,.02),.22,pz(0,.02),teal,0,ry,lean);
+  box(.058,.74,.058,px(0,.39),.59,pz(0,.39),teal,-.20,ry,lean);
+  box(.46,.036,.048,px(0,.30),.96,pz(0,.30),dark,0,ry,lean);
+  box(.22,.10,.42,px(0,-.16),.71,pz(0,-.16),seat,0,ry,lean);
+  box(.17,.24,.22,px(0,-.24),.51,pz(0,-.24),dark,0,ry,lean);
+  box(.09,.04,.035,px(0,-.52),.41,pz(0,-.52),'#d93630',0,ry,lean);
+}
+
+// Sleek Purdue inverted-U-loop campus bike rack populated with 1 turquoise Veo + 2 commuter bicycles (+0 extra draw calls)
 function rack(){
-  return model(({box,rail,rod})=>{
+  return model(api=>{
+    const {box,rail,rod}=api;
     // Twin flush anchor rails with sunk foot plates
     for(const z of [-.27,.27]){
       box(1.76,.035,.065,0,.018,z,darkIron);
@@ -125,6 +162,19 @@ function rack(){
       rod([x,.72,-.16],[x,.72,.16],.026,.026,brushed,5);
     }
     rail(.016,1.42,0,.18,0,darkIron,5);
+    // Parked turquoise Veo + 2 varied commuter bicycles tucked cleanly into 3 of the 4 hoops
+    addParkedVeo(api,-.54,.04,.08,.07);
+    addParkedBike(api,-.08,-.05,-.06,'#a83c38');
+    addParkedBike(api,.38,.06,Math.PI+.09,'#35587c');
+  });
+}
+
+// Dedicated 3-bike turquoise Veo Cosmo docking corral for major campus hubs (distance-culled, 0 calls at 210 W Wood St)
+function veoCorral(){
+  return model(api=>{
+    addParkedVeo(api,-.82,.04,.06,.09);
+    addParkedVeo(api,.02,-.05,-.05,.07);
+    addParkedVeo(api,.84,.06,.11,.08);
   });
 }
 
@@ -168,21 +218,32 @@ function planterWall(){
   });
 }
 
-// Lean Heritage Purdue ornamental pedestrian lamppost (~4.6m tall, luminaire head at x=+0.54, y=4.36)
+// Authentic Purdue post-top vertical caged pedestrian lantern (~4.45m tall, frosted amber-gold lantern at x=0, y=3.98)
 function lamp(){
-  return model(({box,cylinder,rod})=>{
-    box(.32,.20,.32,0,-.02,0,darkIron);
-    cylinder(.108,.158,.64,0,.38,0,'#2c3234',6,true);
-    cylinder(.132,.132,.07,0,.72,0,steel,6,false);
-    cylinder(.102,.106,.065,0,.80,0,gold,6,true);
-    cylinder(.042,.076,3.62,0,2.63,0,'#303638',5,true);
-    cylinder(.058,.058,.052,0,4.20,0,gold,5,true);
-    cylinder(.012,.050,.18,0,4.54,0,goldMuted,5,true);
-    rod([0,4.28,0],[.28,4.61,0],.032,.038,darkIron,4);
-    rod([.28,4.61,0],[.54,4.55,0],.028,.032,darkIron,4);
-    rod([0,3.92,0],[.31,4.45,0],.019,.021,steel,4);
-    cylinder(.09,.25,.14,.54,4.53,0,'#272d2f',6,false);
-    cylinder(.268,.268,.040,.54,4.455,0,darkIron,6,true);
+  return model(({box,cylinder})=>{
+    // Octagonal chamfered concrete foundation plinth flush on sidewalk
+    cylinder(.178,.215,.18,0,.07,0,'#9a968b',8,false);
+    // Matte-black cast-iron bell-flared pedestal base with stepped rings & white pole-ID tag
+    cylinder(.168,.182,.09,0,.20,0,'#181c1f',8,false);
+    cylinder(.178,.178,.042,0,.26,0,'#23282c',8,false);
+    cylinder(.112,.166,.38,0,.47,0,'#1c2125',8,true);
+    cylinder(.082,.112,.26,0,.79,0,'#20252a',8,true);
+    cylinder(.094,.094,.044,0,.94,0,'#272c31',8,false);
+    box(.034,.13,.012,0,.62,.106,'#e8e6de');
+    // Slender straight tapered cast-iron shaft (no side-arm crook)
+    cylinder(.048,.076,2.48,0,2.20,0,'#1d2226',6,true);
+    // Flared lantern fitter cup & lower black bezel ring
+    cylinder(.138,.054,.22,0,3.55,0,'#191d20',6,true);
+    cylinder(.158,.140,.048,0,3.68,0,'#15181b',6,false);
+    // 6 crisp vertical matte-black lantern cage ribs aligned to the 6 corners of the frosted glass diffuser
+    for(let k=0;k<6;k++){
+      const th=k*Math.PI/3;
+      cylinder(.013,.013,.56,Math.sin(th)*.145,3.98,Math.cos(th)*.145,'#14171a',3,true);
+    }
+    // Compact stepped matte-black hexagonal dome cap & subtle finial nub
+    cylinder(.154,.168,.046,0,4.28,0,'#15181b',6,false);
+    cylinder(.072,.150,.088,0,4.345,0,'#1d2226',6,false);
+    cylinder(.016,.032,.06,0,4.415,0,'#262b30',5,false);
   });
 }
 
@@ -492,8 +553,36 @@ export function buildProps(scene,world){
     return true;
   }
 
-  const placements=[[],[],[],[]], planters=[], occupied=new Set(), planterCells=new Set();
-  const caps=[145,115,115,130];
+  const placements=[[],[],[],[]], planters=[], veoCorrals=[], occupied=new Set(), planterCells=new Set();
+  const caps=[145,115,155,130];
+
+  // Curated 3-bike turquoise Veo docking corrals at major Purdue campus hubs (all z <= 540 so 0 calls at 210 W Wood St)
+  const heroVeoHubs=[
+    [-16.5,24.0,.2],[14.0,18.0,-.3],[-28.5,126.0,0],[12.5,148.0,Math.PI/2], // Engineering Mall & Bell Tower
+    [98.0,264.0,0],[138.0,210.0,.4],[206.0,182.0,0],[146.0,152.0,Math.PI/2], // WALC, Potter, Dudley/Lambertus
+    [62.0,276.0,0],[-58.0,320.0,Math.PI/2],[-102.0,362.0,Math.PI/2],[66.0,382.0,0], // Wetherill, Memorial Mall, Univ Hall, Stewart
+    [170.0,320.0,.2],[274.0,310.0,Math.PI/2],[78.0,444.0,0],[246.0,492.0,0], // PMU, Grant St, Hicks, State St
+    [-118.0,38.0,.3],[-176.0,72.0,Math.PI/2],[-249.0,96.0,Math.PI/2],[-136.0,-78.0,0], // Chaney-Hale, Armory, Lawson, Pharmacy
+    [-176.0,-268.0,0],[34.0,-98.0,0],[212.0,32.0,-.6],[258.0,-72.0,-.6], // Armstrong, Physics, MSEE, Wang/NW
+    [-468.0,148.0,0],[-565.0,148.0,0],[-658.0,148.0,0],[-718.0,36.0,Math.PI/2], // 3rd St Mall, Krach, CoRec
+    [-778.0,152.0,0],[-628.0,268.0,0],[-518.0,248.0,0],[-395.0,-326.0,0], // Shreve/Earhart, Windsor, Cary Quad
+    [-542.0,-212.0,0],[-445.0,-395.0,0],[-275.0,-465.0,.4],[395.0,522.0,0], // Tarkington/Wiley, Ford, Mackey, Chauncey State St
+  ];
+  for(const [x,z,angle] of heroVeoHubs){
+    if(clearSpot(x,z)){
+      veoCorrals.push([x,z,angle]);
+      occupied.add(Math.round(x/8)+','+Math.round(z/8));
+    }else{
+      // Nudge slightly along cardinal offsets if exact coordinate overlaps a footway edge
+      for(const [ox,oz] of [[2.2,0],[-2.2,0],[0,2.2],[0,-2.2],[3.5,2.0],[-3.5,-2.0]]){
+        if(clearSpot(x+ox,z+oz)){
+          veoCorrals.push([x+ox,z+oz,angle]);
+          occupied.add(Math.round((x+ox)/8)+','+Math.round((z+oz)/8));
+          break;
+        }
+      }
+    }
+  }
 
   // Curated limestone seat-wall planters in hero Purdue plazas (verified clear of bike paths, roads & footways)
   const heroPlanters=[
@@ -547,7 +636,8 @@ export function buildProps(scene,world){
           const r=hash(x,z,907);
           const kind=coreOnly?(r<.36?0:r<.58?1:r<.80?2:3):Math.min(3,Math.floor(r*4));
           if(placements[kind].length<caps[kind]){
-            placements[kind].push([x,z,angle+(kind===0&&sign<0?Math.PI:0)]);
+            const rot=kind===0&&sign<0?Math.PI:(kind===2&&hash(x,z,311)>.5?Math.PI:0);
+            placements[kind].push([x,z,angle+rot]);
           }
         }
       }
@@ -579,10 +669,11 @@ export function buildProps(scene,world){
     return {mesh,arr:mesh.instanceMatrix.array,xs,zs,mats,n};
   }
   const propNames=['Campus benches','Campus trash bins','Campus bike racks','Campus bollards'];
-  const propStreams=[bench,bin,rack,bollard].map((make,i)=>bakeFurnitureStream(make(),material,placements[i],propNames[i],true,false));
+  const propStreams=[bench,bin,rack,bollard].map((make,i)=>bakeFurnitureStream(make(),material,placements[i],propNames[i],i!==2,false));
   if(planters.length){
     propStreams.push(bakeFurnitureStream(planterWall(),material,planters,'Limestone campus planters',true,true));
   }
+  const veoStream=veoCorrals.length?bakeFurnitureStream(veoCorral(),material,veoCorrals,'Campus Veo docking corrals',false,false):null;
 
   // Blocked areas (sports pitches, water, fountains, terraces & pits) for poles
   const blockedAreas=(world.areas||[]).filter(([k])=>k==='pitch'||k==='water').map(([,ring])=>{
@@ -772,23 +863,24 @@ export function buildProps(scene,world){
   const roadPoleMats=new Float32Array(nRoad*16), roadLensMats=new Float32Array(nRoad*16), roadHaloMats=new Float32Array(nRoad*16);
   const lampLights=[];
 
+  const pedHaloYScale=3.98/4.36;
   for(let i=0;i<nPed;i++){
     const [x,z,angle]=pedLamps[i];
     const gy=world.ground(x,z)+.30;
-    const lx=x+.54*Math.cos(angle), lz=z-.54*Math.sin(angle);
     pedX[i]=x; pedZ[i]=z;
     transform.scale.set(1,1,1);
     transform.rotation.set(0,angle,0);
     transform.position.set(x,gy,z);
     transform.updateMatrix();
     transform.matrix.toArray(pedPoleMats,i*16);
-    transform.position.set(lx,gy+4.39,lz);
+    transform.position.set(x,gy+3.98,z);
     transform.updateMatrix();
     transform.matrix.toArray(pedGlobeMats,i*16);
-    transform.position.set(lx,gy+4.36,lz);
+    transform.scale.set(1,pedHaloYScale,1);
+    transform.position.set(x,gy+3.98,z);
     transform.updateMatrix();
     transform.matrix.toArray(pedHaloMats,i*16);
-    lampLights.push([lx,lz,8.4,.92]);
+    lampLights.push([x,z,8.4,.92]);
   }
   const roadHaloYScale=8.55/4.36;
   for(let i=0;i<nRoad;i++){
@@ -836,9 +928,9 @@ export function buildProps(scene,world){
   const haloCap=Math.max(1,Math.min(nPed+nRoad,1250));
 
   const pedPoleMesh=makeStreamed(lamp(),material,pedCap,'Pedestrian lampposts');
-  const glow=new T.MeshBasicMaterial({color:'#f8d09c'});
-  glow.color.setRGB(1.06,.63,.32);
-  const pedGlobeMesh=makeStreamed(new T.CylinderGeometry(.175,.105,.12,6),glow,pedCap,'Pedestrian lamp globes');
+  const glow=new T.MeshBasicMaterial({color:'#ffe4a8'});
+  glow.color.setRGB(1.45,1.08,.56);
+  const pedGlobeMesh=makeStreamed(new T.CylinderGeometry(.139,.133,.54,6),glow,pedCap,'Pedestrian lamp globes');
 
   const roadPoleMesh=makeStreamed(roadStreetLight(),material,roadCap,'Roadway streetlights');
   const roadGlow=new T.MeshBasicMaterial({color:'#f6ead4'});
@@ -980,7 +1072,7 @@ export function buildProps(scene,world){
     const t=tier??1;
     const evening=world.evening.value;
     const hour=world.evening.clock?world.evening.clock.value.x:21;
-    glow.color.setRGB(.44+1.06*evening,.36+.40*evening,.25+.12*evening);
+    glow.color.setRGB(.84+.64*evening,.83+.27*evening,.79-.21*evening);
     roadGlow.color.setRGB(.48+1.02*evening,.46+.52*evening,.42+.34*evening);
     const haloAlpha=Math.max(0,(evening-.10)/.90);
     const halosActive=haloAlpha>.02;
@@ -991,10 +1083,11 @@ export function buildProps(scene,world){
     const movedLamps=Math.abs(cx-lastLampX)+Math.abs(cz-lastLampZ)>=16;
     if(t!==lastLampTier||movedLamps||halosActive!==lastHaloOn){
       lastLampX=cx; lastLampZ=cz; lastLampTier=t; lastHaloOn=halosActive;
-      const rPed=t===0?145:t===1?200:260;
-      const rRoad=t===0?195:t===1?270:360;
-      const rProp=t===0?115:t===1?165:220;
-      const rPed2=rPed*rPed, rRoad2=rRoad*rRoad, rProp2=rProp*rProp;
+      const rPed=t===0?140:t===1?175:220;
+      const rRoad=t===0?190:t===1?235:320;
+      const rProp=t===0?105:t===1?135:175;
+      const rRack=t===0?72:t===1?110:128;
+      const rPed2=rPed*rPed, rRoad2=rRoad*rRoad, rProp2=rProp*rProp, rRack2=rRack*rRack;
       for(let s=0;s<propStreams.length;s++){
         const ps=propStreams[s];
         if(t===0&&(s===1||s===3||s===4)){
@@ -1002,16 +1095,29 @@ export function buildProps(scene,world){
           ps.mesh.visible=false;
           continue;
         }
+        const lim2=s===2?rRack2:rProp2;
         let out=0;
         for(let i=0;i<ps.n;i++){
           const dx=ps.xs[i]-cx, dz=ps.zs[i]-cz;
-          if(dx*dx+dz*dz<=rProp2){
+          if(dx*dx+dz*dz<=lim2){
             copyMat(ps.mats,i,ps.arr,out++);
           }
         }
         ps.mesh.count=out;
         ps.mesh.visible=out>0;
         if(out>0)ps.mesh.instanceMatrix.needsUpdate=true;
+      }
+      if(veoStream){
+        const rVeo=t===0?75:t===1?115:128;
+        const rVeo2=rVeo*rVeo;
+        let vOut=0;
+        for(let i=0;i<veoStream.n;i++){
+          const dx=veoStream.xs[i]-cx, dz=veoStream.zs[i]-cz;
+          if(dx*dx+dz*dz<=rVeo2)copyMat(veoStream.mats,i,veoStream.arr,vOut++);
+        }
+        veoStream.mesh.count=vOut;
+        veoStream.mesh.visible=vOut>0;
+        if(vOut>0)veoStream.mesh.instanceMatrix.needsUpdate=true;
       }
       let pOut=0, rOut=0, hOut=0;
       for(let i=0;i<nPed;i++){

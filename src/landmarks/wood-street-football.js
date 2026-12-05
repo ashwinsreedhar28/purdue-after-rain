@@ -94,13 +94,13 @@ const CREW = [
     catchLines: ['Dime!', 'Hands!', 'Too easy!'],
   },
   {
-    name: 'Kirby',
+    name: 'Ryan',
     x: 517.8, z: 701.6,
-    jacket: '#cfc5b2', skin: '#e2be9f', style: 4,
-    major: { name: 'Aeronautical Engineering' },
-    complaint: 'Best golden-hour hangout spot across from Tommy Johnston Park, hands down.',
-    reply: 'Press F and get ready — I am throwing it right at you!',
-    throwLines: ['All yours!', 'Launch sequence!', 'Got you!'],
+    jacket: '#cfb991', skin: '#e2be9f', style: 0,
+    major: { name: 'Mechanical Engineering' },
+    complaint: 'Gave Kirby my spot on Mark’s die team and now they’re up 10-1 — guess I’m sticking to spirals.',
+    reply: 'Press F to jump into the football circle — way safer than facing Mark and Kirby over there!',
+    throwLines: ['All yours!', 'High arc!', 'Got you!'],
     catchLines: ['Butter!', 'Nice throw!', 'Locked!'],
   },
   {
@@ -128,15 +128,17 @@ const CREW = [
 ];
 
 // Purdue-colored beer-die table crew positioned toward 210 W Wood St
+// Team 0 (North end): Kirby & Mark — dominating 10-1!
+// Team 1 (South end): Colin & Karthik — fighting to avoid the blowout
 const DIE_CREW = [
   {
-    name: 'Ryan',
+    name: 'Kirby',
     x: 503.85, z: 691.45,
-    jacket: '#cfb991', skin: '#e2be9f', style: 0,
+    jacket: '#cfc5b2', skin: '#e2be9f', style: 4,
     role: 'player', team: 0, side: -1,
-    major: { name: 'Mechanical Engineering' },
-    complaint: 'High arc every toss — if it clears the 210 W Wood roof line it definitely counts.',
-    reply: 'Grab a cup and jump in next game, winner stays on the Purdue table!',
+    major: { name: 'Aeronautical Engineering' },
+    complaint: 'Aero major calculating exact drag and spin — me and Mark are cruising 10-1 on this table.',
+    reply: 'Zero drops on our end all afternoon. Literally unfair when Mark and I team up.',
   },
   {
     name: 'Mark',
@@ -144,8 +146,8 @@ const DIE_CREW = [
     jacket: '#2a2e34', skin: '#ddb696', style: 3,
     role: 'player', team: 0, side: 1,
     major: { name: 'Finance' },
-    complaint: 'We spent an entire Saturday painting that Old Gold block P on the plywood.',
-    reply: 'Call height before it bounces — no freebies on this end!',
+    complaint: 'Up 10-1 with Kirby right now — honestly thinking about calling the mercy rule before we break a sweat.',
+    reply: 'Back-to-back plunks off the Old Gold P. Tell Colin and Karthik to grab the next rack!',
   },
   {
     name: 'Colin',
@@ -153,8 +155,8 @@ const DIE_CREW = [
     jacket: '#2c415c', skin: '#e5c3a6', style: 4,
     role: 'player', team: 1, side: -1,
     major: { name: 'Computer Engineering' },
-    complaint: 'Two plunks in one game and they still want to run it back to eleven.',
-    reply: 'Keep your eyes up — the football crew almost sniped our cups twice.',
+    complaint: 'Down 10-1 to Mark and Kirby... I swear every single toss they throw clips the cup rim.',
+    reply: 'We are NOT getting blown out 11-1 out here — just need ten straight points, easy.',
   },
   {
     name: 'Karthik',
@@ -162,8 +164,8 @@ const DIE_CREW = [
     jacket: '#335443', skin: '#8d5b3e', style: 0,
     role: 'player', team: 1, side: 1,
     major: { name: 'Computer Science' },
-    complaint: 'That bounce off the seam right on the gold border is pure physics.',
-    reply: 'Defense wins die games out here — watch the one-handed snag!',
+    complaint: 'Mark and Kirby are up 10-1 and haven’t missed a single one-handed catch on defense.',
+    reply: 'Look at the chalk score on the table — pure pain. Somebody please ice Kirby’s tossing hand.',
   },
   {
     name: 'Matt',
@@ -171,8 +173,8 @@ const DIE_CREW = [
     jacket: '#723640', skin: '#dfb899', style: 2,
     role: 'spectator', team: -1, side: -1,
     major: { name: 'Industrial Engineering' },
-    complaint: 'Official height ref and cooler guard — nobody sneaks a low toss past me.',
-    reply: 'I got next with Bobby as soon as this game finishes!',
+    complaint: 'Official scorekeeper and height ref: Mark & Kirby 10, Colin & Karthik 1. Absolute clinic.',
+    reply: 'I keep checking for low tosses to help Colin out, but Mark and Kirby clear the roof every time!',
   },
   {
     name: 'Bobby',
@@ -180,8 +182,8 @@ const DIE_CREW = [
     jacket: '#46667c', skin: '#d9b191', style: 1,
     role: 'spectator', team: -1, side: 1,
     major: { name: 'Electrical Engineering' },
-    complaint: 'Standing right between the die table and Enzo’s spirals is living dangerously.',
-    reply: 'Five bucks says Ryan hits the rim on this next toss.',
+    complaint: 'Mark and Kirby are running the West Wood table 10-1 — biggest blowout of the semester.',
+    reply: 'I bet five bucks against Mark and Kirby and I am never financially recovering from this.',
   },
 ];
 
@@ -555,16 +557,47 @@ function makePurdueDieTableTexture() {
   ctx.fillText('P', 2, 10);
   ctx.restore();
 
-  // Athletic end-zone lettering
-  ctx.font = '800 34px system-ui, -apple-system, sans-serif';
+  // Athletic end-zone lettering + chalked blowout scoreboard (Mark & Kirby 10 - 1 Colin & Karthik)
+  ctx.font = '800 32px system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#e5cc90';
-  ctx.fillText('BOILER UP', 256, 224);
+  ctx.fillText('BOILER UP', 256, 218);
+
+  // North half (Mark & Kirby's end) — glowing Old Gold 10-point tally
+  ctx.fillStyle = 'rgba(20, 22, 26, 0.85)';
+  ctx.strokeStyle = '#e8c474';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.roundRect(76, 254, 360, 62, 12);
+  ctx.fill();
+  ctx.stroke();
+  ctx.font = '900 26px system-ui, -apple-system, sans-serif';
+  ctx.fillStyle = '#f8df9b';
+  ctx.fillText('MARK & KIRBY   10', 256, 286);
+
+  // South half (Colin & Karthik's end) — humble 1-point tally
   ctx.save();
-  ctx.translate(256, 800);
+  ctx.translate(256, 806);
   ctx.rotate(Math.PI);
+  ctx.font = '800 32px system-ui, -apple-system, sans-serif';
+  ctx.fillStyle = '#e5cc90';
   ctx.fillText('WEST WOOD', 0, 0);
+  ctx.restore();
+
+  ctx.save();
+  ctx.translate(256, 738);
+  ctx.rotate(Math.PI);
+  ctx.fillStyle = 'rgba(20, 22, 26, 0.82)';
+  ctx.strokeStyle = 'rgba(207, 185, 145, 0.55)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(-180, -31, 360, 62, 12);
+  ctx.fill();
+  ctx.stroke();
+  ctx.font = '700 24px system-ui, -apple-system, sans-serif';
+  ctx.fillStyle = '#cfd5df';
+  ctx.fillText('COLIN & KARTHIK   1', 0, 1);
   ctx.restore();
 
   const tex = new T.CanvasTexture(canvas);
@@ -977,8 +1010,8 @@ export function buildWoodStreetFootball(scene, world) {
         holdTimer = Math.min(holdTimer, 0.75);
       }
       const names = isDayOnlyPresent()
-        ? 'Xavier, Abhiram, Hayyan, Samarth, Rahul, Ashwin, Shiv, Kirby, Enzo & DJ HAY:EL'
-        : 'Xavier, Abhiram, Hayyan, Samarth, Rahul, Ashwin, Shiv, Kirby & Enzo';
+        ? 'Xavier, Abhiram, Hayyan, Samarth, Rahul, Ashwin, Shiv, Ryan, Enzo & DJ HAY:EL'
+        : 'Xavier, Abhiram, Hayyan, Samarth, Rahul, Ashwin, Shiv, Ryan & Enzo';
       notice?.(`Joined West Wood football catch with ${names}!`);
       return true;
     }
@@ -1241,18 +1274,22 @@ export function buildWoodStreetFootball(scene, world) {
       }
     }
 
-    // Animate Purdue beer-die table toss cycle & Ryan/Mark/Colin/Karthik/Matt/Bobby!
-    // Players at ends: 0=Ryan (N), 1=Mark (N), 2=Colin (S), 3=Karthik (S); spectators: 4=Matt (W), 5=Bobby (E)
+    // Animate Purdue beer-die table toss cycle — Mark & Kirby dominating 10-1!
+    // Players at ends: 0=Kirby (N, team 0), 1=Mark (N, team 0), 2=Colin (S, team 1), 3=Karthik (S, team 1); spectators: 4=Matt (W), 5=Bobby (E)
     const dieTurn = Math.floor(runtime / dieCycleDur);
     const diePhase = diePhasePreview; // 0..1
-    const tossOrder = [0, 2, 1, 3]; // Ryan -> Colin -> Mark -> Karthik
+    const tossOrder = [0, 2, 1, 3]; // Kirby -> Colin -> Mark -> Karthik
     const tosserIdx = tossOrder[dieTurn % 4];
     const defenderIdx = tossOrder[(dieTurn + 1) % 4];
     const tosser = dieMembers[tosserIdx];
     const defender = dieMembers[defenderIdx];
-    const targetHalfSign = tosser.spec.team === 0 ? 1 : -1;
-    const bounceX = dieTable.cx + ((dieTurn % 2 === 0 ? 1 : -1) * 0.28);
-    const bounceZ = dieTable.cz + targetHalfSign * 0.74;
+    const markKirbyTossing = tosser.spec.team === 0;
+    const targetHalfSign = markKirbyTossing ? 1 : -1;
+    // Mark & Kirby clip the south cup rim / back corner for points; Colin & Karthik toss cleanly into Mark & Kirby's hands
+    const bounceX = markKirbyTossing
+      ? dieTable.cx + (tosserIdx === 0 ? -0.40 : 0.40)
+      : dieTable.cx + ((dieTurn % 2 === 0 ? 1 : -1) * 0.24);
+    const bounceZ = dieTable.cz + targetHalfSign * (markKirbyTossing ? 0.96 : 0.70);
 
     let dieX = tosser.homeX;
     let dieY = dieTable.topY + 0.55;
@@ -1272,24 +1309,45 @@ export function buildWoodStreetFootball(scene, world) {
       const sy = tosser.position.y + 1.05;
       dieX = T.MathUtils.lerp(sx, bounceX, u);
       dieZ = T.MathUtils.lerp(sz, bounceZ, u);
-      dieY = T.MathUtils.lerp(sy, dieTable.topY + 0.03, u) + 4 * 2.35 * u * (1 - u);
+      dieY = T.MathUtils.lerp(sy, dieTable.topY + (markKirbyTossing ? 0.12 : 0.03), u) + 4 * (markKirbyTossing ? 2.65 : 2.15) * u * (1 - u);
       dieTable.dieMesh.rotation.set(runtime * 13, runtime * 17, runtime * 11);
     } else if (diePhase < 0.88) {
-      // Crisp bounce off the Purdue tabletop toward defender's hand
       const u = (diePhase - 0.68) / 0.20;
-      const ex = defender.homeX - defender.spec.side * 0.14;
-      const ez = defender.homeZ + (defender.spec.team === 0 ? 0.30 : -0.30);
-      const ey = defender.position.y + 1.15;
-      dieX = T.MathUtils.lerp(bounceX, ex, u);
-      dieZ = T.MathUtils.lerp(bounceZ, ez, u);
-      dieY = T.MathUtils.lerp(dieTable.topY + 0.03, ey, u) + 4 * 0.52 * u * (1 - u);
-      dieTable.dieMesh.rotation.set(runtime * 9, runtime * 12, runtime * 7);
+      if (markKirbyTossing) {
+        // Point scored! Die clinks off Colin/Karthik's cup rim & skips past their dive onto the asphalt!
+        const missX = bounceX + (tosserIdx === 0 ? -0.45 : 0.45);
+        const missZ = dieTable.cz + 2.35;
+        const groundY = world.ground(missX, missZ) + 0.03;
+        dieX = T.MathUtils.lerp(bounceX, missX, u);
+        dieZ = T.MathUtils.lerp(bounceZ, missZ, u);
+        dieY = T.MathUtils.lerp(dieTable.topY + 0.12, groundY, u) + 4 * 0.42 * u * (1 - u);
+        dieTable.dieMesh.rotation.set(runtime * 18, runtime * 21, runtime * 15);
+      } else {
+        // Crisp bounce straight into Mark/Kirby's effortless one-handed snag
+        const ex = defender.homeX - defender.spec.side * 0.14;
+        const ez = defender.homeZ + (defender.spec.team === 0 ? 0.30 : -0.30);
+        const ey = defender.position.y + 1.15;
+        dieX = T.MathUtils.lerp(bounceX, ex, u);
+        dieZ = T.MathUtils.lerp(bounceZ, ez, u);
+        dieY = T.MathUtils.lerp(dieTable.topY + 0.03, ey, u) + 4 * 0.52 * u * (1 - u);
+        dieTable.dieMesh.rotation.set(runtime * 9, runtime * 12, runtime * 7);
+      }
     } else {
-      // Snagged cleanly by defender
-      dieX = defender.homeX - defender.spec.side * 0.14;
-      dieZ = defender.homeZ + (defender.spec.team === 0 ? 0.30 : -0.30);
-      dieY = defender.position.y + 1.15;
-      dieTable.dieMesh.rotation.set(0, runtime, 0);
+      if (markKirbyTossing) {
+        // Resting on asphalt behind Colin & Karthik — another point for Mark & Kirby!
+        const missX = bounceX + (tosserIdx === 0 ? -0.45 : 0.45);
+        const missZ = dieTable.cz + 2.35;
+        dieX = missX;
+        dieZ = missZ;
+        dieY = world.ground(missX, missZ) + 0.03;
+        dieTable.dieMesh.rotation.set(0, 0.4, 0);
+      } else {
+        // Effortlessly locked in by Mark or Kirby
+        dieX = defender.homeX - defender.spec.side * 0.14;
+        dieZ = defender.homeZ + (defender.spec.team === 0 ? 0.30 : -0.30);
+        dieY = defender.position.y + 1.15;
+        dieTable.dieMesh.rotation.set(0, runtime, 0);
+      }
     }
     dieTable.dieMesh.position.set(dieX, dieY, dieZ);
 
@@ -1316,25 +1374,43 @@ export function buildWoodStreetFootball(scene, world) {
 
       const isTosser = j === tosserIdx;
       const isDefender = j === defenderIdx;
+      const isMarkOrKirby = m.spec.team === 0;
+      const isColinOrKarthik = m.spec.team === 1;
       if (isTosser && diePhase < 0.38) {
         // Underhand high beer-die toss swing!
         const u = Math.min(1, diePhase / 0.34);
         const swing = u < 0.55 ? T.MathUtils.lerp(0.45, -1.55, u / 0.55) : T.MathUtils.lerp(-1.55, -0.35, (u - 0.55) / 0.45);
         m.avatar.gesture(-0.22, swing, -0.10, 0.14);
-      } else if (isDefender && diePhase >= 0.58) {
-        // One-handed snag ready & celebratory catch!
-        const lift = diePhase < 0.88 ? -1.45 : -1.05;
+      } else if (isMarkOrKirby && markKirbyTossing && diePhase >= 0.68) {
+        // BOTH Mark & Kirby celebrate another plunk / point with twin fist-pumps!
+        const pump = -2.25 - Math.sin(runtime * 12 + j) * 0.25;
+        m.avatar.gesture(pump, pump, -0.28, 0.28);
+      } else if (isColinOrKarthik && markKirbyTossing && diePhase >= 0.64) {
+        // Colin & Karthik lunge and miss, then drop arms in exasperation
+        if (diePhase < 0.84 && isDefender) {
+          m.avatar.gesture(-0.35, -1.30, -0.15, 0.34);
+        } else {
+          m.avatar.gesture(-0.95, -0.95, -0.45, 0.45);
+        }
+      } else if (isDefender && !markKirbyTossing && diePhase >= 0.58) {
+        // Mark or Kirby effortlessly snags Colin/Karthik's toss one-handed & flexes!
+        const lift = diePhase < 0.88 ? -1.45 : -1.95;
         m.avatar.gesture(-0.25, lift, -0.14, 0.22);
-      } else if (m.spec.role === 'spectator' && diePhase >= 0.68 && diePhase < 0.92) {
-        // Matt & Bobby reacting to the bounce / catch on the sidelines
-        const cheer = -1.35 - Math.sin(runtime * 10 + j) * 0.22;
-        m.avatar.gesture(cheer, -0.35, -0.16, 0.16);
+      } else if (m.spec.role === 'spectator' && diePhase >= 0.68 && diePhase < 0.94) {
+        // Matt & Bobby hyping Mark & Kirby's clinic from the sidelines
+        const cheer = -1.55 - Math.sin(runtime * 11 + j) * 0.24;
+        m.avatar.gesture(cheer, markKirbyTossing ? cheer : -0.35, -0.18, 0.18);
       }
 
       m.badge.visible = showBadges;
       if (showBadges) {
         m.badgeMat.opacity = badgeOpacity;
-        setBadgeHighlight(m, (isTosser && diePhase < 0.40) || (isDefender && diePhase >= 0.65));
+        setBadgeHighlight(
+          m,
+          (isTosser && diePhase < 0.40) ||
+          (isMarkOrKirby && markKirbyTossing && diePhase >= 0.68) ||
+          (isDefender && !markKirbyTossing && diePhase >= 0.65)
+        );
       }
 
       m.avatar.model.updateMatrixWorld(true);

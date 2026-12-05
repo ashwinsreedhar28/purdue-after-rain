@@ -192,6 +192,9 @@ const helmetColors = ['#262b30', '#c7a259', '#d8d3c8', '#7e484a', '#395264'];
 const scooterTintPalette = [
   '#d2b26e', '#9a6870', '#7ca0b2', '#758c78', '#c48f6b', '#a8b0b8',
 ].map(c => new T.Color(c));
+const riderTintPalette = [
+  '#ead6a4', '#d89aa4', '#9bc2d8', '#9fc4a3', '#e0b18c', '#c6ccd6', '#e6be82', '#b8a8d4',
+].map(c => new T.Color(c));
 
 const _dummy = new T.Object3D();
 const _initColor = new T.Color(0xffffff);
@@ -761,6 +764,155 @@ function getInstancedScooterBodyGeo() {
   return instancedScooterBodyGeo;
 }
 
+// Sit-down turquoise Veo Cosmo e-bike + seated Purdue commuter rider (fixed vivid turquoise via vehicleMaterial)
+let instancedVeoRiderGeo = null;
+function getInstancedVeoRiderGeo() {
+  if (instancedVeoRiderGeo) return instancedVeoRiderGeo;
+  const parts = [];
+  const VEO_TEAL = '#20c8a4', VEO_DARK = '#1b2024', SEAT = '#202428', SKIN = '#c89e80', HOODIE = '#d4b46a', JEANS = '#2e3844', PACK = '#283038';
+  function box(w, h, d, x, y, z, color, rx = 0, ry = 0, rz = 0) {
+    const g = new T.BoxGeometry(w, h, d);
+    if (rx) g.rotateX(rx);
+    if (ry) g.rotateY(ry);
+    if (rz) g.rotateZ(rz);
+    g.translate(x, y, z);
+    parts.push(paint(g, color));
+  }
+  function cyl(rt, rb, len, x, y, z, color, segs = 7, rx = 0, rz = 0) {
+    const g = new T.CylinderGeometry(rt, rb, len, segs);
+    if (rx) g.rotateX(rx);
+    if (rz) g.rotateZ(rz);
+    g.translate(x, y, z);
+    parts.push(paint(g, color));
+  }
+  // Chunky Veo tires with signature turquoise rim rings
+  for (const z of [-.50, .52]) {
+    cyl(.20, .20, .09, 0, .20, z, VEO_DARK, 8, 0, Math.PI / 2);
+    cyl(.125, .125, .10, 0, .20, z, VEO_TEAL, 8, 0, Math.PI / 2);
+  }
+  // Low step-through turquoise chassis, rear swingarm & angled steering fork
+  box(.18, .08, .72, 0, .23, .02, VEO_TEAL);
+  box(.16, .06, .34, 0, .38, -.32, VEO_TEAL, .48);
+  box(.065, .74, .065, 0, .62, .44, VEO_TEAL, -.22);
+  box(.50, .042, .055, 0, .98, .35, VEO_DARK);
+  // Wide black cushioned moped seat + rear battery box + red reflector
+  box(.24, .11, .46, 0, .74, -.18, SEAT);
+  box(.19, .26, .24, 0, .53, -.26, VEO_DARK);
+  box(.10, .045, .04, 0, .43, -.56, '#d93630');
+  // Seated student rider leaning forward onto Veo handlebars
+  box(.31, .46, .21, 0, 1.08, -.16, HOODIE, .22);
+  box(.24, .30, .14, 0, 1.12, -.32, PACK, .22);
+  parts.push(paint(new T.IcosahedronGeometry(.115, 0).translate(0, 1.43, -.06), SKIN));
+  parts.push(paint(new T.SphereGeometry(.124, 7, 5, 0, Math.PI * 2, 0, Math.PI * .58).translate(0, 1.45, -.06), '#2f353d'));
+  for (const x of [-.13, .13]) {
+    box(.11, .36, .12, x, .66, .00, JEANS, -.85);
+    box(.095, .36, .10, x, .42, .12, JEANS, .18);
+    box(.11, .07, .20, x, .25, .14, '#24292e');
+    box(.075, .075, .48, x * 1.45, 1.05, .12, HOODIE, .26);
+  }
+  instancedVeoRiderGeo = mergeAndDispose(parts);
+  return instancedVeoRiderGeo;
+}
+
+// Commuter campus bicycle + pedaling student cyclist (tinted cleanly via riderTintPalette)
+let instancedCyclistGeo = null;
+function getInstancedCyclistGeo() {
+  if (instancedCyclistGeo) return instancedCyclistGeo;
+  const parts = [];
+  const TIRE = '#1c2125', RIM = '#b5bec4', FRAME = '#e2dfd8', DARK = '#272d34', SKIN = '#c89f82', TORSO = '#f2efe8', JEANS = '#343f4c';
+  function box(w, h, d, x, y, z, color, rx = 0, ry = 0, rz = 0) {
+    const g = new T.BoxGeometry(w, h, d);
+    if (rx) g.rotateX(rx);
+    if (ry) g.rotateY(ry);
+    if (rz) g.rotateZ(rz);
+    g.translate(x, y, z);
+    parts.push(paint(g, color));
+  }
+  function cyl(rt, rb, len, x, y, z, color, segs = 8, rx = 0, rz = 0) {
+    const g = new T.CylinderGeometry(rt, rb, len, segs);
+    if (rx) g.rotateX(rx);
+    if (rz) g.rotateZ(rz);
+    g.translate(x, y, z);
+    parts.push(paint(g, color));
+  }
+  // Tall 700c road/hybrid wheels
+  for (const z of [-.56, .58]) {
+    cyl(.32, .32, .052, 0, .32, z, TIRE, 8, 0, Math.PI / 2);
+    cyl(.23, .23, .058, 0, .32, z, RIM, 8, 0, Math.PI / 2);
+  }
+  // Classic diamond bike frame (top tube, down tube, seat tube, chainstays, front fork, handlebars)
+  box(.042, .042, .64, 0, .74, .06, FRAME, -.08);
+  box(.042, .042, .72, 0, .52, .12, FRAME, .56);
+  box(.042, .56, .042, 0, .58, -.20, FRAME, -.22);
+  box(.038, .038, .44, 0, .34, -.36, FRAME, .06);
+  box(.045, .64, .045, 0, .62, .48, FRAME, -.24);
+  box(.54, .038, .045, 0, .94, .39, DARK);
+  box(.15, .055, .26, 0, .88, -.26, DARK);
+  // Pedaling student cyclist leaning athletically forward with backpack
+  box(.30, .48, .21, 0, 1.18, -.16, TORSO, .36);
+  box(.24, .30, .14, 0, 1.25, -.31, '#2b323a', .36);
+  parts.push(paint(new T.IcosahedronGeometry(.112, 0).translate(0, 1.52, .00), SKIN));
+  parts.push(paint(new T.SphereGeometry(.124, 7, 5, 0, Math.PI * 2, 0, Math.PI * .58).translate(0, 1.54, .00), '#353e48'));
+  // Left leg extended down to bottom pedal, right leg bent high on upstroke
+  box(.10, .34, .11, -.11, .76, -.12, JEANS, -.32);
+  box(.09, .36, .095, -.11, .46, -.04, JEANS, .16);
+  box(.10, .32, .11, .11, .82, -.02, JEANS, -1.05);
+  box(.09, .34, .095, .11, .58, .04, JEANS, .45);
+  // Arms reaching forward to grips
+  for (const x of [-.17, .17]) {
+    box(.072, .072, .52, x, 1.11, .15, TORSO, .38);
+  }
+  instancedCyclistGeo = mergeAndDispose(parts);
+  return instancedCyclistGeo;
+}
+
+// Campus skateboarder / longboarder in authentic sideways carving stance (tinted via riderTintPalette)
+let instancedSkateboarderGeo = null;
+function getInstancedSkateboarderGeo() {
+  if (instancedSkateboarderGeo) return instancedSkateboarderGeo;
+  const parts = [];
+  const DECK = '#c89b62', GRIP = '#22262a', WHEEL = '#e2943a', DARK = '#282e35', SKIN = '#c69d7e', TORSO = '#f2efe8', PANTS = '#343c46';
+  function box(w, h, d, x, y, z, color, rx = 0, ry = 0, rz = 0) {
+    const g = new T.BoxGeometry(w, h, d);
+    if (rx) g.rotateX(rx);
+    if (ry) g.rotateY(ry);
+    if (rz) g.rotateZ(rz);
+    g.translate(x, y, z);
+    parts.push(paint(g, color));
+  }
+  function cyl(rt, rb, len, x, y, z, color, segs = 6, rx = 0, rz = 0) {
+    const g = new T.CylinderGeometry(rt, rb, len, segs);
+    if (rx) g.rotateX(rx);
+    if (rz) g.rotateZ(rz);
+    g.translate(x, y, z);
+    parts.push(paint(g, color));
+  }
+  // Longboard / cruiser deck + black grip tape + twin trucks + 4 bright urethane wheels
+  box(.24, .028, .96, 0, .105, 0, DECK);
+  box(.21, .012, .88, 0, .122, 0, GRIP);
+  for (const z of [-.32, .32]) {
+    box(.20, .035, .04, 0, .075, z, '#9ea6ae');
+    for (const x of [-.105, .105]) cyl(.042, .042, .038, x, .045, z, WHEEL, 6, 0, Math.PI / 2);
+  }
+  // Rider standing sideways (regular stance: torso rotated ~65 deg, head turned forward along +Z)
+  box(.22, .48, .31, 0, 1.12, -.02, TORSO, 0, .38, -.08);
+  box(.14, .30, .24, -.14, 1.16, -.10, '#2a3139', 0, .38, -.08);
+  parts.push(paint(new T.IcosahedronGeometry(.115, 0).translate(0, 1.49, .02), SKIN));
+  parts.push(paint(new T.SphereGeometry(.124, 7, 5, 0, Math.PI * 2, 0, Math.PI * .56).translate(0, 1.51, .02), '#2f353d'));
+  // Bent athletic legs planted wide fore & aft on the board
+  box(.11, .34, .11, .02, .72, .16, PANTS, -.22, 0, -.12);
+  box(.10, .36, .10, .00, .38, .22, PANTS, .16, 0, .06);
+  box(.19, .07, .11, .01, .165, .23, DARK, 0, .25);
+  box(.11, .34, .11, -.02, .72, -.18, PANTS, .22, 0, .12);
+  box(.10, .36, .10, .00, .38, -.24, PANTS, -.14, 0, -.06);
+  box(.19, .07, .11, .00, .165, -.25, DARK, 0, -.18);
+  // Arms out slightly for carving balance
+  box(.075, .38, .075, .12, 1.08, .22, TORSO, -.38, 0, -.42);
+  box(.075, .38, .075, -.14, 1.06, -.24, TORSO, .44, 0, .38);
+  instancedSkateboarderGeo = mergeAndDispose(parts);
+  return instancedSkateboarderGeo;
+}
+
 function makeInstancedMesh(geo, mat, capacity, useColor = false) {
   const mesh = new T.InstancedMesh(geo, mat, capacity);
   mesh.frustumCulled = false;
@@ -1210,17 +1362,35 @@ function pickNextDynamicEdge(cur, agent, distToBig3) {
 }
 const _dynWeights = new Float32Array(32);
 
+// 10 Purdue micromobility routes (74 moving riders: e-scooters, turquoise Veos, cyclists, skateboarders/longboarders)
+// kindPool selects which rider types appear (0=e-scooter, 1=Veo e-bike, 2=bicyclist, 3=skateboarder/longboarder)
 const scooterRouteSpecs = [
-  { count: 6, points: [[-5, 13], [6, 150], [201, 428], [402, 529], [258, 407]] },
-  { count: 5, points: [[-885, 205], [-616, 220], [-471, 98], [-106, -20], [-512, -120]] },
-  { count: 6, points: [[390, 611], [534, 723], [695, 650], [851, 620], [490, 527]] },
-  { count: 5, points: [[398, 520], [505, 515], [588, 512], [600, 622], [495, 560]] },
+  // 1. Engineering Mall <-> Bell Tower <-> Centennial Mall <-> PMU <-> State St
+  { count: 9, kindPool: [0, 1, 2, 3], points: [[-5, 13], [6, 150], [201, 428], [402, 529], [258, 407]] },
+  // 2. 3rd St Mall <-> Krach <-> CoRec <-> Shreve <-> Earhart <-> Windsor dorm corridor
+  { count: 10, kindPool: [2, 3, 1, 0, 2, 3], points: [[-885, 205], [-616, 220], [-471, 98], [-106, -20], [-512, -120]] },
+  // 3. Memorial Mall <-> Stewart <-> Hicks <-> University Hall <-> Wetherill <-> WALC
+  { count: 8, kindPool: [3, 2, 1, 0], points: [[-95, 360], [-10, 445], [140, 440], [105, 265], [-25, 150]] },
+  // 4. Northwestern Ave <-> MSEE <-> Wang Hall <-> Armstrong <-> Physics <-> Stadium Ave
+  { count: 8, kindPool: [1, 2, 0, 3], points: [[210, 40], [260, -80], [85, -260], [-145, -275], [-60, -90]] },
+  // 5. Dudley & Lambertus <-> Potter <-> WALC <-> Grant St <-> PMU engineering loop
+  { count: 7, kindPool: [1, 3, 2, 0], points: [[155, 175], [275, 195], [290, 390], [160, 310], [85, 130]] },
+  // 6. Lawson <-> Armory <-> Chaney-Hale <-> Hall of Data Science <-> Heine Pharmacy
+  { count: 7, kindPool: [2, 1, 3, 0], points: [[-245, 105], [-170, 55], [-110, -25], [-160, -145], [-245, -55]] },
+  // 7. Cary Quad <-> Mackey <-> Ross-Ade <-> Tarkington <-> Wiley <-> Owen <-> Ford
+  { count: 8, kindPool: [2, 1, 3, 0], points: [[-355, -340], [-255, -455], [-435, -420], [-595, -245], [-470, -205]] },
+  // 8. Meredith <-> Hillenbrand <-> McCutcheon <-> Harrison west dorms & 3rd St
+  { count: 6, kindPool: [2, 1, 3, 0], points: [[-740, 145], [-860, 290], [-720, 405], [-560, 285], [-620, 150]] },
+  // 9. Chauncey State St <-> Harry's <-> Target <-> Pierce <-> Northwestern
+  { count: 6, kindPool: [0, 1, 2, 3], points: [[398, 520], [505, 515], [588, 512], [600, 585], [495, 545]] },
+  // 10. Chauncey south / Wood St / VERVE / River Rd loop (compact 2-kind mix keeps 210 W Wood St draw calls lean)
+  { count: 5, kindPool: [0, 2], points: [[390, 611], [534, 723], [695, 650], [851, 620], [490, 527]] },
 ];
 
 function vehicleBudget(tier) {
-  if (tier === 0 || tier === 'Low') return { rangeSq: 220 * 220, maxCars: 42, maxScooters: 10 };
-  if (tier === 2 || tier === 'High') return { rangeSq: 400 * 400, maxCars: 112, maxScooters: 22 };
-  return { rangeSq: 310 * 310, maxCars: 72, maxScooters: 16 };
+  if (tier === 0 || tier === 'Low') return { rangeSq: 220 * 220, riderRangeSq: 115 * 115, maxCars: 42, maxScooters: 22 };
+  if (tier === 2 || tier === 'High') return { rangeSq: 400 * 400, riderRangeSq: 265 * 265, maxCars: 112, maxScooters: 58 };
+  return { rangeSq: 310 * 310, riderRangeSq: 162 * 162, maxCars: 72, maxScooters: 38 };
 }
 
 export function streetLife(scene, world, traffic) {
@@ -1275,14 +1445,21 @@ export function streetLife(scene, world, traffic) {
           offset -= path[index].length;
           index++;
         }
-        const style = scooter ? 0 : FLEET_PATTERN[(i + routeIndex * 7) % FLEET_PATTERN.length];
+        const kindPool = scooter ? (spec.kindPool || [0, 1, 2, 3]) : null;
+        const style = scooter
+          ? kindPool[(i + routeIndex) % kindPool.length]
+          : FLEET_PATTERN[(i + routeIndex * 7) % FLEET_PATTERN.length];
         const heavyTruck = !scooter && (style === 5 || style === 6);
         const rawTopSpeed = scooter
-          ? 4.6 + ((i + routeIndex) % 4) * .42
+          ? (style === 2
+              ? 5.0 + ((i + routeIndex) % 4) * .48 // cyclists: brisk ~18–23 km/h
+              : style === 3
+                ? 3.8 + ((i + routeIndex) % 4) * .36 // skateboarders/longboarders: cruising ~14–18 km/h
+                : 4.5 + ((i + routeIndex) % 4) * .42) // e-scooters & Veo sit-down e-bikes
           : spec.baseSpeed + (((i * 5 + routeIndex * 3) % 5) - 2) * (spec.speedSpread * .28);
         const topSpeed = heavyTruck ? rawTopSpeed * 0.86 : (style === 4 ? rawTopSpeed * 1.03 : rawTopSpeed);
         const paletteLen = scooter
-          ? scooterTintPalette.length
+          ? (style >= 2 ? riderTintPalette.length : scooterTintPalette.length)
           : (style === 3 ? pickupPaintPalette.length : carPaintPalette.length);
         const colorIdx = (routeIndex * 11 + i * 3) % paletteLen;
         const halfLen = scooter ? 0.55 : STYLE_HALF_LEN[style];
@@ -1498,8 +1675,11 @@ export function streetLife(scene, world, traffic) {
 
   const scooterCap = Math.max(1, scooterAgents.length);
   const scooterBodyMesh = makeInstancedMesh(getInstancedScooterBodyGeo(), instancedPaintMaterial, scooterCap, true);
+  const veoRiderMesh = makeInstancedMesh(getInstancedVeoRiderGeo(), vehicleMaterial, scooterCap, false);
+  const cyclistMesh = makeInstancedMesh(getInstancedCyclistGeo(), instancedPaintMaterial, scooterCap, true);
+  const skateboarderMesh = makeInstancedMesh(getInstancedSkateboarderGeo(), instancedPaintMaterial, scooterCap, true);
   const scooterLampMesh = makeInstancedMesh(scooterLampGeometry, lampGlowMaterial, scooterCap, false);
-  scene.add(scooterBodyMesh, scooterLampMesh);
+  scene.add(scooterBodyMesh, veoRiderMesh, cyclistMesh, skateboarderMesh, scooterLampMesh);
 
   // Pre-allocated index arrays & zero-alloc 2D spatial hash grid for cross-route car physics
   const visibleCarIdx = new Int32Array(Math.max(1, carAgents.length));
@@ -1907,31 +2087,77 @@ export function streetLife(scene, world, traffic) {
       }
     }
 
-    // Write scooter instanced matrices
-    let sCount = 0;
+    // Write micromobility instanced matrices (0=e-scooter, 1=turquoise Veo, 2=bicyclist, 3=skateboarder/longboarder)
+    let scCount = 0, veoCount = 0, bikeCount = 0, skateCount = 0, lampCount = 0;
     const maxScooters = budget.maxScooters;
-    for (let i = 0; i < scooterAgents.length && sCount < maxScooters; i++) {
+    const riderDistSq = budget.riderRangeSq;
+    const showRiderLamps = glow > 0.12;
+    let totalRiders = 0;
+    for (let i = 0; i < scooterAgents.length && totalRiders < maxScooters; i++) {
       const a = scooterAgents[i];
-      if (a.distSq >= maxDistSq) continue;
-      _dummy.position.set(a.x, a.y, a.z);
-      _dummy.rotation.set(a.pitch, a.heading, a.roll, 'YXZ');
+      if (a.distSq >= riderDistSq) continue;
+      totalRiders++;
+      let yOff = 0, rollOff = 0, yawOff = 0;
+      if (a.speed > 0.6) {
+        if (a.style === 2) {
+          // Subtle rhythmic cycling cadence bob & side-to-side pedal sway
+          const ph = seconds * 7.4 + a.id * 1.9;
+          yOff = Math.abs(Math.sin(ph)) * 0.024;
+          rollOff = Math.sin(ph) * 0.036;
+        } else if (a.style === 3) {
+          // Smooth longboard/skateboard carving weave + subtle push bob
+          const ph = seconds * 2.5 + a.id * 1.7;
+          rollOff = Math.sin(ph) * 0.092;
+          yawOff = Math.cos(ph) * 0.055;
+          yOff = Math.max(0, Math.sin(ph * 2)) * 0.018;
+        }
+      }
+      _dummy.position.set(a.x, a.y + yOff, a.z);
+      _dummy.rotation.set(a.pitch, a.heading + yawOff, a.roll + rollOff, 'YXZ');
       _dummy.scale.set(1, 1, 1);
       _dummy.updateMatrix();
-      scooterBodyMesh.setMatrixAt(sCount, _dummy.matrix);
-      scooterBodyMesh.setColorAt(sCount, scooterTintPalette[a.colorIdx]);
-      scooterLampMesh.setMatrixAt(sCount, _dummy.matrix);
-      sCount++;
+      if (a.style === 1) {
+        veoRiderMesh.setMatrixAt(veoCount++, _dummy.matrix);
+        if (showRiderLamps) scooterLampMesh.setMatrixAt(lampCount++, _dummy.matrix);
+      } else if (a.style === 2) {
+        cyclistMesh.setMatrixAt(bikeCount, _dummy.matrix);
+        cyclistMesh.setColorAt(bikeCount, riderTintPalette[a.colorIdx]);
+        bikeCount++;
+      } else if (a.style === 3) {
+        skateboarderMesh.setMatrixAt(skateCount, _dummy.matrix);
+        skateboarderMesh.setColorAt(skateCount, riderTintPalette[a.colorIdx]);
+        skateCount++;
+      } else {
+        scooterBodyMesh.setMatrixAt(scCount, _dummy.matrix);
+        scooterBodyMesh.setColorAt(scCount, scooterTintPalette[a.colorIdx]);
+        scCount++;
+        if (showRiderLamps) scooterLampMesh.setMatrixAt(lampCount++, _dummy.matrix);
+      }
     }
-    const hasScooters = sCount > 0;
-    scooterBodyMesh.count = sCount;
-    scooterLampMesh.count = sCount;
-    scooterBodyMesh.visible = hasScooters;
-    scooterLampMesh.visible = hasScooters;
-    if (hasScooters) {
+    scooterBodyMesh.count = scCount;
+    scooterBodyMesh.visible = scCount > 0;
+    if (scCount > 0) {
       scooterBodyMesh.instanceMatrix.needsUpdate = true;
       scooterBodyMesh.instanceColor.needsUpdate = true;
-      scooterLampMesh.instanceMatrix.needsUpdate = true;
     }
+    veoRiderMesh.count = veoCount;
+    veoRiderMesh.visible = veoCount > 0;
+    if (veoCount > 0) veoRiderMesh.instanceMatrix.needsUpdate = true;
+    cyclistMesh.count = bikeCount;
+    cyclistMesh.visible = bikeCount > 0;
+    if (bikeCount > 0) {
+      cyclistMesh.instanceMatrix.needsUpdate = true;
+      cyclistMesh.instanceColor.needsUpdate = true;
+    }
+    skateboarderMesh.count = skateCount;
+    skateboarderMesh.visible = skateCount > 0;
+    if (skateCount > 0) {
+      skateboarderMesh.instanceMatrix.needsUpdate = true;
+      skateboarderMesh.instanceColor.needsUpdate = true;
+    }
+    scooterLampMesh.count = lampCount;
+    scooterLampMesh.visible = lampCount > 0;
+    if (lampCount > 0) scooterLampMesh.instanceMatrix.needsUpdate = true;
   }
 
   const poses = () => agents.map(a => [a.x, a.z]);

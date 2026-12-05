@@ -19,6 +19,8 @@ import { landmarkBuilder } from '../landmark-builder.js';
 
 export const GATEWAY_ID = 860822250;
 export const GATEWAY_HEIGHT = 19.2;
+export const KNOY_ID = 117146487;
+export const KNOY_HEIGHT = 17.4;
 export const gatewayLandmark = [
   'Dudley & Lambertus Hall',
   'Dudley & Lambertus Hall',
@@ -297,8 +299,35 @@ export function buildGrissomPotterPlaza(scene, world, material) {
     for (const fy of [10.4, 15.2]) {
       // Continuous recessed dark-framed studio glass ribbon along south upper elevation
       addBox(bldg, 85.2, 3.15, 0.16, 209.0, baseY + fy, 166.96, fy === 10.4 ? glassWarm : glassDay, fy === 10.4 ? 5 : 6);
-      // Matching north elevation ribbon facing Knoy courtyard
-      addBox(bldg, 58.0, 3.05, 0.16, 224.0, baseY + fy, 148.06, glassDay, 6);
+      // Matching north elevation ribbon facing Knoy courtyard (east of corridor brick bay x >= 216)
+      addBox(bldg, 38.0, 3.05, 0.16, 235.0, baseY + fy, 148.06, glassDay, 6);
+    }
+    // Corridor-facing North Brick End Wall of E-W Wing (x = 195.2..216.2, z = 148.0, dead-ahead view down Knoy-Lambertus alley!)
+    // Matches real Photo 14: full-height warm dark-red brick + 4-wide x 3-story grid of lit vertical studio windows & service dock
+    addBox(bldg, 21.0, H + 0.1, 0.55, 205.7, baseY + H * 0.5 - 0.1, 148.08, brickGateway, 1);
+    addBox(bldg, 21.2, 0.36, 0.72, 205.7, baseY + H + 0.10, 148.08, metalCoping, 2);
+    // 4-wide x 3-story lit vertical studio window grid framed by pale precast mullions
+    for (const wx of [199.1, 202.3, 205.5, 208.7]) {
+      // Full-height dark recessed window bay + pale precast pier framing
+      addBox(bldg, 2.25, 11.4, 0.18, wx, baseY + 10.6, 147.82, '#282d33', 2);
+      for (const [wy, hWin, lit] of [[6.4, 2.55, true], [10.6, 2.75, true], [14.7, 2.25, false]]) {
+        addBox(bldg, 1.88, hWin, 0.14, wx, baseY + wy, 147.76, lit ? glassWarm : glassDay, lit ? 5 : 6);
+      }
+    }
+    for (const px of [197.6, 200.7, 203.9, 207.1, 210.2]) {
+      addBox(bldg, 0.42, 11.8, 0.36, px, baseY + 10.6, 147.78, precastFin, 3);
+    }
+    // Warm glowing ground-floor service/loading dock bays & recessed double doors at south end of alley
+    for (const dx of [199.4, 203.6, 207.8]) {
+      addBox(bldg, 3.1, 3.2, 0.18, dx, baseY + 1.8, 147.78, glassWarm, 5);
+      addBox(bldg, 3.25, 0.24, 0.28, dx, baseY + 3.45, 147.74, mullionDark, 2);
+    }
+    // Overhead loading dock steel canopy + white service screen + bright yellow safety bollards
+    addBox(bldg, 11.6, 0.26, 1.65, 203.6, baseY + 3.72, 147.0, '#2a2e33', 2);
+    addBox(bldg, 2.6, 2.4, 0.18, 212.4, baseY + 1.35, 147.76, '#d6d4ce', 2);
+    for (const bx of [197.8, 200.2, 206.8, 209.6]) {
+      const by = gAt(bx, 146.4) + 0.28;
+      addCyl(detail, cyl8, 0.08, 0.92, bx, by + 0.46, 146.4, '#e5b822', 2);
     }
     // Vertical pale architectural precast/metal mullions across Lambertus south upper facade
     for (let x = 167.2; x <= 251.5; x += 3.52) {
@@ -356,21 +385,225 @@ export function buildGrissomPotterPlaza(scene, world, material) {
     addBox(bldg, 6.2, 4.35, 0.14, 170.2, baseY + 2.45, 171.6, glassWarm, 5);
     addBox(bldg, 6.2, 0.56, 0.22, 170.2, baseY + 4.98, 171.74, '#22262b', 2);
 
-    // 1d. Dudley Hall N-S Wing (x = 170.0..195.2, z = 75.5..148.6)
-    addBox(bldg, 25.2, 7.4, 73.1, 182.6, baseY + 3.3, 112.05, brickGateway, 1);
-    addBox(bldg, 25.6, 12.0, 73.5, 182.6, baseY + 13.0, 112.05, slateDark, 2);
-    addBox(bldg, 26.0, 0.38, 73.9, 182.6, baseY + 7.1, 112.05, metalCoping, 2);
-    addBox(bldg, 26.1, 0.44, 74.0, 182.6, baseY + H + 0.08, 112.05, metalCoping, 2);
-    addBox(bldg, 24.8, 0.14, 72.6, 182.6, baseY + H + 0.02, 112.05, roofDark, 2);
+    // 1d. Lambertus / Dudley Hall N-S Wing (x = 170.0..195.2, z = 76.7..148.6, matching OSM v59..v64)
+    // Real Photos 11 & 14: full-height warm dark red-brown Glen-Gery brick rising to parapet (not a black box!)
+    addBox(bldg, 25.2, 7.4, 71.9, 182.6, baseY + 3.3, 112.65, brickGateway, 1);
+    addBox(bldg, 25.4, 12.0, 72.1, 182.6, baseY + 13.0, 112.65, '#7e463a', 1);
+    addBox(bldg, 25.8, 0.28, 72.5, 182.6, baseY + 7.1, 112.65, '#6a3c32', 1);
+    addBox(bldg, 26.0, 0.44, 72.7, 182.6, baseY + H + 0.08, 112.65, metalCoping, 2);
+    addBox(bldg, 24.8, 0.14, 71.4, 182.6, baseY + H + 0.02, 112.65, roofDark, 2);
 
-    // Dudley West (facing Potter Plaza / N-S bikeway) & East (facing Knoy patio) glass ribbons + brick piers
-    for (const side of [-1, 1]) {
-      const fx = side < 0 ? 169.85 : 195.35;
-      addBox(bldg, 0.16, 4.8, 66.0, fx, baseY + 2.9, 112.0, glassWarm, 5);
-      addBox(bldg, 0.16, 3.1, 66.0, fx, baseY + 10.4, 112.0, glassWarm, 5);
-      addBox(bldg, 0.16, 3.1, 66.0, fx, baseY + 15.2, 112.0, glassDay, 6);
-      for (let z = 79.5; z <= 144.5; z += 4.65) {
-        addBox(bldg, 0.38, 18.2, 0.42, fx, baseY + 9.4, z, side < 0 ? brickWarm : slateTrim, side < 0 ? 1 : 2);
+    // North Entrance Facade (z = 74.8..76.7, facing cycleway road#2951 & BHEE/Knoy):
+    // 1) Projecting pale-grey horizontally-scored precast west entrance pier (OSM v61..v62: x=171.8..182.4, z=74.8..76.9)
+    addBox(bldg, 10.6, H + 0.1, 2.2, 177.1, baseY + H * 0.5 - 0.1, 75.85, precastFin, 4);
+    addBox(bldg, 10.8, 0.38, 2.4, 177.1, baseY + H + 0.12, 75.85, metalCoping, 2);
+    for (let ry = 1.6; ry <= 17.6; ry += 1.6) {
+      addBox(bldg, 10.66, 0.06, 0.08, 177.1, baseY + ry, 74.74, slateTrim, 2);
+    }
+    // Warm ground-level side glass return on the precast bay east jamb
+    addBox(bldg, 0.16, 9.2, 1.85, 182.44, baseY + 4.8, 75.78, glassWarm, 5);
+    // 2) Huge double-height warm-glowing glass curtain wall portal (x = 182.4..193.8, z = 76.42 proud of upper slate face 76.50)
+    addBox(bldg, 11.4, 9.4, 0.18, 188.1, baseY + 4.9, 76.44, glassWarm, 5);
+    // Upper north studio glass ribbons above the double-height portal
+    addBox(bldg, 11.4, 3.0, 0.16, 188.1, baseY + 12.1, 76.42, glassWarm, 5);
+    addBox(bldg, 11.4, 3.0, 0.16, 188.1, baseY + 16.0, 76.42, glassDay, 6);
+    // Crisp dark-aluminum vertical & horizontal portal mullions
+    for (const mx of [182.55, 184.80, 187.00, 189.20, 191.40, 193.65]) {
+      addBox(bldg, 0.16, 17.6, 0.28, mx, baseY + 9.0, 76.38, mullionDark, 2);
+    }
+    for (const my of [4.65, 7.15, 9.60, 13.75]) {
+      addBox(bldg, 11.5, 0.18, 0.28, 188.1, baseY + my, 76.38, mullionDark, 2);
+    }
+    // East red-brick corner framing pier next to the north portal
+    addBox(bldg, 1.65, H + 0.1, 0.55, 194.55, baseY + H * 0.5 - 0.1, 76.65, brickWarm, 1);
+    // 3) Projecting charcoal-black framed LAMBERTUS HALL north entry hood + double doors + recessed warm soffit
+    addBox(bldg, 6.2, 0.58, 1.75, 188.1, baseY + 4.52, 75.78, '#22262b', 2);
+    addBox(bldg, 6.3, 0.08, 1.82, 188.1, baseY + 4.84, 75.78, metalCoping, 2);
+    addBox(bldg, 5.4, 0.06, 0.65, 188.1, baseY + 4.21, 75.78, '#f6db97', 5);
+    for (const bx of [185.12, 191.08]) {
+      addBox(bldg, 0.24, 4.60, 1.68, bx, baseY + 2.28, 75.80, '#22262b', 2);
+    }
+    // Recessed dark-framed glass double entry doors + stainless vertical pull handles
+    addBox(bldg, 0.14, 2.85, 0.22, 188.1, baseY + 1.55, 76.42, mullionDark, 2);
+    for (const hx of [187.84, 188.36]) {
+      addBox(bldg, 0.04, 0.68, 0.08, hx, baseY + 1.35, 76.28, metalCoping, 2);
+    }
+
+    // 4) North Terracotta Brick Entrance Terrace, L-Shaped Stepped Limestone Seat Walls, Wide Steps & Black Handrails
+    //    Spans x = 170.0..205.5, z = 61.2..76.7 (strictly south of cycleway road#2951 at z = 58.2!)
+    {
+      const cols = 4, rows = 2;
+      const nx0 = 170.0, nx1 = 205.5, nz0 = 61.2, nz1 = 76.7;
+      for (let ix = 0; ix < cols; ix++) {
+        for (let iz = 0; iz < rows; iz++) {
+          const xa = nx0 + ((nx1 - nx0) * ix) / cols;
+          const xb = nx0 + ((nx1 - nx0) * (ix + 1)) / cols;
+          const za = nz0 + ((nz1 - nz0) * iz) / rows;
+          const zb = nz0 + ((nz1 - nz0) * (iz + 1)) / rows;
+          const xm = (xa + xb) * 0.5, zm = (za + zb) * 0.5;
+          const y = gAt(xm, zm) + 0.287;
+          addBox(plaza, xb - xa + 0.05, 0.016, zb - za + 0.05, xm, y, zm, brickPaver, 3);
+        }
+      }
+      // Crisp Indiana limestone north border edging along terrace apron
+      for (const [bx0, bx1] of [[170.0, 184.4], [191.8, 204.0]]) {
+        const xm = (bx0 + bx1) * 0.5;
+        addBox(plaza, bx1 - bx0, 0.022, 0.26, xm, gAt(xm, 61.3) + 0.289, 61.3, limestone, 3);
+      }
+      // North edge stepped Indiana-limestone planting-bed seat walls (leaving wide 7.4m central entry open!)
+      addRetainingWall(171.0, 62.2, 184.2, 62.2, 0.44, 0.52, 0.44, 0.07, true);
+      addRetainingWall(192.0, 62.2, 199.4, 62.2, 0.52, 0.42, 0.44, 0.07, true);
+      // Low evergreen boxwoods bordering the north cycleway planting strip (z = 60.7..61.8)
+      for (let sx = 172.0; sx <= 183.2; sx += 1.85) {
+        const sy = gAt(sx, 61.3) + 0.28;
+        addShrub(sx, sy + 0.42, 61.35, 0.56, 0.38, 0.46, hedgeGreen, sx * 0.3);
+      }
+      for (let sx = 193.0; sx <= 198.6; sx += 1.85) {
+        const sy = gAt(sx, 61.3) + 0.28;
+        addShrub(sx, sy + 0.42, 61.35, 0.54, 0.36, 0.44, greens[0], sx * 0.4);
+      }
+      // Signature Center L-Shaped Stepped Indiana-Limestone Seat Walls dividing lower brick walk & upper entrance court
+      addRetainingWall(171.6, 68.4, 184.4, 68.4, 0.48, 0.62, 0.54, 0.08, true);
+      addRetainingWall(184.4, 68.4, 184.4, 71.2, 0.62, 0.72, 0.54, 0.08, true);
+      addRetainingWall(191.8, 68.4, 200.4, 68.4, 0.62, 0.48, 0.54, 0.08, true);
+      addRetainingWall(191.8, 68.4, 191.8, 71.2, 0.62, 0.72, 0.54, 0.08, true);
+
+      // Wide 5-step Concrete North Entrance Staircase leading straight to LAMBERTUS HALL portal (x = 184.8..191.4, z = 67.6..71.4)
+      const nStepY = gAt(188.1, 67.6) + 0.28;
+      const nSteps = 5;
+      for (let s = 0; s < nSteps; s++) {
+        const sh = (s + 1) * 0.145;
+        const sz = 67.85 + s * 0.44;
+        const depth = (nSteps - s) * 0.44 + 0.95;
+        addBox(plaza, 6.6, sh + 0.24, depth, 188.1, nStepY + sh * 0.5 - 0.12, sz + depth * 0.5 - 0.22, concreteDeck, 4);
+      }
+      // Raised brick landing flush behind the top step up to the glass doors (z = 70.6..76.6)
+      addBox(plaza, 14.4, 0.74, 5.8, 188.1, nStepY + 0.36, 73.6, brickPaver, 3);
+      // 3 Crisp Black Tubular Steel Stair Handrails (west, center, east) matching real north portal
+      for (const rx of [185.15, 188.10, 191.05]) {
+        const yBot = nStepY + 0.92;
+        const yTop = nStepY + 1.64;
+        const railLen = Math.hypot(2.25, yTop - yBot);
+        const pitch = Math.atan2(yTop - yBot, 2.25);
+        addBox(detail, 0.048, 0.048, railLen, rx, (yBot + yTop) * 0.5, 68.85, darkSteel, 2, -pitch, 0, 0);
+        addBox(detail, 0.048, 0.048, 0.36, rx, yBot, 67.62, darkSteel, 2);
+        addBox(detail, 0.048, 0.048, 0.42, rx, yTop, 70.12, darkSteel, 2);
+        for (const [pz, py] of [[67.72, nStepY + 0.46], [68.85, nStepY + 0.82], [70.00, nStepY + 1.18]]) {
+          addCyl(detail, cyl8, 0.024, 0.92, rx, py, pz, darkSteel, 2);
+        }
+      }
+      // East Knoy-Side Transition Steps & Black Steel Railings (x = 200.6..204.8, z = 69.0..73.6, clear of road#3011!)
+      const eStepY = gAt(204.8, 71.2) + 0.28;
+      for (let s = 0; s < 4; s++) {
+        const sh = (4 - s) * 0.15;
+        const sw = 0.95 + s * 0.42;
+        addBox(plaza, sw, sh + 0.22, 4.2, 200.4 + sw * 0.5, eStepY + sh * 0.5 - 0.11, 71.2, concreteDeck, 4);
+      }
+      for (const rz of [69.25, 73.15]) {
+        const yTop = eStepY + 1.50;
+        const yBot = eStepY + 0.92;
+        const railLen = Math.hypot(1.95, yTop - yBot);
+        const pitch = Math.atan2(yTop - yBot, 1.95);
+        addBox(detail, railLen, 0.045, 0.045, 201.9, (yTop + yBot) * 0.5, rz, darkSteel, 2, 0, 0, -pitch);
+        for (const [px, py] of [[200.95, eStepY + 1.04], [202.85, eStepY + 0.48]]) {
+          addCyl(detail, cyl8, 0.022, 0.90, px, py, rz, darkSteel, 2);
+        }
+      }
+      // Recessed corner planting bed east of the north portal + 2 classic glowing Purdue lampposts on the north terrace
+      const yBedN = gAt(197.8, 75.4) + 0.28;
+      addBox(plaza, 5.2, 0.30, 1.9, 197.8, yBedN + 0.15, 75.4, mulch, 4);
+      for (const sx of [196.2, 197.8, 199.4]) {
+        addShrub(sx, yBedN + 0.52, 75.4, 0.54, 0.38, 0.48, greens[1], sx * 0.5);
+      }
+      for (const lxPost of [183.4, 192.8]) {
+        const ly = gAt(lxPost, 62.6) + 0.28;
+        addCyl(detail, cyl8, 0.14, 0.55, lxPost, ly + 0.28, 62.6, darkBronze, 2, 0.18);
+        addCyl(detail, cyl8, 0.06, 3.25, lxPost, ly + 2.15, 62.6, darkBronze, 2, 0.08);
+        addBox(detail, 0.28, 0.44, 0.28, lxPost, ly + 3.98, 62.6, '#fff0c8', 7);
+        addBox(detail, 0.36, 0.09, 0.36, lxPost, ly + 4.24, 62.6, darkBronze, 2);
+      }
+    }
+
+    // West Facade facing Potter Engineering Center (x = 169.85, Real Photo 11):
+    // Huge glowing double-height makerspace/lab glass bays + upper ribbon windows + projecting pale cantilevered studio box
+    for (const [gz0, gz1] of [[80.0, 91.2], [94.8, 107.6], [111.2, 124.0]]) {
+      const gzc = (gz0 + gz1) * 0.5, gzw = gz1 - gz0;
+      addBox(bldg, 0.18, 6.2, gzw, 169.85, baseY + 3.3, gzc, glassWarm, 5);
+      addBox(bldg, 0.28, 0.24, gzw + 0.3, 169.82, baseY + 6.45, gzc, mullionDark, 2);
+      addBox(bldg, 0.24, 0.16, gzw, 169.82, baseY + 3.35, gzc, mullionDark, 2);
+      for (let mz = gz0; mz <= gz1 + 0.05; mz += gzw / 4) {
+        addBox(bldg, 0.26, 6.3, 0.15, 169.82, baseY + 3.3, mz, mullionDark, 2);
+      }
+    }
+    // Upper recessed studio windows along west brick facade
+    for (const [uz0, uz1, uy, lit] of [
+      [81.0, 90.0, 15.6, true],
+      [95.5, 107.0, 11.2, false],
+      [95.5, 107.0, 15.6, true],
+      [112.0, 123.5, 11.2, true],
+      [112.0, 123.5, 15.6, true],
+    ]) {
+      const uzc = (uz0 + uz1) * 0.5, uzw = uz1 - uz0;
+      addBox(bldg, 0.18, 2.55, uzw, 169.85, baseY + uy, uzc, lit ? glassWarm : glassDay, lit ? 5 : 6);
+      addBox(bldg, 0.24, 0.16, uzw + 0.2, 169.82, baseY + uy + 1.32, uzc, mullionDark, 2);
+      addBox(bldg, 0.24, 0.16, uzw + 0.2, 169.82, baseY + uy - 1.32, uzc, limestone, 3);
+    }
+    // Projecting pale architectural concrete cantilevered upper studio box near south end (Photo 11)
+    addBox(bldg, 3.2, 10.6, 14.2, 168.4, baseY + 12.8, 139.2, precastFin, 4);
+    addBox(bldg, 3.35, 0.34, 14.4, 168.4, baseY + 18.18, 139.2, metalCoping, 2);
+    addBox(bldg, 0.18, 2.65, 9.6, 166.76, baseY + 15.0, 139.2, glassWarm, 5);
+    addBox(bldg, 0.18, 2.65, 9.6, 166.76, baseY + 10.6, 139.2, glassDay, 6);
+    addBox(bldg, 0.18, 5.4, 11.6, 169.85, baseY + 3.0, 139.2, glassWarm, 5);
+
+    // East Corridor Facade facing Knoy Hall (x = 195.30, Real Photo 14 right side!):
+    // 1) Tall full-height glowing vertical glass stairwell tower right at the north end (z = 77.6..82.4)
+    addBox(bldg, 0.22, 17.6, 4.6, 195.36, baseY + 9.0, 80.0, '#fff2d2', 5);
+    for (const sz of [77.7, 79.2, 80.8, 82.3]) {
+      addBox(bldg, 0.30, 17.8, 0.16, 195.40, baseY + 9.0, sz, mullionDark, 2);
+    }
+    for (let sy = 2.8; sy <= 16.8; sy += 3.4) {
+      addBox(bldg, 0.30, 0.22, 4.7, 195.40, baseY + sy, 80.0, mullionDark, 2);
+      // Diagonal interior white stair flight visible behind glass
+      addBox(bldg, 0.16, 0.28, 3.8, 195.22, baseY + sy - 1.4, 80.0, '#eef0f2', 5, 0.58, 0, 0);
+    }
+    // Stairwell ground exit door + 2 warm exterior wall sconces illuminating the brick jamb (Photo 14!)
+    addBox(bldg, 0.24, 2.45, 1.45, 195.40, baseY + 1.35, 80.0, mullionDark, 2);
+    for (const scz of [77.1, 83.1, 88.2]) {
+      addBox(detail, 0.18, 0.14, 0.24, 195.45, baseY + 2.45, scz, darkBronze, 2);
+      addBox(detail, 0.16, 0.10, 0.20, 195.48, baseY + 2.34, scz, '#ffe6a8', 7);
+    }
+    // 2) Projecting brick stair/service bay mid-corridor (z = 114.5..124.5) matching Photo 14 stepped wall silhouette
+    addBox(bldg, 1.25, H - 0.6, 10.2, 195.85, baseY + (H - 0.6) * 0.5, 119.5, '#7a4338', 1);
+    addBox(bldg, 1.38, 0.32, 10.4, 195.85, baseY + H - 0.22, 119.5, metalCoping, 2);
+    // 3) Vertical punched narrow window columns stepping south along the dark-brick east wall
+    for (const wz of [87.2, 92.8, 98.4, 104.2, 109.6, 129.0, 134.8, 140.4]) {
+      for (const [wy, lit] of [[2.8, false], [7.6, wz > 125], [12.0, wz < 105], [15.8, false]]) {
+        addBox(bldg, 0.18, 2.55, 1.28, 195.36, baseY + wy, wz, lit ? glassWarm : glassDay, lit ? 5 : 6);
+        addBox(bldg, 0.26, 0.14, 1.42, 195.38, baseY + wy - 1.32, wz, limestone, 3);
+      }
+    }
+    // 4) Sunken mulched landscape strip + low concrete stairwell exit landing & black tubular steel guardrails (Photo 14!)
+    {
+      const yExit = gAt(197.0, 82.0) + 0.28;
+      // Low concrete curb & sunken mulched bed hugging east brick base (z = 77.2..96.5)
+      addBox(plaza, 2.35, 0.18, 19.0, 196.65, yExit + 0.08, 86.8, mulch, 4);
+      addRetainingWall(197.85, 77.2, 197.85, 96.2, 0.34, 0.28, 0.26, 0.05, true);
+      // Concrete stairwell exit ramp/landing + black tubular steel guardrail along z = 78.2..91.5
+      addBox(plaza, 2.25, 0.34, 6.4, 196.6, yExit + 0.17, 81.2, concreteDeck, 4);
+      const rLen = 13.4;
+      addBox(detail, 0.048, 0.048, rLen, 197.82, yExit + 1.18, 84.9, darkSteel, 2);
+      addBox(detail, 0.036, 0.036, rLen, 197.82, yExit + 0.78, 84.9, darkSteel, 2);
+      addBox(detail, 0.036, 0.036, rLen, 197.82, yExit + 0.48, 84.9, darkSteel, 2);
+      for (let rz = 78.3; rz <= 91.6; rz += 1.65) {
+        addCyl(detail, cyl8, 0.022, 0.96, 197.82, yExit + 0.72, rz, darkSteel, 2);
+      }
+      // Raised concrete mechanical/utility pad + blue utility box + bright yellow bollards further south (z = 116..138)
+      const yPad = gAt(198.2, 128.0) + 0.28;
+      addBox(plaza, 4.2, 0.36, 11.5, 198.2, yPad + 0.18, 128.0, concreteDeck, 4);
+      addBox(detail, 1.35, 1.25, 1.95, 198.2, yPad + 0.98, 131.5, '#2b66a8', 2);
+      for (const [bx, bz] of [[200.4, 123.0], [200.4, 127.0], [200.4, 130.8], [200.4, 133.5]]) {
+        const by = gAt(bx, bz) + 0.28;
+        addCyl(detail, cyl8, 0.075, 0.92, bx, by + 0.46, bz, '#e5b822', 2);
       }
     }
     // Dudley West Plaza corner entry bay (x = 164.5, z = 149..167, facing Potter Plaza)
@@ -577,19 +810,20 @@ export function buildGrissomPotterPlaza(scene, world, material) {
     }
 
     // 3f. Twin Illuminated Brick-and-Limestone Grant Street Gateway Pillars
-    // Flanking the herringbone brick promenade entrance off Grant St (x = 275.4, z = 182.6 & 190.8 —
-    // verified clear of west footway x=270.4, Grant St cycleway x=283.7, Grant St road x=291, & Central Dr z=194.8!)
+    // Straddling the Central Drive pedestrian + bike pathway off N Grant St (road#3351 footway at z=195.7
+    // + road#2755 Central Drive cycleway at z=196.9 -> combined pathway center z=196.25, clear of
+    // N-S footway road#3237 at x=270.1 and Grant St N-S cycleway road#2993/3113 at x=284.5).
     {
-      // Flush terracotta brick entrance apron connecting the Grant St entry straight through the twin pillars
-      const ya = gAt(270.0, 186.7) + 0.287;
-      const yb = gAt(279.8, 186.7) + 0.287;
-      const rz = Math.atan2(yb - ya, 9.8);
-      addBox(plaza, 9.9, 0.012, 6.4, 274.9, (ya + yb) * 0.5, 186.7, brickPaver, 3, 0, 0, rz);
-      addBox(plaza, 9.9, 0.014, 0.22, 274.9, (ya + yb) * 0.5 + 0.001, 183.6, limestone, 3, 0, 0, rz);
-      addBox(plaza, 9.9, 0.014, 0.22, 274.9, (ya + yb) * 0.5 + 0.001, 189.8, limestone, 3, 0, 0, rz);
+      // Flush terracotta brick gateway apron carrying the pathway straight through the twin pillars
+      const ya = gAt(271.4, 196.25) + 0.287;
+      const yb = gAt(283.0, 196.25) + 0.287;
+      const rz = Math.atan2(yb - ya, 11.6);
+      addBox(plaza, 11.7, 0.012, 6.1, 277.2, (ya + yb) * 0.5, 196.25, brickPaver, 3, 0, 0, rz);
+      addBox(plaza, 11.7, 0.014, 0.24, 277.2, (ya + yb) * 0.5 + 0.001, 193.2, limestone, 3, 0, 0, rz);
+      addBox(plaza, 11.7, 0.014, 0.24, 277.2, (ya + yb) * 0.5 + 0.001, 199.3, limestone, 3, 0, 0, rz);
 
-      for (const pz of [182.6, 190.8]) {
-        const px = 275.4;
+      for (const pz of [192.6, 199.9]) {
+        const px = 277.8;
         const py = gAt(px, pz) + 0.28;
         // Square chamfered Indiana-limestone plinth base (grounded -0.36m below grade)
         addBox(plaza, 1.48, 1.06, 1.48, px, py + 0.17, pz, limestoneSplit, 3);
@@ -598,37 +832,175 @@ export function buildGrissomPotterPlaza(scene, world, material) {
         addBox(plaza, 1.12, 2.38, 1.12, px, py + 2.05, pz, brickWarm, 1);
         addBox(plaza, 1.17, 1.94, 0.66, px, py + 2.05, pz, brickGateway, 1);
         addBox(plaza, 0.66, 1.94, 1.17, px, py + 2.05, pz, brickGateway, 1);
+        // Subtle warm ground-wash LED bar lighting the base of the red-brick inset panel
+        addBox(detail, 1.19, 0.06, 0.58, px, py + 0.90, pz, '#ffe7b3', 5);
+        addBox(detail, 0.58, 0.06, 1.19, px, py + 0.90, pz, '#ffe7b3', 5);
         for (const sx of [-0.47, 0.47]) {
           for (const sz of [-0.47, 0.47]) {
             addBox(plaza, 0.26, 2.40, 0.26, px + sx, py + 2.06, pz + sz, limestone, 3);
           }
         }
-        // Stepped Indiana-limestone cornice & pyramidal finial cap
+        // Stepped Indiana-limestone cornice & flat architectural cap
         addBox(plaza, 1.34, 0.22, 1.34, px, py + 3.35, pz, limestone, 3);
         addBox(plaza, 1.54, 0.18, 1.54, px, py + 3.55, pz, limestoneCap, 3);
         addBox(plaza, 1.16, 0.16, 1.16, px, py + 3.72, pz, limestoneCap, 3);
         addBox(plaza, 0.78, 0.12, 0.78, px, py + 3.86, pz, limestoneCap, 3);
-        // Double-sided glowing warm-white rectangular wall lanterns mounted on east & west pillar faces
+        // Projecting warm-white rectangular wall lanterns on the north & south sides of each pier
+        // (matching real Purdue Gateway piers where twin lanterns flank each column in silhouette)
         for (const side of [-1, 1]) {
-          const lxFace = px + side * 0.64;
-          addBox(detail, 0.10, 0.72, 0.30, px + side * 0.60, py + 2.38, pz, darkBronze, 2);
-          addBox(detail, 0.18, 0.06, 0.32, lxFace, py + 2.71, pz, darkBronze, 2);
-          addBox(detail, 0.18, 0.06, 0.32, lxFace, py + 2.05, pz, darkBronze, 2);
-          addBox(detail, 0.14, 0.56, 0.24, lxFace + side * 0.02, py + 2.38, pz, '#fff2cf', 7);
+          const lzBracket = pz + side * 0.62;
+          const lzGlass = pz + side * 0.72;
+          addBox(detail, 0.24, 0.64, 0.10, px, py + 2.42, lzBracket, darkBronze, 2);
+          addBox(detail, 0.28, 0.07, 0.24, px, py + 2.75, lzGlass, darkBronze, 2);
+          addBox(detail, 0.28, 0.07, 0.24, px, py + 2.09, lzGlass, darkBronze, 2);
+          addBox(detail, 0.22, 0.58, 0.18, px, py + 2.42, lzGlass, '#fff6da', 7);
         }
+      }
+
+      // Low golden-yellow ornamental shrub hedge & dark evergreen bed flanking the west side of the pillars
+      for (let i = 0; i < 4; i++) {
+        const sx = 272.4 + i * 1.15;
+        const syS = gAt(sx, 200.4) + 0.28;
+        addShrub(sx, syS + 0.24, 200.3, 0.58, 0.34, 0.52, i < 3 ? autumnShrub : hedgeGreen, i * 0.8);
+        const syN = gAt(sx, 192.2) + 0.28;
+        addShrub(sx, syN + 0.24, 192.2, 0.56, 0.32, 0.48, i % 2 === 0 ? hedgeGreen : autumnShrub, i * 1.1);
       }
     }
   }
 
   // =========================================================================
-  // 4. DUDLEY - KNOY EAST COURTYARD PATIO (x = 200.5..209.5, z = 104..134)
-  //    Visible on satellite tucked between Dudley Hall & Knoy Hall with 4 umbrella tables
+  // 4. BESPOKE KNOY HALL (117146487) + REAL KNOY-LAMBERTUS SERVICE CORRIDOR
+  //    Matches Real Photos 14 & 15:
+  //    - 1984 dark red-brown brick monolithic fortress extruded from exact 19-vertex OSM ring
+  //    - Narrow recessed horizontal ribbon window slits on 2nd/3rd/4th floors (replacing generic Victorian windows!)
+  //    - West wall projecting blank brick stair tower, recessed ground glass entry, tall white poured-concrete
+  //      retaining wall w/ evergreen shrubs, 4 dark-brown campus bins, clean poured-concrete service corridor,
+  //      and ADA tactile warning strip meeting Lambertus Hall's north herringbone brick plaza cleanly at z = 76.7
   // =========================================================================
-  {
-    const yc = gAt(205.0, 118.0) + 0.286;
-    addBox(plaza, 8.6, 0.016, 28.0, 205.0, yc, 118.0, concreteDeck, 3);
-    for (const tz of [108.5, 115.2, 121.8, 128.4]) {
-      addPatioTable(204.6, tz, true);
+  const knoyBldg = world.buildings.find(item => item.id === KNOY_ID);
+  if (knoyBldg && knoyBldg.ring && knoyBldg.ring.length >= 3) {
+    const ky = knoyBldg.y;
+    const kH = KNOY_HEIGHT;
+    const knoyBrick = '#7b4136';
+    const knoyBrickDark = '#6a362c';
+    const knoyRetainingWhite = '#c9c6be';
+    const knoyBinBrown = '#4c3227';
+
+    // 4a. Extrude exact 19-vertex OSM footprint of Knoy Hall in monolithic dark red-brown brick
+    const pts2d = knoyBldg.ring.map(([rx, rz]) => new T.Vector2(rx - origin.x, -(rz - origin.z)));
+    if (T.ShapeUtils.isClockWise(pts2d)) pts2d.reverse();
+    const knoyShape = new T.Shape(pts2d);
+    const bodyGeo = new T.ExtrudeGeometry(knoyShape, { depth: kH + 0.6, bevelEnabled: false });
+    bodyGeo.rotateX(-Math.PI / 2);
+    bodyGeo.translate(0, ky - 0.6, 0);
+    bldg.add(bodyGeo, knoyBrick, 1);
+
+    // Flat dark membrane roof cap + slim precast parapet coping matching exact polygon
+    const roofGeo = new T.ExtrudeGeometry(knoyShape, { depth: 0.26, bevelEnabled: false });
+    roofGeo.rotateX(-Math.PI / 2);
+    roofGeo.translate(0, ky + kH, 0);
+    bldg.add(roofGeo, roofDark, 2);
+
+    // Rooftop mechanical penthouse on Knoy
+    addBox(bldg, 13.5, 2.8, 16.0, 224.0, ky + kH + 1.4, 92.0, knoyBrickDark, 1);
+    addBox(bldg, 13.9, 0.24, 16.4, 224.0, ky + kH + 2.85, 92.0, metalCoping, 2);
+
+    // 4b. Narrow Recessed Dark Horizontal Ribbon Window Slits across all major exterior walls
+    // Compute outward normals cleanly from Knoy's exact OSM ring (CCW in XZ -> outward right-hand normal)
+    const ring = knoyBldg.ring;
+    let area2 = 0;
+    for (let i = 0; i < ring.length; i++) {
+      const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length];
+      area2 += x0 * z1 - x1 * z0;
+    }
+    const sign = area2 > 0 ? 1 : -1;
+    for (let i = 0; i < ring.length; i++) {
+      const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length];
+      const dx = x1 - x0, dz = z1 - z0;
+      const len = Math.hypot(dx, dz);
+      if (len < 7.5) continue;
+      // Outward unit normal in XZ
+      const nx = (dz / len) * sign;
+      const nz = (-dx / len) * sign;
+      const yaw = Math.atan2(-dz, dx);
+      // Skip the blank brick stair tower band on the west wall (handled specifically below!)
+      const isWestWall = nx < -0.85 && len > 40;
+      // Add parapet coping band along every long exterior wall
+      const mx = (x0 + x1) * 0.5 + nx * 0.08;
+      const mz = (z0 + z1) * 0.5 + nz * 0.08;
+      addBox(bldg, len + 0.16, 0.34, 0.28, mx, ky + kH + 0.06, mz, '#8b8378', 3, 0, yaw);
+
+      if (isWestWall) {
+        // West wall facing Lambertus corridor (Photo 14 left side):
+        // Massive blank projecting brick stairwell/chase tower (z = 84.5..97.8) + narrow horizontal ribbon slits
+        addBox(bldg, 1.45, kH + 0.3, 13.2, 209.65, ky + kH * 0.5, 91.2, knoyBrickDark, 1);
+        addBox(bldg, 1.56, 0.32, 13.4, 209.65, ky + kH + 0.12, 91.2, '#8b8378', 3);
+        // Narrow horizontal ribbon slits north of tower (z = 66.2..83.8) & south of tower (z = 99.0..131.0)
+        for (const [za, zb] of [[66.2, 83.8], [99.0, 131.0]]) {
+          const zc = (za + zb) * 0.5, zw = zb - za;
+          const xFace = 210.0 + ((zc - 64.8) / (133.1 - 64.8)) * 0.9 - 0.08;
+          for (const [ry, lit] of [[6.2, true], [11.2, false], [15.0, false]]) {
+            addBox(bldg, 0.18, 1.05, zw, xFace, ky + ry, zc, '#202428', 2);
+            // Warm intermittent lit interior panes inside the narrow ribbon slit
+            for (let pz = za + 1.8; pz < zb - 1.5; pz += 4.2) {
+              const isLit = lit && ((Math.round(pz) % 3) !== 0);
+              addBox(bldg, 0.14, 0.86, 2.2, xFace - 0.03, ky + ry, pz, isLit ? glassWarm : glassDay, isLit ? 5 : 6);
+            }
+            addBox(bldg, 0.24, 0.12, zw + 0.16, xFace - 0.04, ky + ry - 0.56, zc, '#9a9388', 3);
+          }
+        }
+        // West ground-level recessed dark-framed glass entrance behind the white concrete retaining wall (z = 69.5..78.5)
+        addBox(bldg, 0.22, 3.15, 8.4, 210.02, ky + 1.75, 74.0, glassWarm, 5);
+        addBox(bldg, 0.30, 0.24, 8.6, 209.98, ky + 3.40, 74.0, mullionDark, 2);
+        for (const dz of [-4.0, -2.0, 0, 2.0, 4.0]) {
+          addBox(bldg, 0.28, 3.25, 0.14, 209.98, ky + 1.75, 74.0 + dz, mullionDark, 2);
+        }
+      } else {
+        // Other Knoy facades (south wall z=133.2 & NW/NE walls): signature narrow horizontal recessed ribbon slits
+        const pad = Math.min(2.2, len * 0.12);
+        const wLen = len - pad * 2;
+        if (wLen > 3.5) {
+          for (const [ry, lit] of [[5.8, true], [10.4, false], [14.6, false]]) {
+            addBox(bldg, wLen, 1.02, 0.16, mx + nx * 0.04, ky + ry, mz + nz * 0.04, lit ? glassWarm : '#262b31', lit ? 5 : 6, 0, yaw);
+            addBox(bldg, wLen + 0.16, 0.12, 0.24, mx + nx * 0.08, ky + ry - 0.54, mz + nz * 0.08, '#9a9388', 3, 0, yaw);
+          }
+        }
+      }
+    }
+
+    // Knoy South recessed glass entrance at (228.2, 133.2) matching footway r#3550
+    addBox(bldg, 6.2, 3.3, 0.22, 228.2, ky + 1.8, 133.26, glassWarm, 5);
+    addBox(bldg, 6.5, 0.32, 0.85, 228.2, ky + 3.55, 133.6, '#262a2f', 2);
+
+    // 4c. Real Knoy-Lambertus Concrete Service Corridor (x = 195.8..209.8, z = 76.7..147.2, NO umbrella tables!)
+    // Clean terrain-following poured-concrete alley meeting Lambertus north herringbone brick plaza at z = 76.7
+    for (let iz = 0; iz < 9; iz++) {
+      const za = 76.7 + (iz * 70.5) / 9;
+      const zb = 76.7 + ((iz + 1) * 70.5) / 9;
+      const zm = (za + zb) * 0.5;
+      const ya = Math.max(gAt(199.0, za), gAt(203.0, za), gAt(207.0, za)) + 0.315;
+      const yb = Math.max(gAt(199.0, zb), gAt(203.0, zb), gAt(207.0, zb)) + 0.315;
+      const rx = Math.atan2(yb - ya, zb - za);
+      addBox(plaza, 13.8, 0.036, zb - za + 0.08, 202.9, (ya + yb) * 0.5, zm, concreteDeck, 4, -rx, 0, 0);
+    }
+    // Dark-charcoal ADA tactile detectable warning strip right where north brick plaza meets the concrete corridor (Photo 14!)
+    addBox(plaza, 12.6, 0.028, 0.68, 202.8, Math.max(gAt(199.0, 76.75), gAt(202.8, 76.75), gAt(207.0, 76.75)) + 0.334, 76.75, '#34383d', 4);
+    // Signature Tall White/Light-Grey Poured Concrete Retaining Wall in front of Knoy's west entrance (Photo 14 & 15!)
+    {
+      const yWall = gAt(208.3, 81.5) + 0.28;
+      addBox(plaza, 0.38, 1.85, 16.4, 208.25, yWall + 0.72, 81.2, knoyRetainingWhite, 4);
+      addBox(plaza, 0.44, 0.09, 16.5, 208.25, yWall + 1.66, 81.2, '#dcd9d0', 4);
+      // Dark evergreen shrubs tucked cleanly behind the white concrete retaining wall against Knoy's brick base
+      addBox(plaza, 1.35, 0.30, 14.8, 209.15, yWall + 0.15, 81.2, mulch, 4);
+      for (const [sz, rx, ry, rz] of [[76.2, 0.65, 0.85, 0.72], [79.0, 0.58, 0.68, 0.62], [84.6, 0.48, 0.95, 0.52], [87.2, 0.44, 0.82, 0.48]]) {
+        addShrub(209.15, yWall + 0.30 + ry * 0.7, sz, rx, ry, rz, hedgeGreen, sz * 0.4);
+      }
+      // 4 Dark-Brown Campus Trash & Recycling Bins tucked neatly along Knoy's west brick wall (Photo 14!)
+      for (const bz of [96.6, 99.4, 102.2, 105.0]) {
+        const yBin = gAt(209.3, bz) + 0.28;
+        addBox(detail, 0.76, 0.96, 1.12, 209.35, yBin + 0.48, bz, knoyBinBrown, 4);
+        addBox(detail, 0.80, 0.12, 1.16, 209.35, yBin + 0.98, bz, '#36231b', 4);
+      }
     }
   }
 
@@ -663,7 +1035,8 @@ export function buildGrissomPotterPlaza(scene, world, material) {
       // row 0 = DUDLEY HALL (SW west canopy facing Potter Plaza + SW south header)
       [0, 5.4, 0.54, 162.30, baseY + 5.74, 157.80, -Math.PI / 2],
       [0, 4.6, 0.46, 170.20, baseY + 4.98, 171.88, 0],
-      // row 1 = LAMBERTUS HALL (east black-framed entry hood facing Grant St + SE glass header)
+      // row 1 = LAMBERTUS HALL (north black-framed entry hood facing cycleway + east entry hood facing Grant St + SE glass header)
+      [1, 5.4, 0.52, 188.10, baseY + 4.52, 74.88, Math.PI],
       [1, 5.8, 0.56, 265.94, baseY + 4.48, 157.35, Math.PI / 2],
       [1, 5.2, 0.50, 258.50, baseY + 5.85, 166.98, 0],
     ];
@@ -695,7 +1068,7 @@ export function buildGrissomPotterPlaza(scene, world, material) {
     const d2 = dx * dx + dz * dz;
     const maxBldg = tier === 0 ? 320 : tier === 1 ? 420 : 520;
     const maxPlaza = tier === 0 ? 220 : 320;
-    const maxDetail = tier === 0 ? 115 : tier === 1 ? 190 : 260;
+    const maxDetail = tier === 0 ? 155 : tier === 1 ? 190 : 260;
     if (bldgMesh) bldgMesh.visible = d2 < maxBldg * maxBldg;
     if (plazaMesh) plazaMesh.visible = d2 < maxPlaza * maxPlaza;
     if (detailMesh) detailMesh.visible = d2 < maxDetail * maxDetail;
