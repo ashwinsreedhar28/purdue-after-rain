@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { landmarkBuilder } from '../landmark-builder.js';
 
 // Bespoke Dudley Hall & Lambertus Hall (Engineering & Polytechnic Gateway Complex, OSM 860822250),
@@ -49,6 +50,10 @@ const SAWTOOTH_TIPS = [
 const slateDark = '#3a4046';
 const slateMid = '#484f56';
 const slateTrim = '#666e75';
+const finMullionLight = '#9ba2a8';
+const precastFin = '#ced2d5';
+const precastFinBright = '#dfe2e4';
+const precastFinShade = '#b4bac0';
 const metalCoping = '#b7bcc0';
 const brickGateway = '#8e5143';
 const brickWarm = '#9c5c4a';
@@ -230,13 +235,62 @@ export function buildGrissomPotterPlaza(scene, world, material) {
     // East Grant St Brick Corner Tower (x = 253.6..263.4, z = 148.0..166.7)
     addBox(bldg, 9.8, H + 0.5, 18.7, 258.5, baseY + (H + 0.5) * 0.5 - 0.3, 157.35, brickWarm, 1);
     addBox(bldg, 10.1, 0.36, 19.0, 258.5, baseY + H + 0.25, 157.35, limestoneCap, 3);
-    // East tower corner glass curtain walls (south + east lobby glow)
+    // East tower corner glass curtain walls + Lambertus Hall east/NE double-height glass portal
     addBox(bldg, 6.2, 5.2, 0.16, 258.5, baseY + 3.0, 166.76, glassWarm, 5);
+    addBox(bldg, 6.4, 0.62, 0.24, 258.5, baseY + 5.85, 166.84, '#22262b', 2);
     addBox(bldg, 6.2, 4.4, 0.16, 258.5, baseY + 11.4, 166.76, glassDay, 6);
-    addBox(bldg, 0.16, 5.2, 11.4, 263.45, baseY + 3.0, 157.35, glassWarm, 5);
+    // Double-height glowing east glass portal facing Grant St (x = 263.45, z = 151.6..163.1)
+    addBox(bldg, 0.16, 7.2, 11.4, 263.45, baseY + 3.9, 157.35, glassWarm, 5);
     addBox(bldg, 0.16, 4.6, 11.4, 263.45, baseY + 11.4, 157.35, glassDay, 6);
-    for (const dz of [-3.8, 0, 3.8]) {
-      addBox(bldg, 0.24, 16.0, 0.18, 263.48, baseY + 8.6, 157.35 + dz, mullionDark, 2);
+    for (const dz of [-5.5, -2.75, 0, 2.75, 5.5]) {
+      addBox(bldg, 0.24, 16.0, 0.16, 263.50, baseY + 8.6, 157.35 + dz, mullionDark, 2);
+    }
+    for (const hy of [3.85, 7.45]) {
+      addBox(bldg, 0.26, 0.16, 11.5, 263.50, baseY + hy, 157.35, mullionDark, 2);
+    }
+    // Projecting black-framed Lambertus Hall east entry hood + warm recessed LED soffit glow
+    const hoodTopY = baseY + 4.48;
+    addBox(bldg, 2.45, 0.62, 7.6, 264.68, hoodTopY, 157.35, '#22262b', 2);
+    addBox(bldg, 2.52, 0.08, 7.7, 264.68, hoodTopY + 0.34, 157.35, metalCoping, 2);
+    addBox(bldg, 0.65, 0.06, 6.6, 264.75, hoodTopY - 0.33, 157.35, '#f6db97', 5);
+    // Crisp black vertical cheek blades framing the Lambertus entry portal
+    for (const ez of [153.68, 161.02]) {
+      addBox(bldg, 2.35, 4.55, 0.22, 264.64, baseY + 2.25, ez, '#22262b', 2);
+    }
+    // Wide east entrance steps + stepped Indiana-limestone seat walls + black tubular steel handrails
+    {
+      const stepBaseY = gAt(267.4, 157.35) + 0.28;
+      const stepCount = 4;
+      for (let s = 0; s < stepCount; s++) {
+        const sh = (stepCount - s) * 0.165;
+        const sw = 1.05 + s * 0.42;
+        addBox(plaza, sw, sh + 0.24, 5.6, 263.55 + sw * 0.5, stepBaseY + sh * 0.5 - 0.12, 157.35, concreteDeck, 4);
+      }
+      // Stepped Indiana-limestone seat walls flanking the Lambertus east portal steps (strictly west of x=270.4 footway)
+      for (const side of [-1, 1]) {
+        const zInner = 157.35 + side * 3.10;
+        const zOuter = 157.35 + side * 4.95;
+        addRetainingWall(263.8, zInner, 268.2, zInner, 0.86, 0.46, 0.44, 0.07, true);
+        addRetainingWall(268.2, zInner, 268.2, zOuter, 0.46, 0.38, 0.42, 0.06, true);
+        addRetainingWall(263.8, zOuter, 268.2, zOuter, 0.56, 0.38, 0.38, 0.06, true);
+        const ySeat = gAt(266.0, (zInner + zOuter) * 0.5) + 0.28;
+        addBox(plaza, 4.1, 0.34, 1.45, 266.0, ySeat + 0.17, (zInner + zOuter) * 0.5, mulch, 4);
+        addShrub(265.6, ySeat + 0.54, (zInner + zOuter) * 0.5, 0.54, 0.34, 0.46, hedgeGreen, side * 0.4);
+        addShrub(267.1, ySeat + 0.46, (zInner + zOuter) * 0.5, 0.44, 0.28, 0.42, greens[1], side * 1.1);
+      }
+      // Crisp black tubular steel stair handrails (left, center, right)
+      for (const rz of [154.80, 157.35, 159.90]) {
+        const yTop = stepBaseY + 1.56;
+        const yBot = stepBaseY + 0.96;
+        const railLen = Math.hypot(2.35, yTop - yBot);
+        const pitch = Math.atan2(yTop - yBot, 2.35);
+        addBox(detail, railLen, 0.045, 0.045, 265.58, (yTop + yBot) * 0.5, rz, darkSteel, 2, 0, 0, -pitch);
+        addBox(detail, 0.42, 0.045, 0.045, 264.22, yTop, rz, darkSteel, 2);
+        addBox(detail, 0.36, 0.045, 0.045, 266.90, yBot, rz, darkSteel, 2);
+        for (const [px, py, ph] of [[264.35, stepBaseY + 1.10, 0.92], [265.58, stepBaseY + 0.80, 0.92], [266.80, stepBaseY + 0.50, 0.92]]) {
+          addCyl(detail, cyl8, 0.022, ph, px, py, rz, darkSteel, 2);
+        }
+      }
     }
 
     // 1b. Lambertus Upper South & North Ribbon Curtain Walls + Vertical Architectural Fins
@@ -246,15 +300,15 @@ export function buildGrissomPotterPlaza(scene, world, material) {
       // Matching north elevation ribbon facing Knoy courtyard
       addBox(bldg, 58.0, 3.05, 0.16, 224.0, baseY + fy, 148.06, glassDay, 6);
     }
-    // Vertical aluminum/slate architectural mullions across Lambertus south upper facade
+    // Vertical pale architectural precast/metal mullions across Lambertus south upper facade
     for (let x = 167.2; x <= 251.5; x += 3.52) {
-      addBox(bldg, 0.22, 11.4, 0.34, x, baseY + 13.1, 167.05, slateTrim, 2);
+      addBox(bldg, 0.22, 11.4, 0.36, x, baseY + 13.1, 167.06, finMullionLight, 2);
     }
     // Horizontal spandrel divider bar between upper studio floors
     addBox(bldg, 89.6, 0.34, 0.36, 209.2, baseY + 12.8, 167.02, slateMid, 2);
 
-    // 1c. Iconic 12 Angled Sawtooth Brick/Terracotta South Fins (z = 166.8..175.6)
-    // Sloped terracotta roofs pitch down from y = 8.4m at main wall to y = 4.5m at south arcade tip
+    // 1c. Iconic 12 Angled Sawtooth South Vertical Fins (z = 166.8..175.6)
+    // Brighter pale architectural precast/light-grey fins catching cool-warm lamp glow against dark glass & warm brick
     const finYaw = -0.175; // ~10 deg W-of-S matching OSM sawtooth geometry
     for (let i = 0; i < SAWTOOTH_TIPS.length; i++) {
       const [tipX, tipZ] = SAWTOOTH_TIPS[i];
@@ -264,12 +318,12 @@ export function buildGrissomPotterPlaza(scene, world, material) {
       const midZ = (tipZ + rootZ) * 0.5;
       const finDepth = Math.hypot(tipX - rootX, tipZ - rootZ);
 
-      // Bold projecting vertical brick/precast fin buttress stepping down toward south plaza
-      addBox(bldg, 0.82, 8.2, finDepth * 0.52, rootX - 0.38, baseY + 4.1, rootZ + finDepth * 0.26, brickWarm, 1, 0, finYaw);
-      addBox(bldg, 0.86, 5.4, finDepth * 0.54, tipX + 0.38, baseY + 2.7, tipZ - finDepth * 0.27, brickGateway, 1, 0, finYaw);
-      // Crisp pale precast limestone/concrete sloping fin edge cap (clearly bright white on satellite!)
-      addBox(bldg, 0.42, 0.34, finDepth + 0.3, midX, baseY + 6.45, midZ, limestoneCap, 3, 0.41, finYaw);
-      addBox(bldg, 0.36, 5.5, 0.36, tipX, baseY + 2.75, tipZ, limestone, 3, 0, finYaw);
+      // Bold projecting vertical pale-precast architectural fin buttress stepping down toward south plaza
+      addBox(bldg, 0.84, 8.2, finDepth * 0.52, rootX - 0.38, baseY + 4.1, rootZ + finDepth * 0.26, precastFin, 4, 0, finYaw);
+      addBox(bldg, 0.88, 5.4, finDepth * 0.54, tipX + 0.38, baseY + 2.7, tipZ - finDepth * 0.27, precastFinShade, 4, 0, finYaw);
+      // Crisp bright pale-precast sloping fin edge cap & front chamfered nose catching night lamp glow
+      addBox(bldg, 0.44, 0.36, finDepth + 0.32, midX, baseY + 6.46, midZ, precastFinBright, 4, 0.41, finYaw);
+      addBox(bldg, 0.40, 5.52, 0.40, tipX, baseY + 2.76, tipZ, precastFinBright, 4, 0, finYaw);
 
       // Sloped terracotta-brick bay roof spanning between adjacent fins + recessed ground-floor glass bay
       if (i < SAWTOOTH_TIPS.length - 1) {
@@ -295,10 +349,12 @@ export function buildGrissomPotterPlaza(scene, world, material) {
         }
       }
     }
-    // Far-west closing angled terracotta bay (x = 166.5..173.6)
+    // Far-west closing angled bay + pale-precast fin & Dudley SW header fascia
     addBox(bldg, 6.8, 0.36, 8.2, 170.2, baseY + 6.25, 171.2, terracottaRoof, 1, 0.41, 0);
-    addBox(bldg, 0.42, 0.34, 8.6, 166.8, baseY + 6.45, 171.1, limestoneCap, 3, 0.41, finYaw);
+    addBox(bldg, 0.44, 0.36, 8.6, 166.8, baseY + 6.46, 171.1, precastFinBright, 4, 0.41, finYaw);
+    addBox(bldg, 0.40, 5.52, 0.40, 166.1, baseY + 2.76, 175.4, precastFinBright, 4, 0, finYaw);
     addBox(bldg, 6.2, 4.35, 0.14, 170.2, baseY + 2.45, 171.6, glassWarm, 5);
+    addBox(bldg, 6.2, 0.56, 0.22, 170.2, baseY + 4.98, 171.74, '#22262b', 2);
 
     // 1d. Dudley Hall N-S Wing (x = 170.0..195.2, z = 75.5..148.6)
     addBox(bldg, 25.2, 7.4, 73.1, 182.6, baseY + 3.3, 112.05, brickGateway, 1);
@@ -321,7 +377,12 @@ export function buildGrissomPotterPlaza(scene, world, material) {
     addBox(bldg, 0.18, 5.4, 13.8, 164.5, baseY + 3.0, 157.8, glassWarm, 5);
     addBox(bldg, 0.18, 3.2, 13.8, 164.5, baseY + 10.5, 157.8, glassDay, 6);
     addBox(bldg, 0.18, 3.2, 13.8, 164.5, baseY + 15.3, 157.8, glassDay, 6);
-    addBox(bldg, 2.2, 0.36, 10.6, 163.5, baseY + 5.7, 157.8, slateMid, 2); // cantilevered west entrance canopy
+    for (const dz of [-4.6, -2.3, 0, 2.3, 4.6]) {
+      addBox(bldg, 0.24, 5.5, 0.14, 164.45, baseY + 3.0, 157.8 + dz, mullionDark, 2);
+    }
+    addBox(bldg, 2.25, 0.58, 10.6, 163.48, baseY + 5.74, 157.8, '#22262b', 2); // crisp black-framed west entrance canopy
+    addBox(bldg, 2.32, 0.08, 10.7, 163.48, baseY + 6.05, 157.8, metalCoping, 2);
+    addBox(bldg, 0.52, 0.05, 9.6, 163.45, baseY + 5.42, 157.8, '#f6db97', 5); // warm recessed canopy soffit glow
 
     // 1e. Rooftop Mechanical Penthouses & Silver Ductwork (calibrated to zoom_grissom_lambertus.jpg)
     addBox(bldg, 14.5, 3.4, 8.6, 181.5, baseY + H + 1.7, 156.5, slateMid, 2);
@@ -514,6 +575,49 @@ export function buildGrissomPotterPlaza(scene, world, material) {
     for (const tx of [214.5, 223.8, 232.6, 241.2]) {
       addPatioTable(tx, 177.8, false);
     }
+
+    // 3f. Twin Illuminated Brick-and-Limestone Grant Street Gateway Pillars
+    // Flanking the herringbone brick promenade entrance off Grant St (x = 275.4, z = 182.6 & 190.8 —
+    // verified clear of west footway x=270.4, Grant St cycleway x=283.7, Grant St road x=291, & Central Dr z=194.8!)
+    {
+      // Flush terracotta brick entrance apron connecting the Grant St entry straight through the twin pillars
+      const ya = gAt(270.0, 186.7) + 0.287;
+      const yb = gAt(279.8, 186.7) + 0.287;
+      const rz = Math.atan2(yb - ya, 9.8);
+      addBox(plaza, 9.9, 0.012, 6.4, 274.9, (ya + yb) * 0.5, 186.7, brickPaver, 3, 0, 0, rz);
+      addBox(plaza, 9.9, 0.014, 0.22, 274.9, (ya + yb) * 0.5 + 0.001, 183.6, limestone, 3, 0, 0, rz);
+      addBox(plaza, 9.9, 0.014, 0.22, 274.9, (ya + yb) * 0.5 + 0.001, 189.8, limestone, 3, 0, 0, rz);
+
+      for (const pz of [182.6, 190.8]) {
+        const px = 275.4;
+        const py = gAt(px, pz) + 0.28;
+        // Square chamfered Indiana-limestone plinth base (grounded -0.36m below grade)
+        addBox(plaza, 1.48, 1.06, 1.48, px, py + 0.17, pz, limestoneSplit, 3);
+        addBox(plaza, 1.36, 0.16, 1.36, px, py + 0.78, pz, limestoneCap, 3);
+        // Tall vertical red-brick inset shaft framed cleanly by 4 limestone corner pilasters
+        addBox(plaza, 1.12, 2.38, 1.12, px, py + 2.05, pz, brickWarm, 1);
+        addBox(plaza, 1.17, 1.94, 0.66, px, py + 2.05, pz, brickGateway, 1);
+        addBox(plaza, 0.66, 1.94, 1.17, px, py + 2.05, pz, brickGateway, 1);
+        for (const sx of [-0.47, 0.47]) {
+          for (const sz of [-0.47, 0.47]) {
+            addBox(plaza, 0.26, 2.40, 0.26, px + sx, py + 2.06, pz + sz, limestone, 3);
+          }
+        }
+        // Stepped Indiana-limestone cornice & pyramidal finial cap
+        addBox(plaza, 1.34, 0.22, 1.34, px, py + 3.35, pz, limestone, 3);
+        addBox(plaza, 1.54, 0.18, 1.54, px, py + 3.55, pz, limestoneCap, 3);
+        addBox(plaza, 1.16, 0.16, 1.16, px, py + 3.72, pz, limestoneCap, 3);
+        addBox(plaza, 0.78, 0.12, 0.78, px, py + 3.86, pz, limestoneCap, 3);
+        // Double-sided glowing warm-white rectangular wall lanterns mounted on east & west pillar faces
+        for (const side of [-1, 1]) {
+          const lxFace = px + side * 0.64;
+          addBox(detail, 0.10, 0.72, 0.30, px + side * 0.60, py + 2.38, pz, darkBronze, 2);
+          addBox(detail, 0.18, 0.06, 0.32, lxFace, py + 2.71, pz, darkBronze, 2);
+          addBox(detail, 0.18, 0.06, 0.32, lxFace, py + 2.05, pz, darkBronze, 2);
+          addBox(detail, 0.14, 0.56, 0.24, lxFace + side * 0.02, py + 2.38, pz, '#fff2cf', 7);
+        }
+      }
+    }
   }
 
   // =========================================================================
@@ -532,6 +636,58 @@ export function buildGrissomPotterPlaza(scene, world, material) {
   const plazaMesh = plaza.finish('Grissom de Bedout Piazza & Lambertus Terrace');
   const detailMesh = detail.finish('Grissom & Gateway Outdoor Seating & Balance Fountain');
 
+  // Single merged distance-culled illuminated sign mesh for DUDLEY HALL & LAMBERTUS HALL (1 CanvasTexture, +1 culled draw call)
+  let signMesh = null;
+  if (gatewayBldg && typeof document !== 'undefined') {
+    const baseY = gatewayBldg.y;
+    const canvas = document.createElement('canvas');
+    canvas.width = 1024;
+    canvas.height = 192;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 62px system-ui, -apple-system, sans-serif';
+    for (const [idx, text] of [[0, 'DUDLEY HALL'], [1, 'LAMBERTUS HALL']]) {
+      const cy = idx * 96 + 48;
+      ctx.shadowColor = 'rgba(255, 238, 192, 0.92)';
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = '#fffaf0';
+      ctx.fillText(text, 512, cy, 940);
+      ctx.shadowBlur = 4;
+      ctx.fillText(text, 512, cy, 940);
+    }
+    const map = new T.CanvasTexture(canvas);
+    map.colorSpace = T.SRGBColorSpace;
+    const placements = [
+      // row 0 = DUDLEY HALL (SW west canopy facing Potter Plaza + SW south header)
+      [0, 5.4, 0.54, 162.30, baseY + 5.74, 157.80, -Math.PI / 2],
+      [0, 4.6, 0.46, 170.20, baseY + 4.98, 171.88, 0],
+      // row 1 = LAMBERTUS HALL (east black-framed entry hood facing Grant St + SE glass header)
+      [1, 5.8, 0.56, 265.94, baseY + 4.48, 157.35, Math.PI / 2],
+      [1, 5.2, 0.50, 258.50, baseY + 5.85, 166.98, 0],
+    ];
+    const geos = placements.map(([row, w, h, wx, wy, wz, ry]) => {
+      const g = new T.PlaneGeometry(w, h).rotateY(ry).translate(lx(wx), wy, lz(wz));
+      const uv = g.attributes.uv;
+      for (let j = 0; j < uv.count; j++) {
+        uv.setY(j, 1 - (row + 1 - uv.getY(j)) / 2);
+      }
+      return g;
+    });
+    const merged = mergeGeometries(geos);
+    for (const g of geos) g.dispose();
+    signMesh = new T.Mesh(
+      merged,
+      new T.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.04, depthWrite: false })
+    );
+    signMesh.name = 'Dudley & Lambertus Hall illuminated signs';
+    signMesh.position.set(origin.x, origin.y, origin.z);
+    signMesh.matrixAutoUpdate = false;
+    signMesh.updateMatrix();
+    scene.add(signMesh);
+  }
+
   // Distance culling: +0 draw calls & +0 tris at 210 W Wood St (~640m away) and PMU!
   return function updateGrissomPotterPlaza(camPos, tier = 1) {
     const dx = camPos.x - origin.x;
@@ -543,5 +699,6 @@ export function buildGrissomPotterPlaza(scene, world, material) {
     if (bldgMesh) bldgMesh.visible = d2 < maxBldg * maxBldg;
     if (plazaMesh) plazaMesh.visible = d2 < maxPlaza * maxPlaza;
     if (detailMesh) detailMesh.visible = d2 < maxDetail * maxDetail;
+    if (signMesh) signMesh.visible = d2 < maxPlaza * maxPlaza;
   };
 }

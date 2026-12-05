@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { landmarkBuilder } from '../landmark-builder.js';
 
 // Authentic Purdue Memorial Union (PMU) Grand South Entrance Steps & North Entrance Steps
@@ -33,6 +34,92 @@ const glassWarm = '#e6b15c';
 const opalWhite = '#f5f2e9';
 const mulch = '#46372c';
 const greens = ['#2f4f32', '#395c38', '#264429', '#456a41'];
+const spruceDark = '#1d3924';
+const spruceMid = '#25462b';
+const spruceHi = '#2e5534';
+const navyPlinth = '#142238';
+const slabWhite = '#f3f1eb';
+const goldBow = '#d6b057';
+const goldBowDark = '#a88437';
+const fairyWarm = '#ffeab2';
+const fairyGold = '#ffdb8a';
+
+function buildCampaignSignMesh(scene, cx, baseY, cz, yaw, slabW, slabH, slabD) {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  // Crisp off-white architectural monolith face
+  ctx.fillStyle = '#f5f3ed';
+  ctx.fillRect(0, 0, 1024, 512);
+
+  // Subtle navy top & bottom accent bands framing the campaign identity
+  ctx.fillStyle = '#142238';
+  ctx.fillRect(0, 0, 1024, 30);
+  ctx.fillRect(0, 482, 1024, 30);
+
+  // Thin Purdue Old Gold horizontal rules
+  ctx.fillStyle = '#cfb991';
+  ctx.fillRect(44, 48, 936, 7);
+  ctx.fillRect(44, 457, 936, 7);
+
+  // Main campaign lockup: VICTORIES & HEROES
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#132238';
+  ctx.font = '800 84px Georgia, "Times New Roman", serif';
+  ctx.fillText('VICTORIES & HEROES', 512, 198, 920);
+
+  // Centered Old Gold divider bar
+  ctx.fillStyle = '#c5a45c';
+  ctx.fillRect(292, 266, 440, 6);
+
+  // Sub-headline: YOUR CAMPAIGN FOR PURDUE
+  ctx.fillStyle = '#1d3252';
+  ctx.font = '700 44px system-ui, -apple-system, sans-serif';
+  ctx.fillText('YOUR CAMPAIGN FOR PURDUE', 512, 336, 900);
+
+  // Small official footer mark
+  ctx.fillStyle = '#7b6844';
+  ctx.font = '700 24px system-ui, -apple-system, sans-serif';
+  ctx.fillText('PURDUE UNIVERSITY', 512, 412, 600);
+
+  const tex = new T.CanvasTexture(canvas);
+  tex.colorSpace = T.SRGBColorSpace;
+  tex.anisotropy = 4;
+
+  const mat = new T.MeshStandardMaterial({
+    map: tex,
+    emissiveMap: tex,
+    emissive: new T.Color('#fff1d6'),
+    emissiveIntensity: 0.24,
+    roughness: 0.56,
+    metalness: 0.04,
+  });
+
+  const faceW = slabW - 0.14;
+  const faceH = slabH - 0.12;
+  const halfD = slabD * 0.5 + 0.012;
+  const front = new T.PlaneGeometry(faceW, faceH).translate(0, 0, halfD);
+  const back = new T.PlaneGeometry(faceW, faceH).rotateY(Math.PI).translate(0, 0, -halfD);
+  const geo = mergeGeometries([front, back]);
+  front.dispose();
+  back.dispose();
+  geo.rotateY(yaw);
+  geo.translate(cx, baseY + 0.42 + slabH * 0.5, cz);
+
+  const mesh = new T.Mesh(geo, mat);
+  mesh.name = 'Victories & Heroes Campaign Monument Sign';
+  mesh.castShadow = false;
+  mesh.receiveShadow = true;
+  mesh.matrixAutoUpdate = false;
+  mesh.updateMatrix();
+  scene.add(mesh);
+  return mesh;
+}
 
 function clamp01(t) {
   return t < 0 ? 0 : t > 1 ? 1 : t;
@@ -332,11 +419,169 @@ export function buildPmuEntrance(scene, world, material) {
     shell.box(2.55, 2.55, 0.14, nx, nTop + 1.28, 341.04, glassWarm, 5);
   }
 
+  // =========================================================================
+  // 6. "VICTORIES & HEROES / YOUR CAMPAIGN FOR PURDUE" MONUMENT SIGN
+  //    SE corner of PMU front lawn, angled slightly toward State St & Grant St walk.
+  //    3.8m wide x 2.05m tall x 0.42m deep white monolithic slab on 0.42m dark-navy plinth.
+  // =========================================================================
+  const signX = 262.8;
+  const signZ = 487.2;
+  const signYaw = 0.34; // Angled slightly SE toward State St / Grant St corner walk
+  const signGrade = baseWalkY(signX, signZ) - 0.04;
+  const slabW = 3.80;
+  const slabH = 2.05;
+  const slabD = 0.42;
+  {
+    const plinthH = 0.42;
+    const footing = 0.34;
+    // Dark-navy plinth with grounded underground footing
+    shell.box(slabW + 0.14, plinthH + footing, slabD + 0.12, signX, signGrade + (plinthH - footing) * 0.5, signZ, navyPlinth, 0, signYaw);
+    // White monolithic architectural slab
+    shell.box(slabW, slabH, slabD, signX, signGrade + plinthH + slabH * 0.5, signZ, slabWhite, 4, signYaw);
+    // Crisp dark-navy top cap & side bevel trim
+    shell.box(slabW + 0.04, 0.055, slabD + 0.04, signX, signGrade + plinthH + slabH + 0.025, signZ, navyPlinth, 0, signYaw);
+    // Subtle warm-gold night uplight cove strips along front & back plinth lip (finish=5 glows at dusk/night)
+    const sSin = Math.sin(signYaw);
+    const sCos = Math.cos(signYaw);
+    for (const faceDir of [-1, 1]) {
+      const lx = signX + sSin * (slabD * 0.5 + 0.03) * faceDir;
+      const lz = signZ + sCos * (slabD * 0.5 + 0.03) * faceDir;
+      detail.box(slabW - 0.32, 0.045, 0.045, lx, signGrade + plinthH + 0.022, lz, fairyWarm, 5, signYaw);
+    }
+  }
+
+  // =========================================================================
+  // 7. TWO TALL FLANKING CONIFERS BESIDE PMU GRAND ENTRANCE + WARM FAIRY LIGHTS
+  //    Paired evergreen spruces framing the steps with dusk/night warm fairy lights
+  // =========================================================================
+  const octa = new T.OctahedronGeometry(0.058, 0);
+  const cone7 = new T.ConeGeometry(1, 1, 7);
+  {
+    const coniferSpots = [
+      [222.55, 451.85],
+      [234.35, 451.85],
+    ];
+    for (let ci = 0; ci < coniferSpots.length; ci++) {
+      const [tx, tz] = coniferSpots[ci];
+      const ty = baseWalkY(tx, tz);
+      // Trunk base
+      detail.add(cyl6.clone().scale(0.18, 1.2, 0.18).translate(tx, ty + 0.6, tz), mulch, 0);
+      // 4 layered pyramidal spruce bough tiers rising to ~5.85m
+      const tiers = [
+        [1.38, 2.10, 1.55, spruceDark],
+        [1.14, 1.90, 2.75, spruceMid],
+        [0.86, 1.68, 3.85, spruceDark],
+        [0.54, 1.48, 4.92, spruceHi],
+      ];
+      for (const [tr, th, yOff, col] of tiers) {
+        detail.add(cone7.clone().scale(tr, th, tr).translate(tx, ty + yOff, tz), col, 0);
+      }
+      // Subtle spiraling warm-white/gold holiday fairy lights (finish=5 -> invisible/dark buds by day, glowing at dusk/night)
+      const bulbCount = 34;
+      for (let bi = 0; bi < bulbCount; bi++) {
+        const t = bi / (bulbCount - 1);
+        const by = ty + 0.92 + t * 4.55;
+        const rad = 1.32 * (1 - t * 0.80) + 0.04;
+        const ang = ci * 1.4 + t * Math.PI * 9.5;
+        const bx = tx + Math.cos(ang) * rad;
+        const bz = tz + Math.sin(ang) * rad;
+        detail.add(octa.clone().translate(bx, by, bz), bi % 3 === 0 ? fairyGold : fairyWarm, 5);
+      }
+    }
+  }
+
+  // =========================================================================
+  // 8. SUBTLE WARM-WHITE FAIRY LIGHTS ACROSS THE "PURDUE" TOPIARY HEDGE
+  //    Calibrated to union-gateway.js HEDGE bed (x=228.4, z=464.15, tilt=0.125)
+  // =========================================================================
+  {
+    const hx = 228.4;
+    const hz = 464.15;
+    const hCenterY = world.ground(hx, hz) + 0.286;
+    const gyN = world.ground(hx, hz - 1.85) + 0.286 - hCenterY;
+    const gyS = world.ground(hx, hz + 1.85) + 0.286 - hCenterY;
+    const tilt = 0.125;
+    const bedY = hCenterY + (gyN + gyS) * 0.5 + 0.21;
+    const cT = Math.cos(tilt);
+    const sT = Math.sin(tilt);
+    const hedgeBulb = (lx, ly, lz, warmGold = false) => {
+      // Match letterPivot rotation.x = +tilt around (hx, bedY, hz + 0.05)
+      const wy = bedY + ly * cT - lz * sT;
+      const wz = hz + 0.05 + ly * sT + lz * cT;
+      detail.add(octa.clone().scale(0.88, 0.88, 0.88).translate(hx + lx, wy, wz), warmGold ? fairyGold : fairyWarm, 5);
+    };
+    // Trace the 6 sheared boxwood letters (P U R D U E) with delicate warm fairy-light clusters
+    const letterCenters = [-4.30, -2.59, -0.85, 0.89, 2.63, 4.32];
+    for (let li = 0; li < letterCenters.length; li++) {
+      const cxL = letterCenters[li];
+      for (const [dx, dz, idx] of [
+        [-0.48, -0.86, 0],
+        [0.0, -0.92, 1],
+        [0.48, -0.84, 2],
+        [-0.50, 0.0, 3],
+        [0.46, 0.02, 4],
+        [-0.46, 0.88, 5],
+        [0.02, 0.90, 6],
+        [0.46, 0.86, 7],
+      ]) {
+        hedgeBulb(cxL + dx, 0.61, dz, (li + idx) % 3 === 0);
+      }
+    }
+    // Delicate warm perimeter garland dots along the front & back limestone bed rim
+    for (let i = 0; i < 12; i++) {
+      const lx = -5.2 + (i / 11) * 10.4;
+      hedgeBulb(lx, 0.14, 1.66, i % 2 === 0);
+    }
+  }
+
+  // =========================================================================
+  // 9. HOLIDAY EVERGREEN WREATH WITH PURDUE GOLD BOW ON UPPER GOTHIC ARCH
+  //    Centered cleanly inside PMU Great Hall upper arched window (mall.js y=15.3..23.5)
+  // =========================================================================
+  {
+    const wx = cx;
+    const wy = pmu.y + 20.45;
+    const wz = 449.28;
+    const wreathR = 1.18;
+    // Deep evergreen foliage ring
+    detail.add(new T.TorusGeometry(wreathR, 0.27, 6, 16).translate(wx, wy, wz), spruceDark, 0);
+    // Layered textured evergreen tufts around the wreath
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const rx = wx + Math.cos(a) * wreathR;
+      const ry = wy + Math.sin(a) * wreathR;
+      detail.add(ico0.clone().scale(0.24, 0.24, 0.18).translate(rx, ry, wz + 0.12), i % 2 === 0 ? spruceMid : spruceHi, 0);
+      // Warm-gold fairy-light accent tucked into the evergreen wreath
+      const lx = wx + Math.cos(a + 0.26) * (wreathR - 0.04);
+      const ly = wy + Math.sin(a + 0.26) * (wreathR - 0.04);
+      detail.add(octa.clone().scale(1.15, 1.15, 1.15).translate(lx, ly, wz + 0.24), i % 2 === 0 ? fairyWarm : fairyGold, 5);
+    }
+    // Sculpted Purdue Gold bow at the bottom center of the wreath (knot + twin flared loops + twin hanging ribbon tails)
+    const bowY = wy - wreathR + 0.06;
+    const bowZ = wz + 0.28;
+    detail.box(0.32, 0.30, 0.22, wx, bowY, bowZ, goldBowDark, 0);
+    for (const side of [-1, 1]) {
+      // Flared bow loop
+      detail.add(
+        new T.BoxGeometry(0.68, 0.34, 0.16).rotateZ(side * 0.28).translate(wx + side * 0.44, bowY + 0.12, bowZ - 0.02),
+        goldBow, 0
+      );
+      // Graceful hanging ribbon tail
+      detail.add(
+        new T.BoxGeometry(0.22, 1.05, 0.08).rotateZ(side * 0.18).translate(wx + side * 0.22, bowY - 0.56, bowZ - 0.03),
+        goldBow, 0
+      );
+    }
+  }
+
+  octa.dispose();
+  cone7.dispose();
   cyl6.dispose();
   ico0.dispose();
 
   const shellModel = shell.finish('Purdue Memorial Union Grand Entrance Steps shell');
   const detailModel = detail.finish('Purdue Memorial Union Grand Entrance Steps detail');
+  const campaignSignModel = buildCampaignSignMesh(scene, signX, signGrade, signZ, signYaw, slabW, slabH, slabD);
 
   const anchorX = 228.45, anchorZ = 452.5;
   const northX = 190.35, northZ = 339.8;
@@ -349,6 +594,8 @@ export function buildPmuEntrance(scene, world, material) {
     const shellMax = tier === 0 ? 220 : tier === 1 ? 305 : 380;
     const detailMax = tier === 0 ? 145 : tier === 1 ? 205 : 285;
     if (shellModel) shellModel.visible = d2 < shellMax * shellMax;
-    if (detailModel) detailModel.visible = d2 < detailMax * detailMax;
+    const detailVis = d2 < detailMax * detailMax;
+    if (detailModel) detailModel.visible = detailVis;
+    if (campaignSignModel) campaignSignModel.visible = detailVis;
   };
 }

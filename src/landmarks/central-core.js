@@ -1083,12 +1083,18 @@ function buildHovde(scene, b, material) {
 // ===========================================================================
 // 3. UNIVERSITY HALL (158307901) — 1877 Victorian Italianate / Romanesque Flagship
 // ===========================================================================
-function buildUniversityHall(scene, b, material) {
+function buildUniversityHall(scene, b, material, world = null) {
   const builder = landmarkBuilder(scene, b, material);
   // Almost dead N-S (+X = East toward John Purdue's Grave & Memorial Mall, +Z = South)
   const yaw = 0.00556;
   const f = makeFrame(builder, yaw);
   const signs = [];
+
+  const groundAt = (u, v) => {
+    if (!world?.ground) return 0;
+    const [lx, , lz] = f.toLocal(u, 0, v);
+    return world.ground(b.x + lx, b.z + lz) - b.y;
+  };
 
   const plinthTop = 2.4;
   const eaveY = 13.6;
@@ -1119,68 +1125,257 @@ function buildUniversityHall(scene, b, material) {
     }
   });
 
-  // 2. PROJECTING CENTRAL EAST PAVILION (Facing John Purdue's Statue & Grave on Memorial Mall)
-  // Projects gracefully from u = +9.75 to u = +11.45, v = -4.6..+4.6 (9.2m wide)
-  const pavU = 11.40;
-  f.box(2.0, plinthTop + 0.8, 9.2, 10.40, (plinthTop - 0.8) * 0.5, 0, PAL.limestonePlinth, 3);
-  f.box(1.9, eaveY - plinthTop, 9.0, 10.45, (plinthTop + eaveY) * 0.5, 0, PAL.brickUniv, 1);
-  // Corner limestone quoined pilasters framing the central pavilion
-  for (const side of [-1, 1]) {
-    f.box(0.54, eaveY - plinthTop + 0.2, 0.54, pavU - 0.12, (plinthTop + eaveY) * 0.5, side * 4.35, PAL.limestone, 3);
-  }
-  f.box(2.3, 0.30, 9.6, 10.45, eaveY + 0.04, 0, PAL.limestoneLight, 3);
+  // 2. SIGNATURE EAST MEMORIAL MALL ENTRANCE FORECOURT:
+  //    - Sunken rough-cut Indiana limestone lower courtyard (v = -5.5..+5.2, u = 9.80..14.65)
+  //      with 4 warm-lit basement/ground windows framed in pale ashlar stone
+  //    - Low limestone curb wall & black wrought-iron picket perimeter fence fronting the sidewalk
+  //      (u = 14.70, clear of Memorial Mall sidewalk west edge at u = 16.25) with 2 holiday wreaths
+  //    - Symmetrical twin grand exterior stone staircases ascending on the north (v = -9.05) and
+  //      south (v = +8.65) projecting entrance bays straight into two tall glowing arched doorways
+  //      flanked by warm wall-mounted black bronze lantern sconces!
+  const centerWallU = 9.80;
+  const courtG = groundAt(12.4, 0);
+  const courtFloorY = courtG - 0.16;
 
-  // Grand Arched Limestone Entrance Portal + Carved Plaque + Stone Steps with Iron-Rail Cheek Walls
-  // Projecting Romanesque/Italianate limestone arch portal
-  f.box(0.75, 4.95, 4.75, pavU + 0.22, 3.05, 0, PAL.limestone, 3);
-  f.box(0.92, 0.38, 5.10, pavU + 0.26, 5.58, 0, PAL.limestoneLight, 3);
-  // Stepped voussoir arch crown + keystone
-  f.box(0.86, 0.44, 3.60, pavU + 0.28, 5.12, 0, PAL.limestoneLight, 3);
-  f.box(0.98, 0.62, 0.52, pavU + 0.32, 5.26, 0, PAL.limestoneLight, 3);
-  // Recessed dark oak & warm-glowing glass double doors + arched transom
-  f.plane(2.85, 3.55, pavU + 0.61, 3.05, 0, Math.PI * 0.5, PAL.bronze, 0);
-  f.plane(2.45, 2.35, pavU + 0.63, 2.55, 0, Math.PI * 0.5, PAL.glassWarmA, 5);
-  f.plane(2.35, 0.85, pavU + 0.63, 4.25, 0, Math.PI * 0.5, PAL.glassWarmB, 5);
-  f.plane(0.08, 3.55, pavU + 0.65, 3.05, 0, Math.PI * 0.5, PAL.bronze, 0);
-  f.box(0.14, 0.16, 2.75, pavU + 0.62, 3.75, 0, PAL.bronze, 0);
-
-  // Wide stone entrance steps descending East toward John Purdue's Grave (5 risers)
-  for (let sIdx = 0; sIdx < 5; sIdx++) {
-    const sTop = 1.25 - sIdx * 0.24;
-    const sU = pavU + 0.65 + sIdx * 0.48;
-    f.box(0.52, sTop + 0.55, 5.4, sU, (sTop - 0.55) * 0.5, 0, PAL.granite, 3);
+  // Recessed rough-cut Indiana limestone courtyard floor slab & battered ashlar base cladding
+  f.box(4.85, 0.36, 11.7, 12.22, courtFloorY - 0.14, -0.15, PAL.limestoneShade, 3);
+  f.box(0.22, 2.85, 10.72, centerWallU + 0.08, 1.02, -0.15, PAL.limestonePlinth, 3);
+  // Layered rusticated rough-cut pale Indiana ashlar stone courses along the sunken courtyard wall
+  for (const [cy, ch, col] of [
+    [0.24, 0.22, PAL.limestone],
+    [0.72, 0.18, PAL.limestoneLight],
+    [1.68, 0.18, PAL.limestone],
+    [2.16, 0.20, PAL.limestoneLight],
+  ]) {
+    f.box(0.28, ch, 10.68, centerWallU + 0.10, cy, -0.15, col, 3);
   }
-  // Flanking stone cheek walls + dark wrought-iron handrail bars
-  for (const side of [-1, 1]) {
-    f.box(2.75, 1.15, 0.52, pavU + 1.80, 0.55, side * 2.95, PAL.limestonePlinth, 3);
-    f.box(2.88, 0.14, 0.64, pavU + 1.80, 1.18, side * 2.95, PAL.limestoneLight, 3);
-    // Iron handrail posts & top rail
-    f.box(2.45, 0.06, 0.06, pavU + 1.78, 1.72, side * 2.95, PAL.mullion, 0);
-    for (const pu of [pavU + 0.72, pavU + 1.78, pavU + 2.84]) {
-      f.box(0.06, 0.52, 0.06, pu, 1.46, side * 2.95, PAL.mullion, 0);
-    }
+  // Low flanking rough-cut stone retaining cheek walls bounding north & south ends of sunken courtyard
+  for (const cv of [-6.05, 5.75]) {
+    f.box(4.75, 0.72, 0.34, 12.25, courtG + 0.12, cv, PAL.limestonePlinth, 3);
+    f.box(4.82, 0.10, 0.42, 12.25, courtG + 0.50, cv, PAL.limestoneLight, 3);
   }
 
-  // Carved "UNIVERSITY HALL · 1877" limestone entrance plaque right over the arched portal
-  f.box(0.18, 0.72, 4.45, pavU + 0.08, 6.25, 0, PAL.limestoneLight, 3);
+  // 4 glowing warm-lit basement/ground windows framed in pale ashlar Indiana limestone
+  const courtWinVs = [-3.65, -1.30, 1.05, 3.40];
+  for (let wi = 0; wi < courtWinVs.length; wi++) {
+    const wv = courtWinVs[wi];
+    const wy = 1.12;
+    const ww = 1.18;
+    const wh = 1.24;
+    // Pale ashlar stone surround (deep sill, rusticated jambs, flat-arched lintel + keystone)
+    f.box(0.32, 0.18, ww + 0.34, centerWallU + 0.22, wy - wh * 0.5 - 0.10, wv, PAL.limestoneLight, 3);
+    f.box(0.26, wh + 0.08, 0.20, centerWallU + 0.18, wy, wv - ww * 0.5 - 0.10, PAL.limestoneLight, 3);
+    f.box(0.26, wh + 0.08, 0.20, centerWallU + 0.18, wy, wv + ww * 0.5 + 0.10, PAL.limestoneLight, 3);
+    f.box(0.30, 0.24, ww + 0.38, centerWallU + 0.20, wy + wh * 0.5 + 0.12, wv, PAL.limestoneLight, 3);
+    f.box(0.34, 0.32, 0.26, centerWallU + 0.22, wy + wh * 0.5 + 0.15, wv, PAL.limestone, 3);
+    // Recessed dark bronze sash + warm glowing glass (finish 5 -> all 4 warmly lit at dusk!)
+    f.plane(ww + 0.10, wh + 0.10, centerWallU + 0.24, wy, wv, Math.PI * 0.5, PAL.mullion, 0);
+    f.plane(ww - 0.04, wh - 0.04, centerWallU + 0.26, wy, wv, Math.PI * 0.5, wi % 2 === 0 ? PAL.glassWarmA : PAL.glassWarmB, 5);
+    f.plane(0.05, wh - 0.04, centerWallU + 0.275, wy, wv, Math.PI * 0.5, PAL.mullion, 0);
+    f.plane(ww - 0.04, 0.05, centerWallU + 0.275, wy, wv, Math.PI * 0.5, PAL.mullion, 0);
+
+    // Vertically aligned tall arched Victorian windows on floors 1, 2, 3 of the central East bay
+    f.win(centerWallU + 0.02, 4.35, wv, 1.24, 2.50, Math.PI * 0.5, 200 + wi * 7, { arched: true, mullionCols: 1, mullionRows: 2, warmBias: 2 });
+    f.win(centerWallU + 0.02, 8.20, wv, 1.24, 2.60, Math.PI * 0.5, 210 + wi * 11, { arched: true, mullionCols: 1, mullionRows: 2, warmBias: 2 });
+    f.win(centerWallU + 0.02, 11.68, wv, 1.24, 2.30, Math.PI * 0.5, 220 + wi * 13, { arched: true, mullionCols: 1, mullionRows: 2, warmBias: 2 });
+  }
+
+  // Carved "UNIVERSITY HALL · 1877" limestone entrance plaque centered on the central East bay
+  f.box(0.18, 0.72, 4.45, centerWallU + 0.08, 6.25, -0.15, PAL.limestoneLight, 3);
   signs.push({
-    geometry: f.signPlane(4.25, 0.62, pavU + 0.20, 6.25, 0, Math.PI * 0.5),
+    geometry: f.signPlane(4.25, 0.62, centerWallU + 0.20, 6.25, -0.15, Math.PI * 0.5),
     text: 'UNIVERSITY HALL · 1877',
     font: '600 38px Georgia, "Times New Roman", serif',
     color: '#4c4338',
     engrave: true,
   });
 
-  // Paired tall arched Victorian windows on the Central East Pavilion (2nd & 3rd floors)
-  for (const wv of [-1.85, 1.85]) {
-    f.win(pavU + 0.02, 8.2, wv, 1.48, 2.75, Math.PI * 0.5, Math.round(wv * 10), { arched: true, mullionCols: 1, mullionRows: 2, warmBias: 2 });
-    f.win(pavU + 0.02, 11.7, wv, 1.48, 2.45, Math.PI * 0.5, Math.round(wv * 10 + 3), { arched: true, mullionCols: 1, mullionRows: 2, warmBias: 2 });
-  }
-  // Circular limestone oculus window in the front East gable pediment
+  // Circular limestone oculus window in the central East cross-gable pediment
   {
-    const [lx, ly, lz] = f.toLocal(pavU + 0.04, 15.25, 0);
+    const [lx, ly, lz] = f.toLocal(centerWallU + 0.04, 15.25, 0);
     builder.add(new T.CylinderGeometry(0.88, 0.88, 0.24, 12).rotateZ(Math.PI * 0.5).rotateY(yaw).translate(lx, ly, lz), PAL.limestoneLight, 3);
     builder.add(new T.CylinderGeometry(0.64, 0.64, 0.28, 12).rotateZ(Math.PI * 0.5).rotateY(yaw).translate(lx, ly, lz), PAL.glassWarmB, 5);
+  }
+
+  // Low Indiana limestone curb wall + black wrought-iron picket perimeter fence fronting the sidewalk
+  const fenceU = 14.70;
+  const fenceV0 = -6.75;
+  const fenceV1 = 6.45;
+  const fenceLen = fenceV1 - fenceV0;
+  const fenceVM = (fenceV0 + fenceV1) * 0.5;
+  const curbG = groundAt(fenceU, fenceVM);
+  const curbTopY = curbG + 0.58;
+  const ironCol = '#1c2026';
+
+  // Grounded low rough-cut limestone curb wall + beveled coping cap
+  f.box(0.36, 0.98, fenceLen + 0.24, fenceU, curbG + 0.09, fenceVM, PAL.limestonePlinth, 3);
+  f.box(0.44, 0.11, fenceLen + 0.34, fenceU, curbTopY + 0.02, fenceVM, PAL.limestoneLight, 3);
+
+  // Wrought-iron horizontal rails (bottom, secondary upper, top)
+  const railBaseY = curbTopY + 0.08;
+  f.box(0.055, 0.045, fenceLen, fenceU, railBaseY + 0.10, fenceVM, ironCol, 0);
+  f.box(0.055, 0.040, fenceLen, fenceU, railBaseY + 0.78, fenceVM, ironCol, 0);
+  f.box(0.062, 0.048, fenceLen, fenceU, railBaseY + 0.92, fenceVM, ironCol, 0);
+
+  // 5 stout square iron fence posts with stepped finial caps
+  const postCount = 5;
+  for (let pi = 0; pi < postCount; pi++) {
+    const pv = fenceV0 + 0.16 + (pi / (postCount - 1)) * (fenceLen - 0.32);
+    f.box(0.095, 1.06, 0.095, fenceU, railBaseY + 0.50, pv, ironCol, 0);
+    f.box(0.135, 0.045, 0.135, fenceU, railBaseY + 1.05, pv, ironCol, 0);
+    f.box(0.065, 0.075, 0.065, fenceU, railBaseY + 1.11, pv, ironCol, 0);
+  }
+  // Rhythmic black wrought-iron vertical pickets with subtle spear tips
+  const picketCount = 46;
+  for (let pk = 0; pk < picketCount; pk++) {
+    const pv = fenceV0 + 0.32 + (pk / (picketCount - 1)) * (fenceLen - 0.64);
+    f.box(0.026, 0.96, 0.026, fenceU, railBaseY + 0.50, pv, ironCol, 0);
+    f.box(0.034, 0.085, 0.034, fenceU, railBaseY + 1.01, pv, ironCol, 0);
+  }
+
+  // 2 subtle dark-green holiday wreaths with gold ribbons mounted on the wrought-iron fence!
+  for (const wv of [-1.75, 1.45]) {
+    const wy = railBaseY + 0.52;
+    const wu = fenceU + 0.075;
+    const wreathR = 0.25;
+    const segs = 10;
+    for (let sIdx = 0; sIdx < segs; sIdx++) {
+      const a = (sIdx / segs) * Math.PI * 2;
+      const dy = Math.sin(a) * wreathR;
+      const dv = Math.cos(a) * wreathR;
+      const pineCol = sIdx % 2 === 0 ? '#1e4228' : '#285434';
+      f.box(0.085, 0.125, 0.125, wu, wy + dy, wv + dv, pineCol, 0);
+    }
+    // Gold ribbon bow knot + two angled hanging ribbon tails at the bottom of each wreath
+    const bowY = wy - wreathR + 0.02;
+    f.box(0.065, 0.085, 0.085, wu + 0.045, bowY, wv, '#d6a93c', 0);
+    f.box(0.055, 0.095, 0.14, wu + 0.042, bowY + 0.02, wv - 0.09, '#e2b952', 0);
+    f.box(0.055, 0.095, 0.14, wu + 0.042, bowY + 0.02, wv + 0.09, '#e2b952', 0);
+    f.box(0.045, 0.22, 0.065, wu + 0.040, bowY - 0.13, wv - 0.055, '#d6a93c', 0);
+    f.box(0.045, 0.22, 0.065, wu + 0.040, bowY - 0.13, wv + 0.055, '#d6a93c', 0);
+  }
+
+  // Symmetrical Twin Grand Exterior Stone Staircases + Two Tall Glowing Arched Doorways + Bronze Lantern Sconces
+  const twinEntrances = [
+    { uWall: 10.82, vCenter: -9.05, label: 'north' },
+    { uWall: 10.90, vCenter: 8.65, label: 'south' },
+  ];
+  for (const ent of twinEntrances) {
+    const { uWall, vCenter } = ent;
+    const stairG = groundAt(uWall + 3.6, vCenter);
+    const landY = 2.02;
+    const landD = 1.48;
+    const stairW = 3.56;
+
+    // Raised Indiana limestone entrance landing platform directly outside the arched doorway
+    f.box(landD, landY - (stairG - 0.48), stairW + 0.62, uWall + landD * 0.5, (landY + stairG - 0.48) * 0.5, vCenter, PAL.limestonePlinth, 3);
+    f.box(landD + 0.12, 0.14, stairW + 0.78, uWall + landD * 0.5 + 0.04, landY + 0.04, vCenter, PAL.limestoneLight, 3);
+
+    // 8 crisp wide granite/limestone staircase risers ascending West into the arched doorway
+    const riserCount = 8;
+    const treadD = 0.35;
+    const stairRunStartU = uWall + landD;
+    for (let rIdx = 0; rIdx < riserCount; rIdx++) {
+      const topY = landY - ((rIdx + 1) / riserCount) * (landY - stairG);
+      const stepU = stairRunStartU + (rIdx + 0.5) * treadD;
+      const hStep = Math.max(0.28, topY - (stairG - 0.48));
+      f.box(treadD + 0.06, hStep, stairW, stepU, (topY + stairG - 0.48) * 0.5, vCenter, PAL.granite, 3);
+    }
+
+    // Stepped Indiana limestone cheek walls + black wrought-iron side railings on BOTH sides of each staircase
+    const footU = stairRunStartU + riserCount * treadD + 0.12;
+    const cheekLen = footU - uWall;
+    const cheekMidU = (uWall + footU) * 0.5;
+    const slopeRun = footU - (uWall + landD);
+    const slopeRise = landY - stairG;
+    const slopeLen = Math.hypot(slopeRun, slopeRise);
+    const slopeAngle = Math.atan2(slopeRise, slopeRun);
+
+    for (const side of [-1, 1]) {
+      const cv = vCenter + side * (stairW * 0.5 + 0.28);
+      // Two-tier stepped stone cheek wall (upper landing section + lower stair flank + foot newel pedestal)
+      f.box(landD + 0.30, landY + 0.42 - (stairG - 0.45), 0.46, uWall + (landD + 0.30) * 0.5, (landY + 0.42 + stairG - 0.45) * 0.5, cv, PAL.limestonePlinth, 3);
+      f.box(landD + 0.38, 0.12, 0.56, uWall + (landD + 0.30) * 0.5, landY + 0.48, cv, PAL.limestoneLight, 3);
+
+      f.box(slopeRun + 0.15, (landY * 0.62) - (stairG - 0.45), 0.44, uWall + landD + slopeRun * 0.5, (landY * 0.62 + stairG - 0.45) * 0.5, cv, PAL.limestonePlinth, 3);
+      f.box(slopeRun + 0.22, 0.11, 0.54, uWall + landD + slopeRun * 0.5, landY * 0.62 + 0.04, cv, PAL.limestoneLight, 3);
+
+      // Sturdy foot limestone newel pier
+      f.box(0.58, 1.12 - (stairG - 0.45), 0.58, footU + 0.10, (1.12 + stairG - 0.45) * 0.5, cv, PAL.limestone, 3);
+      f.box(0.70, 0.14, 0.70, footU + 0.10, 1.19, cv, PAL.limestoneLight, 3);
+
+      // Black wrought-iron side railings (sloped top & bottom rails + vertical balusters + newel posts)
+      const railMidU = uWall + landD + slopeRun * 0.5;
+      const railMidY = (landY + stairG) * 0.5 + 0.92;
+      const [rlx, rly, rlz] = f.toLocal(railMidU, railMidY, cv);
+      f.addRaw(
+        new T.BoxGeometry(slopeLen + 0.16, 0.055, 0.055)
+          .rotateZ(-slopeAngle)
+          .rotateY(yaw)
+          .translate(rlx, rly, rlz),
+        ironCol,
+        0,
+      );
+      const [rlx2, rly2, rlz2] = f.toLocal(railMidU, railMidY - 0.44, cv);
+      f.addRaw(
+        new T.BoxGeometry(slopeLen + 0.10, 0.036, 0.036)
+          .rotateZ(-slopeAngle)
+          .rotateY(yaw)
+          .translate(rlx2, rly2, rlz2),
+        ironCol,
+        0,
+      );
+      // Level upper landing side iron rail tying into building wall
+      f.box(landD + 0.12, 0.055, 0.055, uWall + landD * 0.5, landY + 0.94, cv, ironCol, 0);
+      f.box(landD + 0.10, 0.036, 0.036, uWall + landD * 0.5, landY + 0.52, cv, ironCol, 0);
+      // Vertical iron balusters & newel posts along staircase + landing
+      for (let bi = 0; bi <= 6; bi++) {
+        const bt = bi / 6;
+        const bu = uWall + landD + bt * slopeRun;
+        const byTop = landY + 0.92 - bt * slopeRise;
+        const byBot = byTop - 0.86;
+        const isPost = bi === 0 || bi === 6;
+        const pw = isPost ? 0.072 : 0.030;
+        f.box(pw, byTop - byBot, pw, bu, (byTop + byBot) * 0.5, cv, ironCol, 0);
+      }
+      f.box(0.068, 0.52, 0.068, uWall + 0.25, landY + 0.72, cv, ironCol, 0);
+      void cheekLen;
+      void cheekMidU;
+    }
+
+    // Tall Glowing Arched Romanesque/Victorian Limestone Portal & Double Doorway (y = 2.02..6.15)
+    f.box(0.62, 4.10, 3.45, uWall + 0.18, 4.08, vCenter, PAL.limestone, 3);
+    f.box(0.76, 0.30, 3.82, uWall + 0.22, 6.18, vCenter, PAL.limestoneLight, 3);
+    // Stepped curved voussoir arch hood + prominent limestone keystone over arched doorway
+    f.box(0.72, 0.36, 2.75, uWall + 0.24, 5.58, vCenter, PAL.limestoneLight, 3);
+    f.box(0.76, 0.34, 1.85, uWall + 0.26, 5.80, vCenter, PAL.limestoneLight, 3);
+    f.box(0.84, 0.56, 0.44, uWall + 0.30, 5.82, vCenter, PAL.limestoneLight, 3);
+    // Tall recessed dark oak/bronze frame + warm glowing double glass doors + arched transom fanlight
+    f.plane(2.46, 3.48, uWall + 0.50, 3.82, vCenter, Math.PI * 0.5, PAL.bronze, 0);
+    f.plane(2.14, 2.18, uWall + 0.52, 3.22, vCenter, Math.PI * 0.5, PAL.glassWarmA, 5);
+    // Sculpted arched transom fanlight (stepped warm glowing glass crown)
+    f.plane(2.04, 0.62, uWall + 0.52, 4.78, vCenter, Math.PI * 0.5, PAL.glassWarmB, 5);
+    f.plane(1.52, 0.34, uWall + 0.52, 5.18, vCenter, Math.PI * 0.5, PAL.glassWarmB, 5);
+    f.plane(0.88, 0.20, uWall + 0.52, 5.40, vCenter, Math.PI * 0.5, PAL.glassWarmB, 5);
+    // Center bronze door mullion, transom bar & twin brass pull handles
+    f.plane(0.08, 3.35, uWall + 0.54, 3.80, vCenter, Math.PI * 0.5, PAL.bronze, 0);
+    f.box(0.14, 0.14, 2.38, uWall + 0.51, 4.40, vCenter, PAL.bronze, 0);
+    f.box(0.08, 0.34, 0.04, uWall + 0.55, 3.15, vCenter - 0.14, '#c9a34c', 0);
+    f.box(0.08, 0.34, 0.04, uWall + 0.55, 3.15, vCenter + 0.14, '#c9a34c', 0);
+
+    // Pair of warm wall-mounted black bronze lantern sconces flanking each tall arched doorway!
+    for (const side of [-1, 1]) {
+      const sv = vCenter + side * 1.92;
+      const sy = 3.92;
+      // Backplate + scrolled horizontal bronze mounting arm
+      f.box(0.08, 0.42, 0.18, uWall + 0.06, sy, sv, PAL.bronze, 0);
+      f.box(0.32, 0.055, 0.055, uWall + 0.22, sy + 0.08, sv, PAL.bronze, 0);
+      // Tapered hexagonal black bronze lantern hood, cage ribs, base finial & warm glowing amber core (finish 5)
+      f.cyl(0.04, 0.16, 0.14, 6, uWall + 0.36, sy + 0.16, sv, PAL.bronze, 0);
+      f.cyl(0.11, 0.085, 0.28, 6, uWall + 0.36, sy - 0.04, sv, PAL.glassWarmB, 5);
+      f.cyl(0.095, 0.03, 0.10, 6, uWall + 0.36, sy - 0.22, sv, PAL.bronze, 0);
+      f.box(0.025, 0.30, 0.22, uWall + 0.36, sy - 0.04, sv, PAL.bronze, 0);
+    }
   }
 
   // 3. Rhythmic Tall Narrow Victorian Windows on All 4 Elevations (with arched limestone hood-molds & sills)
@@ -1201,8 +1396,9 @@ function buildUniversityHall(scene, b, material) {
       const wu = side * (isProjBay ? 10.85 : 9.28);
       for (let fi = 0; fi < univFloors.length; fi++) {
         const fl = univFloors[fi];
-        // Keep ground-floor side doors clear on the projecting twin bays
-        if (fi === 0 && isProjBay && Math.abs(Math.abs(wv) - 8.8) < 2.2) continue;
+        // Keep ground & 1st-floor twin arched entrance portals & sconces clear on East projecting bays
+        if (side > 0 && isProjBay && (fi === 0 || fi === 1)) continue;
+        if (side < 0 && fi === 0 && isProjBay && Math.abs(Math.abs(wv) - 8.8) < 2.2) continue;
         f.win(wu, fl.y, wv, 1.24, fl.h, face, vi * 7 + fi * 11 + (side > 0 ? 1 : 0), {
           arched: fl.arched,
           mullionCols: 1,
@@ -1256,8 +1452,8 @@ function buildUniversityHall(scene, b, material) {
     overhang: 0.35,
   });
 
-  // Prominent East & West Central Pavilion Cross-Gable intersecting the main roof
-  f.gableRoof(-10.1, 11.4, -4.6, 4.6, eaveY, 4.75, {
+  // Prominent East & West Central Cross-Gable intersecting the main roof (aligned flush with OSM East wall u = 9.80)
+  f.gableRoof(-10.1, 9.80, -4.8, 4.8, eaveY, 4.75, {
     ridgeAlongU: true,
     roofColor: PAL.slateMid,
     roofAlt: PAL.slateDark,
@@ -1285,7 +1481,7 @@ function buildUniversityHall(scene, b, material) {
   for (const [fu, fy, fv] of [
     [0, 18.96, -21.55],
     [0, 18.96, 21.55],
-    [11.45, 18.55, 0],
+    [9.85, 18.55, 0],
     [-10.15, 18.55, 0],
   ]) {
     f.cyl(0.08, 0.22, 0.64, 6, fu, fy - 0.32, fv, PAL.limestoneLight, 3);
@@ -1329,12 +1525,18 @@ function buildUniversityHall(scene, b, material) {
 // ===========================================================================
 // 4. PURDUE ARMORY (117147171) — 1918 Brick Fortress & Barrel-Vault Drill Hall
 // ===========================================================================
-function buildArmory(scene, b, material) {
+function buildArmory(scene, b, material, world = null) {
   const builder = landmarkBuilder(scene, b, material);
   // Almost dead N-S (+Z = South front facing Freedom Square, -X = West facing N University St)
   const yaw = 0.00784;
   const f = makeFrame(builder, yaw);
   const signs = [];
+
+  const groundAt = (u, v) => {
+    if (!world?.ground) return 0;
+    const [lx, , lz] = f.toLocal(u, 0, v);
+    return world.ground(b.x + lx, b.z + lz) - b.y;
+  };
 
   const halfW = 25.5; // total E-W 51.0m
   const halfD = 44.3; // total N-S 88.6m
@@ -1588,6 +1790,194 @@ function buildArmory(scene, b, material) {
     overhang: 0.22,
   });
 
+  // 5. PURDUE MILITARY / "FREEDOM" MEMORIAL GATEWAY (SE lawn fronting curved 3rd St promenade,
+  //    verified >=4.04m..8.91m clear of every road, sidewalk, tree & building in data/world.json.gz)
+  //    Merged strictly into Armory's existing finish & sign batches (+0 extra draw calls!)
+  {
+    const gwU = 16.5;
+    const gwV = 64.2;
+    const gwAng = 0.42; // facing SE (+sin, +cos) parallel to curved Armory SE promenade sidewalk
+    const tu = Math.cos(gwAng);
+    const tv = -Math.sin(gwAng);
+    const nu = Math.sin(gwAng);
+    const nv = Math.cos(gwAng);
+    const gwUV = (sRight, sOut) => [gwU + sRight * tu + sOut * nu, gwV + sRight * tv + sOut * nv];
+    const pipeCol = '#1e2228';
+
+    // Subtle paved limestone/granite memorial threshold apron between the twin piers & flagpole
+    const [apU, apV] = gwUV(0, -1.9);
+    const apG = groundAt(apU, apV);
+    f.box(5.0, 0.42, 6.2, apU, apG - 0.16, apV, PAL.granite, 3, gwAng);
+    f.box(5.24, 0.08, 6.44, apU, apG + 0.02, apV, PAL.limestonePlinth, 3, gwAng);
+
+    // Twin square red-brick & Indiana-limestone gate piers (1.15m x 2.05m x 1.15m shaft)
+    for (const side of [-1, 1]) {
+      const sPier = side * 2.80;
+      const [pu, pv] = gwUV(sPier, 0);
+      const pg = groundAt(pu, pv);
+
+      // Stepped chamfered Indiana limestone base plinth (grounded -0.50m into lawn -> zero floating)
+      f.box(1.44, 0.74, 1.44, pu, pg - 0.13, pv, PAL.limestonePlinth, 3, gwAng);
+      f.box(1.28, 0.14, 1.28, pu, pg + 0.31, pv, PAL.limestoneLight, 3, gwAng);
+
+      // Square red-brick pier shaft (exact 1.15m x 2.05m x 1.15m) + recessed limestone band
+      const shaftBot = pg + 0.38;
+      const shaftH = 2.05;
+      const shaftTop = shaftBot + shaftH;
+      f.box(1.15, shaftH, 1.15, pu, shaftBot + shaftH * 0.5, pv, PAL.brickArmory, 1, gwAng);
+      f.box(1.20, 0.09, 1.20, pu, shaftBot + 1.38, pv, PAL.limestone, 3, gwAng);
+
+      // Flat stepped Indiana limestone capstone
+      f.box(1.36, 0.14, 1.36, pu, shaftTop + 0.07, pv, PAL.limestoneLight, 3, gwAng);
+      f.box(1.18, 0.07, 1.18, pu, shaftTop + 0.175, pv, PAL.limestone, 3, gwAng);
+
+      // Carved limestone "FREEDOM" inset nameplate on upper SE face + engraved sign in existing sign batch
+      const [npU, npV] = gwUV(sPier, 0.57);
+      const npY = shaftBot + 1.72;
+      f.box(0.98, 0.32, 0.09, npU, npY, npV, PAL.limestoneLight, 3, gwAng);
+      const [npSignU, npSignV] = gwUV(sPier, 0.625);
+      signs.push({
+        geometry: f.signPlane(0.92, 0.24, npSignU, npY, npSignV, gwAng),
+        text: 'F R E E D O M',
+        font: '700 62px Georgia, "Times New Roman", serif',
+        color: '#463e32',
+        engrave: true,
+      });
+
+      // Warm bronze dedication plaque below the FREEDOM nameplate (3D bronze frame + burnished plate + header strip)
+      const [plU, plV] = gwUV(sPier, 0.575);
+      const plY = shaftBot + 0.88;
+      f.box(0.62, 0.46, 0.06, plU, plY, plV, PAL.bronze, 0, gwAng);
+      const [plFaceU, plFaceV] = gwUV(sPier, 0.598);
+      f.box(0.54, 0.38, 0.03, plFaceU, plY, plFaceV, '#6f5232', 0, gwAng);
+      const [plSignU, plSignV] = gwUV(sPier, 0.62);
+      signs.push({
+        geometry: f.signPlane(0.50, 0.11, plSignU, plY + 0.06, plSignV, gwAng),
+        text: side < 0 ? 'PURDUE  ROTC' : 'HONOR · DUTY',
+        font: '700 54px Georgia, "Times New Roman", serif',
+        color: '#ebcf86',
+      });
+      signs.push({
+        geometry: f.signPlane(0.48, 0.09, plSignU, plY - 0.08, plSignV, gwAng),
+        text: 'DEDICATED  TO  SERVICE',
+        font: '600 44px Georgia, "Times New Roman", serif',
+        color: '#d8ba72',
+      });
+
+      // Flanking black 3-rail pipe fence section tying cleanly into each brick pier (4.9m wing)
+      const fInner = side * 3.34;
+      const fOuter = side * 8.24;
+      const fLen = Math.abs(fOuter - fInner);
+      const fMid = (fInner + fOuter) * 0.5;
+      const [fmU, fmV] = gwUV(fMid, 0);
+      const [foU, foV] = gwUV(fOuter, 0);
+      const fgIn = pg;
+      const fgOut = groundAt(foU, foV);
+      const fgMid = (fgIn + fgOut) * 0.5;
+      const railSlope = Math.atan2(fgOut - fgIn, fLen) * side;
+
+      // 3 crisp horizontal black tubular steel pipe rails tying directly into the brick pier
+      for (const ryOff of [0.26, 0.62, 0.98]) {
+        const [rlx, rly, rlz] = f.toLocal(fmU, fgMid + ryOff, fmV);
+        f.addRaw(
+          new T.CylinderGeometry(0.024, 0.024, fLen + 0.14, 8)
+            .rotateZ(Math.PI * 0.5 + railSlope)
+            .rotateY(yaw + gwAng)
+            .translate(rlx, rly, rlz),
+          pipeCol,
+          0,
+        );
+      }
+      // Intermediate & terminal vertical black steel pipe posts with domed caps
+      for (const sPost of [side * 5.80, fOuter]) {
+        const [spU, spV] = gwUV(sPost, 0);
+        const spG = groundAt(spU, spV);
+        f.cyl(0.034, 0.034, 1.38, 8, spU, spG + 0.39, spV, pipeCol, 0);
+        f.cyl(0.022, 0.038, 0.04, 8, spU, spG + 1.09, spV, '#2b313a', 0);
+      }
+    }
+
+    // Tall tapered white/silver illuminated American flagpole on stepped limestone plinth behind piers
+    const [fpU, fpV] = gwUV(0, -4.60);
+    const fpG = groundAt(fpU, fpV);
+    // Stepped Indiana limestone plinth (grounded -0.50m into lawn)
+    f.box(1.90, 0.74, 1.90, fpU, fpG - 0.13, fpV, PAL.limestonePlinth, 3, gwAng);
+    f.box(1.38, 0.22, 1.38, fpU, fpG + 0.35, fpV, PAL.limestone, 3, gwAng);
+    f.box(0.92, 0.22, 0.92, fpU, fpG + 0.57, fpV, PAL.limestoneLight, 3, gwAng);
+    const plinthCapY = fpG + 0.68;
+
+    // Brushed aluminum/silver base collar + tall tapered white/silver flagpole shaft (12.6m)
+    const poleH = 12.6;
+    const poleTopY = plinthCapY + poleH;
+    f.cyl(0.13, 0.22, 0.18, 10, fpU, plinthCapY + 0.09, fpV, '#9aa2ab', 0);
+    f.cyl(0.044, 0.095, poleH, 10, fpU, plinthCapY + poleH * 0.5, fpV, '#e4e8ed', 0);
+    // Gold-brass truck ball finial crowning the flagpole
+    {
+      const [bxL, byL, bzL] = f.toLocal(fpU, poleTopY + 0.10, fpV);
+      f.addRaw(new T.SphereGeometry(0.125, 10, 8).translate(bxL, byL, bzL), '#d8b244', 0);
+    }
+
+    // Subtle waving U.S. flag flying gently toward the NE-East (5 sinusoidal double-sided segments)
+    const flagLen = 2.35;
+    const flagH = 1.26;
+    const flagTopY = poleTopY - 0.16;
+    const flagBotY = flagTopY - flagH;
+    const fSegs = 5;
+    const fDirU = tu; // flies neatly along gateway axis (+right/NE-E)
+    const fDirV = tv;
+    const fNormU = nu;
+    const fNormV = nv;
+    const stripeCount = 7; // crisp alternating red & white horizontal stripes
+    const cantonW = 0.42;
+    const cantonRows = 4; // top 4 of 7 bands (~57% height)
+
+    const waveOff = (t) => Math.sin(t * Math.PI * 2.15) * 0.13 * t;
+    const addDoubleQuad = (p0, p1, p2, p3, col) => {
+      f.quad(p0, p1, p2, p3, col, 0);
+      f.quad(p3, p2, p1, p0, col, 0);
+    };
+    const flagPt = (t, y) => {
+      const dist = 0.08 + t * flagLen;
+      const w = waveOff(t);
+      return [fpU + dist * fDirU + w * fNormU, y, fpV + dist * fDirV + w * fNormV];
+    };
+
+    for (let sIdx = 0; sIdx < fSegs; sIdx++) {
+      const t0 = sIdx / fSegs;
+      const t1 = (sIdx + 1) / fSegs;
+      const inCantonX = t0 < cantonW - 0.01;
+      for (let rIdx = 0; rIdx < stripeCount; rIdx++) {
+        const y0 = flagBotY + (rIdx / stripeCount) * flagH;
+        const y1 = flagBotY + ((rIdx + 1) / stripeCount) * flagH;
+        const isCanton = inCantonX && rIdx >= stripeCount - cantonRows;
+        const col = isCanton ? '#1c3260' : (rIdx % 2 === 0 ? '#9f262c' : '#eeeae2');
+        addDoubleQuad(flagPt(t0, y0), flagPt(t1, y0), flagPt(t1, y1), flagPt(t0, y1), col);
+      }
+      // Subtle white star-field accents on both sides of the deep navy canton
+      if (inCantonX) {
+        const tm = (t0 + t1) * 0.5;
+        const starY = flagTopY - flagH * 0.28;
+        const dist = 0.08 + tm * flagLen;
+        const w = waveOff(tm);
+        for (const dy of [-0.14, 0, 0.14]) {
+          f.box(0.06, 0.05, 0.04, fpU + dist * fDirU + w * fNormU, starY + dy, fpV + dist * fDirV + w * fNormV, '#f4f2ec', 0, gwAng);
+        }
+      }
+    }
+
+    // Warm ground uplight fixtures & glowing dusk uplight pool around the flagpole plinth (+0 extra lights!)
+    for (let li = 0; li < 3; li++) {
+      const la = gwAng + (li / 3) * Math.PI * 2;
+      const lu = fpU + Math.cos(la) * 1.12;
+      const lv = fpV + Math.sin(la) * 1.12;
+      const lg = groundAt(lu, lv);
+      f.cyl(0.085, 0.105, 0.24, 8, lu, lg + 0.10, lv, PAL.bronze, 0);
+      f.cyl(0.072, 0.072, 0.04, 8, lu, lg + 0.23, lv, PAL.glassWarmB, 5);
+    }
+    // Warm ground uplight glow ring hugging the upper plinth base & lower pole
+    f.cyl(0.30, 0.34, 0.045, 10, fpU, plinthCapY + 0.025, fpV, PAL.glassWarmA, 5);
+  }
+
   const model = builder.finish('Purdue Armory (AR)');
   attachSignBatch(model, signs);
   return freezeModel(model);
@@ -1610,10 +2000,10 @@ export function buildCentralCore(scene, world, finishMaterial) {
   if (hovde) built.push(buildHovde(scene, hovde, finishMaterial));
 
   const univ = byId.get(UNIVERSITY_HALL_ID);
-  if (univ) built.push(buildUniversityHall(scene, univ, finishMaterial));
+  if (univ) built.push(buildUniversityHall(scene, univ, finishMaterial, world));
 
   const armory = byId.get(ARMORY_ID);
-  if (armory) built.push(buildArmory(scene, armory, finishMaterial));
+  if (armory) built.push(buildArmory(scene, armory, finishMaterial, world));
 
   return built;
 }

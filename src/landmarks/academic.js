@@ -14,9 +14,9 @@ function front(m,x,z,angle){
     m.add(new T.ExtrudeGeometry(profile,{depth,bevelEnabled:false})
       .translate(px,y,pz).rotateY(angle).translate(x,0,z),color,finish);
   }
-  function column(radius,height,px,y,pz,color){
+  function column(radius,height,px,y,pz,color,finish=3){
     m.add(new T.CylinderGeometry(radius*.85,radius,height,10).translate(px,y,pz)
-      .rotateY(angle).translate(x,0,z),color,3);
+      .rotateY(angle).translate(x,0,z),color,finish);
   }
   function label(text,width,height,px,y,pz,color='#564a3a'){
     if(typeof document==='undefined')return;
@@ -297,8 +297,153 @@ function grissom(m,b){
   stairs(westEntry,3.8,.42,3);
 }
 
+function addPhysicsCourtyard(m,b,world,entryY){
+  // Physics Building west/south inset corner side exit bench courtyard (OSM edge e19: (-4.8,-163.7)->(6.3,-150.1))
+  const w=mappedEntry(m,b,.8,-156.9);
+  const dy=world.ground(-2.5,-154.2)+.28-entryY;
+  const patioCol='#b6b0a5', jointCol='#8c867c', whiteCanopy='#eceae4', whiteTrim='#52585d';
+  const limbCol='#cfc5b2', limbCap='#ddd4c3', legCol='#9a9489', iron='#22262a';
+
+  // Recessed concrete patio slab + grounded skirt & expansion score lines (clear of footway at d=7.7m)
+  w.box(15.6,.36,6.0,0,dy-.17,3.0,patioCol,4);
+  w.box(15.8,.08,.22,0,dy+.03,5.94,'#9e988d',4);
+  w.box(.22,.08,6.0,-7.8,dy+.03,3.0,'#9e988d',4);
+  for(const u of [-5.2,-2.6,0,2.6,5.2])w.box(.035,.012,5.8,u,dy+.016,3.0,jointCol,4);
+  for(const d of [2.0,4.0])w.box(15.4,.012,.035,0,dy+.016,d,jointCol,4);
+
+  // White flat-canopy glass double-door exit with 3 slim white vertical columns & warm doorway sconce
+  const ex=4.2;
+  w.box(4.65,.24,2.38,ex,dy+3.28,1.19,whiteCanopy,4);
+  w.box(4.72,.07,2.44,ex,dy+3.42,1.19,whiteTrim,2);
+  w.box(3.4,.04,.32,ex,dy+3.14,1.15,'#f7db9a',5);
+  for(const cu of [ex-2.12,ex,ex+2.12]){
+    w.column(.055,3.20,cu,dy+1.60,2.10,whiteCanopy,2);
+    w.box(.18,.08,.18,cu,dy+.04,2.10,'#9a948a',4);
+  }
+  // Recessed aluminum-framed glass double doors + threshold + warm wall sconce
+  w.box(2.74,2.76,.22,ex,dy+1.38,.12,'#8d9498',2);
+  w.box(2.38,2.48,.09,ex,dy+1.30,.24,'#e6be72',5);
+  for(const dx of [-1.18,0,1.18])w.box(.07,2.54,.12,ex+dx,dy+1.32,.27,'#c4cacd',2);
+  for(const y of [.12,1.08,2.08,2.54])w.box(2.40,.06,.11,ex,dy+y,.27,'#c4cacd',2);
+  w.box(2.85,.10,.65,ex,dy+.05,.38,'#9d978c',4);
+  // Warm doorway sconce beside the glass exit
+  w.box(.22,.10,.20,ex-1.62,dy+2.48,.20,'#2c3135',2);
+  w.box(.18,.26,.16,ex-1.62,dy+2.32,.20,'#ffe3a6',7);
+
+  // 5 heavy rectangular Indiana-limestone slab benches on twin concrete block legs
+  const benches=[
+    [-6.1,4.65],[-3.3,4.65],[-.5,4.65],
+    [-5.1,2.05],[-1.9,2.05],
+  ];
+  for(const [bu,bd] of benches){
+    for(const sx of [-.66,.66])w.box(.22,.38,.48,bu+sx,dy+.19,bd,legCol,4);
+    w.box(1.94,.13,.56,bu,dy+.44,bd,limbCol,3);
+    w.box(1.98,.04,.60,bu,dy+.52,bd,limbCap,3);
+  }
+
+  // Short black steel chain-link stanchion border posts + draped black steel chain loops
+  const frontPosts=[-7.6,-5.5,-3.4,-1.3,.8,2.3];
+  const rightPosts=[6.1,7.6];
+  function addPost(u,d){
+    w.column(.044,.80,u,dy+.40,d,iron,2);
+    w.box(.12,.04,.12,u,dy+.82,d,iron,2);
+    w.box(.13,.04,.13,u,dy+.02,d,'#363b40',2);
+  }
+  function addChainSpan(u0,d0,u1,d1){
+    const segs=3;
+    for(let s=0;s<segs;s++){
+      const t0=s/segs, t1=(s+1)/segs, tm=(t0+t1)*.5;
+      const su0=u0+(u1-u0)*t0, sd0=d0+(d1-d0)*t0;
+      const su1=u0+(u1-u0)*t1, sd1=d0+(d1-d0)*t1;
+      const sag0=-Math.sin(t0*Math.PI)*.14, sag1=-Math.sin(t1*Math.PI)*.14;
+      const len=Math.hypot(su1-su0,sd1-sd0,sag1-sag0);
+      const yMid=dy+.72+(sag0+sag1)*.5;
+      if(Math.abs(u1-u0)>=Math.abs(d1-d0)){
+        w.box(len+.03,.026,.026,(su0+su1)*.5,yMid,(sd0+sd1)*.5,iron,2);
+      }else{
+        w.box(.026,.026,len+.03,(su0+su1)*.5,yMid,(sd0+sd1)*.5,iron,2);
+      }
+    }
+  }
+  for(const u of frontPosts)addPost(u,5.84);
+  for(let i=0;i<frontPosts.length-1;i++)addChainSpan(frontPosts[i],5.84,frontPosts[i+1],5.84);
+  for(const u of rightPosts)addPost(u,5.84);
+  addChainSpan(rightPosts[0],5.84,rightPosts[1],5.84);
+  for(const d of [3.9,1.95])addPost(-7.6,d);
+  addChainSpan(-7.6,5.84,-7.6,3.9);
+  addChainSpan(-7.6,3.9,-7.6,1.95);
+}
+
+function addMELoadingDock(m,b,world,entryY){
+  // Mechanical Engineering south/east cantilevered concrete loading dock (OSM edge e11: (81.7,68.8)->(91.9,60.5))
+  const w=mappedEntry(m,b,86.8,64.7);
+  const dy=world.ground(90.0,68.5)+.28-entryY;
+  const whiteFascia='#eeeae2', soffitCol='#d8d4cc', dockBrick='#955745';
+  const deckCol='#ada79e', shutterSilver='#bcc3c9', shutterGroove='#7a8289';
+  const yellow='#e4b628', dumpsterBlue='#265489', dumpsterDark='#1b3d66', darkSteel='#2a2f34';
+
+  // Flush concrete loading dock apron + crisp safety-yellow painted curb border
+  w.box(12.6,.36,6.1,0,dy-.17,3.05,'#9a958c',4);
+  w.box(12.8,.13,.24,0,dy+.065,6.02,yellow,4);
+  w.box(.24,.13,6.1,-6.28,dy+.065,3.05,yellow,4);
+
+  // Warm brick loading dock wall cladding the lower face against ME
+  w.box(12.0,4.25,.24,0,dy+2.12,.12,dockBrick,1);
+
+  // White cantilevered concrete loading dock canopy + crisp white fascia beam + warm recessed ceiling under-lights
+  w.box(12.2,.24,4.65,0,dy+4.22,2.34,soffitCol,4);
+  w.box(12.3,.64,.26,0,dy+4.46,4.58,whiteFascia,4);
+  w.box(.26,.64,4.72,-6.04,dy+4.46,2.34,whiteFascia,4);
+  w.box(.26,.64,4.72,6.04,dy+4.46,2.34,whiteFascia,4);
+  w.box(12.34,.08,4.76,0,dy+4.80,2.34,'#c9c4ba',4);
+  for(const lu of [-4.2,-1.4,1.4,4.2]){
+    w.box(.74,.05,.38,lu,dy+4.09,2.50,'#ffe09c',7);
+    w.box(.82,.03,.46,lu,dy+4.10,2.50,'#7b7d7f',2);
+  }
+
+  // Raised concrete loading platform + rubber dock bumpers + side concrete steps with yellow handrails
+  w.box(9.6,1.28,2.55,-.9,dy+.42,1.28,deckCol,4);
+  w.box(9.7,.08,2.62,-.9,dy+1.06,1.28,'#c6c0b6',4);
+  for(const bu of [-4.6,-2.4,-.2,2.0])w.box(.26,.44,.16,bu,dy+.80,2.62,'#212428',2);
+  for(let s=0;s<4;s++){
+    const sx=4.25+s*.36, sh=(4-s)*.255;
+    w.box(.42,sh,1.55,sx,dy+sh*.5,.96,deckCol,4);
+  }
+  // Yellow tubular steel stair handrail on dock steps
+  w.box(1.55,.055,.055,4.82,dy+1.45,1.68,yellow,2);
+  for(const [rx,rh] of [[4.05,1.02],[5.52,.98]])w.column(.028,rh,rx,dy+(rx<4.5?1.02:.45)+rh*.45,1.68,yellow,2);
+
+  // Silver corrugated roll-up shutter door + adjacent steel service door & warm doorway sconce
+  const su=-1.7;
+  w.box(3.68,3.18,.14,su,dy+2.58,.24,darkSteel,2);
+  w.box(3.40,2.98,.10,su,dy+2.54,.28,shutterSilver,2);
+  for(let k=0;k<11;k++){
+    w.box(3.38,.04,.04,su,dy+1.20+k*.255,.34,shutterGroove,2);
+  }
+  w.box(3.72,.38,.36,su,dy+4.02,.32,'#8d949a',2);
+  // Service man-door + warm sconce
+  w.box(1.12,2.24,.12,2.65,dy+2.16,.24,'#4b5359',2);
+  w.box(.96,2.10,.08,2.65,dy+2.14,.28,'#858d93',2);
+  w.box(.20,.24,.16,1.72,dy+3.02,.28,'#ffdc92',7);
+
+  // Blue commercial front-load dumpster on the paved loading dock apron
+  const du=-4.15, dd=4.35;
+  w.box(2.12,1.26,1.40,du,dy+.65,dd,dumpsterBlue,2);
+  w.box(2.24,.22,.22,du,dy+.78,dd+.74,dumpsterDark,2);
+  w.box(2.24,.22,.22,du,dy+.78,dd-.74,dumpsterDark,2);
+  w.box(2.18,.14,1.48,du,dy+1.34,dd,'#1e2328',2);
+  w.box(.12,.08,1.50,du,dy+1.41,dd,'#32383e',2);
+
+  // Yellow steel safety bollards protecting loading dock corners, platform & dumpster pad
+  for(const [bu,bd] of [[-5.65,3.05],[-5.65,5.25],[-2.55,5.25],[.85,3.05],[3.55,3.05],[5.75,3.05]]){
+    w.column(.082,1.04,bu,dy+.52,bd,yellow,2);
+    w.box(.20,.05,.20,bu,dy+.025,bd,darkSteel,2);
+    w.box(.15,.04,.15,bu,dy+1.04,bd,'#f2c93d',2);
+  }
+}
+
 const entryDetails=[
-  [74340895,[60.8,-167.8],(entry)=>{
+  [74340895,[60.8,-167.8],(entry,m,b,world,entryY)=>{
     for(const x of [-2.58,0,2.58]){
       entry.box(2.49,3.16,.30,x,1.89,.16,limestone,3);
       doorway(entry,x,.42,1.90,2.53,.34);
@@ -306,13 +451,15 @@ const entryDetails=[
     entry.box(8.13,.48,.42,0,3.50,.22,limestone,3);
     entry.label('PHYSICS',4.85,.49,0,3.50,.46);
     stairs(entry,8.0,.42,3);
+    addPhysicsCourtyard(m,b,world,entryY);
   }],
-  [158307862,[24.3,49.4],(entry)=>{
+  [158307862,[24.3,49.4],(entry,m,b,world,entryY)=>{
     for(const x of [-1.73,1.73])entry.box(.48,3.01,.32,x,1.62,.23,limestone,3);
     arch(entry,1.50,1.19,3.14,.35,.12,'#caac89');
     doorway(entry,0,.18,2.86,2.85);
     entry.box(3.36,.38,.40,0,3.15,.31,'#c2ad8f',3);
     entry.label('MECHANICAL ENGINEERING',3.30,.39,0,3.15,.525);
+    addMELoadingDock(m,b,world,entryY);
   }],
   [158307860,[189.3,38.2],(entry)=>{
     for(const x of [-2.53,0,2.53]){
@@ -367,8 +514,9 @@ export function buildAcademic(scene,world,material){
   for(const [id,[x,z],build] of entryDetails){
     const b=world.buildings.find(item=>item.id===id);
     if(!b)continue;
-    const m=landmarkBuilder(scene,{...b,y:world.ground(x,z)+.28},material);
-    build(mappedEntry(m,b,x,z));
+    const entryY=world.ground(x,z)+.28;
+    const m=landmarkBuilder(scene,{...b,y:entryY},material);
+    build(mappedEntry(m,b,x,z),m,b,world,entryY);
     m.finish(b.name+' entrance');
   }
 }

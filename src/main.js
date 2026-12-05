@@ -43,6 +43,7 @@ import { buildCentennialMall } from './landmarks/centennial-mall.js';
 import { buildPotterPlaza } from './landmarks/potter-plaza.js';
 import { buildGrissomPotterPlaza, gatewayLandmark } from './landmarks/grissom-potter-plaza.js';
 import { buildFences } from './fences.js';
+import { buildCampusRealProps } from './landmarks/campus-real-props.js';
 import { buildChaunceyPodiums, chaunceyPodiumArrivals } from './landmarks/chauncey-podiums.js';
 import { buildHiVine, hiVineLandmark } from './landmarks/hivine.js';
 import { buildChaunceyBalconies } from './landmarks/chauncey-balconies.js';
@@ -220,6 +221,7 @@ async function boot(){
   buildSkybridges(scene,world,finishMaterial);buildMseeEmbankments(scene,world,finishMaterial);buildMath(scene,world,finishMaterial);buildHaas(scene,world,finishMaterial);
   buildCentralCore(scene,world,finishMaterial);buildEngineeringIcons(scene,world,finishMaterial);buildCampusLifeIcons(scene,world,finishMaterial);
   const parkingLots=buildParkingLots(scene,world);
+  const campusRealProps=buildCampusRealProps(scene,world);
   const updateFences=buildFences(scene,world);
   if(touch){
     compactMobileScene(scene);
@@ -420,7 +422,7 @@ async function boot(){
     return false;
   });
   const chatDialog=$('#chat'), studentDialog=$('#student-dialog');
-  const chatButton=$('#chat-button'), talkButton=$('#student-talk'), studentReply=$('#student-reply');
+  const chatButton=$('#chat-button'), talkButton=$('#student-talk'), infoKioskButton=$('#info-kiosk'), studentReply=$('#student-reply');
   const titleMajor=$('#title-major'), settingsMajor=$('#settings-major'), hudMajor=$('#hud-major');
   let selectedMajor=majorById(localStorage.getItem('purdue-major'))??undeclared;
   for(const select of [titleMajor,settingsMajor]){
@@ -617,6 +619,7 @@ async function boot(){
     updateUniversityChurch(camera,materials.tier.value);
     updateNwChapters(camera,materials.tier.value,clockPreview??campusHour());
     parkingLots.update(camera,materials.tier.value,world.evening.value);
+    campusRealProps.update(camera,materials.tier.value,world.evening.value);
   }
   function clear(){
     pressed.clear();stick.x=stick.z=0;sprinting=false;touchWebHeld=false;anchor=null;pointer=null;jump=false;
@@ -995,6 +998,7 @@ async function boot(){
   });
   $('#settings-button').addEventListener('click',()=>open(settings));
   $('#map-button').addEventListener('click',()=>open(dialogMap));
+  infoKioskButton.addEventListener('click',()=>open(dialogMap));
   chatButton.addEventListener('click',()=>open(chatDialog));
   $('#chat-join').addEventListener('click',()=>{
     onlineSetting.checked=true;
@@ -1112,7 +1116,7 @@ async function boot(){
     if(['KeyQ','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.code))event.preventDefault();
     pressed.add(event.code);
     if(event.code==='Space'&&!event.repeat)jump=true;
-    if(event.code==='KeyE'&&!event.repeat){if(indoors)openCheckout();else if(special.driving())exitSpecialDrive();else if(!bus&&!riding&&special.nearPlayer(position)<=11.5)enterSpecialDrive(false);else ride();}
+    if(event.code==='KeyE'&&!event.repeat){if(indoors)openCheckout();else if(special.driving())exitSpecialDrive();else if(!bus&&!riding&&special.nearPlayer(position)<=11.5)enterSpecialDrive(false);else if(!bus&&!closestBus()&&!anchor&&!isCaught()&&campusRealProps.nearbyInfoKiosk(position))open(dialogMap);else ride();}
     if(event.code==='KeyF'&&!event.repeat){if(bus?.leg===2&&bus.wait===0)joinParty();else if(canUseFootball()&&(woodStreetFootball.status(position).near||woodStreetFootball.status(position).joined))toggleFootball();else toggleFirstPerson();}
     if(event.code==='KeyR'&&!event.repeat)toggleScooter();
     if(event.code==='KeyX'&&!event.repeat){if(!throwFootball())throwSnowball();}
@@ -1617,6 +1621,9 @@ async function boot(){
     const nearby=studentNearby();
     talkButton.hidden=!nearby;
     if(nearby&&$('#student-name').textContent!==nearby.profile.name)$('#student-name').textContent=nearby.profile.name;
+    const kiosk=(!indoors&&!bus&&!anchor&&!isCaught()&&!special.driving()&&!closestBus()&&special.nearPlayer(position)>11.5)?campusRealProps.nearbyInfoKiosk(position):null;
+    infoKioskButton.hidden=!kiosk;
+    if(kiosk&&$('#info-kiosk-name').textContent!==kiosk.name)$('#info-kiosk-name').textContent=kiosk.name;
     throwButton.hidden=!snowReady;
     $('#throw-hint').hidden=!snowReady;
     if(runtime>=snowMessageUntil)$('#snow-message').textContent='';
@@ -1764,7 +1771,7 @@ async function boot(){
     const cx=camera.position.x, cz=camera.position.z;
     if((cullFrame++&3)===0||Math.hypot(cx-lastCullX,cz-lastCullZ)>3||tier!==lastCullTier||indoors!==lastCullIndoors){
       lastCullX=cx;lastCullZ=cz;lastCullTier=tier;lastCullIndoors=indoors;
-      world.updateCulling(camera,tier);updateRoadMarkings(camera,tier);updateAthletics(camera,tier);updateSportsFields(camera,tier);updateGreekCoop(camera,tier);updateGolfCourse(camera,tier);updateRiverfront(camera,tier);updateDiningCourts(camera,tier);updateResidenceHalls(camera,tier);winifredParker.update(cx,cz,!indoors,tier);wangHall.update(cx,cz,!indoors);updateEver(camera,tier);updateChapters(camera,tier);updateUnionTerraces?.(camera.position,tier);updateUnionGateway(camera,tier);updatePmuPorteCochere?.(camera.position,tier);updateHicksPit?.(camera.position,tier);updateStewartPmuHill?.(camera.position,tier);updateStewartPmuCourtyard?.(camera.position,tier);updatePmuEntrance?.(camera.position,tier);updateCentennialMall?.(camera.position,tier);updatePotterPlaza?.(camera.position,tier);updateGrissomPotterPlaza?.(camera.position,tier);updateFences(camera,tier);updateChaunceyPodiums(cx,cz,!indoors,tier);updateHiVine(cx,cz,!indoors,tier);updateChaunceyBalconies(cx,cz,!indoors,tier);updateCornerEntrances(cx,cz,tier,!indoors);updateChaunceyPatios(cx,cz,tier,!indoors,clock,weather);updateGumballAlley(cx,cz,tier,!indoors,clock);updateUniversityChurch(camera,tier);updateNwChapters(camera,tier,clock);parkingLots.update(camera,tier,evening);updateProps(camera,tier);
+      world.updateCulling(camera,tier);updateRoadMarkings(camera,tier);updateAthletics(camera,tier);updateSportsFields(camera,tier);updateGreekCoop(camera,tier);updateGolfCourse(camera,tier);updateRiverfront(camera,tier);updateDiningCourts(camera,tier);updateResidenceHalls(camera,tier);winifredParker.update(cx,cz,!indoors,tier);wangHall.update(cx,cz,!indoors);updateEver(camera,tier);updateChapters(camera,tier);updateUnionTerraces?.(camera.position,tier);updateUnionGateway(camera,tier);updatePmuPorteCochere?.(camera.position,tier);updateHicksPit?.(camera.position,tier);updateStewartPmuHill?.(camera.position,tier);updateStewartPmuCourtyard?.(camera.position,tier);updatePmuEntrance?.(camera.position,tier);updateCentennialMall?.(camera.position,tier);updatePotterPlaza?.(camera.position,tier);updateGrissomPotterPlaza?.(camera.position,tier);updateFences(camera,tier);updateChaunceyPodiums(cx,cz,!indoors,tier);updateHiVine(cx,cz,!indoors,tier);updateChaunceyBalconies(cx,cz,!indoors,tier);updateCornerEntrances(cx,cz,tier,!indoors);updateChaunceyPatios(cx,cz,tier,!indoors,clock,weather);updateGumballAlley(cx,cz,tier,!indoors,clock);updateUniversityChurch(camera,tier);updateNwChapters(camera,tier,clock);parkingLots.update(camera,tier,evening);campusRealProps.update(camera,tier,evening);updateProps(camera,tier);
     }
     updateVegetation(camera,runtime);updateDiscoveryPark(dt,camera,tier);sky(clock,camera,world,weather,position,runtime,playing&&!indoors?boundaryProximity(position.x,position.z):0);
     world.snowCover.value=weather.kind==='snow'?weather.strength:0;

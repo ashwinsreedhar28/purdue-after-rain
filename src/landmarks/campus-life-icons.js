@@ -369,41 +369,62 @@ function buildSignMesh(scene, b, name, cfg, placements) {
   canvas.height = cfg.height || 144;
   const ctx = canvas.getContext('2d');
 
-  ctx.fillStyle = cfg.bg;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  if (cfg.draw) {
+    cfg.draw(ctx, canvas.width, canvas.height);
+  } else {
+    ctx.fillStyle = cfg.bg;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  if (cfg.border) {
-    ctx.strokeStyle = cfg.border;
-    ctx.lineWidth = 6;
-    ctx.strokeRect(8, 8, canvas.width - 16, canvas.height - 16);
-  }
+    if (cfg.border) {
+      ctx.strokeStyle = cfg.border;
+      ctx.lineWidth = 6;
+      ctx.strokeRect(8, 8, canvas.width - 16, canvas.height - 16);
+    }
 
-  ctx.fillStyle = cfg.fg;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = cfg.font;
-  const mainY = cfg.sub ? canvas.height * 0.40 : canvas.height * 0.52;
-  ctx.fillText(cfg.title, canvas.width * 0.5, mainY, canvas.width - 56);
+    ctx.fillStyle = cfg.fg;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = cfg.font;
+    const mainY = cfg.sub ? canvas.height * 0.40 : canvas.height * 0.52;
+    ctx.fillText(cfg.title, canvas.width * 0.5, mainY, canvas.width - 56);
 
-  if (cfg.sub) {
-    ctx.fillStyle = cfg.subColor || cfg.fg;
-    ctx.font = cfg.subFont || '600 22px system-ui, sans-serif';
-    ctx.fillText(cfg.sub, canvas.width * 0.5, canvas.height * 0.74, canvas.width - 64);
+    if (cfg.sub) {
+      ctx.fillStyle = cfg.subColor || cfg.fg;
+      ctx.font = cfg.subFont || '600 22px system-ui, sans-serif';
+      ctx.fillText(cfg.sub, canvas.width * 0.5, canvas.height * 0.74, canvas.width - 64);
+    }
   }
 
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
-  const mat = new T.MeshStandardMaterial({
+  const matOpts = {
     map,
     roughness: cfg.roughness ?? 0.68,
     metalness: cfg.metalness ?? 0.12,
-  });
+  };
+  if (cfg.emissive) {
+    matOpts.emissiveMap = map;
+    matOpts.emissive = new T.Color(cfg.emissive);
+    matOpts.emissiveIntensity = cfg.emissiveIntensity ?? 0.42;
+  }
+  const mat = new T.MeshStandardMaterial(matOpts);
 
   const parts = [];
   for (const p of placements) {
-    const plane = new T.PlaneGeometry(p.w, p.h)
-      .rotateY(p.angle)
-      .translate(p.x - b.x, p.y, p.z - b.z);
+    const plane = new T.PlaneGeometry(p.w, p.h);
+    if (p.uv) {
+      const [u0, v0, u1, v1] = p.uv;
+      const uvAttr = plane.attributes.uv;
+      for (let i = 0; i < uvAttr.count; i++) {
+        uvAttr.setXY(
+          i,
+          u0 + uvAttr.getX(i) * (u1 - u0),
+          v0 + uvAttr.getY(i) * (v1 - v0),
+        );
+      }
+      uvAttr.needsUpdate = true;
+    }
+    plane.rotateY(p.angle).translate(p.x - b.x, p.y, p.z - b.z);
     parts.push(plane);
   }
   const merged = mergeGeometries(parts);
@@ -424,7 +445,7 @@ function buildSignMesh(scene, b, name, cfg, placements) {
 // 1. THE UNION CLUB HOTEL (117146483) — 1929 Collegiate Gothic Hotel
 //    Attached seamlessly to Purdue Memorial Union along Grant Street.
 // ============================================================================
-function buildUnionClubHotel(scene, b, material) {
+function buildUnionClubHotel(scene, b, material, world) {
   // Exclude the 2 OSM porte-cochere roof overhang vertices (x>280, z in [397.5..405.5])
   // so the 5-story brick tower stops cleanly at x=273.9 while pmu-east-portecochere.js builds
   // the authentic drive-through canopy over the raised drop-off pad.
@@ -434,6 +455,31 @@ function buildUnionClubHotel(scene, b, material) {
   const wallTop = 15.1;
   const roofRise = 4.95; // ridge peaks ~20.05m; chimneys/finials up to 20.5m
   const base = -1.6;
+  const stringWarm = '#ffe7a6';
+  const stringGold = '#ffd884';
+
+  // Helper: slim warm white/gold arched-window string-light accent framing Gothic hospitality bays
+  // (keeps strip dims < 0.65m horiz or < 0.75m vert so landmark-builder tags it as dusk/night fixture glow!)
+  function addWindowStringLights(wall, u, y, w, h) {
+    const hw = w * 0.5 + 0.12;
+    const hh = h * 0.5 + 0.12;
+    const out = 0.14;
+    // Left & right slim vertical warm string-light strips
+    wall.box(0.065, h + 0.16, 0.06, u - hw, y, out, stringWarm, 5);
+    wall.box(0.065, h + 0.16, 0.06, u + hw, y, out, stringWarm, 5);
+    // Pointed Gothic arch crown string-light arms above window head
+    const archRise = 0.36;
+    const armLen = Math.hypot(hw, archRise);
+    const armAng = Math.atan2(archRise, hw);
+    for (const s of [-1, 1]) {
+      const g = new T.BoxGeometry(armLen + 0.04, 0.065, 0.06)
+        .rotateZ(-s * armAng)
+        .rotateY(wall.angle);
+      const [wx, wz] = wall.worldPoint(u + s * hw * 0.5, out);
+      g.translate(wx, y + hh + archRise * 0.5, wz);
+      m.add(g, stringGold, 5);
+    }
+  }
 
   // Main brick body + Bedford limestone water-table plinth on exact tower footprint
   m.footprint(wallTop - 1.92, P.pmuBrick, 1, 1.92);
@@ -442,9 +488,72 @@ function buildUnionClubHotel(scene, b, material) {
   // Steep pitched dark-slate roof matching PMU's Collegiate Gothic silhouette
   addPitchedRoof(m, hb, wallTop - 0.06, roofRise, 0.72, P.pmuSlate, 7.6, 2);
 
+  // Align warm-lit porte-cochere fascia sign precisely to pmu-east-portecochere.js entablature
+  const pcGroundY = world ? world.ground(279.3, 401.55) : b.y;
+  const pcPadLocal = pcGroundY - b.y + 0.78 + 0.305;
+  const pcEaveLocal = pcPadLocal + 4.35;
+  const pcFasciaY = pcEaveLocal + 0.22;
+
   const signPlacements = [
-    { x: 284.48, y: 5.78, z: 401.55, w: 5.5, h: 0.46, angle: Math.PI / 2 },
+    { x: 284.50, y: pcFasciaY, z: 401.55, w: 5.46, h: 0.48, angle: Math.PI / 2, uv: [0.01, 0.51, 0.99, 0.99] },
   ];
+
+  // Warm backlit halo strips + festive Grant St porte-cochere roofline & gable string lights
+  {
+    const pcRoofBase = pcEaveLocal + 0.42;
+    const pcRidge = pcRoofBase + 2.55;
+    // Warm backlit cove strips framing the UNION CLUB HOTEL porte-cochere fascia sign
+    m.box(0.06, 0.045, 5.56, 284.47 - b.x, pcFasciaY + 0.26, 401.55 - b.z, stringWarm, 5);
+    m.box(0.06, 0.045, 5.56, 284.47 - b.x, pcFasciaY - 0.26, 401.55 - b.z, stringWarm, 5);
+    // East eave & north/south return roofline warm string-light strips on the porte-cochere
+    m.box(0.07, 0.07, 7.45, 284.66 - b.x, pcRoofBase + 0.02, 401.55 - b.z, stringWarm, 5);
+    for (const s of [-1, 1]) {
+      const slopeLen = Math.hypot(3.84, 2.60);
+      const slopeAng = Math.atan2(2.60, 3.84);
+      const rake = new T.BoxGeometry(0.07, 0.075, slopeLen)
+        .rotateX(s * slopeAng)
+        .translate(284.74 - b.x, pcRoofBase + 1.32, 401.55 - b.z + s * 1.90);
+      m.add(rake, stringGold, 5);
+    }
+  }
+
+  // Dark sloped canopy awning ("Purdue Memorial Union") crowning the SE Grant St brick entrance bay
+  // Seated cleanly around pmu-east-portecochere.js's secondary entrance at (x=274.2..276.95, z=427.1)
+  {
+    const awZ = 427.1;
+    const cy = (world ? world.ground(275.0, awZ) + 0.34 - b.y : 0.45);
+    const awW = 4.46; // Z span along Grant St brick bay
+    const awD = 2.74; // X projection east from brick wall (274.20 -> 276.94)
+    const awBaseY = cy + 3.44;
+    const awRise = 0.88;
+    const awWall = wallFrame(m, 274.20 - b.x, awZ - b.z, 1, 0);
+    // Tapered dark charcoal-black architectural canopy slope + side cheeks
+    const awningProfile = new T.Shape([
+      new T.Vector2(0, 0),
+      new T.Vector2(awD, 0),
+      new T.Vector2(0, awRise),
+    ]);
+    const awningGeo = new T.ExtrudeGeometry(awningProfile, { depth: awW, bevelEnabled: false })
+      .translate(0, 0, -awW * 0.5)
+      .translate(274.20 - b.x, awBaseY, awZ - b.z);
+    m.add(awningGeo, '#1b1f25', 0);
+    // Crisp dark front valence skirt & side return flaps framing the "Purdue Memorial Union" lettering
+    awWall.box(awW + 0.04, 0.44, 0.08, 0, awBaseY - 0.18, awD - 0.02, '#16191f', 0);
+    awWall.box(awW + 0.08, 0.045, 0.10, 0, awBaseY + 0.03, awD - 0.01, P.goldTrim, 0);
+    awWall.box(awW + 0.08, 0.045, 0.10, 0, awBaseY - 0.40, awD - 0.01, P.goldTrim, 0);
+    // Warm recessed under-canopy accent light bar glowing at dusk/night
+    awWall.box(awW - 0.65, 0.05, 0.08, 0, awBaseY - 0.34, awD - 0.18, stringWarm, 5);
+    // Canvas valence lettering ("Purdue Memorial Union") mapped to bottom band of Union Club sign atlas (+0 draw calls)
+    signPlacements.push({
+      x: 276.99,
+      y: awBaseY - 0.18,
+      z: awZ,
+      w: awW - 0.18,
+      h: 0.38,
+      angle: Math.PI / 2,
+      uv: [0.01, 0.02, 0.99, 0.48],
+    });
+  }
 
   // Explicit Union Club Hotel East Entrance portal seated cleanly on the +0.78m drop-off pad
   {
@@ -478,6 +587,7 @@ function buildUnionClubHotel(scene, b, material) {
     if (abutsPmu) return;
 
     const isPorteCochereFront = mx > 273.0 && mx < 275.0 && nx > 0.85 && mz > 397.5 && mz < 405.5;
+    const isGrantEast = nx > 0.85 && mx > 264.0 && mz >= 298.0 && mz <= 407.6;
     const isGrantFace = nx > 0.85 && span >= 9.0;
     const isMajorWing = span >= 14.0;
 
@@ -487,6 +597,16 @@ function buildUnionClubHotel(scene, b, material) {
     wall.box(span + 0.14, 0.18, 0.22, 0, 11.45, 0.07, P.pmuStone, 3);
     wall.box(span + 0.24, 0.34, 0.42, 0, wallTop - 0.12, 0.16, P.pmuBand, 3);
     wall.box(span + 0.30, 0.16, 0.48, 0, wallTop + 0.10, 0.18, P.pmuSlateLight, 2);
+
+    // Warm white/gold Grant Street roofline string-light accent strip along east facade eaves
+    if (isGrantEast) {
+      wall.box(span + 0.16, 0.085, 0.08, 0, wallTop - 0.02, 0.42, stringWarm, 5);
+      const bulbCount = Math.max(2, Math.floor(span / 1.45));
+      for (let bi = 0; bi <= bulbCount; bi++) {
+        const bu = -span * 0.48 + (bi / bulbCount) * (span * 0.96);
+        wall.box(0.10, 0.10, 0.10, bu, wallTop - 0.11, 0.43, bi % 2 === 0 ? stringGold : stringWarm, 5);
+      }
+    }
 
     // Corner limestone quoins at major exterior wall corners
     if (span >= 14.0) {
@@ -505,6 +625,9 @@ function buildUnionClubHotel(scene, b, material) {
       addGothicWindow(wall, -1.65, 8.2, 1.45, 2.1, true, { stone: P.pmuBand, sill3d: true });
       addGothicWindow(wall, 1.65, 8.2, 1.45, 2.1, false, { stone: P.pmuBand, sill3d: true });
       addGothicWindow(wall, 0, 12.6, 2.2, 2.15, true, { stone: P.pmuBand, thirds: true, sill3d: true });
+      addWindowStringLights(wall, -1.65, 8.2, 1.45, 2.1);
+      addWindowStringLights(wall, 1.65, 8.2, 1.45, 2.1);
+      addWindowStringLights(wall, 0, 12.6, 2.2, 2.15);
       for (const bx of [-2.4, -0.8, 0.8, 2.4]) {
         wall.box(0.92, 0.72, 0.36, bx, wallTop + 0.46, 0.14, P.pmuBrick, 1);
         wall.box(1.04, 0.16, 0.44, bx, wallTop + 0.88, 0.15, P.pmuBand, 3);
@@ -526,6 +649,11 @@ function buildUnionClubHotel(scene, b, material) {
         addGothicWindow(wall, u, 6.75, 1.38, 1.95, (hash + 2) % 11 < 6, { stone: P.pmuStone, sill3d: isGrantFace });
         addGothicWindow(wall, u, 9.75, 1.38, 1.85, (hash + 5) % 11 < 6, { stone: P.pmuStone, lintel: false });
         addGothicWindow(wall, u, 13.05, 1.32, 1.75, (hash + 8) % 11 < 5, { stone: P.pmuBand });
+        // Warm white/gold arched-window string-light outlines on the Grant St east facade
+        if (isGrantEast) {
+          addWindowStringLights(wall, u, 3.30, 1.55, 1.85);
+          if (bi % 2 === 0) addWindowStringLights(wall, u, 6.75, 1.38, 1.95);
+        }
       }
     }
 
@@ -536,6 +664,20 @@ function buildUnionClubHotel(scene, b, material) {
       for (let di = 0; di < dormerCount; di++) {
         const u = -((dormerCount - 1) * 0.5) * dStep + di * dStep;
         addDormer(wall, u, wallTop - 0.1, 2.05, 2.25, (di + e.i) % 2 === 0, P.pmuBand, P.pmuSlateLight, true);
+        // Trace Grant Street dormer gable rakes with warm roofline string lights
+        if (isGrantEast) {
+          const peak = 2.25 * 0.62;
+          const rLen = Math.hypot(1.06, peak);
+          const rAng = Math.atan2(peak, 1.06);
+          for (const s of [-1, 1]) {
+            const g = new T.BoxGeometry(rLen, 0.065, 0.065)
+              .rotateZ(-s * rAng)
+              .rotateY(wall.angle);
+            const [wx, wz] = wall.worldPoint(u + s * 0.53, 0.36);
+            g.translate(wx, wallTop + 2.15 + peak * 0.5, wz);
+            m.add(g, stringWarm, 5);
+          }
+        }
       }
     }
 
@@ -545,9 +687,20 @@ function buildUnionClubHotel(scene, b, material) {
       wall.extrude([[-4.1, 0], [4.1, 0], [0, 3.3]], 3.6, 0, wallTop + 1.85, -3.2, P.pmuSlate, 2);
       wall.extrude([[-4.0, 0], [4.0, 0], [0, 3.15]], 0.24, 0, wallTop + 1.85, 0.22, P.pmuBand, 3);
       wall.quad(2.2, 1.6, 0, wallTop + 1.4, 0.48, P.glassWarmA, 5);
+      // Warm white/gold roofline string lights tracing the central Grant St projecting gable crest
+      const gLen = Math.hypot(4.05, 3.18);
+      const gAng = Math.atan2(3.18, 4.05);
+      for (const s of [-1, 1]) {
+        const g = new T.BoxGeometry(gLen, 0.08, 0.08)
+          .rotateZ(-s * gAng)
+          .rotateY(wall.angle);
+        const [wx, wz] = wall.worldPoint(s * 2.02, 0.48);
+        g.translate(wx, wallTop + 1.85 + 1.59, wz);
+        m.add(g, stringGold, 5);
+      }
       // Secondary Grant St facade wall plaque
       const [px, pz] = wall.worldPoint(0, 0.28);
-      signPlacements.push({ x: px + b.x, y: 4.65, z: pz + b.z, w: 6.4, h: 0.56, angle: wall.angle });
+      signPlacements.push({ x: px + b.x, y: 4.65, z: pz + b.z, w: 6.4, h: 0.56, angle: wall.angle, uv: [0.01, 0.51, 0.99, 0.99] });
     }
   });
 
@@ -573,17 +726,38 @@ function buildUnionClubHotel(scene, b, material) {
     'The Union Club Hotel signage',
     {
       width: 1024,
-      height: 128,
-      bg: '#232426',
-      border: '#cfa85c',
-      fg: '#e8c97a',
-      font: '700 46px Georgia, serif',
-      title: 'THE UNION CLUB HOTEL',
-      sub: 'AT PURDUE UNIVERSITY · EST. 1929',
-      subColor: '#d7cdb8',
-      subFont: '600 20px system-ui, sans-serif',
-      roughness: 0.48,
-      metalness: 0.35,
+      height: 256,
+      emissive: '#ffdca0',
+      emissiveIntensity: 0.48,
+      roughness: 0.46,
+      metalness: 0.30,
+      draw(ctx, w, h) {
+        const half = h * 0.5;
+        // Top band (v 0.5..1.0): Warm-lit "UNION CLUB HOTEL" porte-cochere fascia sign
+        ctx.fillStyle = '#1b1c1f';
+        ctx.fillRect(0, 0, w, half);
+        ctx.strokeStyle = '#e6c16e';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(8, 8, w - 16, half - 16);
+        ctx.fillStyle = '#ffe59c';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '700 54px Georgia, serif';
+        ctx.fillText('UNION CLUB HOTEL', w * 0.5, half * 0.43, w - 60);
+        ctx.fillStyle = '#e0d2b0';
+        ctx.font = '600 20px system-ui, sans-serif';
+        ctx.fillText('AT PURDUE UNIVERSITY · EST. 1929', w * 0.5, half * 0.78, w - 64);
+
+        // Bottom band (v 0.0..0.5): Dark canopy awning valence "Purdue Memorial Union"
+        ctx.fillStyle = '#15181d';
+        ctx.fillRect(0, half, w, half);
+        ctx.fillStyle = '#d4b36a';
+        ctx.fillRect(0, half + 6, w, 4);
+        ctx.fillRect(0, h - 10, w, 4);
+        ctx.fillStyle = '#f8f0dc';
+        ctx.font = '600 54px Georgia, "Times New Roman", serif';
+        ctx.fillText('Purdue Memorial Union', w * 0.5, half + half * 0.52, w - 72);
+      },
     },
     signPlacements,
   );
@@ -763,6 +937,94 @@ function buildRawlsHall(scene, b, material) {
     }
   });
 
+  // =========================================================================
+  // ICONIC ROUNDED CYLINDRICAL BRICK NW CORNER TOWER & WHITE LOUVERED ROTUNDA
+  // Anchored cleanly at Grant St & State St corner (x=307.4, z=529.0, R=5.45m),
+  // staying well clear of Grant St (x>301.9), State St (z>523.5), & skywalk (z<534.5).
+  // =========================================================================
+  {
+    const rx = 307.4 - b.x;
+    const rz = 529.0 - b.z;
+    const towerR = 5.45;
+    const lanternWhite = '#e3ddd0';
+    const lanternCream = '#d6cebe';
+    const lanternGlass = '#1e2c36';
+
+    // 1. Grounded cylindrical limestone plinth & warm Purdue brick corner tower drum
+    m.add(new T.CylinderGeometry(towerR + 0.14, towerR + 0.18, 2.32 - base, 18).translate(rx, (2.32 + base) * 0.5, rz), P.stoneMid, 3);
+    m.add(new T.CylinderGeometry(towerR, towerR, wallTop - 2.32, 18).translate(rx, (wallTop + 2.32) * 0.5, rz), P.rawlsBrick, 1);
+
+    // Crisp circular Indiana limestone belt courses wrapping the cylindrical brick shaft
+    for (const [by, bh, br] of [
+      [2.32, 0.28, towerR + 0.24],
+      [6.05, 0.24, towerR + 0.18],
+      [9.85, 0.24, towerR + 0.18],
+      [13.65, 0.26, towerR + 0.20],
+      [15.52, 0.66, towerR + 0.22],
+    ]) {
+      m.add(new T.CylinderGeometry(br, br, bh, 18).translate(rx, by, rz), P.stoneLight, 3);
+    }
+
+    // Faceted curved window bays wrapping the street-facing NW outer arc (West -> North)
+    const arcCount = 7;
+    for (let ai = 0; ai < arcCount; ai++) {
+      // Angle around Y where 0 = +X, PI/2 = -Z (North), PI = -X (West) -> cover PI*0.42..PI*1.12
+      const theta = Math.PI * 0.42 + (ai / (arcCount - 1)) * (Math.PI * 0.70);
+      const nx = Math.cos(theta);
+      const nz = -Math.sin(theta);
+      const wf = wallFrame(m, rx + nx * (towerR - 0.02), rz + nz * (towerR - 0.02), nx, nz);
+      for (let f = 0; f < 3; f++) {
+        const fy = 4.15 + f * 3.80;
+        const warm = (ai + f) % 2 === 0;
+        wf.quad(1.42, 2.05, 0, fy, 0.09, warm ? P.glassWarmA : P.glassCoolB, warm ? 5 : 6);
+        wf.quad(0.07, 2.05, 0, fy, 0.12, P.steelDark, 0);
+        wf.box(1.56, 0.14, 0.20, 0, fy - 1.06, 0.08, P.stoneLight, 3);
+      }
+      // Subtle vertical limestone pilaster strip between curved bays
+      if (ai < arcCount - 1) {
+        const midTheta = theta + (Math.PI * 0.70) / ((arcCount - 1) * 2);
+        const mx = Math.cos(midTheta);
+        const mz = -Math.sin(midTheta);
+        const pf = wallFrame(m, rx + mx * (towerR + 0.04), rz + mz * (towerR + 0.04), mx, mz);
+        pf.box(0.32, 13.1, 0.24, 0, 8.9, 0.06, P.rawlsBrickDark, 1);
+      }
+    }
+
+    // 2. Signature White Louvered / Slatted Circular Rotunda Lantern Drum (y = 15.85..20.38m)
+    const drumBot = wallTop + 0.02;
+    const drumTop = wallTop + 3.72; // 19.57m
+    const drumMid = (drumBot + drumTop) * 0.5;
+    const drumH = drumTop - drumBot;
+
+    // Lower stepped white limestone rotunda collar
+    m.add(new T.CylinderGeometry(towerR + 0.28, towerR + 0.32, 0.44, 18).translate(rx, drumBot + 0.22, rz), lanternCream, 3);
+
+    // Recessed dark-glass circular core drum + soft warm backlit interior lantern core band
+    m.add(new T.CylinderGeometry(4.74, 4.74, drumH - 0.18, 16).translate(rx, drumMid + 0.08, rz), lanternGlass, 6);
+    m.add(new T.CylinderGeometry(4.80, 4.80, 1.95, 16).translate(rx, drumMid + 0.12, rz), P.glassWarmA, 5);
+
+    // 16 crisp vertical limestone/white piers wrapping the full circular lantern crown
+    const pierCount = 16;
+    const pierR = 5.20;
+    for (let pi = 0; pi < pierCount; pi++) {
+      const a = (pi / pierCount) * Math.PI * 2;
+      const px = rx + Math.cos(a) * pierR;
+      const pz = rz + Math.sin(a) * pierR;
+      const yaw = Math.atan2(Math.cos(a), Math.sin(a));
+      m.box(0.36, drumH - 0.28, 0.62, px, drumMid + 0.12, pz, lanternWhite, 3, yaw);
+    }
+
+    // Horizontal white slatted/louvered transom rings binding the 16 circular piers
+    for (const ly of [drumBot + 1.48, drumBot + 2.58]) {
+      m.add(new T.CylinderGeometry(5.16, 5.16, 0.14, 18).translate(rx, ly, rz), lanternWhite, 3);
+    }
+
+    // Flat overhanging circular cornice cap & dark standing-seam crown fascia
+    m.add(new T.CylinderGeometry(5.98, 5.76, 0.34, 18).translate(rx, drumTop + 0.17, rz), lanternWhite, 3);
+    m.add(new T.CylinderGeometry(6.22, 6.18, 0.20, 18).translate(rx, drumTop + 0.44, rz), P.steelDark, 2);
+    m.add(new T.CylinderGeometry(5.22, 5.28, 0.26, 16).translate(rx, drumTop + 0.67, rz), P.steelMid, 2);
+  }
+
   const model = m.finish('Jerry S. Rawls Hall');
   freezeGroup(model);
 
@@ -790,9 +1052,355 @@ function buildRawlsHall(scene, b, material) {
 
 // ============================================================================
 // 3. KRANNERT BUILDING / MITCH DANIELS SCHOOL OF BUSINESS (117396623)
-//    West side of Grant St Skywalk (docking seamlessly at x ≈ 279.35, z = 540.0..545.6)
+//    + NEW ROLAND G. PARRISH HALL (UNDER CONSTRUCTION) IN WEST BLOCK
+//    Merged into Krannert's single mesh & sign atlas (+0 extra draw calls!)
 // ============================================================================
-function buildKrannert(scene, b, material) {
+function addParrishHallConstruction(m, b, world, signPlacements) {
+  // Verified clear bounds against data/world.json.gz roads, sidewalks & trees:
+  //   Sheetz St east sidewalk edge = 141.65 -> fence x=144.8 (>=3.15m clear), bldg x=147.2
+  //   Mitch Daniels Blvd south sidewalk edge = 517.95 -> barriers z=521.0 (>=3.05m clear), fence z=521.9, bldg z=524.5
+  //   Krannert diagonal footway west edge = 196.2..205.7 -> fence x=193.0 (>=3.2m clear), bldg x=190.5
+  //   South footway = 587.5 -> bldg z=564.5, fence z=567.5 (>=20m clear)
+  const lx = (wx) => wx - b.x;
+  const lz = (wz) => wz - b.z;
+  const gLocal = (wx, wz) => (world ? world.ground(wx, wz) - b.y : 0);
+
+  const bx0 = 147.2, bx1 = 190.5; // North main bar (43.3m wide along Mitch Daniels Blvd)
+  const bz0 = 524.5, bz1 = 543.5; // North main bar depth (19.0m)
+  const wx1 = 166.2, wz1 = 564.5; // West L-wing (19.0m wide x 21.0m south along Sheetz St)
+  const siteY = gLocal(168.8, 540.0);
+  const floors = 5;
+  const floorH = 4.5; // Total building frame height = 22.5m
+  const roofY = siteY + floors * floorH;
+
+  const steelDark = '#232930';
+  const steelFrame = '#2e353e';
+  const slabConc = '#939591';
+  const siteGravel = '#6e6a62';
+  const coolLight = '#dcedff'; // Bright cool-white construction LED glow (finish=7 -> pure cool-white dusk glow!)
+  const warmLight = '#ffefc6'; // Bright warm-white interior work-lamp glow (finish=7 -> warm-white dusk glow!)
+  const terracotta = '#464a50';
+  const fenceMetal = '#9ea6ae';
+  const fenceScreen = '#264632';
+  const barrierRed = '#c92d26';
+  const barrierWhite = '#eceae2';
+
+  // Helper: oriented steel beam/brace in XY plane (north/south facades & switchback stairs)
+  function addBeamXY(xA, yA, xB, yB, wz, thick, depth, col, finish = 0) {
+    const dx = xB - xA;
+    const dy = yB - yA;
+    const len = Math.hypot(dx, dy);
+    if (len < 0.05) return;
+    const ang = Math.atan2(dy, dx);
+    const geo = new T.BoxGeometry(len, thick, depth)
+      .rotateZ(ang)
+      .translate(lx((xA + xB) * 0.5), (yA + yB) * 0.5, lz(wz));
+    m.add(geo, col, finish);
+  }
+
+  // Helper: oriented steel beam/brace in YZ plane (east/west facades)
+  function addBeamYZ(wx, yA, zA, yB, zB, thick, width, col, finish = 0) {
+    const dz = zB - zA;
+    const dy = yB - yA;
+    const len = Math.hypot(dz, dy);
+    if (len < 0.05) return;
+    const ang = Math.atan2(dy, dz);
+    const geo = new T.BoxGeometry(width, thick, len)
+      .rotateX(-ang)
+      .translate(lx(wx), (yA + yB) * 0.5, lz((zA + zB) * 0.5));
+    m.add(geo, col, finish);
+  }
+
+  // 1. Grounded Construction Site Work Pad (gravel/concrete grade)
+  const padY = siteY - 0.12;
+  m.box(47.2, 0.55, 45.1, lx(169.3), padY - 0.15, lz(544.85), siteGravel, 4);
+
+  // 2. Five Concrete Floor Slabs + Roof Slab + Dark Structural Steel Perimeter Spandrels (L-Shaped)
+  for (let f = 0; f <= floors; f++) {
+    const fy = siteY + (f === 0 ? 0.22 : f * floorH);
+    const slabT = f === 0 ? 1.85 : 0.34;
+    const slabCenterY = f === 0 ? fy - slabT * 0.5 : fy;
+    // North Main Bar concrete floor slab
+    m.box(bx1 - bx0, slabT, bz1 - bz0, lx((bx0 + bx1) * 0.5), slabCenterY, lz((bz0 + bz1) * 0.5), slabConc, 4);
+    // West Return Wing concrete floor slab
+    m.box(wx1 - bx0, slabT, wz1 - bz1, lx((bx0 + wx1) * 0.5), slabCenterY, lz((bz1 + wz1) * 0.5), slabConc, 4);
+    if (f > 0) {
+      // Exposed dark structural steel perimeter edge I-beams around the L-shape
+      m.box(bx1 - bx0 + 0.18, 0.42, 0.28, lx((bx0 + bx1) * 0.5), fy, lz(bz0), steelDark, 0);
+      m.box(bx1 - bx0 + 0.18, 0.42, 0.28, lx((bx0 + bx1) * 0.5), fy, lz(bz1), steelDark, 0);
+      m.box(0.28, 0.42, wz1 - bz0 + 0.18, lx(bx0), fy, lz((bz0 + wz1) * 0.5), steelDark, 0);
+      m.box(0.28, 0.42, bz1 - bz0 + 0.18, lx(bx1), fy, lz((bz0 + bz1) * 0.5), steelDark, 0);
+      m.box(0.28, 0.42, wz1 - bz1 + 0.18, lx(wx1), fy, lz((bz1 + wz1) * 0.5), steelDark, 0);
+      m.box(wx1 - bx0 + 0.18, 0.42, 0.28, lx((bx0 + wx1) * 0.5), fy, lz(wz1), steelDark, 0);
+    }
+  }
+
+  // 3. Dark Structural Steel Perimeter Columns (5-story H=22.5m)
+  const totalH = floors * floorH;
+  const midY = siteY + totalH * 0.5;
+  const colXs = [147.2, 153.8, 160.4, 166.2, 172.2, 178.4, 184.4, 190.5];
+  for (const cx of colXs) {
+    m.box(0.46, totalH, 0.46, lx(cx), midY, lz(bz0), steelDark, 0);
+    m.box(0.46, totalH, 0.46, lx(cx), midY, lz(bz1), steelDark, 0);
+  }
+  for (const cz of [530.8, 537.2]) {
+    m.box(0.46, totalH, 0.46, lx(bx0), midY, lz(cz), steelDark, 0);
+    m.box(0.46, totalH, 0.46, lx(bx1), midY, lz(cz), steelDark, 0);
+  }
+  for (const cz of [550.2, 557.4, 564.5]) {
+    m.box(0.46, totalH, 0.46, lx(bx0), midY, lz(cz), steelDark, 0);
+    m.box(0.46, totalH, 0.46, lx(wx1), midY, lz(cz), steelDark, 0);
+  }
+  m.box(0.46, totalH, 0.46, lx(153.8), midY, lz(wz1), steelDark, 0);
+  m.box(0.46, totalH, 0.46, lx(160.4), midY, lz(wz1), steelDark, 0);
+
+  // 4. CENTRAL ATRIUM GLASS CURTAIN WALL + VISIBLE DIAGONAL SWITCHBACK STAIRCASES
+  //    Spans x = 160.4..178.4 along the Mitch Daniels Blvd north facade (all 5 stories!)
+  {
+    const atX0 = 160.5, atX1 = 178.3;
+    const atMidX = (atX0 + atX1) * 0.5;
+    const atW = atX1 - atX0;
+    const backZ = bz0 + 2.45; // Recessed glowing interior backdrop behind switchback stairs
+    const stairZ = bz0 + 1.15;
+
+    // Brightly lit cool-white & warm-white interior atrium backdrop per floor (true 3D parallax!)
+    for (let f = 0; f < floors; f++) {
+      const fy0 = siteY + f * floorH + 0.22;
+      const fyMid = fy0 + (floorH - 0.36) * 0.5;
+      const bayH = floorH - 0.38;
+      // Alternate cool-white LED & warm-white construction illumination across atrium halves
+      const leftCol = f % 2 === 0 ? coolLight : warmLight;
+      const rightCol = f % 2 === 0 ? warmLight : coolLight;
+      m.box(atW * 0.5 - 0.15, bayH, 0.18, lx(atX0 + atW * 0.25), fyMid, lz(backZ), leftCol, 7);
+      m.box(atW * 0.5 - 0.15, bayH, 0.18, lx(atX0 + atW * 0.75), fyMid, lz(backZ), rightCol, 7);
+      // Exposed bright linear LED work-light tubes mounted to the underside of each atrium floor slab
+      m.box(atW - 1.4, 0.14, 0.26, lx(atMidX), siteY + (f + 1) * floorH - 0.26, lz(bz0 + 1.3), f % 2 === 0 ? coolLight : warmLight, 7);
+    }
+
+    // Visible Diagonal Interior Switchback Staircases zig-zagging all 4 vertical rises behind the glass!
+    for (let f = 0; f < floors - 1; f++) {
+      const yBot = siteY + f * floorH + 0.25;
+      const yMid = yBot + floorH * 0.5;
+      const yTop = siteY + (f + 1) * floorH + 0.20;
+      const dir = f % 2 === 0 ? 1 : -1;
+      const xLeft = 163.2;
+      const xRight = 175.6;
+      const xStart = dir > 0 ? xLeft : xRight;
+      const xTurn = dir > 0 ? xRight : xLeft;
+      // Lower diagonal flight (floor -> mid-landing)
+      addBeamXY(xStart, yBot, xTurn, yMid, stairZ, 0.34, 1.35, steelDark, 0);
+      addBeamXY(xStart, yBot + 1.02, xTurn, yMid + 1.02, stairZ - 0.58, 0.08, 0.08, steelFrame, 0);
+      // Mid-landing steel deck
+      m.box(2.8, 0.28, 1.65, lx(xTurn), yMid, lz(stairZ + 0.15), steelDark, 0);
+      // Upper diagonal return flight (mid-landing -> next floor)
+      addBeamXY(xTurn, yMid, xStart, yTop, stairZ + 0.45, 0.34, 1.25, steelFrame, 0);
+      addBeamXY(xTurn, yMid + 1.02, xStart, yTop + 1.02, stairZ - 0.12, 0.08, 0.08, steelDark, 0);
+    }
+
+    // Crisp exterior curtain-wall dark aluminum vertical mullions across the central atrium (open view inside!)
+    for (let mx = atX0 + 2.2; mx < atX1 - 0.5; mx += 2.2) {
+      m.box(0.11, totalH - 0.4, 0.14, lx(mx), midY, lz(bz0 + 0.04), steelFrame, 0);
+    }
+    // Horizontal mid-story curtain-wall transoms
+    for (let f = 0; f < floors; f++) {
+      m.box(atW, 0.09, 0.12, lx(atMidX), siteY + f * floorH + 2.35, lz(bz0 + 0.04), steelFrame, 0);
+    }
+  }
+
+  // 5. EXPOSED UPPER-CORNER STEEL TRUSSES & COLUMNS (NE Corner Floors 4-5 + Rooftop Skeleton)
+  //    Iconic glowing open-steel construction corner visible from Mitch Daniels Blvd & Grant St!
+  {
+    const openX0 = 178.4, openX1 = 190.5;
+    const openZ0 = bz0, openZ1 = 537.2;
+    for (let f = 3; f < floors; f++) {
+      const fy0 = siteY + f * floorH;
+      const fy1 = fy0 + floorH;
+      const fyMid = (fy0 + fy1) * 0.5;
+      // Bright interior ceiling & core glow illuminating the exposed structural steel corner from behind
+      m.box(10.2, floorH - 0.42, 0.22, lx(183.6), fyMid, lz(openZ0 + 5.8), f === 4 ? coolLight : warmLight, 7);
+      m.box(0.22, floorH - 0.42, 10.6, lx(openX0 + 0.6), fyMid, lz(530.8), f === 4 ? warmLight : coolLight, 7);
+      // Ceiling fluorescent work-light banks directly under the exposed steel roof/floor trusses
+      m.box(10.6, 0.14, 0.30, lx(184.4), fy1 - 0.28, lz(openZ0 + 2.4), coolLight, 7);
+      m.box(0.30, 0.14, 10.6, lx(openX1 - 2.2), fy1 - 0.28, lz(530.8), warmLight, 7);
+      // Exposed diagonal steel X-bracing & Pratt truss members on north & east faces
+      addBeamXY(openX0, fy0 + 0.2, 184.4, fy1 - 0.2, openZ0 + 0.05, 0.22, 0.22, steelDark, 0);
+      addBeamXY(184.4, fy0 + 0.2, openX1, fy1 - 0.2, openZ0 + 0.05, 0.22, 0.22, steelDark, 0);
+      addBeamXY(184.4, fy1 - 0.2, openX1, fy0 + 0.2, openZ0 + 0.05, 0.18, 0.18, steelFrame, 0);
+      addBeamYZ(openX1 - 0.05, fy0 + 0.2, openZ0, fy1 - 0.2, 530.8, 0.22, 0.22, steelDark, 0);
+      addBeamYZ(openX1 - 0.05, fy1 - 0.2, openZ0, fy0 + 0.2, 530.8, 0.18, 0.18, steelFrame, 0);
+      addBeamYZ(openX1 - 0.05, fy0 + 0.2, 530.8, fy1 - 0.2, openZ1, 0.22, 0.22, steelDark, 0);
+    }
+    // Exposed rooftop steel penthouse skeleton & truss frame (y = 22.5..25.1m)
+    const pentH = 2.55;
+    for (const px of [153.8, 166.2, 178.4, 184.4]) {
+      for (const pz of [528.5, 538.5]) {
+        m.box(0.34, pentH, 0.34, lx(px), roofY + pentH * 0.5, lz(pz), steelDark, 0);
+      }
+    }
+    m.box(31.0, 0.32, 0.32, lx(169.1), roofY + pentH, lz(528.5), steelDark, 0);
+    m.box(31.0, 0.32, 0.32, lx(169.1), roofY + pentH, lz(538.5), steelDark, 0);
+    addBeamXY(153.8, roofY + 0.15, 166.2, roofY + pentH - 0.1, 528.5, 0.18, 0.18, steelFrame, 0);
+    addBeamXY(166.2, roofY + pentH - 0.1, 178.4, roofY + 0.15, 528.5, 0.18, 0.18, steelFrame, 0);
+  }
+
+  // 6. GLAZED CURTAIN-WALL & PARTIAL CLADDING BAYS ON REMAINING FACADES
+  // North-West bays (x = 147.2..160.4, floors 0..4) + North-East lower bays (x = 178.4..190.5, floors 0..2)
+  const northBays = [
+    [147.5, 153.5, 5],
+    [154.1, 160.1, 5],
+    [178.7, 184.1, 3],
+    [184.7, 190.2, 3],
+  ];
+  for (let bi = 0; bi < northBays.length; bi++) {
+    const [xA, xB, bayFloors] = northBays[bi];
+    const bw = xB - xA;
+    const bmx = (xA + xB) * 0.5;
+    for (let f = 0; f < bayFloors; f++) {
+      const fy = siteY + f * floorH + floorH * 0.5;
+      const isLit = (bi + f) % 3 !== 2;
+      const isCool = (bi * 2 + f) % 2 === 0;
+      const col = isLit ? (isCool ? coolLight : warmLight) : P.glassCoolA;
+      m.box(bw - 0.12, floorH - 0.46, 0.18, lx(bmx), fy, lz(bz0 + 0.25), col, isLit ? 7 : 6);
+      // Mullions across each glazed bay
+      m.box(0.09, floorH - 0.42, 0.14, lx(bmx - bw * 0.18), fy, lz(bz0 + 0.08), steelFrame, 0);
+      m.box(0.09, floorH - 0.42, 0.14, lx(bmx + bw * 0.18), fy, lz(bz0 + 0.08), steelFrame, 0);
+    }
+  }
+
+  // West Sheetz St facade & East Krannert-facing facade glowing interior glass + partial architectural cladding
+  const westZSpans = [[524.8, 530.5], [531.1, 536.9], [537.5, 543.2], [543.8, 549.9], [550.5, 557.1], [557.7, 564.2]];
+  for (let wi = 0; wi < westZSpans.length; wi++) {
+    const [zA, zB] = westZSpans[wi];
+    const bd = zB - zA;
+    const bmz = (zA + zB) * 0.5;
+    for (let f = 0; f < floors; f++) {
+      const fy = siteY + f * floorH + floorH * 0.5;
+      const isClad = f < 2 && wi >= 4;
+      const isLit = !isClad && (wi + f) % 2 === 0;
+      const col = isClad ? terracotta : isLit ? ((wi + f * 3) % 4 === 0 ? warmLight : coolLight) : P.glassDeep;
+      m.box(0.20, floorH - 0.46, bd - 0.14, lx(bx0 + 0.25), fy, lz(bmz), col, isClad ? 0 : isLit ? 7 : 6);
+      m.box(0.14, floorH - 0.42, 0.09, lx(bx0 + 0.08), fy, lz(bmz), steelFrame, 0);
+    }
+  }
+  // East face (facing Krannert, floors 0..2 glazed, floors 3..4 open steel frame above!) + inner L-courtyard faces
+  for (let ei = 0; ei < 3; ei++) {
+    const zA = bz0 + 0.3 + ei * 6.2;
+    const zB = Math.min(bz1 - 0.3, zA + 5.8);
+    const bmz = (zA + zB) * 0.5;
+    for (let f = 0; f < 3; f++) {
+      const fy = siteY + f * floorH + floorH * 0.5;
+      const lit = (ei + f) % 2 === 0;
+      m.box(0.20, floorH - 0.46, zB - zA, lx(bx1 - 0.25), fy, lz(bmz), lit ? warmLight : P.glassCoolA, lit ? 7 : 6);
+    }
+  }
+  // South courtyard walls closing the interior cleanly
+  m.box(bx1 - wx1 - 0.5, totalH - 0.5, 0.28, lx((wx1 + bx1) * 0.5), midY, lz(bz1 - 0.25), P.glassDeep, 6);
+  m.box(0.28, totalH - 0.5, wz1 - bz1 - 0.5, lx(wx1 - 0.25), midY, lz((bz1 + wz1) * 0.5), P.glassCoolA, 6);
+  m.box(wx1 - bx0 - 0.5, totalH - 0.5, 0.28, lx((bx0 + wx1) * 0.5), midY, lz(wz1 - 0.25), terracotta, 0);
+
+  // Compact vertical orange/yellow construction material hoist mast tucked inside the L-courtyard
+  {
+    const hx = 167.8, hz = 546.2;
+    m.box(1.15, totalH + 1.8, 1.15, lx(hx), midY + 0.9, lz(hz), '#c77c1e', 0);
+    m.box(2.1, 2.4, 1.7, lx(hx + 1.25), siteY + 9.2, lz(hz), '#d89b28', 0);
+  }
+
+  // 7. PERIMETER SILVER CHAIN-LINK CONSTRUCTION FENCE (x = 145.6..193.0, z = 522.2..567.5)
+  {
+    const fx0 = 145.6, fx1 = 193.0, fz0 = 522.2, fz1 = 567.5;
+    const fH = 2.35;
+    function addFenceRun(xA, zA, xB, zB, withGreenScreen = false) {
+      const dx = xB - xA, dz = zB - zA;
+      const len = Math.hypot(dx, dz);
+      const steps = Math.max(2, Math.round(len / 4.2));
+      const yaw = Math.atan2(dx, dz);
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const px = xA + dx * t, pz = zA + dz * t;
+        const py = gLocal(px, pz);
+        m.box(0.08, fH + 0.2, 0.08, lx(px), py + fH * 0.5 - 0.05, lz(pz), fenceMetal, 0);
+        if (i < steps) {
+          const tMid = (i + 0.5) / steps;
+          const mx = xA + dx * tMid, mz = zA + dz * tMid;
+          const my = gLocal(mx, mz);
+          const segLen = len / steps;
+          // Top, mid & bottom galvanized chain-link rails
+          m.box(0.055, 0.055, segLen, lx(mx), my + fH - 0.06, lz(mz), fenceMetal, 0, yaw);
+          m.box(0.045, 0.045, segLen, lx(mx), my + fH * 0.52, lz(mz), fenceMetal, 0, yaw);
+          m.box(0.045, 0.045, segLen, lx(mx), my + 0.16, lz(mz), fenceMetal, 0, yaw);
+          // Slim vertical wire ribs giving crisp open chain-link readability
+          for (const fOff of [-0.30, 0, 0.30]) {
+            const vx = mx + (dx / len) * (fOff * segLen);
+            const vz = mz + (dz / len) * (fOff * segLen);
+            m.box(0.025, fH - 0.20, 0.025, lx(vx), my + fH * 0.5, lz(vz), '#b6bec6', 0);
+          }
+          // Occasional dark-green privacy construction mesh screen panels along the fence
+          if (withGreenScreen && i % 3 === 1) {
+            m.box(0.03, fH - 0.32, segLen - 0.16, lx(mx), my + fH * 0.5, lz(mz), fenceScreen, 0, yaw);
+          }
+        }
+      }
+    }
+    addFenceRun(fx0, fz0, fx1, fz0, true);  // North Mitch Daniels Blvd fence
+    addFenceRun(fx1, fz0, fx1, fz1, false); // East Krannert-side fence
+    addFenceRun(fx1, fz1, fx0, fz1, false); // South fence
+    addFenceRun(fx0, fz1, fx0, fz0, true);  // West Sheetz St fence
+
+    // Green "Pepper Construction" site banner boards mounted cleanly on the north & west fences
+    const nBanY = gLocal(171.5, fz0) + 1.32;
+    m.box(6.55, 1.74, 0.08, lx(171.5), nBanY, lz(fz0 - 0.07), '#0a6c37', 0);
+    signPlacements.push({
+      x: 171.5,
+      y: nBanY,
+      z: fz0 - 0.13,
+      w: 6.40,
+      h: 1.62,
+      angle: Math.PI, // Facing North (-Z) toward Mitch Daniels Blvd
+      uv: [0.008, 0.012, 0.992, 0.488],
+    });
+    const wBanY = gLocal(fx0, 532.0) + 1.32;
+    m.box(0.08, 1.64, 5.55, lx(fx0 - 0.07), wBanY, lz(532.0), '#0a6c37', 0);
+    signPlacements.push({
+      x: fx0 - 0.13,
+      y: wBanY,
+      z: 532.0,
+      w: 5.40,
+      h: 1.52,
+      angle: -Math.PI / 2, // Facing West (-X) toward Sheetz St
+      uv: [0.008, 0.012, 0.992, 0.488],
+    });
+  }
+
+  // 8. ALTERNATING RED & WHITE JERSEY BARRIERS LINING MITCH DANIELS BLVD CURB
+  {
+    // Tapered precast Jersey barrier helper
+    function addJerseyBarrier(wx, wz, yaw, isRed) {
+      const gy = gLocal(wx, wz);
+      const col = isRed ? barrierRed : barrierWhite;
+      // Lower wide flared base
+      m.box(2.24, 0.34, 0.58, lx(wx), gy + 0.14, lz(wz), col, 0, yaw);
+      // Tapered upper wall stem
+      m.box(2.22, 0.54, 0.28, lx(wx), gy + 0.56, lz(wz), col, 0, yaw);
+      // Small reflective safety cap marker on top center
+      m.box(0.24, 0.06, 0.12, lx(wx), gy + 0.86, lz(wz), isRed ? barrierWhite : '#f0b829', 0, yaw);
+    }
+
+    // 19 alternating red & white Jersey barriers lining Mitch Daniels Blvd (z=521.3, >=3.05m south of sidewalk!)
+    const barZ = 521.3;
+    const barCount = 19;
+    for (let i = 0; i < barCount; i++) {
+      const bx = 146.2 + i * 2.52;
+      addJerseyBarrier(bx, barZ, 0, i % 2 === 0);
+    }
+    // 5 barriers wrapping the NW Sheetz St corner (x=144.95, >=3.0m east of sidewalk edge!)
+    for (let i = 0; i < 5; i++) {
+      const bz = 522.8 + i * 2.55;
+      addJerseyBarrier(144.95, bz, Math.PI / 2, i % 2 === 1);
+    }
+  }
+}
+
+function buildKrannert(scene, b, material, world) {
   const m = landmarkBuilder(scene, b, material);
   const wallTop = 16.25;
   const base = -0.8;
@@ -868,7 +1476,7 @@ function buildKrannert(scene, b, material) {
       }
       // Grant Street frieze plaque
       const [sx, sz] = wall.worldPoint(0, 0.58);
-      signPlacements.push({ x: sx + b.x, y: 15.66, z: sz + b.z, w: 5.5, h: 0.72, angle: wall.angle });
+      signPlacements.push({ x: sx + b.x, y: 15.66, z: sz + b.z, w: 5.5, h: 0.72, angle: wall.angle, uv: [0.005, 0.505, 0.995, 0.995] });
       return;
     }
 
@@ -922,9 +1530,13 @@ function buildKrannert(scene, b, material) {
     // North State St / Mitch Daniels Blvd main stone frieze signs (e20 & e29)
     if (nz < -0.9 && span > 24) {
       const [sx, sz] = wall.worldPoint(0, 0.58);
-      signPlacements.push({ x: sx + b.x, y: 15.66, z: sz + b.z, w: 12.6, h: 0.82, angle: wall.angle });
+      signPlacements.push({ x: sx + b.x, y: 15.66, z: sz + b.z, w: 12.6, h: 0.82, angle: wall.angle, uv: [0.005, 0.505, 0.995, 0.995] });
     }
   });
+
+  // Merge under-construction Roland G. Parrish Hall (New Mitch Daniels School of Business)
+  // directly into Krannert's existing geometry & signage atlas (+0 new draw calls everywhere!)
+  addParrishHallConstruction(m, b, world, signPlacements);
 
   const model = m.finish('Krannert Building (Mitch Daniels School of Business)');
   freezeGroup(model);
@@ -935,14 +1547,42 @@ function buildKrannert(scene, b, material) {
     'Krannert Mitch Daniels School of Business signage',
     {
       width: 1024,
-      height: 112,
-      bg: '#cfc4af',
-      border: '#9e9482',
-      fg: '#27292c',
-      font: '700 32px Georgia, serif',
-      title: 'MITCH DANIELS SCHOOL OF BUSINESS · KRANNERT',
-      roughness: 0.78,
+      height: 256,
+      roughness: 0.74,
       metalness: 0.06,
+      draw(ctx, w, h) {
+        const half = h * 0.5;
+        // Top band (v 0.5..1.0): Krannert Indiana limestone frieze signage
+        ctx.fillStyle = '#cfc4af';
+        ctx.fillRect(0, 0, w, half);
+        ctx.strokeStyle = '#9e9482';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(8, 8, w - 16, half - 16);
+        ctx.fillStyle = '#27292c';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '700 32px Georgia, serif';
+        ctx.fillText('MITCH DANIELS SCHOOL OF BUSINESS · KRANNERT', w * 0.5, half * 0.52, w - 56);
+
+        // Bottom band (v 0.0..0.5): Green "Pepper Construction" site banner sign
+        ctx.fillStyle = '#0b6d38';
+        ctx.fillRect(0, half, w, half);
+        ctx.strokeStyle = '#eef5ef';
+        ctx.lineWidth = 7;
+        ctx.strokeRect(10, half + 10, w - 20, half - 20);
+        // Subtle crisp Pepper emblem stripe on left
+        ctx.fillStyle = '#158a4a';
+        ctx.fillRect(14, half + 14, 108, half - 28);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 54px system-ui, -apple-system, sans-serif';
+        ctx.fillText('P', 68, half + half * 0.52);
+        // Main Pepper Construction wordmark
+        ctx.font = '900 52px system-ui, -apple-system, sans-serif';
+        ctx.fillText('PEPPER CONSTRUCTION', w * 0.54, half + half * 0.39, w - 180);
+        ctx.fillStyle = '#d7f2df';
+        ctx.font = '700 22px system-ui, -apple-system, sans-serif';
+        ctx.fillText('NEW MITCH DANIELS SCHOOL OF BUSINESS · ROLAND G. PARRISH HALL', w * 0.54, half + half * 0.76, w - 180);
+      },
     },
     signPlacements,
   );

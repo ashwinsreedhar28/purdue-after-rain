@@ -50,7 +50,11 @@ const COL = {
   glowCyan: rgb('#7de2ff'),
   glowGreen: rgb('#56f082'),
   glowAmber: rgb('#ffb84d'),
+  glowStairAmber: rgb('#ffc65c'),
+  glowStairTop: rgb('#ffeaa6'),
   glowRed: rgb('#ff5247'),
+  wreathDark: rgb('#1d3e24'),
+  wreathHi: rgb('#2b5633'),
 };
 
 const CAR_FINISHES = [
@@ -81,6 +85,19 @@ function pushQuad(b, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, c) {
   b.pos.push(ax, ay, az, bx, by, bz, cx, cy, cz, ax, ay, az, cx, cy, cz, dx, dy, dz);
   b.norm.push(nx, ny, nz, nx, ny, nz, nx, ny, nz, nx, ny, nz, nx, ny, nz, nx, ny, nz);
   b.col.push(c[0], c[1], c[2], c[0], c[1], c[2], c[0], c[1], c[2], c[0], c[1], c[2], c[0], c[1], c[2], c[0], c[1], c[2]);
+}
+
+function pushTri(b, ax, ay, az, bx, by, bz, cx, cy, cz, c) {
+  const ux = bx - ax, uy = by - ay, uz = bz - az;
+  const vx = cx - ax, vy = cy - ay, vz = cz - az;
+  let nx = uy * vz - uz * vy;
+  let ny = uz * vx - ux * vz;
+  let nz = ux * vy - uy * vx;
+  const len = Math.hypot(nx, ny, nz) || 1;
+  nx /= len; ny /= len; nz /= len;
+  b.pos.push(ax, ay, az, bx, by, bz, cx, cy, cz);
+  b.norm.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
+  b.col.push(c[0], c[1], c[2], c[0], c[1], c[2], c[0], c[1], c[2]);
 }
 
 function pushUVQuad(b, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, u0, v0, u1, v1) {
@@ -430,6 +447,282 @@ function pushLotLightPole(solid, glow, px, pz, yaw, ground) {
   pushPrism(glow, f, 0, -0.02, 0, 0.22, 0.22, 0.02, 0.58, 0.58, 0, COL.glowWarm, false);
 }
 
+// Authentic Grant Street Parking Garage brick-and-glass octagonal corner stair tower:
+// - 8-sided faceted plan with vertical red-brick corner piers & limestone plinth/cornice
+// - 5 stacked stories of warm golden-amber illuminated octagonal glass staircase bays
+//   with visible dark horizontal railing bands & floor spandrels across the glass
+// - Bright arched top-level glass bay framed by red brick spandrels & limestone arch hood
+// - Octagonal copper-brown pyramid roof & finial
+// - Pitched triangular red-brick gable entrance vestibule with recessed warm porch downlights,
+//   double glass entrance doors, pedestrian signage, and dark-green holiday wreaths on entry piers
+function pushOctagonalStairTower(solid, glow, sign, cx, cz, baseY, towerH, radius, faceYaw, opts = {}) {
+  const {
+    glazedFacets = [7, 0, 1],
+    withVestibule = true,
+    withSign = true,
+  } = opts;
+  const glazedSet = new Set(glazedFacets);
+  const octStep = Math.PI / 4;
+  const ap = radius * Math.cos(Math.PI / 8); // center -> flat facet midpoint
+  const sideW = 2 * radius * Math.sin(Math.PI / 8);
+  const shaftTop = baseY + towerH + 0.80;
+
+  // Solid interior masonry core backing the non-glazed garage-side half of the octagon
+  pushBox(solid, cx, baseY, cz, ap * 1.48, towerH + 0.72, ap * 1.48, COL.brickDark, faceYaw);
+
+  // 8 full-height vertical red-brick corner piers at octagonal vertices
+  for (let k = 0; k < 8; k++) {
+    const vAng = faceYaw + (k + 0.5) * octStep;
+    const vx = cx + Math.sin(vAng) * radius;
+    const vz = cz + Math.cos(vAng) * radius;
+    // Limestone plinth base, brick pier shaft, and limestone capital collar
+    pushBox(solid, vx, baseY, vz, 0.66, 0.96, 0.66, COL.limestone, vAng);
+    pushBox(solid, vx, baseY + 0.96, vz, 0.56, towerH - 0.36, 0.56, COL.brick, vAng);
+    pushBox(solid, vx, shaftTop - 0.24, vz, 0.64, 0.24, 0.64, COL.limestoneLight, vAng);
+  }
+
+  // Build all 8 octagonal facets: 5-story warm golden-amber glass bays on street faces, red brick on back faces
+  const glassStartY = baseY + 3.85;
+  const glassEndY = shaftTop - 0.34;
+  const stories = 5;
+  const storyH = (glassEndY - glassStartY) / stories;
+  const bayW = Math.max(1.35, sideW - 0.44);
+
+  for (let k = 0; k < 8; k++) {
+    const fAng = faceYaw + k * octStep;
+    const fx = Math.sin(fAng), fz = Math.cos(fAng);
+    const f = makeFrame(cx + fx * ap, baseY, cz + fz * ap, fAng);
+    const pt = (x, y, z) => [
+      f.ox + f.rx * x + f.ux * y + f.fx * z,
+      f.oy + f.ry * x + f.uy * y + f.fy * z,
+      f.oz + f.rz * x + f.uz * y + f.fz * z,
+    ];
+
+    if (!glazedSet.has(k)) {
+      // Solid red-brick back facet with subtle limestone horizontal stringcourses
+      pushPrism(solid, f, 0, 0, -0.22, sideW + 0.08, sideW + 0.08, towerH + 0.78, 0.42, 0.42, 0, COL.brick, true);
+      pushPrism(solid, f, 0, 0.88, -0.02, sideW + 0.14, sideW + 0.14, 0.18, 0.18, 0.18, 0, COL.limestone, true);
+      continue;
+    }
+
+    // Ground-level brick wall base (below glass bays; front facet k=0 opens into vestibule doors)
+    if (k !== 0 || !withVestibule) {
+      pushPrism(solid, f, 0, 0, -0.18, sideW + 0.04, sideW + 0.04, 0.96, 0.36, 0.36, 0, COL.limestone, true);
+      pushPrism(solid, f, 0, 0.96, -0.18, sideW + 0.04, sideW + 0.04, 2.89, 0.36, 0.36, 0, COL.brick, true);
+    }
+    // Limestone sill belt beneath the 5-story glass staircase shaft
+    pushPrism(solid, f, 0, 3.74, -0.02, sideW + 0.12, sideW + 0.12, 0.18, 0.24, 0.24, 0, COL.limestoneLight, true);
+
+    // Vertical bronze outer frame stiles bordering the glazed bay
+    const hw = bayW * 0.5;
+    for (const s of [-1, 1]) {
+      pushPrism(solid, f, s * (hw + 0.04), 3.85, -0.03, 0.09, 0.09, glassEndY - glassStartY, 0.12, 0.12, 0, COL.bronze, true);
+    }
+
+    // 5 stacked stories of warm golden-amber illuminated glass bays + dark horizontal railing bands
+    for (let st = 0; st < stories; st++) {
+      const sy0 = (glassStartY - baseY) + st * storyH;
+      const sy1 = sy0 + storyH;
+      const isTopArch = st === stories - 1;
+
+      if (!isTopArch) {
+        // Dark reflective glass backing (solid) + warm golden-amber interior stair glow (glowBuf)
+        const g0 = pt(-hw, sy0 + 0.18, -0.15), g1 = pt(hw, sy0 + 0.18, -0.15);
+        const g2 = pt(hw, sy1 - 0.06, -0.15), g3 = pt(-hw, sy1 - 0.06, -0.15);
+        pushQuad(solid, g0[0], g0[1], g0[2], g1[0], g1[1], g1[2], g2[0], g2[1], g2[2], g3[0], g3[1], g3[2], COL.glassStair);
+
+        const l0 = pt(-hw + 0.03, sy0 + 0.20, -0.08), l1 = pt(hw - 0.03, sy0 + 0.20, -0.08);
+        const l2 = pt(hw - 0.03, sy1 - 0.08, -0.08), l3 = pt(-hw + 0.03, sy1 - 0.08, -0.08);
+        pushQuad(glow, l0[0], l0[1], l0[2], l1[0], l1[1], l1[2], l2[0], l2[1], l2[2], l3[0], l3[1], l3[2], COL.glowStairAmber);
+
+        // Dark floor-landing spandrel band + 2 visible dark horizontal staircase railing bands across glass
+        pushPrism(solid, f, 0, sy0, -0.02, bayW + 0.08, bayW + 0.08, 0.22, 0.14, 0.14, 0, COL.metalDark, true);
+        pushPrism(solid, f, 0, sy0 + storyH * 0.28, -0.03, bayW, bayW, 0.065, 0.08, 0.08, 0, COL.metalDark, true);
+        pushPrism(solid, f, 0, sy0 + storyH * 0.46, -0.03, bayW, bayW, 0.065, 0.08, 0.08, 0, COL.metalDark, true);
+        // Subtle vertical center mullion + diagonal stair flight silhouette on center & adjacent faces
+        pushPrism(solid, f, 0, sy0 + 0.20, -0.04, 0.06, 0.06, storyH - 0.22, 0.07, 0.07, 0, COL.bronze, true);
+        if (k === 0 || k === 1 || k === 7) {
+          const dir = st % 2 === 0 ? 1 : -1;
+          const sA = pt(-dir * hw * 0.88, sy0 + 0.22, -0.04);
+          const sB = pt(dir * hw * 0.88, sy1 - 0.14, -0.04);
+          const sC = pt(dir * hw * 0.88, sy1 - 0.02, -0.04);
+          const sD = pt(-dir * hw * 0.88, sy0 + 0.34, -0.04);
+          pushQuad(solid, sA[0], sA[1], sA[2], sB[0], sB[1], sB[2], sC[0], sC[1], sC[2], sD[0], sD[1], sD[2], COL.metalDark);
+        }
+      } else {
+        // 5th Story: Bright Arched Top-Level Glass Bay!
+        const archSpring = sy0 + storyH * 0.50;
+        const archR = Math.min(hw - 0.04, storyH * 0.44);
+        // Lower rectangular bay portion
+        pushPrism(solid, f, 0, sy0, -0.02, bayW + 0.08, bayW + 0.08, 0.22, 0.14, 0.14, 0, COL.metalDark, true);
+        pushPrism(solid, f, 0, sy0 + storyH * 0.26, -0.03, bayW, bayW, 0.065, 0.08, 0.08, 0, COL.metalDark, true);
+        const r0 = pt(-hw, sy0 + 0.20, -0.14), r1 = pt(hw, sy0 + 0.20, -0.14);
+        const r2 = pt(hw, archSpring, -0.14), r3 = pt(-hw, archSpring, -0.14);
+        pushQuad(solid, r0[0], r0[1], r0[2], r1[0], r1[1], r1[2], r2[0], r2[1], r2[2], r3[0], r3[1], r3[2], COL.glassStair);
+        const rl0 = pt(-hw + 0.03, sy0 + 0.22, -0.07), rl1 = pt(hw - 0.03, sy0 + 0.22, -0.07);
+        const rl2 = pt(hw - 0.03, archSpring, -0.07), rl3 = pt(-hw + 0.03, archSpring, -0.07);
+        pushQuad(glow, rl0[0], rl0[1], rl0[2], rl1[0], rl1[1], rl1[2], rl2[0], rl2[1], rl2[2], rl3[0], rl3[1], rl3[2], COL.glowStairTop);
+
+        // Bright semicircular arched glass fan + curved limestone arch hood + brick spandrel corners
+        const segs = 6;
+        const cGlow = pt(0, archSpring, -0.07);
+        const cBack = pt(0, archSpring, -0.14);
+        for (let si = 0; si < segs; si++) {
+          const a0 = Math.PI - (si / segs) * Math.PI;
+          const a1 = Math.PI - ((si + 1) / segs) * Math.PI;
+          const p0g = pt(Math.cos(a0) * archR, archSpring + Math.sin(a0) * archR, -0.07);
+          const p1g = pt(Math.cos(a1) * archR, archSpring + Math.sin(a1) * archR, -0.07);
+          pushTri(glow, cGlow[0], cGlow[1], cGlow[2], p1g[0], p1g[1], p1g[2], p0g[0], p0g[1], p0g[2], COL.glowStairTop);
+          const p0b = pt(Math.cos(a0) * archR, archSpring + Math.sin(a0) * archR, -0.14);
+          const p1b = pt(Math.cos(a1) * archR, archSpring + Math.sin(a1) * archR, -0.14);
+          pushTri(solid, cBack[0], cBack[1], cBack[2], p1b[0], p1b[1], p1b[2], p0b[0], p0b[1], p0b[2], COL.glassStair);
+
+          // Limestone arch hood segment framing the bright top glass lunette
+          const oR = archR + 0.16;
+          const q0 = pt(Math.cos(a0) * archR, archSpring + Math.sin(a0) * archR, 0.02);
+          const q1 = pt(Math.cos(a1) * archR, archSpring + Math.sin(a1) * archR, 0.02);
+          const q2 = pt(Math.cos(a1) * oR, archSpring + Math.sin(a1) * oR, 0.02);
+          const q3 = pt(Math.cos(a0) * oR, archSpring + Math.sin(a0) * oR, 0.02);
+          pushQuad(solid, q0[0], q0[1], q0[2], q1[0], q1[1], q1[2], q2[0], q2[1], q2[2], q3[0], q3[1], q3[2], COL.limestoneLight);
+        }
+        // Brick spandrel corner triangles above the arched hood up to the cornice
+        const spTop = sy1 + 0.06;
+        for (const s of [-1, 1]) {
+          const spA = pt(s * (hw + 0.06), archSpring, -0.02);
+          const spB = pt(s * (hw + 0.06), spTop, -0.02);
+          const spC = pt(s * archR * 0.45, spTop, -0.02);
+          if (s > 0) pushTri(solid, spA[0], spA[1], spA[2], spB[0], spB[1], spB[2], spC[0], spC[1], spC[2], COL.brick);
+          else pushTri(solid, spB[0], spB[1], spB[2], spA[0], spA[1], spA[2], spC[0], spC[1], spC[2], COL.brick);
+        }
+        // Horizontal limestone header band capping the arched top bay
+        pushPrism(solid, f, 0, sy1 - 0.02, -0.01, sideW + 0.08, sideW + 0.08, 0.22, 0.22, 0.22, 0, COL.brick, true);
+      }
+    }
+  }
+
+  // 8-sided Indiana limestone cornice belt + steep octagonal copper-brown pyramid roof & spire finial
+  const cornR = radius + 0.36;
+  const roofBaseY = shaftTop + 0.34;
+  const roofPeakY = roofBaseY + 2.75;
+  for (let k = 0; k < 8; k++) {
+    const a0 = faceYaw + (k - 0.5) * octStep;
+    const a1 = faceYaw + (k + 0.5) * octStep;
+    const x0 = cx + Math.sin(a0) * cornR, z0 = cz + Math.cos(a0) * cornR;
+    const x1 = cx + Math.sin(a1) * cornR, z1 = cz + Math.cos(a1) * cornR;
+    // Limestone cornice outer fascia
+    pushQuad(solid, x0, shaftTop - 0.02, z0, x1, shaftTop - 0.02, z1, x1, roofBaseY, z1, x0, roofBaseY, z0, COL.limestoneLight);
+    // Copper-brown octagonal roof slope triangle up to spire apex
+    const rx0 = cx + Math.sin(a0) * (cornR - 0.08), rz0 = cz + Math.cos(a0) * (cornR - 0.08);
+    const rx1 = cx + Math.sin(a1) * (cornR - 0.08), rz1 = cz + Math.cos(a1) * (cornR - 0.08);
+    pushTri(solid, rx0, roofBaseY, rz0, rx1, roofBaseY, rz1, cx, roofPeakY, cz, COL.roofCopper);
+  }
+  // Copper-bronze spire finial crowning the octagonal roof
+  pushBox(solid, cx, roofPeakY - 0.08, cz, 0.34, 0.42, 0.34, COL.bronze, faceYaw);
+  pushBox(solid, cx, roofPeakY + 0.34, cz, 0.10, 0.65, 0.10, COL.metalDark, faceYaw);
+
+  // Pitched Triangular Red-Brick Gable Entrance Vestibule projecting along faceYaw
+  if (withVestibule) {
+    const vestW = Math.max(3.4, sideW + 0.52);
+    const vestD = 1.55;
+    const eaveH = 3.52;
+    const gableRise = 1.72;
+    const vf = makeFrame(cx + Math.sin(faceYaw) * ap, baseY, cz + Math.cos(faceYaw) * ap, faceYaw);
+    const vpt = (x, y, z) => [
+      vf.ox + vf.rx * x + vf.ux * y + vf.fx * z,
+      vf.oy + vf.ry * x + vf.uy * y + vf.fy * z,
+      vf.oz + vf.rz * x + vf.uz * y + vf.fz * z,
+    ];
+
+    // Grounded limestone entry threshold apron
+    pushPrism(solid, vf, 0, -0.12, vestD * 0.5 + 0.12, vestW + 0.45, vestW + 0.45, 0.24, vestD + 0.55, vestD + 0.55, 0, COL.limestone, true);
+
+    // Two Flanking Red-Brick Entry Piers framing the recessed glazed porch alcove
+    const pierW = 0.84;
+    const pierOff = vestW * 0.5 - pierW * 0.5;
+    for (const s of [-1, 1]) {
+      const px = s * pierOff;
+      pushPrism(solid, vf, px, 0, vestD * 0.5, pierW + 0.10, pierW + 0.10, 0.62, vestD + 0.08, vestD + 0.08, 0, COL.limestone, true);
+      pushPrism(solid, vf, px, 0.62, vestD * 0.5, pierW, pierW, eaveH - 0.78, vestD, vestD, 0, COL.brick, true);
+      pushPrism(solid, vf, px, eaveH - 0.16, vestD * 0.5, pierW + 0.12, pierW + 0.12, 0.18, vestD + 0.12, vestD + 0.12, 0, COL.limestoneLight, true);
+
+      // Subtle Dark-Green Holiday Wreath with tiny ribbon bow & pinpoint fairy lights on each brick entry pier
+      const wy = 2.26;
+      const wz = vestD + 0.06;
+      const wr = 0.27;
+      for (let wi = 0; wi < 8; wi++) {
+        const wa = (wi / 8) * Math.PI * 2;
+        const wx = px + Math.cos(wa) * wr;
+        const wpy = wy + Math.sin(wa) * wr;
+        pushPrism(solid, vf, wx, wpy - 0.07, wz, 0.14, 0.14, 0.14, 0.09, 0.09, 0, wi % 2 === 0 ? COL.wreathDark : COL.wreathHi, false);
+        if (wi % 2 === 0) {
+          pushPrism(glow, vf, wx, wpy - 0.025, wz + 0.06, 0.045, 0.045, 0.045, 0.03, 0.03, 0, COL.glowWarm, false);
+        }
+      }
+      // Festive crimson-and-gold bow at bottom of wreath
+      pushPrism(solid, vf, px, wy - wr - 0.08, wz + 0.04, 0.18, 0.14, 0.12, 0.07, 0.07, 0, COL.red, false);
+      pushPrism(solid, vf, px, wy - wr - 0.02, wz + 0.05, 0.08, 0.08, 0.07, 0.07, 0.07, 0, COL.curbYellow, false);
+    }
+
+    // Recessed Double Glass Entrance Doors + transom + warm backlit lobby glow
+    const doorW = vestW - pierW * 2 - 0.10;
+    const doorH = 2.86;
+    pushPrism(solid, vf, 0, 0.08, 0.16, doorW + 0.18, doorW + 0.18, doorH + 0.42, 0.22, 0.22, 0, COL.bronze, true);
+    const d0 = vpt(-doorW * 0.5, 0.14, 0.29), d1 = vpt(doorW * 0.5, 0.14, 0.29);
+    const d2 = vpt(doorW * 0.5, doorH + 0.36, 0.29), d3 = vpt(-doorW * 0.5, doorH + 0.36, 0.29);
+    pushQuad(solid, d0[0], d0[1], d0[2], d1[0], d1[1], d1[2], d2[0], d2[1], d2[2], d3[0], d3[1], d3[2], COL.glassDark);
+    const dl0 = vpt(-doorW * 0.47, 0.22, 0.33), dl1 = vpt(doorW * 0.47, 0.22, 0.33);
+    const dl2 = vpt(doorW * 0.47, doorH + 0.30, 0.33), dl3 = vpt(-doorW * 0.47, doorH + 0.30, 0.33);
+    pushQuad(glow, dl0[0], dl0[1], dl0[2], dl1[0], dl1[1], dl1[2], dl2[0], dl2[1], dl2[2], dl3[0], dl3[1], dl3[2], COL.glowWarm);
+    // Double door center mullion, transom bar & horizontal silver push-bars
+    pushPrism(solid, vf, 0, 0.14, 0.35, 0.09, 0.09, doorH + 0.24, 0.08, 0.08, 0, COL.metalDark, true);
+    pushPrism(solid, vf, 0, 2.34, 0.35, doorW, doorW, 0.08, 0.08, 0.08, 0, COL.metalDark, true);
+    pushPrism(solid, vf, -doorW * 0.24, 1.08, 0.38, doorW * 0.38, doorW * 0.38, 0.05, 0.06, 0.06, 0, COL.limestoneLight, true);
+    pushPrism(solid, vf, doorW * 0.24, 1.08, 0.38, doorW * 0.38, doorW * 0.38, 0.05, 0.06, 0.06, 0, COL.limestoneLight, true);
+
+    // Recessed Porch Soffit Ceiling + 2 Warm Recessed Porch Downlights
+    pushPrism(solid, vf, 0, eaveH - 0.14, vestD * 0.5, vestW + 0.18, vestW + 0.18, 0.24, vestD + 0.22, vestD + 0.22, 0, COL.limestone, false);
+    for (const dx of [-doorW * 0.26, doorW * 0.26]) {
+      pushPrism(glow, vf, dx, eaveH - 0.18, vestD * 0.58, 0.34, 0.34, 0.05, 0.34, 0.34, 0, COL.glowWarm, false);
+    }
+
+    // Pitched Triangular Red-Brick Gable Pediment + Indiana Limestone Rake Coping + Copper Roof Slopes
+    const gHalf = vestW * 0.5 + 0.16;
+    const gBaseY = eaveH + 0.10;
+    const gPeakY = gBaseY + gableRise;
+    const gFrontZ = vestD + 0.08;
+    const gBackZ = -0.35;
+    // Front brick triangular tympanum
+    const gtL = vpt(-gHalf + 0.10, gBaseY, gFrontZ);
+    const gtR = vpt(gHalf - 0.10, gBaseY, gFrontZ);
+    const gtP = vpt(0, gPeakY - 0.08, gFrontZ);
+    pushTri(solid, gtL[0], gtL[1], gtL[2], gtR[0], gtR[1], gtR[2], gtP[0], gtP[1], gtP[2], COL.brick);
+    // Pitched copper-brown left & right gable roof slopes extending cleanly back into tower
+    const rfFL = vpt(-gHalf - 0.10, gBaseY - 0.06, gFrontZ + 0.14);
+    const rfFR = vpt(gHalf + 0.10, gBaseY - 0.06, gFrontZ + 0.14);
+    const rfFP = vpt(0, gPeakY + 0.08, gFrontZ + 0.14);
+    const rfBL = vpt(-gHalf - 0.10, gBaseY - 0.06, gBackZ);
+    const rfBR = vpt(gHalf + 0.10, gBaseY - 0.06, gBackZ);
+    const rfBP = vpt(0, gPeakY + 0.08, gBackZ);
+    pushQuad(solid, rfBL[0], rfBL[1], rfBL[2], rfFL[0], rfFL[1], rfFL[2], rfFP[0], rfFP[1], rfFP[2], rfBP[0], rfBP[1], rfBP[2], COL.roofCopper);
+    pushQuad(solid, rfFR[0], rfFR[1], rfFR[2], rfBR[0], rfBR[1], rfBR[2], rfBP[0], rfBP[1], rfBP[2], rfFP[0], rfFP[1], rfFP[2], COL.roofCopper);
+    // Projecting limestone gable rake coping boards along both sloped edges of the triangle
+    for (const s of [-1, 1]) {
+      const r0 = vpt(s * (gHalf + 0.04), gBaseY - 0.02, gFrontZ + 0.10);
+      const r1 = vpt(s * (gHalf - 0.16), gBaseY - 0.02, gFrontZ + 0.10);
+      const r2 = vpt(0, gPeakY - 0.12, gFrontZ + 0.10);
+      const r3 = vpt(0, gPeakY + 0.08, gFrontZ + 0.10);
+      if (s > 0) pushQuad(solid, r1[0], r1[1], r1[2], r0[0], r0[1], r0[2], r3[0], r3[1], r3[2], r2[0], r2[1], r2[2], COL.limestoneLight);
+      else pushQuad(solid, r0[0], r0[1], r0[2], r1[0], r1[1], r1[2], r2[0], r2[1], r2[2], r3[0], r3[1], r3[2], COL.limestoneLight);
+    }
+
+    // Pedestrian vestibule header sign on the horizontal gable lintel
+    if (withSign && sign) {
+      const sp = vpt(0, eaveH - 0.06, gFrontZ + 0.07);
+      pushSignFace(sign, sp[0], sp[1], sp[2], Math.min(2.65, vestW - 0.9), 0.56, faceYaw, 0.755, 0.01, 0.995, 0.49);
+    }
+  }
+}
+
 export function buildGrantGarageLot(scene, world) {
   const ground = world.ground;
   const garageBldg = (world.buildings || []).find((b) => b.id === 158307997);
@@ -610,29 +903,31 @@ export function buildGrantGarageLot(scene, world) {
     }
   }
 
-  // 1g. SE & SW Brick-and-Glass Corner Stair Towers (prominent in aerial & user's screenshot!)
-  // SE Corner Stair Tower: ring corners around (375.6..380.2, 417.6..422.2)
+  // 1g. Upgraded Octagonal Brick-and-Glass Corner Stair Towers (SW Grant St, SE Andrew Pl, NW Grant St)
+  //     5-story warm golden-amber faceted octagonal glass bays, dark horizontal railing bands,
+  //     bright arched top-level glass bays, vertical red-brick corner piers & triangular gable vestibules!
   const seX = 377.4, seZ = 419.8, seY = ground(seX, seZ);
-  // Warm brick vertical piers + illuminated frosted glass stair-tower bay facing SE/South
-  pushBox(solidBuf, seX, seY, seZ, 4.65, garageH + 0.8, 4.55, COL.brick, Math.PI * 0.25);
-  pushBox(solidBuf, seX + 1.1, seY + 4.6, seZ + 1.1, 2.35, garageH - 5.2, 2.35, COL.glassStair, Math.PI * 0.25);
-  pushBox(glowBuf, seX + 1.18, seY + 4.8, seZ + 1.18, 2.18, garageH - 5.6, 2.18, COL.glowWarm, Math.PI * 0.25);
-  // Limestone cornice + signature angled copper-brown hipped stair-tower roof cap
-  pushBox(solidBuf, seX, seY + garageH + 0.75, seZ, 5.15, 0.34, 5.05, COL.limestone, Math.PI * 0.25);
-  pushPrism(solidBuf, makeFrame(seX, seY + garageH + 1.09, seZ, Math.PI * 0.25), 0, 0, 0, 5.0, 0.55, 2.45, 4.9, 0.55, 0, COL.roofCopper, true);
-  // Ground-level glazed pedestrian vestibule & bronze entrance canopy facing SE toward Andrew Place
-  pushBox(solidBuf, 378.8, seY, 421.4, 2.7, 3.25, 0.55, COL.glassDark, Math.PI * 0.25);
-  pushBox(solidBuf, 379.1, seY + 3.22, 421.7, 3.35, 0.26, 1.45, COL.bronze, Math.PI * 0.25, false);
-  pushSignFace(signBuf, 379.55, seY + 3.48, 422.15, 2.65, 0.72, Math.PI * 0.25, 0.755, 0.01, 0.995, 0.49);
-  pushBox(glowBuf, 379.1, seY + 3.16, 421.7, 1.6, 0.05, 0.35, COL.glowWarm, Math.PI * 0.25, false);
+  pushOctagonalStairTower(solidBuf, glowBuf, signBuf, seX, seZ, seY, garageH, 3.45, Math.PI * 0.25, {
+    glazedFacets: [7, 0, 1],
+    withVestibule: true,
+    withSign: true,
+  });
 
-  // SW Corner Stair Tower: (305.0..314.8, 414.7..424.4)
+  // Prominent SW Grant St Corner Stair Tower: (305.0..314.8, 414.7..424.4)
   const swX = 310.2, swZ = 419.6, swY = ground(swX, swZ);
-  pushBox(solidBuf, swX, swY, swZ, 6.2, garageH + 0.8, 5.8, COL.brick, -Math.PI * 0.25);
-  pushBox(solidBuf, swX - 1.35, swY + 4.6, swZ + 1.35, 2.65, garageH - 5.2, 2.65, COL.glassStair, -Math.PI * 0.25);
-  pushBox(glowBuf, swX - 1.42, swY + 4.8, swZ + 1.42, 2.45, garageH - 5.6, 2.45, COL.glowWarm, -Math.PI * 0.25);
-  pushBox(solidBuf, swX, swY + garageH + 0.75, swZ, 6.7, 0.34, 6.3, COL.limestone, -Math.PI * 0.25);
-  pushPrism(solidBuf, makeFrame(swX, swY + garageH + 1.09, swZ, -Math.PI * 0.25), 0, 0, 0, 6.5, 0.75, 2.65, 6.1, 0.75, 0, COL.roofCopper, true);
+  pushOctagonalStairTower(solidBuf, glowBuf, signBuf, swX, swZ, swY, garageH, 4.30, -Math.PI * 0.25, {
+    glazedFacets: [6, 7, 0, 1, 2],
+    withVestibule: true,
+    withSign: true,
+  });
+
+  // Matching NW Grant St Corner Stair Tower: (302.7..314.2, 321.2..332.8)
+  const nwX = 308.6, nwZ = 327.4, nwY = ground(nwX, nwZ);
+  pushOctagonalStairTower(solidBuf, glowBuf, signBuf, nwX, nwZ, nwY, garageH, 4.15, -Math.PI * 0.75, {
+    glazedFacets: [6, 7, 0, 1, 2],
+    withVestibule: true,
+    withSign: false,
+  });
 
   // 1h. Grant Street Landscaped Teardrop Island & Purdue Monument Sign (x = 307.2, z = 444.0)
   const monX = 307.2, monZ = 444.0, monY = ground(monX, monZ) + ASPHALT_Y;

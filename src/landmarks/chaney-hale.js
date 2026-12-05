@@ -22,26 +22,101 @@ function fascia(ring,m){
 }
 
 function sign(model,x,z,angle,mark){
+  if(typeof document==='undefined')return;
   const canvas=document.createElement('canvas');
   canvas.width=1024;
-  canvas.height=88;
+  canvas.height=104;
   const context=canvas.getContext('2d');
   context.clearRect(0,0,canvas.width,canvas.height);
-  context.fillStyle='#eee9dc';
-  context.font='600 56px system-ui';
+  context.font='700 50px system-ui, -apple-system, sans-serif';
   context.textAlign='center';
   context.textBaseline='middle';
-  context.fillText('CHANEY-HALE HALL OF SCIENCE',512,46,980);
+  // Crisp warm-white illuminated halo lettering over the main entrance canopy fascia
+  context.shadowColor='rgba(255, 236, 186, 0.92)';
+  context.shadowBlur=16;
+  context.fillStyle='#fffaf0';
+  context.fillText('CHANEY-HALE HALL OF SCIENCE',512,54,964);
+  context.shadowBlur=4;
+  context.fillText('CHANEY-HALE HALL OF SCIENCE',512,54,964);
   const map=new T.CanvasTexture(canvas);
   map.colorSpace=T.SRGBColorSpace;
-  const plate=new T.Mesh(new T.PlaneGeometry(10.6,.91),new T.MeshBasicMaterial({
-    map,transparent:true,alphaTest:.35,depthWrite:false,
+  const plate=new T.Mesh(new T.PlaneGeometry(10.5,.96),new T.MeshBasicMaterial({
+    map,transparent:true,alphaTest:.04,depthWrite:false,
   }));
-  const r=2.09;
-  plate.position.set(x+mark*Math.cos(angle)+r*Math.sin(angle),3.37,
+  const r=2.14;
+  plate.position.set(x+mark*Math.cos(angle)+r*Math.sin(angle),3.46,
     z-mark*Math.sin(angle)+r*Math.cos(angle));
   plate.rotation.y=angle;
   model.add(plate);
+}
+
+function addBowlPlanter(m,b,world,lx,lz,yaw,phase=0){
+  // Sculptural curved swooping pale-concrete bowl planter with dark mulch & golden-green ornamental grass
+  const baseY=(world?world.ground(b.x+lx,b.z+lz)+.28:b.y)-b.y;
+  const segs=20;
+  const rxBot=.90, rzBot=.48, rxMid=1.34, rzMid=.72, rxTop=1.64, rzTop=.88;
+  const rxIn=1.46, rzIn=.72;
+  const cY=Math.cos(yaw), sY=Math.sin(yaw);
+  const pt=(x,y,z)=>[lx+x*cY+z*sY, baseY+y, lz-x*sY+z*cY];
+  const rimH=a=>.72+.15*Math.cos(a-phase);
+
+  function addQuadStrip(ringA,ringB,color,finish){
+    const verts=[];
+    for(let k=0;k<segs;k++){
+      const n=(k+1)%segs;
+      const a0=ringA[k], a1=ringA[n], b0=ringB[k], b1=ringB[n];
+      verts.push(...a0,...b1,...a1, ...a0,...b0,...b1);
+    }
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.BufferAttribute(new Float32Array(verts),3));
+    geo.computeVertexNormals();
+    m.add(geo,color,finish);
+  }
+
+  const rSkirt=[], rMid=[], rTopOut=[], rTopIn=[], rSoilEdge=[];
+  for(let k=0;k<segs;k++){
+    const a=(k/segs)*Math.PI*2;
+    const ca=Math.cos(a), sa=Math.sin(a), h=rimH(a);
+    rSkirt.push(pt(ca*rxBot,-.22,sa*rzBot));
+    rMid.push(pt(ca*rxMid,h*.48,sa*rzMid));
+    rTopOut.push(pt(ca*rxTop,h,sa*rzTop));
+    rTopIn.push(pt(ca*rxIn,h+.01,sa*rzIn));
+    rSoilEdge.push(pt(ca*(rxIn-.08),h-.14,sa*(rzIn-.06)));
+  }
+  // Flared pale-concrete sculptural bowl wall + bevelled swooping rim lip + inner well
+  addQuadStrip(rSkirt,rMid,'#cdc8bc',4);
+  addQuadStrip(rMid,rTopOut,'#dcd7cc',4);
+  addQuadStrip(rTopOut,rTopIn,'#e6e1d7',4);
+  addQuadStrip(rTopIn,rSoilEdge,'#b8b3a8',4);
+
+  // Dark mulch mound filling the bowl interior
+  const soilCenter=pt(0,.68,0);
+  const soilVerts=[];
+  for(let k=0;k<segs;k++){
+    const n=(k+1)%segs;
+    soilVerts.push(...soilCenter,...rSoilEdge[n],...rSoilEdge[k]);
+  }
+  const soilGeo=new T.BufferGeometry();
+  soilGeo.setAttribute('position',new T.BufferAttribute(new Float32Array(soilVerts),3));
+  soilGeo.computeVertexNormals();
+  m.add(soilGeo,'#3c2d22',0);
+
+  // Arching golden-green ornamental grass tufts fanning cleanly out of the dark mulch
+  const grassCols=['#959b4e','#aba552','#647b43','#b7ad5e','#798c46'];
+  for(let k=0;k<16;k++){
+    const a=(k/16)*Math.PI*2+phase*.37;
+    const rad=.24+((k*7)%5)*.16;
+    const gx=Math.cos(a)*rad*1.45, gz=Math.sin(a)*rad*.72;
+    const tilt=.28+((k*5)%4)*.11;
+    const h=.52+((k*3)%4)*.11;
+    const [wx,wy,wz]=pt(gx,.66+h*.40,gz);
+    const blade=new T.BoxGeometry(.095,h,.055)
+      .rotateZ(Math.cos(a)*tilt)
+      .rotateX(Math.sin(a)*tilt)
+      .rotateY(yaw+a*.5)
+      .translate(wx,wy,wz);
+    m.add(blade,grassCols[k%grassCols.length],0);
+  }
 }
 
 export function buildChaneyHale(scene,world,material){
@@ -160,7 +235,26 @@ export function buildChaneyHale(scene,world,material){
     for(let j=0;j<=entranceUnits;j++){
       box(.10,.20,2.63,entryLeft+j*doorWidth,3.14,.70,steel);
     }
-    if(east)sign(m.model,px,pz,angle,entrance);
+    if(east){
+      // Crisp dark-bronze architectural sign fascia & warm recessed canopy soffit glow
+      box(entryWidth+.46,.74,.14,entrance,3.47,2.03,'#252c31',2);
+      box(entryWidth+.50,.06,.18,entrance,3.85,2.03,upperTrim,2);
+      box(entryWidth-.3,.05,.38,entrance,2.99,1.15,'#f5d896',5);
+      sign(m.model,px,pz,angle,entrance);
+      // 6 sculptural curved swooping pale-concrete bowl planters along the wet red-brick promenade
+      // (spaced cleanly between existing plaza trees & clear of main entry walk and NE footway)
+      const planters=[
+        [-28.3,5.2,.25],
+        [-11.0,5.2,2.85],
+        [-2.2,5.3,.55],
+        [6.9,5.6,3.05],
+        [16.2,5.4,.35],
+        [24.8,5.2,2.95],
+      ];
+      for(const [u,dOut,phase] of planters){
+        addBowlPlanter(m,b,world,px+u*c+dOut*s,pz-u*s+dOut*c,angle,phase);
+      }
+    }
   }
   const model=m.finish(b.name);
   if(!glazing.length)return;

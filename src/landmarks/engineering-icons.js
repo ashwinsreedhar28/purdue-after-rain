@@ -1029,12 +1029,13 @@ function buildArmstrong(scene, b, material, world) {
 // ============================================================================
 // 2. LAWSON COMPUTER SCIENCE BUILDING (159752222, LWSN) — h = 17.6m
 // ============================================================================
-function buildLawson(scene, b, material) {
+function buildLawson(scene, b, material, world) {
   const m = landmarkBuilder(scene, b, material);
   const baseDrop = -1.15;
   const plinthH = 1.35;
   const brickTop = 11.95;
   const metalTop = 15.45;
+  const groundAt = (wx, wz) => (world ? world.ground(wx, wz) + 0.28 : b.y) - b.y;
 
   // Indiana limestone plinth + warm Purdue red brick lower/mid stories + brushed slate-silver metal upper crown
   m.footprint(plinthH - baseDrop, P.limestoneShade, 3, baseDrop);
@@ -1049,6 +1050,24 @@ function buildLawson(scene, b, material) {
   m.box(16.0, 0.35, 14.5, -272.5 - b.x, metalTop + 1.65, 114.5 - b.z, P.glassCool, 6);
 
   const signPlacements = [];
+  const creamStone = '#ddd4c2';
+  const creamStoneHi = '#e8e1d2';
+  const creamStoneShade = '#c6bba6';
+  const railWhite = '#efede7';
+
+  function addULoopRacks(wall, uStart, stepU, count, dOut, yBase) {
+    const rackW = Math.max(0.8, (count - 1) * stepU + 0.9);
+    const uMid = uStart + ((count - 1) * stepU) * 0.5;
+    wall.box(rackW, 0.05, 0.86, uMid, yBase + 0.025, dOut, '#a8a298', 4);
+    for (let k = 0; k < count; k++) {
+      const u = uStart + k * stepU;
+      for (const sd of [-0.28, 0.28]) {
+        wall.column(0.024, 0.024, 0.74, u, yBase + 0.39, dOut + sd, '#343a40', 2, 6);
+      }
+      wall.box(0.052, 0.052, 0.60, u, yBase + 0.77, dOut, '#343a40', 2);
+      wall.box(0.052, 0.045, 0.56, u, yBase + 0.79, dOut, '#495057', 2);
+    }
+  }
 
   forEachEdge(m, b, (wall, span, i) => {
     // Limestone plinth cap & brushed-metal cornice line
@@ -1097,21 +1116,177 @@ function buildLawson(scene, b, material) {
       wall.box(span + 0.10, 0.07, overhang * 0.75, 0, metalTop - 0.14, overhang * 0.48, P.limestoneLight, 4);
       wall.box(span * 0.72, 0.05, 0.24, 0, metalTop - 0.17, overhang * 0.62, P.soffitGlow, 5);
 
-      // Prominent SE corner main entrance vestibule & cantilevered entry marquee (e14 + e15 facing Third & University!)
-      if (i === 14) {
-        wall.box(span + 1.6, 0.30, 2.75, 0, 4.45, 1.38, P.metalDark, 2);
-        wall.box(span + 1.7, 0.10, 2.82, 0, 4.64, 1.38, P.metalSilver, 4);
-        wall.box(span + 0.6, 0.06, 0.34, 0, 4.28, 1.75, P.soffitGlow, 5);
-        for (const cx of [-span * 0.44, span * 0.44]) {
-          wall.column(0.13, 0.14, 4.35, cx, 2.20, 2.35, P.metalSilver, 4, 8);
+      // Stepped cream-limestone curved fascia overhang along the bowed east University St bay (e6..e9)
+      if (isBowedBay) {
+        wall.box(span + 0.42, 0.34, 1.18, 0, 4.46, 0.58, creamStoneShade, 3);
+        wall.box(span + 0.52, 0.46, 1.42, 0, 4.86, 0.70, creamStone, 3);
+        wall.box(span + 0.56, 0.14, 1.48, 0, 5.16, 0.72, creamStoneHi, 3);
+        wall.box(span * 0.78, 0.05, 0.24, 0, 4.27, 0.76, P.soffitGlow, 5);
+        if (i === 7) {
+          wall.box(4.6, 0.64, 0.12, 0, 4.86, 1.44, P.metalDark, 2);
+          signPlacements.push(wall.signSpec(4.4, 0.58, 0, 4.86, 1.52));
         }
-        // Architectural sign plate mounted cleanly on the SE entry marquee fascia
-        wall.box(6.6, 0.76, 0.16, 0, 4.68, 2.82, P.metalDark, 2);
-        signPlacements.push(wall.signSpec(6.4, 0.68, 0, 4.68, 2.93));
+      }
+
+      // Curb U-loop bike racks along Lawson's east N University St apron (e10, clear of east footway)
+      if (i === 10) {
+        const yBike = groundAt(b.x + wall.mx + 1.4, b.z + wall.mz);
+        addULoopRacks(wall, -2.6, 1.15, 5, 1.42, yBike);
+      }
+
+      // Stepped cream-limestone curved/angled upper fascia overhang wrapping the SE corner entrance (e12, e13, e15)
+      if (i === 12 || i === 13 || i === 15) {
+        const proj = i === 12 ? 1.55 : 2.10;
+        wall.box(span + 0.55, 0.34, proj * 0.84, 0, 4.38, proj * 0.42, creamStoneShade, 3);
+        wall.box(span + 0.70, 0.52, proj, 0, 4.80, proj * 0.50, creamStone, 3);
+        wall.box(span + 0.76, 0.16, proj + 0.10, 0, 5.14, proj * 0.52, creamStoneHi, 3);
+        wall.box(span + 0.78, 0.08, proj + 0.12, 0, 5.26, proj * 0.52, P.metalDark, 2);
+        wall.box(span * 0.80, 0.05, 0.26, 0, 4.19, proj * 0.58, P.soffitGlow, 5);
+        if (i === 12) {
+          const yBike = groundAt(b.x + wall.mx + 1.5, b.z + wall.mz);
+          addULoopRacks(wall, -1.1, 0.92, 3, 1.45, yBike);
+        }
+        // Flanking low stepped concrete planter box on e13 (NE stair cheek) with sculptural ornamental tree
+        if (i === 13) {
+          const yPl = groundAt(-254.2, 124.8);
+          wall.box(2.55, 0.82, 2.15, 0.1, yPl + 0.06, 1.18, '#c2bcb0', 4);
+          wall.box(2.65, 0.10, 2.25, 0.1, yPl + 0.50, 1.18, '#dcd6ca', 4);
+          wall.box(1.95, 0.36, 1.55, 0.1, yPl + 0.66, 0.92, '#ccc6ba', 4);
+          wall.box(2.05, 0.09, 1.65, 0.1, yPl + 0.86, 0.92, '#e2dcd0', 4);
+          wall.box(1.75, 0.10, 1.35, 0.1, yPl + 0.84, 0.92, '#3d2f24', 0);
+          // Multi-stem ornamental tree rising gracefully out of the stepped concrete planter box
+          const tx = 0.1, tz = 0.95, ty = yPl + 0.88;
+          for (const [dx, dz, leanX, leanZ, h] of [
+            [-0.14, -0.06, -0.18, -0.10, 2.15],
+            [0.12, 0.08, 0.16, 0.12, 2.35],
+            [0.0, -0.10, 0.04, -0.16, 1.95],
+          ]) {
+            const c = Math.cos(wall.angle), s = Math.sin(wall.angle);
+            const lx = wall.mx + (tx + dx) * c + (tz + dz) * s;
+            const lz = wall.mz - (tx + dx) * s + (tz + dz) * c;
+            const trunk = new T.CylinderGeometry(0.042, 0.068, h, 7)
+              .rotateZ(leanX)
+              .rotateX(leanZ)
+              .translate(lx, ty + h * 0.48, lz);
+            m.add(trunk, '#4b3b2f', 0);
+          }
+          const canopyBlobs = [
+            [-0.38, 2.25, -0.12, 0.82, 0.56, 0.78, '#557140'],
+            [0.42, 2.48, 0.18, 0.88, 0.60, 0.82, '#7d8a48'],
+            [0.02, 2.72, -0.08, 0.94, 0.58, 0.86, '#a96e3d'],
+            [-0.18, 2.05, 0.36, 0.68, 0.46, 0.64, '#4c6739'],
+          ];
+          const c = Math.cos(wall.angle), s = Math.sin(wall.angle);
+          for (const [bx, by, bz, rx, ry, rz, col] of canopyBlobs) {
+            const lx = wall.mx + (tx + bx) * c + (tz + bz) * s;
+            const lz = wall.mz - (tx + bx) * s + (tz + bz) * c;
+            m.add(new T.DodecahedronGeometry(1, 0).scale(rx, ry, rz).translate(lx, ty + by, lz), col, 0);
+          }
+        }
+        // Matching flanking low stepped concrete planter box on e15 (SW stair cheek) with evergreen groundcover
+        if (i === 15) {
+          const yPl = groundAt(-259.6, 131.6);
+          wall.box(2.75, 0.80, 2.05, -0.1, yPl + 0.06, 1.12, '#c2bcb0', 4);
+          wall.box(2.85, 0.10, 2.15, -0.1, yPl + 0.48, 1.12, '#dcd6ca', 4);
+          wall.box(2.15, 0.34, 1.45, -0.1, yPl + 0.64, 0.88, '#ccc6ba', 4);
+          wall.box(2.25, 0.09, 1.55, -0.1, yPl + 0.83, 0.88, '#e2dcd0', 4);
+          wall.box(1.95, 0.09, 1.25, -0.1, yPl + 0.81, 0.88, '#3d2f24', 0);
+          const c = Math.cos(wall.angle), s = Math.sin(wall.angle);
+          for (const [su, col] of [[-0.55, '#3b5b36'], [0.05, '#4b6c3f'], [0.58, '#375432']]) {
+            const lx = wall.mx + su * c + 0.90 * s;
+            const lz = wall.mz - su * s + 0.90 * c;
+            m.add(new T.DodecahedronGeometry(0.42, 0).scale(1.15, 0.65, 0.95).translate(lx, yPl + 1.04, lz), col, 0);
+          }
+        }
+      }
+
+      // Hero Lawson SE curved/angled main entrance corner (e14 facing Third & N University St!)
+      // Stepped cream-limestone upper fascia overhang + bright recessed multi-pane double-door lobby +
+      // wide 6-step concrete front staircase with white tubular steel handrails!
+      if (i === 14) {
+        const stairBaseY = groundAt(-255.2, 130.0);
+        const landingY = stairBaseY + 0.96;
+
+        // 3-tier stepped cream-limestone overhanging upper fascia canopy
+        wall.box(span + 1.65, 0.36, 2.38, 0, 4.38, 1.18, creamStoneShade, 3);
+        wall.box(span + 1.85, 0.66, 2.66, 0, 4.88, 1.32, creamStone, 3);
+        wall.box(span + 1.94, 0.18, 2.76, 0, 5.28, 1.36, creamStoneHi, 3);
+        wall.box(span + 1.96, 0.08, 2.78, 0, 5.40, 1.36, P.metalDark, 2);
+        // Warm recessed canopy soffit glow lighting the glass lobby & 6-step staircase
+        wall.box(span + 0.8, 0.06, 0.44, 0, 4.18, 1.62, '#f8de9d', 5);
+        for (const cx of [-span * 0.46, span * 0.46]) {
+          wall.column(0.14, 0.15, 4.25, cx, landingY + 1.68, 2.28, creamStoneHi, 3, 10);
+          wall.box(0.40, 0.24, 0.40, cx, landingY + 0.12, 2.28, creamStoneShade, 3);
+        }
+
+        // Bright recessed multi-pane glass double-door lobby (twin pairs of vestibule doors + transoms)
+        wall.box(4.92, 3.24, 0.22, 0, landingY + 1.62, 0.12, P.metalDark, 2);
+        wall.quad(4.68, 3.04, 0, landingY + 1.60, 0.25, '#f6d58a', 5);
+        for (const dx of [-2.32, -1.16, 0, 1.16, 2.32]) {
+          wall.box(0.08, 3.12, 0.14, dx, landingY + 1.60, 0.28, P.mullionAlum, 2);
+        }
+        for (const hy of [0.16, 1.10, 2.26, 3.10]) {
+          wall.box(4.74, 0.075, 0.13, 0, landingY + hy, 0.28, P.mullionAlum, 2);
+        }
+        // Horizontal stainless push bars on the twin double doors
+        for (const dx of [-1.74, -0.58, 0.58, 1.74]) {
+          wall.box(0.86, 0.045, 0.09, dx, landingY + 1.05, 0.34, '#e3e7ea', 2);
+        }
+
+        // Concrete lobby entry landing + wide 6-step concrete front staircase descending smoothly to sidewalk
+        wall.box(6.15, 1.32, 1.62, 0, landingY - 0.66, 0.81, '#c4beb2', 4);
+        wall.box(6.20, 0.05, 1.66, 0, landingY - 0.01, 0.82, '#dbd5c9', 4);
+        const steps = 6;
+        const stepRise = 0.16;
+        const stepTread = 0.38;
+        for (let s = 0; s < steps; s++) {
+          const topY = landingY - (s + 1) * stepRise;
+          const stepH = Math.max(0.24, (steps - s) * stepRise + 0.28);
+          const dCenter = 1.62 + (s + 0.5) * stepTread;
+          wall.box(6.10, stepH, stepTread + 0.04, 0, topY - stepH * 0.5, dCenter, '#c4beb2', 4);
+          wall.box(6.14, 0.036, 0.08, 0, topY - 0.01, dCenter + stepTread * 0.44, '#e0dad0', 4);
+        }
+
+        // 3 white tubular steel handrails (left flank, center divider, right flank)
+        const dTop = 1.48;
+        const dBot = 1.62 + steps * stepTread;
+        const yRailTop = landingY + 0.94;
+        const yRailBot = stairBaseY + 0.94;
+        const railSpan = Math.hypot(dBot - dTop, yRailTop - yRailBot);
+        const railPitch = Math.atan2(yRailTop - yRailBot, dBot - dTop);
+        const cA = Math.cos(wall.angle), sA = Math.sin(wall.angle);
+        for (const ru of [-2.92, 0, 2.92]) {
+          // Sloped white tubular top rail + mid guard rail
+          for (const yOff of [0, -0.34]) {
+            const dMid = (dTop + dBot) * 0.5;
+            const yMid = (yRailTop + yRailBot) * 0.5 + yOff;
+            const lx = wall.mx + ru * cA + dMid * sA;
+            const lz = wall.mz - ru * sA + dMid * cA;
+            const railGeo = new T.BoxGeometry(0.046, 0.046, railSpan)
+              .rotateX(railPitch)
+              .rotateY(wall.angle)
+              .translate(lx, yMid, lz);
+            m.add(railGeo, railWhite, 2);
+          }
+          // Top & bottom horizontal handrail returns + vertical stanchion posts
+          wall.box(0.046, 0.046, 0.36, ru, yRailTop, dTop - 0.18, railWhite, 2);
+          wall.box(0.046, 0.046, 0.34, ru, yRailBot, dBot + 0.16, railWhite, 2);
+          for (const [pd, py] of [
+            [dTop, landingY + 0.47],
+            [(dTop + dBot) * 0.5, (landingY + stairBaseY) * 0.5 + 0.47],
+            [dBot, stairBaseY + 0.47],
+          ]) {
+            wall.column(0.024, 0.024, 0.94, ru, py, pd, railWhite, 2, 6);
+          }
+        }
+
+        // Crisp architectural "LAWSON COMPUTER SCIENCE / 2005" sign plate on the stepped cream-limestone fascia
+        wall.box(6.35, 0.84, 0.14, 0, 4.88, 2.68, '#242b31', 2);
+        signPlacements.push(wall.signSpec(6.15, 0.76, 0, 4.88, 2.77));
       } else if (i === 18) {
         // Secondary Third St architectural fascia sign merged into the exact same 1 sign mesh
-        wall.box(8.8, 0.82, 0.18, 0, 5.42, 0.34, P.metalDark, 2);
-        signPlacements.push(wall.signSpec(8.5, 0.74, 0, 5.42, 0.46));
+        wall.box(8.8, 0.86, 0.18, 0, 5.42, 0.34, '#242b31', 2);
+        signPlacements.push(wall.signSpec(8.5, 0.78, 0, 5.42, 0.46));
       }
       return;
     }
@@ -1158,15 +1333,17 @@ function buildLawson(scene, b, material) {
     scene,
     b,
     'Lawson Computer Science Building sign',
-    'LAWSON COMPUTER SCIENCE BUILDING',
+    'LAWSON COMPUTER SCIENCE',
     signPlacements,
     {
       bg: '#242b31',
-      border: '#b8c2ca',
-      fg: '#f0ebe0',
-      font: '700 42px system-ui, sans-serif',
+      border: '#ddd4c2',
+      fg: '#faf6ec',
+      subtitle: '2005',
+      subColor: '#e5cfa0',
+      font: '700 44px system-ui, sans-serif',
       canvasW: 1024,
-      canvasH: 96,
+      canvasH: 118,
     }
   );
   return model;
