@@ -2654,6 +2654,9 @@ async function boot(){
     await new Promise(requestAnimationFrame);
     world.detailsReady=new Promise(resolve=>requestAnimationFrame(()=>setTimeout(()=>{world.prepareGround(materials.maxTextureSize);resolve(materials.load().then(()=>{world.shadowNeedsRefresh=true;}));},0)));
   }
+  status.textContent='Preparing chase visuals…';
+  await pete.prepareRender(renderer,camera);
+  render(0);
   progress.value=100;status.textContent='Campus ready';play.disabled=false;playOnline.disabled=false;clearTimeout(timeout);
   if(import.meta.env?.STORY!==false)$('#story-start').disabled=false;
   canvas.addEventListener('webglcontextlost',event=>{
@@ -2681,6 +2684,7 @@ async function boot(){
       if(riding)document.body.classList.add('riding');
       $('#title').hidden=true;$('#hud').hidden=false;chatButton.hidden=story?.active;
     }
+    pete.warmRender(renderer,camera);
     render(0);
   });
   if(!import.meta.env?.PROD){
