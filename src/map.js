@@ -149,7 +149,7 @@ export function campusMap(world, landmarks, shops, guide, actions) {
   const keyBuildings = [...landmarks, ...buildings];
   let labelBoxes = [];
 
-  let threat = null, selected = null, player = { x: 0, z: 0 }, route = [], zoom = 1, panX = 0, panY = 0, drag = null;
+  let threat = null, train = null, trainHit = null, selected = null, player = { x: 0, z: 0 }, route = [], zoom = 1, panX = 0, panY = 0, drag = null;
   const fx = full.width / baseW, fy = full.height / baseH;
   const X = x => px(x) * fx * zoom + panX, Y = z => py(z) * fy * zoom + panY;
   const destinationPoint = p => route.at(-1) || p.approach || p.arrival || [p.x, p.z];
@@ -180,6 +180,86 @@ export function campusMap(world, landmarks, shops, guide, actions) {
 
   function dot(context, x, y, radius, color) {
     context.beginPath(); context.arc(x, y, radius, 0, 2 * Math.PI); context.fillStyle = color; context.fill();
+  }
+  function trainMarker(context, x, y, size, heading = NaN, unrotate = 0) {
+    context.save();
+    context.translate(x, y);
+    // Warm Old Gold radar halo
+    context.beginPath();
+    context.arc(0, 0, size * 1.48, 0, 2 * Math.PI);
+    context.fillStyle = 'rgba(232, 193, 102, 0.28)';
+    context.fill();
+    // Subtle heading arrow pointer on rim (in world map coords before unrotating icon)
+    if (Number.isFinite(heading)) {
+      const ang = Math.PI / 2 - heading;
+      context.save();
+      context.rotate(ang);
+      context.beginPath();
+      context.moveTo(size * 1.46, 0);
+      context.lineTo(size * 0.96, -size * 0.36);
+      context.lineTo(size * 0.96, size * 0.36);
+      context.closePath();
+      context.fillStyle = '#f6d680';
+      context.fill();
+      context.strokeStyle = '#171410';
+      context.lineWidth = Math.max(1, size * 0.11);
+      context.stroke();
+      context.restore();
+    }
+    // Keep locomotive silhouette upright even on rotated minimap
+    if (unrotate) context.rotate(unrotate);
+    // Black & Old Gold circular medallion
+    context.beginPath();
+    context.arc(0, 0, size, 0, 2 * Math.PI);
+    context.fillStyle = '#171410';
+    context.fill();
+    context.lineWidth = Math.max(1.6, size * 0.17);
+    context.strokeStyle = '#e8c166';
+    context.stroke();
+    // Stylized Purdue Boilermaker Special steam locomotive silhouette
+    const u = size / 10;
+    context.fillStyle = '#f5d47e';
+    // Rear cab + overhanging roof
+    context.fillRect(-5.4 * u, -4.0 * u, 4.0 * u, 6.0 * u);
+    context.fillRect(-6.0 * u, -4.7 * u, 5.1 * u, 1.0 * u);
+    // Boiler barrel
+    context.fillRect(-1.6 * u, -2.0 * u, 5.9 * u, 4.0 * u);
+    // Brass steam dome
+    context.beginPath();
+    context.arc(0.5 * u, -2.1 * u, 1.2 * u, Math.PI, 0);
+    context.fill();
+    // Flared Victorian smokestack
+    context.beginPath();
+    context.moveTo(2.7 * u, -2.0 * u);
+    context.lineTo(2.2 * u, -5.2 * u);
+    context.lineTo(4.4 * u, -5.2 * u);
+    context.lineTo(3.9 * u, -2.0 * u);
+    context.closePath();
+    context.fill();
+    // Cowcatcher prow
+    context.beginPath();
+    context.moveTo(4.3 * u, 0.2 * u);
+    context.lineTo(6.3 * u, 2.4 * u);
+    context.lineTo(4.3 * u, 2.4 * u);
+    context.closePath();
+    context.fill();
+    // Cab window cutout
+    context.fillStyle = '#171410';
+    context.fillRect(-4.5 * u, -3.0 * u, 2.1 * u, 2.0 * u);
+    // Bright headlight pip + 3 wheels
+    context.fillStyle = '#fff8e2';
+    context.beginPath(); context.arc(4.5 * u, -1.1 * u, 0.65 * u, 0, 2 * Math.PI); context.fill();
+    for (const wx of [-3.6, -0.1, 3.0]) {
+      context.beginPath();
+      context.arc(wx * u, 3.2 * u, 1.35 * u, 0, 2 * Math.PI);
+      context.fillStyle = '#f5d47e';
+      context.fill();
+      context.beginPath();
+      context.arc(wx * u, 3.2 * u, 0.5 * u, 0, 2 * Math.PI);
+      context.fillStyle = '#171410';
+      context.fill();
+    }
+    context.restore();
   }
   function threatMarker(context, x, y, size, pulse = .5) {
     // Pulsing Purdue Pete radar halo
@@ -282,6 +362,23 @@ export function campusMap(world, landmarks, shops, guide, actions) {
       dot(c, dx, dy, 5.2, '#a9ead3');
     }
     buildingLabels();
+    trainHit = null;
+    if (train && Number.isFinite(train.x) && Number.isFinite(train.z)) {
+      const x = Math.max(18, Math.min(full.width - 18, X(train.x)));
+      const y = Math.max(24, Math.min(full.height - 54, Y(train.z)));
+      trainMarker(c, x, y, 12.5, train.heading);
+      c.font = '700 15px system-ui'; c.textBaseline = 'middle';
+      const label = 'Boilermaker Special';
+      const pillW = c.measureText(label).width + 14;
+      const pillH = 23;
+      const left = x + 18 + pillW > full.width - 6 ? x - 18 - pillW : x + 17;
+      const top = Math.max(16, Math.min(full.height - 58, y));
+      roundedRect(c, left, top - pillH / 2, pillW, pillH, 5);
+      c.fillStyle = 'rgba(24, 20, 15, 0.94)'; c.fill();
+      c.strokeStyle = 'rgba(232, 193, 102, 0.85)'; c.lineWidth = 1.3; c.stroke();
+      c.fillStyle = '#f8df9c'; c.fillText(label, left + 7, top);
+      trainHit = { x, y, r: 18, bx: left, by: top - pillH / 2, bw: pillW, bh: pillH };
+    }
     if (threat) {
       const x = Math.max(16, Math.min(full.width - 16, X(threat.x)));
       const y = Math.max(34, Math.min(full.height - 52, Y(threat.z)));
@@ -372,6 +469,16 @@ export function campusMap(world, landmarks, shops, guide, actions) {
     const click = drag.travelled < 7; drag = null;
     if (!click) return;
     const [x, y] = point(e);
+    if (train && trainHit && (Math.hypot(x - trainHit.x, y - trainHit.y) <= trainHit.r ||
+      (x >= trainHit.bx && x <= trainHit.bx + trainHit.bw && y >= trainHit.by && y <= trainHit.by + trainHit.bh))) {
+      select({
+        name: 'Boilermaker Special',
+        address: train.playerDriven ? 'Currently driving' : 'Live on campus · press E nearby to drive',
+        x: train.x,
+        z: train.z,
+      }, false);
+      return;
+    }
     const label = labelBoxes.find(o => x >= o.x && x <= o.x + o.width && y >= o.y && y <= o.y + o.height);
     if (label) { select(label.p); return; }
     let nearest = null, distance = 18;
@@ -382,15 +489,15 @@ export function campusMap(world, landmarks, shops, guide, actions) {
     if (nearest) select(nearest);
   });
   full.addEventListener('lostpointercapture', () => drag = null);
-  function open(position, encounter) {
-    player = position; threat = encounter;
+  function open(position, encounter, special = null) {
+    player = position; threat = encounter; train = special;
     locatePete.hidden = !threat;
     if (selected) select(selected, false); else renderFull();
   }
 
   // Reusable mini-map projection tuple to avoid per-frame allocations
   const miniPt = [0, 0];
-  function renderMini(player, yaw, buses, activeLine = [], hunter = null) {
+  function renderMini(player, yaw, buses, activeLine = [], hunter = null, special = null) {
     const baseCanvas = ensureBase();
     const s = mini.width, half = s / 2;
     mc.fillStyle = '#182120'; mc.fillRect(0, 0, s, s);
@@ -424,6 +531,14 @@ export function campusMap(world, landmarks, shops, guide, actions) {
       dot(mc, pt[0], pt[1], 6.5, 'rgba(148, 224, 242, 0.28)');
       dot(mc, pt[0], pt[1], 4.2, '#13262e');
       dot(mc, pt[0], pt[1], 3.0, '#9be4f5');
+    }
+
+    // Boilermaker Special live locomotive icon
+    if (special && Number.isFinite(special.x) && Number.isFinite(special.z)) {
+      const pt = project(special.x, special.z);
+      if (Math.abs(pt[0]) <= half + 16 && Math.abs(pt[1]) <= half + 16) {
+        trainMarker(mc, pt[0], pt[1], 8.5, special.heading, yaw);
+      }
     }
 
     if (hunter) {

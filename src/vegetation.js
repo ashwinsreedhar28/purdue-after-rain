@@ -57,6 +57,39 @@ const WINDSOR_FOWLER_GROVE_TREES=[
   [-536.8,498.8,1], [-525.2,499.6,1], [-518.2,511.1,1], [-508.2,509.9,0], [-508.9,522.2,0], [-496.6,545.4,0],
 ];
 
+// Satellite-verified street trees along North Grant Street (Union Club Hotel east lawn,
+// Grant Street Parking Garage west lawn north gap, University Church, Pi Kappa Phi & Bailey Hall; +0 draw calls).
+const GRANT_ST_AVENUE_TREES=[
+  // West side: Union Club Hotel east lawn (planted cleanly in lawn clear of wall, bench & sidewalk)
+  [278.5,315.5,0], [277.2,326.0,0], [276.8,336.5,0], [276.8,347.0,0], [276.8,357.5,0], [277.0,366.5,0],
+  // West side: Grissom Hall SE lawn toward Union Club north drive
+  [278.2,258.5,0], [276.8,268.5,0],
+  // East side: Grant Street Parking Garage NW lawn gap (continuing OSM row z=351.8..405.5 northward)
+  [303.6,336.5,0], [303.6,344.2,0],
+  // East side: University Church west lawn along N Grant St (clear of SW monument sign & nave wall)
+  [301.8,258.0,0], [301.8,270.0,0], [301.8,282.5,0],
+  // East side: Pi Kappa Phi / north Grant St lawn
+  [303.4,203.0,0], [303.4,214.0,0], [303.4,225.5,0], [303.4,236.5,0], [303.4,246.5,0],
+  // East side: Bailey Hall west curb
+  [301.9,152.0,0], [302.1,165.0,0],
+];
+
+// Satellite-verified mature trees & central evergreen pine in Tommy Johnston Neighborhood Park
+// (area#1130 had 0 OSM trees; every tree cleared >=2m from court, shelter, mulch pad, swings, walks & fences; +0 draw calls).
+const TOMMY_JOHNSTON_PARK_TREES=[
+  [493.5,746.6,1], // Prominent evergreen pine ENE of hexagonal picnic shelter
+  [475.2,745.8,0], // Mature deciduous shade tree west of shelter
+  [460.2,744.8,0], // NW lawn along west cedar fence
+  [462.8,734.8,0], // NW corner along W Wood St
+  [471.5,734.6,0], // North W Wood St lawn (west of shelter walk)
+  [488.5,733.8,0], // North lawn between shelter & W Wood St
+  [510.2,736.2,0], // NE corner lawn (east of NE diagonal walk)
+  [511.2,744.2,0], // East S Chauncey Ave edge
+  [506.4,761.8,0], // SE lawn between basketball court & S Chauncey Ave
+  [502.8,767.8,0], // SE corner inside park fence
+  [459.4,751.8,0], // West lawn north of mulch fitness/playground pad
+];
+
 const hash=(x,z,s)=>((Math.imul(Math.round(x*131)^(Math.round(z*73)<<7)^s,1597334677)>>>0)%8191)/8190;
 const up=new T.Vector3(0,1,0);
 const pose=new T.Object3D(), tint=new T.Color(), dirTmp=new T.Vector3();
@@ -123,7 +156,7 @@ function shrubGeometry(){
     [.50,.38,-.06,.46,.80,.46],
   ];
   for(const [x,y,z,rad,sy,sz] of lobes){
-    const g=new T.SphereGeometry(rad,6,4).toNonIndexed();
+    const g=new T.SphereGeometry(rad,5,3).toNonIndexed();
     g.scale(1.12,sy,sz/rad);
     paintVertical(g,'#586454','#dce3d5',-rad*sy,rad*sy);
     g.translate(x,y,z);
@@ -271,26 +304,30 @@ export function vegetation(scene,world,library){
     const windsorGrove=x>-735&&x<-485&&z>265&&z<572;
     const stateBlvdCurb=windsorGrove&&z>=469&&z<=495;
     const windsorTall=windsorGrove&&!stateBlvdCurb;
+    const grantStAvenue=x>=273&&x<=307&&z>=145&&z<=495;
     const shape=hash(x,z,48);
-    const conifer=forcedConifer!==null?Boolean(forcedConifer):!hovdeElliottAlley&&!bellGrove&&!centennialSpine&&(windsorTall?shape>.82:shape>.84);
-    const ornamental=!windsorGrove&&(hovdeElliottAlley||(!bellGrove&&shape<.11));
+    const conifer=forcedConifer!==null?Boolean(forcedConifer):!hovdeElliottAlley&&!bellGrove&&!centennialSpine&&!grantStAvenue&&(windsorTall?shape>.82:shape>.84);
+    const ornamental=!windsorGrove&&!grantStAvenue&&(hovdeElliottAlley||(!bellGrove&&shape<.11));
     const trimmed=(x>96&&x<123&&z>490&&z<523)||(x>-353&&x<-325&&z>-375&&z<-325);
-    const urbanCurb=x>290&&x<630&&z>275&&z<565;
+    const urbanCurb=!grantStAvenue&&x>290&&x<630&&z>275&&z<565;
     const newChaunceyMature=x>120&&x<1240&&z>-1025&&z<195;
-    const baseScale=hovdeElliottAlley?.44:trimmed?.56:urbanCurb?.66:centennialSpine?.90:ornamental?.68:windsorTall?(conifer?1.36:1.32):stateBlvdCurb?1.10:bellGrove?1.18:newChaunceyMature?1.06:1.0;
+    const baseScale=hovdeElliottAlley?.44:trimmed?.56:grantStAvenue?.88:urbanCurb?.66:centennialSpine?.90:ornamental?.68:windsorTall?(conifer?1.36:1.32):stateBlvdCurb?1.10:bellGrove?1.18:newChaunceyMature?1.06:1.0;
     const r=hovdeElliottAlley?baseScale*(.88+hash(x,z,333)*.22)
+      :grantStAvenue?baseScale*(.90+hash(x,z,333)*.22)
       :centennialSpine?baseScale*(.88+hash(x,z,333)*.24)
       :windsorTall?baseScale*(.92+hash(x,z,333)*.36)
       :bellGrove?baseScale*(.88+hash(x,z,333)*.34)
       :baseScale*(.80+hash(x,z,333)*.62);
-    const tall=conifer?1.0:hovdeElliottAlley?1.0:windsorTall?1.38:stateBlvdCurb?1.24:bellGrove&&!centennialSpine?1.24:centennialSpine?1.16:ornamental?1.05:1.12;
-    const spread=conifer?1.0:hovdeElliottAlley?1.0:windsorTall?1.18:stateBlvdCurb?1.06:bellGrove&&!centennialSpine?1.14:1.0;
+    const tall=conifer?1.0:hovdeElliottAlley?1.0:grantStAvenue?1.15:windsorTall?1.38:stateBlvdCurb?1.24:bellGrove&&!centennialSpine?1.24:centennialSpine?1.16:ornamental?1.05:1.12;
+    const spread=conifer?1.0:hovdeElliottAlley?1.0:grantStAvenue?1.02:windsorTall?1.18:stateBlvdCurb?1.06:bellGrove&&!centennialSpine?1.14:1.0;
     const palette=conifer?coniferColors:ornamental?ornamentalColors:deciduousColors;
     const color=palette[Math.floor(hash(x,z,1777)*(palette.length-.001))];
     collect(trees,x,z,130,{x,z,y:world.ground(x,z)+.30,r,tall,spread,conifer,ornamental,spin:hash(x,z,27)*tau,color});
   }
   for(const [x,z] of world.trees)addTree(x,z);
   for(const [x,z,isConifer] of WINDSOR_FOWLER_GROVE_TREES)addTree(x,z,isConifer);
+  for(const [x,z,isConifer] of GRANT_ST_AVENUE_TREES)addTree(x,z,isConifer);
+  for(const [x,z,isConifer] of TOMMY_JOHNSTON_PARK_TREES)addTree(x,z,isConifer);
 
   function cardBatch(list,close){
     const planes=new T.PlaneGeometry(1,1);
@@ -641,10 +678,10 @@ export function vegetation(scene,world,library){
     const {x,z}=camera.position,tier=library.tier.value,snowy=world.snowCover.value>.35?1:0;
     if(tier===lastTier&&snowy===lastSnow&&Math.abs(x-lastX)+Math.abs(z-lastZ)<8)return;
     lastX=x;lastZ=z;lastTier=tier;lastSnow=snowy;
-    const nearDist=tier===2?155:115;
-    const farDist=tier===2?560:tier===1?450:360;
-    const hedgeDist=tier===2?215:175;
-    const grassDist=tier===2?115:85;
+    const nearDist=tier===2?96:84;
+    const farDist=tier===2?460:tier===1?395:340;
+    const hedgeDist=tier===2?150:140;
+    const grassDist=tier===2?72:68;
     for(const chunk of cameraChunks){
       const distance=Math.hypot(x-chunk.x,z-chunk.z);
       const detailed=tier>0&&distance<nearDist;
@@ -659,7 +696,7 @@ export function vegetation(scene,world,library){
       const visible=tier>0&&!snowy&&Math.hypot(x-chunk.x,z-chunk.z)<grassDist;
       chunk.mesh.visible=visible;
       if(visible){
-        chunk.mesh.count=Math.ceil(chunk.list.length*(tier===2?.85:.40));
+        chunk.mesh.count=Math.ceil(chunk.list.length*(tier===2?.68:.35));
       }
     }
   };

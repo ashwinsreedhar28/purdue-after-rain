@@ -374,6 +374,15 @@ body.riding #brake-hint{display:inline}
   padding:.52rem 1.05rem;font-weight:650;
 }
 #info-kiosk{bottom:154px}
+#pond-actions{
+  position:absolute;left:50%;bottom:112px;transform:translateX(-50%);
+  display:flex;gap:8px;align-items:center;pointer-events:none;
+}
+#pond-actions button{
+  pointer-events:auto;white-space:nowrap;border-radius:999px;
+  border-color:rgba(138,214,240,.58);padding:.52rem 1.02rem;font-weight:650;
+}
+#pond-dive{border-color:rgba(223,185,120,.65);color:var(--gold)}
 #student-major{color:var(--gold);font-size:.88rem;font-weight:650}
 #student-line{min-height:3em;margin:1rem 0;color:inherit;line-height:1.55}
 
@@ -397,7 +406,7 @@ body.riding #brake-hint{display:inline}
 }
 #chat-draft:focus{border-color:rgba(223,185,120,.72);outline:none}
 #chat-unmute{margin-top:.65rem;font-size:.82rem}
-@media(pointer:coarse){#student-talk{bottom:155px;min-height:44px}#info-kiosk{bottom:206px;min-height:44px}#student-talk kbd,#info-kiosk kbd{display:none}#chat button{min-height:44px}}
+@media(pointer:coarse){#student-talk{bottom:155px;min-height:44px}#info-kiosk{bottom:206px;min-height:44px}#pond-actions{bottom:158px}#pond-actions button{min-height:44px}#student-talk kbd,#info-kiosk kbd,#pond-actions kbd{display:none}#chat button{min-height:44px}}
 
 #emote-menu{position:absolute;left:28px;bottom:48px;pointer-events:auto;font-size:.78rem}
 #emote-menu summary,#emote-menu div{

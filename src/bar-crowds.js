@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { studentProfile } from './majors.js';
 import { enhanceCharacterMaterial } from './character-lighting.js';
 
@@ -22,6 +23,30 @@ const nightSkins = ['#714833', '#8c5c42', '#c89b7b', '#dfbaa0', '#a47256', '#e6c
 const nightHair = ['#1e1918', '#3c2a1e', '#6f4e32', '#c49b57', '#262124', '#523424', '#8b5a34'];
 const drinkColors = ['#c9352b', '#e2b24b', '#d9d4c7', '#4a7a42', '#d6782a'];
 
+function makeCigaretteGeometry() {
+  const part = (rTop, rBot, len, hex, zOff) => {
+    const raw = new T.CylinderGeometry(rTop, rBot, len, 6);
+    const g = raw.index ? raw.toNonIndexed() : raw;
+    if (g !== raw) raw.dispose();
+    if (g.attributes.uv) g.deleteAttribute('uv');
+    g.rotateX(Math.PI / 2);
+    g.translate(0, 0, zOff);
+    const c = new T.Color(hex);
+    const arr = new Float32Array(g.attributes.position.count * 3);
+    for (let i = 0; i < arr.length; i += 3) c.toArray(arr, i);
+    g.setAttribute('color', new T.BufferAttribute(arr, 3));
+    return g;
+  };
+  const parts = [
+    part(0.009, 0.009, 0.030, '#d2a062', 0.015),   // tan filter
+    part(0.0086, 0.0086, 0.076, '#f4f1e8', 0.068), // crisp white paper
+    part(0.0088, 0.0082, 0.014, '#50555a', 0.112), // charcoal ash band
+  ];
+  const merged = mergeGeometries(parts, false);
+  for (const g of parts) g.dispose();
+  return merged;
+}
+
 function buildSpecs(world) {
   const people = [];
   const harrys = world.buildings.find(b => b.id === 116427236);
@@ -29,10 +54,15 @@ function buildSpecs(world) {
   const hy = harrys ? harrys.y : world.ground(401, 520);
   const by = barsBlock ? barsBlock.y : world.ground(452.75, 502.1);
 
-  const addOut = (x, z, yaw, role, hasCup, idx) => {
+  const addOut = (x, z, yaw, role, hasCup, idx, hasCig = false) => {
     const gy = world.ground(x, z) + 0.30;
+    const smokes = role !== 'bouncer' && hasCig;
     people.push({
-      x, y: gy, z, yaw, role, hasCup,
+      x, y: gy, z, yaw, role,
+      hasCup: smokes ? false : hasCup,
+      hasCig: smokes,
+      smokePeriod: 7.4 + ((idx * 13) % 7) * 0.45,
+      smokeOffset: ((idx * 2.37) % 7.1),
       indoor: false,
       h: role === 'bouncer' ? 1.04 : 0.87 + ((idx * 7) % 9) * 0.017,
       phase: idx * 1.618,
@@ -83,8 +113,22 @@ function buildSpecs(world) {
     [407.10, 519.92, -1.66], [407.95, 519.38, -1.50],
     [409.10, 519.85, -1.60], [410.05, 519.35, -1.45],
   ];
-  for (const [x, z, yaw] of harrysLine) {
-    addOut(x, z, yaw, 'queue', id % 4 === 0, id++);
+  const harrysLineSmokerSlots = new Set([1, 4, 7, 10, 12]);
+  for (let li = 0; li < harrysLine.length; li++) {
+    const [x, z, yaw] = harrysLine[li];
+    const smokes = harrysLineSmokerSlots.has(li);
+    addOut(x, z, yaw, 'queue', !smokes && id % 4 === 0, id++, smokes);
+  }
+
+  // Late-night cigarette smokers hanging out directly in front of Harry's facing W State St
+  // (Sidewalk apron z = 518.1..519.8, clear of State St curb rail z ≈ 516.6 and tree at 414.3, 517.8)
+  const harrysStateSmokers = [
+    [402.55, 518.22, 0.28], [403.48, 518.18, -0.52],
+    [407.35, 518.28, 0.34], [408.32, 518.22, -0.46],
+    [411.15, 519.45, 2.72], [412.05, 518.82, -2.48],
+  ];
+  for (const [x, z, yaw] of harrysStateSmokers) {
+    addOut(x, z, yaw, 'chat', false, id++, true);
   }
 
   // Spillover friends & corner cluster on Pierce St sidewalk (x ≈ 396.2..397.4, z ≈ 521.2..528.0)
@@ -95,8 +139,11 @@ function buildSpecs(world) {
     [397.25, 524.75, -2.55], [396.50, 525.35, 1.15],
     [397.20, 526.80, -2.80], [396.45, 527.45, 0.90],
   ];
-  for (const [x, z, yaw] of harrysPierceCluster) {
-    addOut(x, z, yaw, 'chat', id % 2 === 0, id++);
+  const pierceSmokerSlots = new Set([1, 4, 6]);
+  for (let pi = 0; pi < harrysPierceCluster.length; pi++) {
+    const [x, z, yaw] = harrysPierceCluster[pi];
+    const smokes = pierceSmokerSlots.has(pi);
+    addOut(x, z, yaw, 'chat', !smokes && id % 2 === 0, id++, smokes);
   }
 
   // Harry's packed 1st-floor interior patrons visible right behind State St & Pierce St glowing windows
@@ -195,7 +242,13 @@ export function createBarNightlife(scene, world) {
   const people = buildSpecs(world);
   const count = people.length;
   const outdoorIdx = [];
-  for (let i = 0; i < count; i++) if (!people[i].indoor) outdoorIdx.push(i);
+  const smokerIdx = [];
+  for (let i = 0; i < count; i++) {
+    if (!people[i].indoor) outdoorIdx.push(i);
+    if (people[i].hasCig) smokerIdx.push(i);
+  }
+  const smokerSlot = new Int32Array(count).fill(-1);
+  for (let s = 0; s < smokerIdx.length; s++) smokerSlot[smokerIdx[s]] = s;
   const group = new T.Group();
   group.name = "Harry's and Brothers nightlife crowd";
   group.visible = false;
@@ -203,8 +256,10 @@ export function createBarNightlife(scene, world) {
 
   const dummy = new T.Object3D();
   const tint = new T.Color();
+  const emberIdle = new T.Color('#d14317');
+  const emberGlow = new T.Color('#ffbe4f');
   const paint = enhanceCharacterMaterial(new T.MeshLambertMaterial({ color: '#ffffff' }));
-  // Ultra-lean stylized silhouettes (~15k tris total across all 83 patrons when active!)
+  // Ultra-lean stylized silhouettes (~16k tris total across all patrons when active!)
   const shapes = {
     body: new T.CylinderGeometry(0.16, 0.175, 0.54, 6),
     head: new T.IcosahedronGeometry(0.13, 1),
@@ -227,6 +282,36 @@ export function createBarNightlife(scene, world) {
       return [key, mesh];
     })
   );
+
+  // Nighttime cigarette + glowing ember + rising smoke wisps (3 lean instanced draw calls, night-only < 125m)
+  const puffsPerSmoker = 6;
+  const cigGeo = makeCigaretteGeometry();
+  const cigMat = new T.MeshLambertMaterial({ vertexColors: true });
+  const cigMesh = new T.InstancedMesh(cigGeo, cigMat, smokerIdx.length);
+  cigMesh.frustumCulled = false;
+  cigMesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  group.add(cigMesh);
+
+  const emberGeo = new T.IcosahedronGeometry(0.0125, 0);
+  const emberMat = new T.MeshBasicMaterial({ color: '#ffffff' });
+  const emberMesh = new T.InstancedMesh(emberGeo, emberMat, smokerIdx.length);
+  emberMesh.frustumCulled = false;
+  emberMesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  for (let s = 0; s < smokerIdx.length; s++) emberMesh.setColorAt(s, emberIdle);
+  if (emberMesh.instanceColor) emberMesh.instanceColor.needsUpdate = true;
+  group.add(emberMesh);
+
+  const smokeGeo = new T.IcosahedronGeometry(1, 0);
+  const smokeMat = new T.MeshBasicMaterial({
+    color: '#dce3e8',
+    transparent: true,
+    opacity: 0.25,
+    depthWrite: false,
+  });
+  const smokeMesh = new T.InstancedMesh(smokeGeo, smokeMat, smokerIdx.length * puffsPerSmoker);
+  smokeMesh.frustumCulled = false;
+  smokeMesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  group.add(smokeMesh);
 
   for (let i = 0; i < count; i++) {
     const p = people[i];
@@ -280,24 +365,38 @@ export function createBarNightlife(scene, world) {
 
       const gTime = (t + p.phase * 1.3) % 7.4;
       const sip = p.hasCup ? T.MathUtils.smoothstep(gTime, 2.2, 2.8) * (1 - T.MathUtils.smoothstep(gTime, 3.6, 4.3)) : 0;
+      const sSlot = smokerSlot[i];
+      let cigLift = 0, cigDrag = 0, smokeCycle = 0;
+      if (sSlot >= 0) {
+        smokeCycle = (t + p.smokeOffset) % p.smokePeriod;
+        cigLift = T.MathUtils.smoothstep(smokeCycle, 0.7, 1.35) * (1 - T.MathUtils.smoothstep(smokeCycle, 2.25, 2.95));
+        cigDrag = T.MathUtils.smoothstep(smokeCycle, 1.25, 1.60) * (1 - T.MathUtils.smoothstep(smokeCycle, 2.00, 2.40));
+      }
       const chatWave = isBouncer ? 0 : Math.sin(slow * 1.45 + i) * 0.18;
 
       const myOut = !p.indoor ? outCursor++ : -1;
       for (let j = 0; j < 2; j++) {
         const sgn = j === 0 ? -1 : 1;
-        const lift = j === 1 ? sip : 0;
+        const lift = j === 1 ? (sSlot >= 0 ? cigLift : sip) : 0;
         const armFold = isBouncer ? 1 : 0;
-        const hx = sway + T.MathUtils.lerp(
-          armFold ? sgn * 0.14 : sgn * (0.24 + 0.05 * Math.sin(slow + j)),
-          0.055,
-          lift
-        );
-        const hy = T.MathUtils.lerp(
-          armFold ? 1.07 : 1.04 + chatWave * (j === 0 ? 0.22 : 0.16),
-          1.49,
-          lift
-        ) + bob;
-        const hz = T.MathUtils.lerp(armFold ? 0.20 : 0.15 + Math.abs(chatWave) * 0.08, 0.17, lift);
+        let hx, hy, hz;
+        if (sSlot >= 0 && j === 1) {
+          hx = sway + T.MathUtils.lerp(0.22 + 0.03 * Math.sin(slow + 1), 0.045, lift);
+          hy = T.MathUtils.lerp(1.16 + 0.025 * Math.sin(slow * 0.9), 1.50, lift) + bob;
+          hz = T.MathUtils.lerp(0.23, 0.19, lift);
+        } else {
+          hx = sway + T.MathUtils.lerp(
+            armFold ? sgn * 0.14 : sgn * (0.24 + 0.05 * Math.sin(slow + j)),
+            0.055,
+            lift
+          );
+          hy = T.MathUtils.lerp(
+            armFold ? 1.07 : 1.04 + chatWave * (j === 0 ? 0.22 : 0.16),
+            1.49,
+            lift
+          ) + bob;
+          hz = T.MathUtils.lerp(armFold ? 0.20 : 0.15 + Math.abs(chatWave) * 0.08, 0.17, lift);
+        }
         if (myOut >= 0) {
           put('leg', myOut * 2 + j, p, sway * 0.3 + 0.10 * sgn, 0.49, 0, yaw, 0, -tilt * 0.35);
           put('foot', myOut * 2 + j, p, sway * 0.2 + 0.10 * sgn, 0.042, 0.02, yaw);
@@ -307,10 +406,84 @@ export function createBarNightlife(scene, world) {
         if (j === 1) {
           const cupS = p.hasCup ? 1 : 0.0001;
           put('cup', i, p, hx + 0.012, hy + 0.042, hz + 0.036, yaw, -lift * 0.42, 0, cupS, cupS, cupS);
+          if (sSlot >= 0) {
+            const cy = Math.cos(yaw), sn = Math.sin(yaw), h = p.h;
+            const cLx = hx + 0.012, cLy = hy + 0.018, cLz = hz + 0.025;
+            const cigYaw = yaw + T.MathUtils.lerp(0.24, -0.08, lift);
+            const cigPitch = T.MathUtils.lerp(-0.18, 0.06, lift);
+            const wx = p.x + h * (cLx * cy + cLz * sn);
+            const wy = p.y + h * cLy;
+            const wz = p.z + h * (-cLx * sn + cLz * cy);
+            dummy.position.set(wx, wy, wz);
+            dummy.rotation.set(cigPitch, cigYaw, 0);
+            dummy.scale.set(h, h, h);
+            dummy.updateMatrix();
+            cigMesh.setMatrixAt(sSlot, dummy.matrix);
+
+            // Glowing ember tip at local +0.120 along cigarette axis
+            const tipLen = 0.120 * h;
+            const cp = Math.cos(cigPitch), sp = Math.sin(cigPitch);
+            const ex = wx + Math.sin(cigYaw) * cp * tipLen;
+            const ey = wy - sp * tipLen;
+            const ez = wz + Math.cos(cigYaw) * cp * tipLen;
+            const eScale = h * (0.95 + cigDrag * 0.50);
+            dummy.position.set(ex, ey, ez);
+            dummy.rotation.set(0, cigYaw, 0);
+            dummy.scale.set(eScale, eScale, eScale);
+            dummy.updateMatrix();
+            emberMesh.setMatrixAt(sSlot, dummy.matrix);
+            tint.lerpColors(emberIdle, emberGlow, cigDrag);
+            emberMesh.setColorAt(sSlot, tint);
+
+            // 3 continuous curling wisps off the glowing cigarette tip
+            const basePuff = sSlot * puffsPerSmoker;
+            for (let wp = 0; wp < 3; wp++) {
+              const age = (t * 0.38 + wp * 0.333 + sSlot * 0.19) % 1;
+              const fade = Math.sin(age * Math.PI);
+              const r = (0.022 + age * 0.085) * (0.45 + 0.55 * fade);
+              const dx = Math.sin(t * 1.3 + wp * 2.2 + sSlot) * (0.03 + age * 0.12) + age * 0.22;
+              const dz = Math.cos(t * 1.1 + wp * 1.7 + sSlot) * (0.03 + age * 0.10) + age * 0.12;
+              dummy.position.set(ex + dx, ey + 0.03 + age * 0.88, ez + dz);
+              dummy.rotation.set(age * 1.3, t * 0.4 + wp, 0);
+              dummy.scale.set(r, r * 1.18, r);
+              dummy.updateMatrix();
+              smokeMesh.setMatrixAt(basePuff + wp, dummy.matrix);
+            }
+            // 3 exhaled smoke plumes drifting forward & upward from mouth right after each drag
+            const mouthX = p.x + h * (sway * 0.85 * cy + 0.16 * sn);
+            const mouthY = p.y + h * (1.52 + bob);
+            const mouthZ = p.z + h * (-sway * 0.85 * sn + 0.16 * cy);
+            for (let ep = 0; ep < 3; ep++) {
+              const dtEx = smokeCycle - (2.45 + ep * 0.26);
+              if (dtEx > 0 && dtEx < 2.25) {
+                const a = dtEx / 2.25;
+                const env = Math.sin(a * Math.PI);
+                const r = (0.040 + a * 0.145) * (0.35 + 0.65 * env);
+                const fwd = 0.14 + a * 0.56;
+                const drift = Math.sin(t * 1.4 + ep * 1.8 + sSlot) * 0.08 * a;
+                dummy.position.set(
+                  mouthX + sn * fwd + drift + a * 0.18,
+                  mouthY + 0.05 + a * 0.86,
+                  mouthZ + cy * fwd + a * 0.10
+                );
+                dummy.rotation.set(a * 1.1, yaw + ep, 0);
+                dummy.scale.set(r * 1.12, r * 0.96, r * 1.12);
+              } else {
+                dummy.position.set(mouthX, mouthY, mouthZ);
+                dummy.scale.set(0.0001, 0.0001, 0.0001);
+              }
+              dummy.updateMatrix();
+              smokeMesh.setMatrixAt(basePuff + 3 + ep, dummy.matrix);
+            }
+          }
         }
       }
     }
     for (const mesh of Object.values(meshes)) mesh.instanceMatrix.needsUpdate = true;
+    cigMesh.instanceMatrix.needsUpdate = true;
+    emberMesh.instanceMatrix.needsUpdate = true;
+    if (emberMesh.instanceColor) emberMesh.instanceColor.needsUpdate = true;
+    smokeMesh.instanceMatrix.needsUpdate = true;
   }
 
   function update(hour, t, camera) {
@@ -337,6 +510,12 @@ export function createBarNightlife(scene, world) {
   function dispose() {
     for (const geo of Object.values(shapes)) geo.dispose();
     paint.dispose();
+    cigGeo.dispose();
+    cigMat.dispose();
+    emberGeo.dispose();
+    emberMat.dispose();
+    smokeGeo.dispose();
+    smokeMat.dispose();
   }
 
   return { group, people, update, nearby, dispose };

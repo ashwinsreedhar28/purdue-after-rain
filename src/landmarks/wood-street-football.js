@@ -9,7 +9,91 @@ import { isBarNightHour } from '../bar-crowds.js';
 // Purdue beer-die table sits toward the 210 W Wood St building on the west side of the lot.
 export const FOOTBALL_LOT_CENTER = [519.2, 692.2];
 export const DIE_TABLE_CENTER = [504.4, 693.5];
+export const HARRYS_MURAL_CENTER = [397.0, 533.2];
 export const FOOTBALL_CLEAR_BOX = { minX: 501.0, maxX: 529.0, minZ: 676.0, maxZ: 709.0 };
+const HARRYS_SIDEWALK_LIFT = 0.30;
+
+// Nighttime (19:30–03:30) Harry's Chocolate Shop Pierce St line positions right under
+// the Coca-Cola / "CHOCOLATE SHOP" painted brick mural (wall x = 398.25, z = 530.3..535.4;
+// crowd barricade rail x ≈ 395.80 -> safe inside-chute lane x = 396.45..397.55).
+// All 15 West Wood football + beer-die friends head here together at night (DJ HAY:EL goes to Where Else?).
+const HARRYS_MURAL_SLOTS = {
+  Xavier: {
+    x: 396.52, z: 529.45, turn: -0.35,
+    complaint: 'Whole West Wood crew made the walk over from 210 — line’s moving faster than usual tonight!',
+    reply: 'DJ HAY:EL dipped over to Where Else? to spin, we’re grabbing a round at Harry’s first.',
+  },
+  Ashwin: {
+    x: 397.45, z: 529.55, turn: 0.42,
+    complaint: 'Left the football in the West Wood lot — nothing beats waiting under the Harry’s mural with the whole squad.',
+    reply: 'Catch DJ HAY:EL upstairs at Where Else? after we get our popcorn and Baltimore Zoos!',
+  },
+  Mark: {
+    x: 397.46, z: 530.55, turn: 0.50,
+    complaint: 'Still riding high off that 10-1 die clinic with Kirby — first round at Harry’s is on Colin and Karthik.',
+    reply: 'Look at the mural, we’re practically at the door already.',
+  },
+  Kirby: {
+    x: 396.54, z: 530.65, turn: -0.48,
+    complaint: 'From a 10-1 West Wood die blowout straight into the Harry’s line — elite Purdue night.',
+    reply: 'Mark and I are undefeated on the day, now we just gotta clear the bouncer up front.',
+  },
+  Colin: {
+    x: 397.42, z: 531.65, turn: 0.36,
+    complaint: 'I owe Mark and Kirby a round after that 10-1 die loss, so naturally we’re posted right under the Chocolate Shop mural.',
+    reply: 'Tomorrow afternoon we’re running it back at West Wood — no mercy.',
+  },
+  Karthik: {
+    x: 396.52, z: 531.75, turn: -0.44,
+    complaint: 'Iced my catching hand after West Wood die and walked straight over to Harry’s.',
+    reply: 'At least the popcorn inside is free once we get past this line.',
+  },
+  Enzo: {
+    x: 397.46, z: 532.75, turn: 0.32,
+    complaint: 'Parked the spirals for the night — the whole West Wood lot migrated straight to Harry’s.',
+    reply: 'Stand right under the Coca-Cola sign, this is the best spot in the line.',
+  },
+  Abhiram: {
+    x: 396.54, z: 532.85, turn: -0.40,
+    complaint: 'Every single person from West Wood football and die is in this line right now.',
+    reply: 'Except DJ HAY:EL — he’s already up in the booth at Where Else?.',
+  },
+  Hayyan: {
+    x: 397.42, z: 533.85, turn: 0.45,
+    complaint: 'West Wood parking lot is a ghost town after 7:30 — everybody knows we’re under the Harry’s mural.',
+    reply: 'Go ugly early, right?',
+  },
+  Samarth: {
+    x: 396.52, z: 533.95, turn: -0.36,
+    complaint: 'Tracking wait time per foot under the Chocolate Shop mural — estimate is 12 minutes to the front door.',
+    reply: 'Worth it every single time.',
+  },
+  Rahul: {
+    x: 397.45, z: 534.95, turn: 0.38,
+    complaint: 'Swapped thermo and wet footballs for the Harry’s line — solid upgrade.',
+    reply: 'Once we grab a round here we’re checking out DJ HAY:EL’s set at Where Else?.',
+  },
+  Shiv: {
+    x: 396.54, z: 535.05, turn: -0.42,
+    complaint: 'Good thing we got here before the line wrapped all the way down to Red Wok.',
+    reply: 'Whole West Wood crew is accounted for — say hi to everyone!',
+  },
+  Ryan: {
+    x: 397.42, z: 536.05, turn: 0.40,
+    complaint: 'We cleared out the entire West Wood lot — both the football circle and the die table are right here.',
+    reply: 'Still can’t believe Mark and Kirby won 10-1 earlier.',
+  },
+  Matt: {
+    x: 396.52, z: 536.15, turn: -0.45,
+    complaint: 'Official West Wood die ref reporting for duty in the Harry’s line.',
+    reply: 'No height checks needed here, just waiting on the bouncer.',
+  },
+  Bobby: {
+    x: 396.98, z: 537.10, turn: 0.14,
+    complaint: 'Lost five bucks betting against Mark and Kirby at West Wood, now I’m waiting in line at Harry’s.',
+    reply: 'Say what’s up to the rest of the West Wood crew right ahead of me under the mural!',
+  },
+};
 
 export const woodStreetFootballLandmark = [
   'West Wood Football Lot',
@@ -823,9 +907,11 @@ export function buildWoodStreetFootball(scene, world) {
     badge.position.set(0, 2.22, 0);
     avatar.model.add(badge);
 
+    const harrysSlot = HARRYS_MURAL_SLOTS[spec.name] || null;
     return {
       idx,
       spec,
+      harrysSlot,
       avatar,
       disposeExtra,
       shoulders: rig.shoulders,
@@ -838,6 +924,7 @@ export function buildWoodStreetFootball(scene, world) {
       present: true,
       homeX: spec.x,
       homeZ: spec.z,
+      harrysY: harrysSlot ? world.ground(harrysSlot.x, harrysSlot.z) + HARRYS_SIDEWALK_LIFT : gy,
       position: avatar.model.position,
       yaw: baseYaw,
       walkDist: 0,
@@ -857,10 +944,16 @@ export function buildWoodStreetFootball(scene, world) {
   const dieMembers = DIE_CREW.map((spec, idx) => buildMember(spec, members.length + idx, dieTable.cx, dieTable.cz));
   const allMembers = [...members, ...dieMembers];
 
-  // Shared GPU-instanced arms, hands, and legs for all 15 football + beer-die crew members (3 draw calls total!)
+  // Shared GPU-instanced arms, hands, and legs for all 16 football + beer-die crew members (3 draw calls total!)
+  // Swap boundingSphere cleanly between West Wood lot (day) and Harry's Pierce St mural (night 19:30–03:30)
   const lotCenterX = 514.0;
   const lotCenterZ = 693.5;
+  const harrysCenterX = HARRYS_MURAL_CENTER[0];
+  const harrysCenterZ = HARRYS_MURAL_CENTER[1];
   const lotBound = new T.Sphere(new T.Vector3(lotCenterX, world.ground(lotCenterX, lotCenterZ) + 1.5, lotCenterZ), 26);
+  const harrysBound = new T.Sphere(new T.Vector3(harrysCenterX, world.ground(harrysCenterX, harrysCenterZ) + 1.5, harrysCenterZ), 14);
+  let lastBoundNight = null;
+  let lastProfileNight = null;
   const armInst = new T.InstancedMesh(sharedArmGeo, limbMat, allMembers.length * 2);
   const handInst = new T.InstancedMesh(handGeo, limbMat, allMembers.length * 2);
   const legInst = new T.InstancedMesh(sharedLegGeo, crewMat, allMembers.length * 2);
@@ -1002,6 +1095,10 @@ export function buildWoodStreetFootball(scene, world) {
 
   function toggleJoin(playerPos, notice) {
     if (!joined) {
+      if (!isDayOnlyPresent()) {
+        notice?.('Everyone from West Wood is in line under the Harry’s mural right now!');
+        return false;
+      }
       if (!nearLot(playerPos, 26)) return false;
       joined = true;
       streak = 0;
@@ -1009,9 +1106,7 @@ export function buildWoodStreetFootball(scene, world) {
       if (mode === 'held' && holder >= 0) {
         holdTimer = Math.min(holdTimer, 0.75);
       }
-      const names = isDayOnlyPresent()
-        ? 'Xavier, Abhiram, Hayyan, Samarth, Rahul, Ashwin, Shiv, Ryan, Enzo & DJ HAY:EL'
-        : 'Xavier, Abhiram, Hayyan, Samarth, Rahul, Ashwin, Shiv, Ryan & Enzo';
+      const names = 'Xavier, Abhiram, Hayyan, Samarth, Rahul, Ashwin, Shiv, Ryan, Enzo & DJ HAY:EL';
       notice?.(`Joined West Wood football catch with ${names}!`);
       return true;
     }
@@ -1056,33 +1151,156 @@ export function buildWoodStreetFootball(scene, world) {
     m.badgeMat.needsUpdate = true;
   }
 
+  function syncScheduleState(isNight) {
+    if (lastBoundNight !== isNight) {
+      lastBoundNight = isNight;
+      const bound = isNight ? harrysBound : lotBound;
+      for (const inst of [armInst, handInst, legInst]) {
+        inst.boundingSphere.copy(bound);
+      }
+    }
+    if (lastProfileNight !== isNight) {
+      lastProfileNight = isNight;
+      for (let i = 0; i < allMembers.length; i++) {
+        const m = allMembers[i];
+        if (isNight && m.harrysSlot) {
+          m.profile.complaint = m.harrysSlot.complaint;
+          m.profile.reply = m.harrysSlot.reply;
+          m.position.set(m.harrysSlot.x, m.harrysY, m.harrysSlot.z);
+          m.yaw = Math.PI + m.harrysSlot.turn;
+          m.avatar.model.rotation.y = m.yaw;
+        } else {
+          m.profile.complaint = m.spec.complaint;
+          m.profile.reply = m.spec.reply;
+          m.position.set(m.homeX, world.ground(m.homeX, m.homeZ) + 0.22, m.homeZ);
+        }
+      }
+    }
+  }
+
   function update(dt, runtime, cameraPos, playerPos, playerYaw, active, notice) {
-    const camDx = cameraPos.x - lotCenterX;
-    const camDz = cameraPos.z - lotCenterZ;
-    const camDistSq = camDx * camDx + camDz * camDz;
-    // Distance cull whole group cleanly beyond 135m
-    const visible = camDistSq < 135 * 135;
-    root.visible = visible;
-    if (!visible) {
-      if (joined) leave(playerPos, null);
+    const isNight = !isDayOnlyPresent();
+    syncScheduleState(isNight);
+
+    const lotDistSq = (cameraPos.x - lotCenterX) ** 2 + (cameraPos.z - lotCenterZ) ** 2;
+    const harrysDistSq = (cameraPos.x - harrysCenterX) ** 2 + (cameraPos.z - harrysCenterZ) ** 2;
+    const lotVisible = lotDistSq < 135 * 135;
+    const crewDistSq = isNight ? harrysDistSq : lotDistSq;
+    const crewVisible = crewDistSq < (isNight ? 120 * 120 : 135 * 135);
+
+    root.visible = lotVisible || crewVisible;
+    dieTable.group.visible = lotVisible;
+    football.group.visible = lotVisible;
+    armInst.visible = crewVisible;
+    handInst.visible = crewVisible;
+    legInst.visible = crewVisible;
+
+    if (isNight) {
+      if (joined) leave(playerPos, active ? notice : null, active ? 'Night fell — the West Wood crew headed to Harry’s!' : null);
+      // Park football & die quietly on/by the empty West Wood table at night
+      if (lotVisible) {
+        football.group.position.set(dieTable.cx + 1.85, world.ground(dieTable.cx + 1.85, dieTable.cz + 0.6) + 0.11, dieTable.cz + 0.6);
+        football.group.rotation.set(0.08, 0.72, Math.PI * 0.5);
+        dieTable.dieMesh.position.set(dieTable.cx, dieTable.topY + 0.03, dieTable.cz);
+        dieTable.dieMesh.rotation.set(0, 0.35, 0);
+      }
+      if (!crewVisible) {
+        for (let i = 0; i < allMembers.length; i++) {
+          allMembers[i].avatar.model.visible = false;
+          allMembers[i].badge.visible = false;
+        }
+        return;
+      }
+
+      // All 15 West Wood friends (football + die) stand together in line right under Harry's Pierce St mural!
+      // DJ HAY:EL stays hidden here because he spins upstairs at Where Else? from 19:30–03:30.
+      const showBadges = harrysDistSq < 34 * 34;
+      const badgeOpacity = showBadges ? T.MathUtils.clamp(1 - (Math.sqrt(harrysDistSq) - 24) / 10, 0, 1) : 0;
+      for (let i = 0; i < allMembers.length; i++) {
+        const m = allMembers[i];
+        const wantPresent = Boolean(!m.spec.dayOnly && m.harrysSlot);
+        m.present = wantPresent;
+        m.avatar.model.visible = wantPresent;
+        if (!wantPresent) {
+          m.badge.visible = false;
+          for (let s = 0; s < 2; s++) {
+            armInst.setMatrixAt(i * 2 + s, _zeroMat);
+            handInst.setMatrixAt(i * 2 + s, _zeroMat);
+            legInst.setMatrixAt(i * 2 + s, _zeroMat);
+          }
+          continue;
+        }
+
+        const slot = m.harrysSlot;
+        const shiftX = Math.sin(runtime * 0.62 + m.wavePhase) * 0.04;
+        const shiftZ = Math.cos(runtime * 0.54 + m.wavePhase * 1.17) * 0.04;
+        m.position.set(slot.x + shiftX, m.harrysY, slot.z + shiftZ);
+
+        // Turn gently toward player when they walk right up to say hi, otherwise chat in line facing Harry's door
+        const pdx = playerPos.x - m.position.x;
+        const pdz = playerPos.z - m.position.z;
+        const pDistSq = pdx * pdx + pdz * pdz;
+        const nearPlayer = pDistSq < 4.5 * 4.5;
+        const targetYaw = nearPlayer
+          ? Math.atan2(pdx, pdz)
+          : Math.PI + slot.turn + Math.sin(runtime * 0.48 + m.wavePhase) * 0.14;
+        m.yaw += angleDiff(m.yaw, targetYaw) * Math.min(1, dt * 5.0);
+        m.avatar.model.rotation.y = m.yaw;
+
+        m.avatar.pose(0, false, false, 0, 0, runtime + m.wavePhase);
+        // Natural conversational hand gestures while waiting in line under the mural
+        const talkWave = Math.sin(runtime * 1.85 + m.wavePhase * 1.7);
+        if (nearPlayer) {
+          const greet = -1.35 + Math.sin(runtime * 6.5 + i) * 0.18;
+          m.avatar.gesture(-0.22, greet, -0.10, 0.24);
+        } else if (talkWave > 0.35) {
+          const gLift = -0.58 - (talkWave - 0.35) * 0.42;
+          m.avatar.gesture(-0.26, gLift, -0.10, 0.16);
+        } else {
+          m.avatar.gesture(-0.18, -0.22, -0.06, 0.08);
+        }
+
+        m.badge.visible = showBadges;
+        if (showBadges) {
+          m.badge.scale.set(1.10, 0.28, 1);
+          m.badge.position.y = slot.x > 397.0 ? 2.50 : 2.16;
+          m.badgeMat.opacity = badgeOpacity;
+          setBadgeHighlight(m, nearPlayer);
+        }
+
+        m.avatar.model.updateMatrixWorld(true);
+        for (let s = 0; s < 2; s++) {
+          if (m.shoulders[s]) {
+            armInst.setMatrixAt(i * 2 + s, m.shoulders[s].matrixWorld);
+            handInst.setMatrixAt(i * 2 + s, m.shoulders[s].matrixWorld);
+          }
+          if (m.hips[s]) {
+            legInst.setMatrixAt(i * 2 + s, m.hips[s].matrixWorld);
+          }
+        }
+      }
+      armInst.instanceMatrix.needsUpdate = true;
+      handInst.instanceMatrix.needsUpdate = true;
+      legInst.instanceMatrix.needsUpdate = true;
       return;
     }
 
-    // Sync day-only schedule (DJ HAY:EL plays at West Wood during the day and spins at Where Else? 19:30–03:30)
-    const djHere = isDayOnlyPresent();
-    for (let i = 0; i < members.length; i++) {
-      const m = members[i];
-      const wantPresent = m.spec.dayOnly ? djHere : true;
-      m.present = wantPresent;
-      m.avatar.model.visible = wantPresent;
-      if (!wantPresent) {
-        m.badge.visible = false;
-        if (mode === 'held' && holder === i) holder = 0;
-        if (mode === 'flight' && flightTarget === i) {
-          flightTarget = 0;
-          flightTo.copy(members[0].position).setY(members[0].position.y + 1.42);
-        }
+    if (!lotVisible) {
+      if (joined) leave(playerPos, null);
+      for (let i = 0; i < allMembers.length; i++) {
+        allMembers[i].avatar.model.visible = false;
+        allMembers[i].badge.visible = false;
       }
+      return;
+    }
+
+    // Daytime (03:30–19:30): All football + beer-die crew + DJ HAY:EL active in the West Wood parking lot!
+    const camDistSq = lotDistSq;
+    for (let i = 0; i < allMembers.length; i++) {
+      allMembers[i].present = true;
+      allMembers[i].avatar.model.visible = true;
+      allMembers[i].badge.scale.set(1.55, 0.39, 1);
+      allMembers[i].badge.position.y = 2.22;
     }
 
     const playerDistSq = (playerPos.x - lotX) ** 2 + (playerPos.z - lotZ) ** 2;
@@ -1431,12 +1649,13 @@ export function buildWoodStreetFootball(scene, world) {
   }
 
   function nearby(playerPos, rangeSq = 4.5 * 4.5) {
-    const djHere = isDayOnlyPresent();
+    const isNight = !isDayOnlyPresent();
+    syncScheduleState(isNight);
     let best = null;
     let bestD = rangeSq;
     for (let i = 0; i < allMembers.length; i++) {
       const m = allMembers[i];
-      if (m.spec.dayOnly && !djHere) continue;
+      if (isNight && (m.spec.dayOnly || !m.harrysSlot)) continue;
       const dx = playerPos.x - m.position.x;
       const dz = playerPos.z - m.position.z;
       const d = dx * dx + dz * dz;
@@ -1449,6 +1668,9 @@ export function buildWoodStreetFootball(scene, world) {
   }
 
   function status(playerPos) {
+    if (!isDayOnlyPresent()) {
+      return { near: false, joined: false, hasBall: false, targetName: null, streak: 0 };
+    }
     const isNear = nearLot(playerPos, 24);
     const hasBall = joined && mode === 'held' && holder === -1;
     const targetName = hasBall && aimTargetIdx >= 0 ? members[aimTargetIdx].spec.name : null;

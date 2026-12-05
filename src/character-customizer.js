@@ -1100,6 +1100,54 @@ export function customPerson(initialProfile = DEFAULT_PROFILE, options = {}) {
     }
   }
 
+  function sit(elapsed = 0, dangle = false, action = 0, actionElapsed = 0) {
+    torso.position.y = -0.36 + Math.sin(elapsed * 1.8) * 0.006;
+    torso.position.z = -0.02;
+    torso.rotation.set(-0.04, Math.sin(elapsed * 0.65) * 0.04, 0);
+    for (let i = 0; i < 2; i++) {
+      const hip = pivots[i][0], shoulder = pivots[i][1];
+      hip.position.y = 0.52;
+      hip.scale.y = 0.74;
+      const swing = dangle ? Math.sin(elapsed * 2.1 + i * Math.PI) * 0.14 : 0;
+      hip.rotation.x = -1.42 + swing;
+      shoulder.rotation.x = -0.52 + Math.sin(elapsed * 1.4 + i) * 0.03;
+      shoulder.rotation.z = i === 0 ? -0.16 : 0.16;
+    }
+    if (action === waveFlag) {
+      const right = pivots[1][1];
+      const raised = T.MathUtils.smoothstep(actionElapsed, 0, 0.18) * (1 - T.MathUtils.smoothstep(actionElapsed, 0.91, 1.18));
+      right.rotation.x = -0.28 * raised;
+      right.rotation.z = raised * (2.52 + Math.sin(actionElapsed * 26) * 0.28);
+      torso.rotation.z -= raised * 0.07;
+    }
+  }
+
+  function dive(phase = 'arc', t = 0) {
+    if (phase === 'arc') {
+      torso.position.set(0, 0, 0);
+      torso.rotation.set(0.38 + t * 1.32, 0, 0);
+      for (let i = 0; i < 2; i++) {
+        const hip = pivots[i][0], shoulder = pivots[i][1];
+        hip.position.y = 0.88;
+        hip.scale.y = 1;
+        hip.rotation.x = 0.45 + t * 0.35;
+        shoulder.rotation.x = -2.85;
+        shoulder.rotation.z = i === 0 ? -0.14 : 0.14;
+      }
+    } else {
+      torso.position.set(0, -0.24 + Math.sin(t * 3.6) * 0.04, 0);
+      torso.rotation.set(0.14, Math.sin(t * 2.1) * 0.09, Math.sin(t * 1.8) * 0.04);
+      for (let i = 0; i < 2; i++) {
+        const hip = pivots[i][0], shoulder = pivots[i][1];
+        hip.position.y = 0.62;
+        hip.scale.y = 0.82;
+        hip.rotation.x = Math.sin(t * 7.2 + i * Math.PI) * 0.45 - 0.18;
+        shoulder.rotation.x = -0.95 + Math.sin(t * 4.2 + i * Math.PI) * 0.38;
+        shoulder.rotation.z = (i === 0 ? -0.46 : 0.46) + Math.cos(t * 4.2) * (i === 0 ? -0.22 : 0.22);
+      }
+    }
+  }
+
   function gesture(left, right, leftSpread, rightSpread) {
     pivots[0][1].rotation.x = left;
     pivots[1][1].rotation.x = right;
@@ -1125,6 +1173,8 @@ export function customPerson(initialProfile = DEFAULT_PROFILE, options = {}) {
     coat,
     pose,
     ride,
+    sit,
+    dive,
     gesture,
     relaxed,
     dispose,

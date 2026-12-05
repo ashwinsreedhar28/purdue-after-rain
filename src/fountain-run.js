@@ -940,6 +940,20 @@ export function createFountainRun(scene, world) {
     };
   }
 
+  function triggerBigSplash(x, waterY, z, soundEnabled = true) {
+    emitSplash(x, waterY, z, 64, 1.85, 5.2);
+    emitSplash(x, waterY, z, 32, 2.4, 3.1);
+    runnerIntensity = Math.max(runnerIntensity, 1.65);
+    runnerUniform.value.set(x, z, 8.5, runnerIntensity);
+    audio.playSplash(1.0, soundEnabled);
+  }
+
+  function triggerSwimRipple(x, waterY, z, moving = false) {
+    emitSplash(x, waterY, z, moving ? 10 : 5, moving ? 0.95 : 0.6, moving ? 1.8 : 1.15);
+    runnerIntensity = Math.max(runnerIntensity, moving ? 0.85 : 0.45);
+    runnerUniform.value.set(x, z, moving ? 3.2 : 1.0, runnerIntensity);
+  }
+
   return {
     fountains,
     floorAt,
@@ -949,6 +963,8 @@ export function createFountainRun(scene, world) {
     statusText,
     onFastTravel,
     clearGuideOwnership,
+    triggerBigSplash,
+    triggerSwimRipple,
     unlockAudio: audio.unlock,
     silenceAudio: audio.silence,
     debugState,

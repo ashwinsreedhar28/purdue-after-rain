@@ -95,6 +95,7 @@ import { buildBoilermakerSpecial } from './boilermaker-special.js';
 import { buildRoadMarkings } from './road-markings.js';
 import { createCampusMusic } from './campus-music.js';
 import { createFountainRun } from './fountain-run.js';
+import { createPondInteract } from './pond-interact.js';
 import { isTouchDevice, yieldFrame, compactMobileScene, compactStaticGeometries, createLazyRegistry, measureSceneMemory } from './mobile-profile.js';
 import { createLiveWeather } from './live-weather.js';
 import { createPhotoMode } from './photo-mode.js';
@@ -228,27 +229,27 @@ async function boot(){
     progress.value=84;status.textContent='Preparing campus districts…';
     await yieldFrame();
   }
-  // Distant landmark packs build eagerly on desktop and lazily by proximity on touch/mobile devices
-  const lazyState=lazy.register({name:'state',x:480,z:520,radius:360,build:s=>buildState(s,world)});
+  // Distant landmark packs build lazily by proximity (multi-point anchors ensure every building loads on phone & desktop)
+  const lazyState=lazy.register({name:'state',points:[[480,520],[1130,570]],radius:360,build:s=>buildState(s,world)});
   const lazyHicks=lazy.register({name:'hicks',x:97,z:450,radius:310,build:s=>buildHicks(s,world,finishMaterial)});
   const lazyStewart=lazy.register({name:'stewart',x:94,z:389,radius:310,build:s=>buildStewart(s,world,finishMaterial)});
   const lazyCorec=lazy.register({name:'corec',x:-736,z:15,radius:420,build:s=>buildCorec(s,world)});
-  const lazyChapters=lazy.register({name:'chapters',x:-340,z:-140,radius:320,build:s=>buildChapters(s,world,finishMaterial)});
-  const lazyGreekCoop=lazy.register({name:'greekCoop',x:-750,z:-480,radius:560,build:s=>buildGreekCoop(s,world,finishMaterial)});
-  const lazyGolfCourse=lazy.register({name:'golfCourse',x:-650,z:-1100,radius:640,build:s=>buildGolfCourse(s,world,finishMaterial)});
-  const lazyMcDonalds=lazy.register({name:'mcdonalds',points:[[-40,-280],[500,515]],radius:280,build:s=>buildMcDonalds(s,world,finishMaterial)});
+  const lazyChapters=lazy.register({name:'chapters',points:[[-340,-140],[355,165]],radius:300,build:s=>buildChapters(s,world,finishMaterial)});
+  const lazyGreekCoop=lazy.register({name:'greekCoop',points:[[-960,-560],[-360,-140],[-385,350],[-44,-388],[440,180],[600,740],[850,420],[1005,52]],radius:340,build:s=>buildGreekCoop(s,world,finishMaterial)});
+  const lazyGolfCourse=lazy.register({name:'golfCourse',points:[[-650,-1100],[-1150,-1050]],radius:560,build:s=>buildGolfCourse(s,world,finishMaterial)});
+  const lazyMcDonalds=lazy.register({name:'mcdonalds',points:[[-40,-280],[500,515],[880,660]],radius:260,build:s=>buildMcDonalds(s,world,finishMaterial)});
   const lazyWoodStreet=lazy.register({name:'woodStreet',x:395,z:760,radius:360,build:s=>buildWoodStreet(s,world,finishMaterial)});
   const lazyNorthwesternStadium=lazy.register({name:'northwesternStadium',x:100,z:-340,radius:310,build:s=>buildNorthwesternStadium(s,world,finishMaterial)});
-  const lazySinningerPond=lazy.register({name:'sinningerPond',x:-740,z:660,radius:440,build:s=>buildSinningerPond(s,world,finishMaterial)});
+  const lazySinningerPond=lazy.register({name:'sinningerPond',x:-31.15,z:168.85,radius:220,build:s=>buildSinningerPond(s,world,finishMaterial)});
   const lazyAthletics=lazy.register({name:'athletics',x:-220,z:-680,radius:460,build:s=>buildAthletics(s,world,finishMaterial)});
-  const lazySportsFields=lazy.register({name:'sportsFields',x:-850,z:-450,radius:520,build:s=>buildSportsFields(s,world)});
-  const lazyRiverfront=lazy.register({name:'riverfront',x:960,z:560,radius:460,build:s=>buildRiverfront(s,world,finishMaterial)});
-  const lazyDiningCourts=lazy.register({name:'diningCourts',x:-760,z:160,radius:460,build:s=>buildDiningCourts(s,world,finishMaterial)});
-  const lazyResidenceHalls=lazy.register({name:'residenceHalls',x:-740,z:180,radius:480,build:s=>buildResidenceHalls(s,world,finishMaterial)});
+  const lazySportsFields=lazy.register({name:'sportsFields',points:[[-850,-450],[-420,-640],[-945,80]],radius:420,build:s=>buildSportsFields(s,world)});
+  const lazyRiverfront=lazy.register({name:'riverfront',points:[[960,560],[1220,810]],radius:420,build:s=>buildRiverfront(s,world,finishMaterial)});
+  const lazyDiningCourts=lazy.register({name:'diningCourts',points:[[-760,160],[-487,-385]],radius:420,build:s=>buildDiningCourts(s,world,finishMaterial)});
+  const lazyResidenceHalls=lazy.register({name:'residenceHalls',points:[[-740,180],[-1200,260],[-560,-240],[-580,-640],[182,639]],radius:440,build:s=>buildResidenceHalls(s,world,finishMaterial)});
   const winifredParker=lazy.register({name:'winifredParker',x:-740,z:130,radius:400,build:s=>buildWinifredParker(s,world,finishMaterial)});
   const wangHall=lazy.register({name:'wangHall',x:255,z:-240,radius:310,build:s=>buildWangHall(s,world,finishMaterial)});
-  const lazyDiscoveryPark=lazy.register({name:'discoveryPark',x:-520,z:740,radius:440,build:s=>buildDiscoveryPark(s,world,finishMaterial)});
-  const lazyEver=lazy.register({name:'ever',x:920,z:600,radius:440,build:s=>buildEver(s,world,finishMaterial)});
+  const lazyDiscoveryPark=lazy.register({name:'discoveryPark',points:[[-520,740],[-1040,590]],radius:400,build:s=>buildDiscoveryPark(s,world,finishMaterial)});
+  const lazyEver=lazy.register({name:'ever',points:[[920,600],[585,815]],radius:380,build:s=>buildEver(s,world,finishMaterial)});
   const lazyPhiGrounds=lazy.register({name:'phiGrounds',x:109,z:530,radius:310,build:s=>buildPhiGrounds(s,world,finishMaterial)});
   const lazyUnionTerraces=lazy.register({name:'unionTerraces',x:226,z:452,radius:310,build:s=>buildUnionTerraces(s,world,finishMaterial)});
   const lazyUnionGateway=lazy.register({name:'unionGateway',x:220,z:412,radius:310,build:s=>buildUnionGateway(s,world,finishMaterial)});
@@ -262,7 +263,7 @@ async function boot(){
   const lazyGrissomPotterPlaza=lazy.register({name:'grissomPotterPlaza',x:224,z:185,radius:360,build:s=>buildGrissomPotterPlaza(s,world,finishMaterial)});
   const lazyChaunceyPodiums=lazy.register({name:'chaunceyPodiums',x:590,z:620,radius:360,build:s=>buildChaunceyPodiums(s,world,finishMaterial)});
   const lazyHiVine=lazy.register({name:'hiVine',x:610,z:480,radius:360,build:s=>buildHiVine(s,world,finishMaterial)});
-  const lazyChaunceyBalconies=lazy.register({name:'chaunceyBalconies',x:520,z:610,radius:360,build:s=>buildChaunceyBalconies(s,world,finishMaterial)});
+  const lazyChaunceyBalconies=lazy.register({name:'chaunceyBalconies',points:[[520,610],[520,320],[740,750]],radius:340,build:s=>buildChaunceyBalconies(s,world,finishMaterial)});
   const lazyCornerEntrances=lazy.register({name:'cornerEntrances',x:480,z:560,radius:360,build:s=>buildCornerEntrances(s,world)});
   const lazyChaunceyPatios=lazy.register({name:'chaunceyPatios',x:480,z:550,radius:360,build:s=>buildChaunceyPatios(s,world)});
   const lazyGumballAlley=lazy.register({name:'gumballAlley',x:455,z:535,radius:340,build:s=>buildGumballAlley(s,world)});
@@ -309,6 +310,7 @@ async function boot(){
   const store=buildAmpmInterior(scene,finishMaterial);
   const paint=sprayPaint(scene,paintable,[phi.model,store.model]);
   const fountainRun=createFountainRun(scene,world);
+  const pondInteract=createPondInteract(world,fountainRun);
   const neighborhood=neighborhoodScenes(scene,world,finishMaterial);
   const lazyWoodStreetFootball=lazy.register({name:'woodStreetFootball',x:395,z:760,radius:420,paintableGroup:false,build:s=>buildWoodStreetFootball(s,world)});
   const woodStreetFootball={
@@ -422,7 +424,7 @@ async function boot(){
     return false;
   });
   const chatDialog=$('#chat'), studentDialog=$('#student-dialog');
-  const chatButton=$('#chat-button'), talkButton=$('#student-talk'), infoKioskButton=$('#info-kiosk'), studentReply=$('#student-reply');
+  const chatButton=$('#chat-button'), talkButton=$('#student-talk'), infoKioskButton=$('#info-kiosk'), pondSitButton=$('#pond-sit'), pondDiveButton=$('#pond-dive'), studentReply=$('#student-reply');
   const titleMajor=$('#title-major'), settingsMajor=$('#settings-major'), hudMajor=$('#hud-major');
   let selectedMajor=majorById(localStorage.getItem('purdue-major'))??undeclared;
   for(const select of [titleMajor,settingsMajor]){
@@ -682,7 +684,7 @@ async function boot(){
     if(ampmResult.open)ampmResult.close();
     ampmArrest=null;declinedAmpmOffer=false;ampmPrompt.hidden=true;
     pete.reset(true);sound.silence();impact=escapeUntil=yellUntil=leapRumble=0;peteYell.textContent='';
-    dismount();if(special.driving())special.exitDrive();bus=null;anchor=null;face=null;fountainRun.onFastTravel(worldNotice,guide);guide.clear();velocity.set(0,0,0);
+    dismount();if(special.driving())special.exitDrive();pondInteract.reset();bus=null;anchor=null;face=null;fountainRun.onFastTravel(worldNotice,guide);guide.clear();velocity.set(0,0,0);
     const direct=p===spawn;
     const candidate=exterior(p);
     const [x,z]=candidate||[spawn.x,spawn.z];
@@ -999,6 +1001,38 @@ async function boot(){
   $('#settings-button').addEventListener('click',()=>open(settings));
   $('#map-button').addEventListener('click',()=>open(dialogMap));
   infoKioskButton.addEventListener('click',()=>open(dialogMap));
+  function togglePondSit(){
+    if(!playing||indoors||bus||anchor||isCaught()||ampmArrest!==null||special.driving())return false;
+    if(pondInteract.active()){
+      pondInteract.standUp(position,velocity);
+      nextHud=0;
+      return true;
+    }
+    if(riding)dismount();
+    resetEmotes();
+    const seat=pondInteract.startSit(position,velocity);
+    if(!seat)return false;
+    yaw=Math.PI-seat.yaw;
+    pitch=-.05;
+    avatar.model.rotation.y=seat.yaw;
+    nextHud=0;
+    worldNotice(`Sitting at Sinninger Pond (${seat.label}) · Press G to dive in!`);
+    return true;
+  }
+  function diveInPond(){
+    if(!playing||indoors||bus||anchor||isCaught()||ampmArrest!==null||special.driving())return false;
+    if(riding)dismount();
+    resetEmotes();
+    if(soundSetting.checked)fountainRun.unlockAudio();
+    if(!pondInteract.startDive(position,velocity,worldNotice))return false;
+    const dx=-31.15-position.x, dz=168.85-position.z;
+    if(Math.hypot(dx,dz)>.2)yaw=Math.atan2(dx,-dz);
+    pitch=-.12;
+    nextHud=0;
+    return true;
+  }
+  pondSitButton.addEventListener('click',togglePondSit);
+  pondDiveButton.addEventListener('click',diveInPond);
   chatButton.addEventListener('click',()=>open(chatDialog));
   $('#chat-join').addEventListener('click',()=>{
     onlineSetting.checked=true;
@@ -1039,7 +1073,7 @@ async function boot(){
     document.exitPointerLock?.();
     clear();
     dialog.showModal();
-    if(dialog===dialogMap)map.open(position,pete.marker());
+    if(dialog===dialogMap)map.open(position,pete.marker(),special.pose());
     if(dialog===settings){time.value=clock;syncTimeUI();}
     if(dialog===chatDialog){
       const log=$('#chat-log');
@@ -1116,11 +1150,11 @@ async function boot(){
     if(['KeyQ','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.code))event.preventDefault();
     pressed.add(event.code);
     if(event.code==='Space'&&!event.repeat)jump=true;
-    if(event.code==='KeyE'&&!event.repeat){if(indoors)openCheckout();else if(special.driving())exitSpecialDrive();else if(!bus&&!riding&&special.nearPlayer(position)<=11.5)enterSpecialDrive(false);else if(!bus&&!closestBus()&&!anchor&&!isCaught()&&campusRealProps.nearbyInfoKiosk(position))open(dialogMap);else ride();}
+    if(event.code==='KeyE'&&!event.repeat){if(indoors)openCheckout();else if(special.driving())exitSpecialDrive();else if(!bus&&!riding&&special.nearPlayer(position)<=11.5)enterSpecialDrive(false);else if(!bus&&!closestBus()&&!anchor&&!isCaught()&&campusRealProps.nearbyInfoKiosk(position))open(dialogMap);else if(!bus&&!closestBus()&&!anchor&&!isCaught()&&(pondInteract.active()||(!riding&&pondInteract.findNearestSeat(position))))togglePondSit();else ride();}
     if(event.code==='KeyF'&&!event.repeat){if(bus?.leg===2&&bus.wait===0)joinParty();else if(canUseFootball()&&(woodStreetFootball.status(position).near||woodStreetFootball.status(position).joined))toggleFootball();else toggleFirstPerson();}
     if(event.code==='KeyR'&&!event.repeat)toggleScooter();
     if(event.code==='KeyX'&&!event.repeat){if(!throwFootball())throwSnowball();}
-    if(event.code==='KeyG'&&!event.repeat)acceptAmpmOffer();
+    if(event.code==='KeyG'&&!event.repeat){if(!ampmPrompt.hidden)acceptAmpmOffer();else if(pondInteract.canDiveFrom(position))diveInPond();else acceptAmpmOffer();}
     if(event.code==='KeyH'&&!event.repeat){if(special.driving())special.honk(position,yaw,soundSetting.checked);else declineAmpmOffer();}
   });
   addEventListener('keyup',event=>pressed.delete(event.code));
@@ -1197,6 +1231,7 @@ async function boot(){
   }
   function toggleScooter(){
     if(!playing||indoors||isCaught()||ampmArrest!==null||policeChase||bus)return;
+    if(pondInteract.active())pondInteract.standUp(position,velocity);
     if(riding){dismount();return;}
     if(!grounded||position.y-world.ground(position.x,position.z)>1.4)return;
     resetEmotes();riding=true;anchor=null;document.body.classList.add('riding');driveHeading=avatar.model.rotation.y;driveSpeed=0;
@@ -1361,6 +1396,15 @@ async function boot(){
     const forward=Number(pressed.has('KeyW')||pressed.has('ArrowUp'))-Number(pressed.has('KeyS')||pressed.has('ArrowDown'))-stick.z;
     const strafe=Number(pressed.has('KeyD')||pressed.has('ArrowRight'))-Number(pressed.has('KeyA')||pressed.has('ArrowLeft'))+stick.x;
     if(riding){scooterPhysics(dt,forward,strafe);return;}
+    if(pondInteract.active()){
+      const wantJump=jump;jump=false;
+      const still=pondInteract.updateActive(dt,position,velocity,avatar,{
+        forward,strafe,look,wantJump,
+        action:currentGesture(),actionElapsed:runtime-handAt,
+        soundEnabled:soundSetting.checked,worldNotice,
+      });
+      if(still){sprinting=false;grounded=pondInteract.mode()==='sitting';return;}
+    }
     const webHeld=!indoors&&!policeChase&&(touchWebHeld||pressed.has('KeyQ'));
     if(!webHeld)anchor=null;
     if(runtime>=nextAnchor){
@@ -1525,7 +1569,8 @@ async function boot(){
         return;
       }
       if(firstPerson&&ampmArrest===null){
-        const eyeY=position.y+(crouching?1.12:1.56);
+        const pMode=pondInteract.mode();
+        const eyeY=position.y+(pMode==='sitting'?1.18:pMode==='swimming'?1.44:crouching?1.12:1.56);
         camera.position.set(position.x,eyeY,position.z);
         camera.lookAt(position.x+look.x*12,eyeY+Math.sin(pitch)*12,position.z+look.z*12);
         snapCamera=true;
@@ -1635,10 +1680,17 @@ async function boot(){
     const nearSpecial=!indoors&&!bus&&!riding&&!isCaught()&&ampmArrest===null&&special.nearPlayer(position)<=11.5;
     specialDriveButton.hidden=!(special.driving()||nearSpecial);
     if(!specialDriveButton.hidden)specialDriveButton.firstChild.textContent=special.driving()?'Exit Boilermaker Special ':'Drive Boilermaker Special ';
+    const pondAllow=!indoors&&!bus&&!anchor&&!isCaught()&&ampmArrest===null&&!special.driving()&&(!riding||pondInteract.active())&&!nearby;
+    const pondUi=pondAllow?pondInteract.uiState(position):{sitVisible:false,diveVisible:false,sitLabel:'',diveLabel:''};
+    pondSitButton.hidden=!pondUi.sitVisible;
+    if(pondUi.sitVisible&&pondSitButton.firstChild.textContent!==pondUi.sitLabel)pondSitButton.firstChild.textContent=pondUi.sitLabel;
+    pondDiveButton.hidden=!pondUi.diveVisible;
+    if(pondUi.diveVisible&&pondDiveButton.firstChild.textContent!==pondUi.diveLabel)pondDiveButton.firstChild.textContent=pondUi.diveLabel;
+    const pondText=pondInteract.statusText();
     const fountainText=fountainRun.statusText();
     if(fountainRun.debugState?.().bestSeconds)passport.earn('fountain-run');
     const spPose=special.driving()?special.cabPose():null;
-    $('#activity').textContent=spPose?'Boilermaker Special · '+Math.round(Math.abs(spPose.speed)*3.6)+' km/h · H Horn · E Exit':anchor?'Web attached':bus?'Campus Loop · '+transit.destinations[(bus.leg+1)%transit.destinations.length]:riding?'Scooter · '+Math.round(Math.abs(driveSpeed)*3.6)+' km/h':fb.joined?'West Wood Catch · '+(fb.hasBall?(fb.targetName?'Aim: '+fb.targetName+' · Press X':'Hold ball · Press X'):'Open for pass')+(fb.streak?' · Streak '+fb.streak:''):fountainText;
+    $('#activity').textContent=spPose?'Boilermaker Special · '+Math.round(Math.abs(spPose.speed)*3.6)+' km/h · H Horn · E Exit':anchor?'Web attached':bus?'Campus Loop · '+transit.destinations[(bus.leg+1)%transit.destinations.length]:riding?'Scooter · '+Math.round(Math.abs(driveSpeed)*3.6)+' km/h':fb.joined?'West Wood Catch · '+(fb.hasBall?(fb.targetName?'Aim: '+fb.targetName+' · Press X':'Hold ball · Press X'):'Open for pass')+(fb.streak?' · Streak '+fb.streak:''):pondText||fountainText;
     const party=bus?.leg===2&&bus.wait===0;
     $('#bus-party').hidden=!party||busParty>0;
     $('#bus-prompt').textContent=bus?(bus.wait>0?'Stop · '+transit.destinations[bus.arrived]+' · '+(touch?'Tap Bus':'Press E')+' to get off':'Campus Loop · '+(bus.leg===2?(busParty?'You raise a 44-ounce cup with the Levee crew.':'The Levee crew passes around 44-ounce cups.'):'Next stop '+transit.destinations[(bus.leg+1)%transit.destinations.length])):closestBus()?(touch?'Tap Bus':'Press E')+' to board the Campus Loop':'';
@@ -1659,7 +1711,7 @@ async function boot(){
     if(peteAlert.textContent!==danger)peteAlert.textContent=danger;
     peteAlert.dataset.hard=String(Boolean(threat&&hardPete));
     if(runtime>=yellUntil&&peteYell.textContent)peteYell.textContent='';
-    map.renderMini(position,mapYaw,transit.buses,route?.path,threat);
+    map.renderMini(position,mapYaw,transit.buses,route?.path,threat,special.pose());
   }
   props();
   function props(){
@@ -1672,7 +1724,7 @@ async function boot(){
     setIndoors(null);
     neighborhood.ampm.resetChase();policeChase=false;
     closeConversations();resetEmotes();emoteMenu.open=false;
-    dismount();bus=null;anchor=null;face=null;
+    dismount();pondInteract.reset();bus=null;anchor=null;face=null;
     fountainRun.onFastTravel(worldNotice,guide);guide.clear();
     velocity.set(0,0,0);
     // Warp straight outside Elliott Hall of Music (commencement!) with Pete charging out at you
@@ -1986,6 +2038,9 @@ async function boot(){
       passport:()=>passport.state(),
       music:()=>campusMusic.state(),
       fountainRun:()=>fountainRun.debugState(),
+      pondInteract:()=>pondInteract.debugState(),
+      sitAtPond:togglePondSit,
+      diveInPond,
       character:()=>({...playerProfile}),
       openCharacter:openCharacterStudio,
       setPosition(x,z,y){position.set(x,y??Math.max(world.ground(x,z)+.3,fountainRun.floorAt(x,z)),z);velocity.set(0,0,0);grounded=true;nextHud=0;},
