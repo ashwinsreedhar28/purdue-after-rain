@@ -15,6 +15,10 @@ const balconyRail='#1d2228';
 const balconyGlass='#4b6472';
 const glass='#5a737d';
 const warmGlass='#d9a054';
+const lobbyGlow='#eab964';
+const limestone='#cfc9bc';
+const cedar='#9e6e44';
+const bronze='#d8b36a';
 const upperStart=7.25;
 const floorHeight=3.08;
 const roof='#565c5d';
@@ -127,11 +131,12 @@ function windows(face,kind,phase=0,opts={}){
   face.flat(face.length/2,EDGE_HEIGHT-.55,face.length,.24,roof,.10);
 }
 
-function podium(face){
+function podium(face,skipMinU=0,skipMaxU=0){
   const columns=Math.round(face.length/3.55);
   const spacing=face.length/columns;
   for(let i=0;i<columns;i++){
     const x=(i+.5)*spacing;
+    if(x>=skipMinU&&x<=skipMaxU)continue;
     const isDoor=i<2;
     face.flat(x,1.91,spacing*.94,3.18,dark);
     const gSeed=-(.10+(Math.abs(Math.sin(i*37.13+1.7)*43758.5453)%1)*.85);
@@ -145,7 +150,140 @@ function podium(face){
   }
 }
 
-function lettering(scene,front,upper){
+function addShrubBed(model,x,groundY,z,w,d,angle,seed=0){
+  // Architectural concrete planter box with overhanging limestone coping cap, cedar mulch & lush multi-lobe evergreen mounds
+  model.box(x,groundY+.24,z,w,.48,d,'#9a968e',angle);
+  model.box(x,groundY+.51,z,w+.12,.08,d+.12,limestone,angle);
+  model.box(x,groundY+.49,z,w-.16,.07,d-.16,'#4d3b2d',angle);
+  const cos=Math.cos(angle), sin=Math.sin(angle);
+  const count=Math.max(2,Math.round(w/.72));
+  const tones=['#3e5c3a','#486942','#345032','#557548'];
+  for(let k=0;k<count;k++){
+    const u=((k+.5)/count-.5)*(w-.55);
+    const j=(Math.sin(seed*13.7+k*4.3)*.12);
+    const px=x+cos*u+sin*j, pz=z-sin*u+cos*j;
+    const r=.30+(Math.abs(Math.sin(seed*5.1+k*2.9))*.10);
+    const sx=r*1.12, sy=r*.92, sz=r*1.05;
+    model.add(new T.IcosahedronGeometry(1,0).scale(sx,sy,sz).rotateY(k*1.1+seed)
+      .translate(px,groundY+.54+sy*.62,pz),tones[(k+seed)%tones.length]);
+    // Secondary crown tuft for organic silhouette
+    model.add(new T.IcosahedronGeometry(1,0).scale(sx*.70,sy*.68,sz*.70).rotateY(k*2.3+seed+.5)
+      .translate(px+cos*.10,groundY+.56+sy*1.05,pz-sin*.10),tones[(k+seed+1)%tones.length]);
+  }
+}
+
+function buildEdgeEntrance(model,street,world,y){
+  // Exact ground height along the Pierce St entrance plaza (z = 622..634 sits ~+0.92m above building.y)
+  const centerPt=street.point(6.4,0,2.2);
+  const gWorld=world.ground(centerPt[0],centerPt[2]);
+  const g=gWorld-y; // local Y matching Pierce St ground
+  const uCenter=6.4;
+
+  // 1. Flush architectural concrete / unit-paver entry courtyard apron bridging Pierce St sidewalk to recessed lobby
+  street.panel(5.7,g+.02,11.6,.08,5.45,'#9f9a90',2.72);
+  street.panel(uCenter,g+.045,4.2,.05,5.30,'#b5afa3',2.68); // lighter central welcome carpet strip
+  street.panel(uCenter,g+.055,2.75,.04,.95,'#25282c',.72);  // recessed charcoal walk-off entry mat
+
+  // 2. Recessed grand double-height lobby facade surround (u = 0.6..10.9, y = g..5.95)
+  street.panel(5.75,g+2.55,10.5,5.15,.22,'#282e35',.06);
+  // Warm limestone base plinth flanking doorway
+  street.panel(2.60,g+.28,3.60,.56,.34,limestone,.16);
+  street.panel(9.55,g+.28,2.50,.56,.34,limestone,.16);
+  // Four architectural brick & Indiana limestone entry piers framing the lobby & flanking lounge glass
+  for(const pu of [1.05,4.30,8.50,10.55]){
+    street.panel(pu,g+.34,.64,.68,.46,limestone,.20);
+    street.panel(pu,g+2.58,.54,3.84,.38,brick,.18);
+    street.panel(pu,g+4.58,.64,.16,.46,limestone,.20);
+  }
+
+  // 3. Central glowing double-door leasing & resident vestibule (u = 6.40, width 3.68m, height 4.10m above ground)
+  //    Uses lobbyGlow (#eab964, roomSeed=0) so landmarkMaterial glows warmly every dusk/night!
+  const doorH=2.50, transH=1.42;
+  // Deep recessed warm glowing interior lobby glass backing + subtle leasing desk & walnut slat depth inside
+  street.flat(uCenter,g+2.04,3.62,3.96,lobbyGlow,.19,0);
+  street.panel(uCenter,g+.56,2.15,1.02,.05,'#5e432d',.21);    // warm walnut interior leasing desk silhouette
+  street.panel(uCenter,g+1.09,2.22,.06,.06,'#c9bfa9',.22);    // limestone desk counter gleam
+  // Dark-bronze architectural vestibule framing, center stile & transom bar
+  street.panel(uCenter,g+doorH+.05,3.66,.12,.14,'#1c2127',.26);
+  street.panel(uCenter,g+doorH*.5,.08,doorH,.12,'#1c2127',.27);
+  street.panel(uCenter-1.14,g+doorH*.5,.09,doorH,.14,'#1c2127',.27);
+  street.panel(uCenter+1.14,g+doorH*.5,.09,doorH,.14,'#1c2127',.27);
+  // Double glass door kickplates, brushed-champagne vertical ladder pull handles & horizontal push bars
+  for(const side of [-1,1]){
+    const du=uCenter+side*.56;
+    street.panel(du,g+.15,1.02,.28,.08,'#20252b',.27);         // dark anodized kickplate
+    street.panel(du,g+1.08,.90,.048,.06,bronze,.30);           // horizontal push bar
+    street.panel(uCenter+side*.13,g+1.26,.042,.78,.07,bronze,.33); // tall vertical ladder pull handle
+    // Flanking sidelight lower kick panels
+    street.panel(uCenter+side*1.48,g+.26,.58,.52,.08,'#20252b',.25);
+  }
+  // Tall mullioned upper transom above the double doors
+  for(const side of [-1,1]){
+    street.panel(uCenter+side*.92,g+doorH+.10+transH*.5,.06,transH,.10,'#1c2127',.26);
+  }
+  street.panel(uCenter,g+doorH+.10+transH,.38+3.36,.14,.18,'#1c2127',.26);
+  // Key-fob & video intercom callbox on right brick pier (u = 8.50)
+  street.panel(8.50,g+1.34,.20,.32,.08,'#1d2228',.40);
+  street.flat(8.50,g+1.38,.12,.11,'#a7dce8',.45,0);
+
+  // 4. Flanking warm-lit resident lounge curtain-wall bays (left u = 2.68, right u = 9.52)
+  for(const [bu,bw] of [[2.68,2.60],[9.52,1.46]]){
+    street.flat(bu,g+2.36,bw,3.56,lobbyGlow,.19,0);
+    street.panel(bu,g+2.72,bw+.04,.09,.10,'#1e232a',.24);
+    if(bw>2.0)street.panel(bu,g+2.36,.07,3.60,.10,'#1e232a',.24);
+    street.panel(bu,g+4.18,bw+.08,.12,.14,'#1e232a',.24);
+  }
+
+  // 5. Pair of warm modern architectural cylinder sconces on the flanking brick entry piers
+  for(const su of [4.30,8.50]){
+    street.panel(su,g+2.28,.16,.52,.18,'#1d2228',.44);
+    street.panel(su,g+2.58,.14,.10,.16,lobbyGlow,.45); // glowing top sconce lens
+    street.panel(su,g+1.98,.14,.10,.16,lobbyGlow,.45); // glowing bottom sconce lens
+  }
+
+  // 6. Signature cantilevered modern entry canopy (width 9.2m, depth 3.1m, height g + 3.48m)
+  const canY=g+3.48, canD=3.10, canW=9.20;
+  street.panel(uCenter,canY+.20,canW,.38,canD,'#222830',canD*.5+.10);          // matte-charcoal steel fascia
+  street.panel(uCenter,canY+.41,canW+.10,.07,canD+.08,bronze,canD*.5+.12);    // champagne/Old Gold top trim
+  street.panel(uCenter,canY+.03,canW-.22,.05,canD-.18,cedar,canD*.5+.08);     // warm cedar wood-slat soffit
+  // 4 warm recessed LED soffit downlights along the wood soffit
+  for(let i=0;i<4;i++){
+    const lu=uCenter+(i-1.5)*2.05;
+    street.panel(lu,canY-.01,.34,.06,.34,'#25292e',canD*.55+.08);
+    street.panel(lu,canY-.045,.26,.04,.26,lobbyGlow,canD*.55+.08);
+  }
+  // Twin diagonal steel tension tie-rods anchoring the cantilevered canopy back into the upper podium
+  for(const side of [-1,1]){
+    const ru=uCenter+side*3.35;
+    const pA=street.point(ru,canY+.40,canD*.72);
+    const pB=street.point(ru,canY+1.52,.12);
+    const rdx=pB[0]-pA[0], rdy=pB[1]-pA[1], rdz=pB[2]-pA[2];
+    const rLen=Math.hypot(rdx,rdy,rdz);
+    const mx=(pA[0]+pB[0])*.5, my=(pA[1]+pB[1])*.5, mz=(pA[2]+pB[2])*.5;
+    const pitch=Math.atan2(rdy,Math.hypot(rdx,rdz));
+    model.add(new T.BoxGeometry(.055,.055,rLen).rotateX(-pitch).rotateY(street.angle).translate(mx,my,mz),'#22272e');
+  }
+
+  // 7. Modern resident cedar-slat bench tucked neatly under the NW arcade (left of doorway, facing Pierce St)
+  const bu=2.25, bOff=3.20;
+  street.panel(bu,g+.46,1.86,.08,.52,cedar,bOff);
+  street.panel(bu,g+.78,1.86,.32,.07,cedar,bOff-.22);
+  for(const side of [-1,1]){
+    street.panel(bu+side*.74,g+.23,.08,.46,.48,'#20252b',bOff);
+  }
+  // Matte-black architectural entrance trash bin & modern loop bike rack near south edge of forecourt
+  street.panel(10.35,g+.46,.44,.90,.44,'#252a30',3.10);
+  street.panel(10.35,g+.93,.48,.06,.48,'#8f949a',3.10);
+
+  // 8. Flanking architectural lush planters framing the Pierce St entry forecourt
+  for(const [pu,pw,seed] of [[3.55,1.85,1],[9.30,2.05,2]]){
+    const pt=street.point(pu,0,3.65);
+    addShrubBed(model,pt[0],world.ground(pt[0],pt[2]),pt[2],pw,.86,street.angle,seed);
+  }
+  return g;
+}
+
+function lettering(scene,front,upper,street,entryGroundLocal){
   if(typeof document==='undefined')return;
   const canvas=document.createElement('canvas');
   canvas.width=1024;
@@ -176,6 +314,38 @@ function lettering(scene,front,upper){
   }
   mount(front,6.2,6.95,8.7,1.28,.24,'Campus Edge on Pierce entrance sign');
   mount(upper,upper.length*.52,EDGE_HEIGHT-1.32,Math.min(7.4,upper.length-.30),1.04,.23,'Campus Edge on Pierce upper sign');
+
+  // Crisp illuminated canopy brow sign ("134 PIERCE · LEASING & RESIDENT LOBBY")
+  if(street&&Number.isFinite(entryGroundLocal)){
+    const bCanvas=document.createElement('canvas');
+    bCanvas.width=768;
+    bCanvas.height=112;
+    const bCtx=bCanvas.getContext('2d');
+    bCtx.fillStyle='#1d232b';
+    bCtx.fillRect(0,0,768,112);
+    bCtx.strokeStyle='#d8b36a';
+    bCtx.lineWidth=4;
+    bCtx.strokeRect(4,4,760,104);
+    // Mini 4-square Campus Edge mark on left
+    swatches.forEach((col,i)=>{
+      bCtx.fillStyle=col;
+      bCtx.fillRect(24+(i%2)*28,24+Math.floor(i/2)*28,24,24);
+    });
+    bCtx.textBaseline='middle';
+    bCtx.font='800 44px system-ui, sans-serif';
+    bCtx.fillStyle='#f3d082';
+    bCtx.fillText('134 PIERCE',104,44);
+    bCtx.font='700 24px system-ui, sans-serif';
+    bCtx.fillStyle='#e8e4da';
+    bCtx.fillText('LEASING OFFICE  ·  RESIDENT LOBBY',104,84);
+    const bTex=new T.CanvasTexture(bCanvas);
+    bTex.colorSpace=T.SRGBColorSpace;
+    const brow=new T.Mesh(new T.PlaneGeometry(5.6,.46),new T.MeshBasicMaterial({map:bTex}));
+    brow.position.set(...street.point(6.4,entryGroundLocal+3.68,3.26));
+    brow.rotation.y=street.angle;
+    brow.name='Campus Edge on Pierce canopy sign';
+    scene.add(brow);
+  }
 }
 
 export function buildEdge(scene,world){
@@ -198,7 +368,8 @@ export function buildEdge(scene,world){
   model.block(core,y+EDGE_HEIGHT-.19,.19,roof);
 
   const street=facade(model,rearNorth,rearSouth,-1,0,y);
-  podium(street);
+  podium(street,0,10.9);
+  const entryGroundLocal=buildEdgeEntrance(model,street,world,y);
   windows(street,'inset',3);
   // East driveway facade (73.3m, ~25 bays): 5 stacked balcony columns verified on aerial
   windows(facade(model,ne,se,1,0,y),'inset',6,{balconyCols:[2,7,12,17,22],balconyDepth:1.20});
@@ -237,7 +408,7 @@ export function buildEdge(scene,world){
     });
     if(i===0){
       northReturn.flat(northReturn.length/2,EDGE_HEIGHT-1.31,northReturn.length-.17,1.26,'#a7a6a0',.18);
-      lettering(scene,front,northReturn);
+      lettering(scene,front,northReturn,street,entryGroundLocal);
     }
     const support=front.point(i===0?2.1:1.5,0,-.8);
     const supportGround=world.ground(support[0],support[2]);
@@ -245,15 +416,18 @@ export function buildEdge(scene,world){
     const supportHeight=supportTop-supportGround;
     model.add(new T.CylinderGeometry(.32,.36,supportHeight,8)
       .translate(support[0],supportGround+supportHeight/2,support[2]),dark);
-    model.box(support[0],supportGround+1.36,support[2],.97,2.68,.96,brick);
+    model.box(support[0],supportGround+.28,support[2],1.14,.56,1.14,limestone);
+    model.box(support[0],supportGround+1.64,support[2],.98,2.18,.98,brick);
+    model.box(support[0],supportGround+2.79,support[2],1.12,.14,1.12,limestone);
+    if(i===0){
+      // Subtle warm architectural accent light collar on the NW corner entry column
+      model.box(support[0],supportGround+2.91,support[2],.86,.10,.86,lobbyGlow);
+    }
   }
-  const entry=street.point(6.4,3.16,1.1);
-  model.box(...entry,8.6,.25,2.2,dark,street.angle);
   for(let i=0;i<4;i++){
-    const planter=street.point(10.5+i*7,0,2.5);
-    const ground=world.ground(planter[0],planter[2]);
-    model.box(planter[0],ground+.23,planter[2],3.05,.42,.93,'#9a9690',street.angle);
-    model.box(planter[0],ground+.45,planter[2],2.8,.09,.74,'#5a6954',street.angle);
+    const planter=street.point(14.5+i*7.0,0,2.6);
+    const pg=world.ground(planter[0],planter[2]);
+    addShrubBed(model,planter[0],pg,planter[2],3.05,.96,street.angle,i+10);
   }
   model.finish(scene);
 }

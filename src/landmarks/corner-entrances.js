@@ -472,28 +472,9 @@ export function buildCornerEntrances(scene, world) {
     });
   }
 
-  // 8. CAMPUS EDGE ON PIERCE NW CORNER LOBBY (130 Pierce St & Wood St, ID 886359911)
-  {
-    const cx = 400.4, cz = 620.8, yaw = -2.38;
-    const y = groundAt(cx - 1.0, cz - 1.0);
-    const w = k.wall(cx, y, cz, yaw);
-    w.box(0, 2.04, 0.06, 3.45, 4.08, 0.46, '#252b33');
-    k.portal(w, 2.96, 3.32, {
-      frame: '#1f252c',
-      kick: '#293038',
-      glass: '#546b78',
-      interior: '#e0ae64',
-      handle: '#d7d1c6',
-      recess: 0.34,
-      doubleDoor: true,
-    });
-    k.canopy(w, 3.68, 3.38, 1.42, 0.38, '#232a32', '#d7c9b0', 2);
-    w.sign(0, 3.57, 1.54, 3.20, 0.32, (ctx, W, H) => {
-      ctx.fillStyle = '#232a32';
-      ctx.fillRect(0, 0, W, H);
-      paintText(ctx, 'CAMPUS EDGE ON PIERCE', W / 2, H * 0.52, 30, '#f0e7d8', 'system-ui', '800');
-    });
-  }
+  // 8. CAMPUS EDGE ON PIERCE (134 Pierce St, ID 886359911)
+  // Full recessed architectural lobby vestibule, canopy, signage & courtyard are now
+  // modeled natively inside src/landmarks/edge.js aligned to the true recessed Pierce St podium.
 
   const chaunceyMats = k.finish(chaunceyGroup, 'Chauncey Corner Entrances');
   scene.add(chaunceyGroup);

@@ -1083,9 +1083,9 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     const {x,z}=camera.position;
     if(tier===cullTier&&Math.abs(x-cullX)+Math.abs(z-cullZ)<16)return;
     cullX=x;cullZ=z;cullTier=tier;
-    const surfDistSq=(tier===0?580:tier===1?720:1180)**2;
-    const bldgDistSq=(tier===0?520:tier===1?680:1150)**2;
-    const terrDistSq=(tier===0?760:tier===1?980:1450)**2;
+    const surfDistSq=(tier===0?580:tier===1?720:1020)**2;
+    const bldgDistSq=(tier===0?520:tier===1?680:980)**2;
+    const terrDistSq=(tier===0?760:tier===1?980:1320)**2;
     for(const c of surfaceChunks){
       const dx=c.x-x, dz=c.z-z;
       c.mesh.visible=dx*dx+dz*dz<surfDistSq;

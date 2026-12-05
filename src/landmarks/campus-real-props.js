@@ -99,10 +99,11 @@ const VEO_CLUSTERS = [
 
 const KEI_VAN_SPEC = { x: 110.5, z: 189.5, yaw: Math.PI * 0.75 }; // facing north-east
 
-// OSM wall segment endpoints (verified directly against data/world.json.gz)
+// Twin Greek-key limestone gateway pillars straddling the SW↔NE diagonal promenade
+// between Hovde Hall & DSAI ([-79.8, 3.3] -> [-68.1, -6.3], yaw aligned to promenade heading)
 const DSAI_PILLARS = [
-  { x: -85.0, z: -4.0, yaw: 0.03 },
-  { x: -77.6, z: -4.2, yaw: 0.03 },
+  { x: -77.41, z: -2.86, yaw: 2.2579 },
+  { x: -73.29, z: 2.16, yaw: 2.2579 },
 ];
 const DSAI_PORTAL_EDGE = { a: [-79.9, -13.3], b: [-73.7, -18.6], nx: 0.65, nz: 0.76 };
 
