@@ -150,7 +150,7 @@ export function campusMap(world, landmarks, shops, guide, actions) {
   const keyBuildings = [...landmarks, ...buildings];
   let labelBoxes = [];
 
-  let threat = null, train = null, trainHit = null, drum = null, drumHit = null, selected = null, player = { x: 0, z: 0 }, route = [], zoom = 1, panX = 0, panY = 0, drag = null;
+  let threat = null, train = null, trainHit = null, xtraHit = null, drum = null, drumHit = null, selected = null, player = { x: 0, z: 0 }, route = [], zoom = 1, panX = 0, panY = 0, drag = null;
   const fx = full.width / baseW, fy = full.height / baseH;
   const X = x => px(x) * fx * zoom + panX, Y = z => py(z) * fy * zoom + panY;
   const destinationPoint = p => route.at(-1) || p.approach || p.arrival || [p.x, p.z];
@@ -433,6 +433,27 @@ export function campusMap(world, landmarks, shops, guide, actions) {
       c.fillStyle = '#f8df9c'; c.fillText(label, left + 7, top);
       trainHit = { x, y, r: 18, bx: left, by: top - pillH / 2, bw: pillW, bh: pillH };
     }
+    xtraHit = null;
+    const xtra = train?.xtra;
+    if (xtra && Number.isFinite(xtra.x) && Number.isFinite(xtra.z)) {
+      const x = Math.max(18, Math.min(full.width - 18, X(xtra.x)));
+      const y = Math.max(24, Math.min(full.height - 54, Y(xtra.z)));
+      trainMarker(c, x, y, 10.2, xtra.heading);
+      c.font = '700 14px system-ui'; c.textBaseline = 'middle';
+      const label = 'Xtra Special VIII';
+      const pillW = c.measureText(label).width + 14;
+      const pillH = 22;
+      const left = x + 16 + pillW > full.width - 6 ? x - 16 - pillW : x + 15;
+      let top = Math.max(16, Math.min(full.height - 58, y));
+      if (trainHit && Math.abs(top - (trainHit.by + trainHit.bh / 2)) < 26 && Math.abs(left - trainHit.bx) < pillW) {
+        top = Math.max(16, Math.min(full.height - 58, top + 27));
+      }
+      roundedRect(c, left, top - pillH / 2, pillW, pillH, 5);
+      c.fillStyle = 'rgba(24, 20, 15, 0.94)'; c.fill();
+      c.strokeStyle = 'rgba(232, 193, 102, 0.85)'; c.lineWidth = 1.2; c.stroke();
+      c.fillStyle = '#f8df9c'; c.fillText(label, left + 7, top);
+      xtraHit = { x, y, r: 16, bx: left, by: top - pillH / 2, bw: pillW, bh: pillH };
+    }
     drumHit = null;
     if (drum && Number.isFinite(drum.x) && Number.isFinite(drum.z)) {
       const x = Math.max(18, Math.min(full.width - 18, X(drum.x)));
@@ -555,6 +576,16 @@ export function campusMap(world, landmarks, shops, guide, actions) {
       }, false);
       return;
     }
+    if (train?.xtra && xtraHit && (Math.hypot(x - xtraHit.x, y - xtraHit.y) <= xtraHit.r ||
+      (x >= xtraHit.bx && x <= xtraHit.bx + xtraHit.bw && y >= xtraHit.by && y <= xtraHit.by + xtraHit.bh))) {
+      select({
+        name: 'Boilermaker Xtra Special VIII',
+        address: 'Live on Purdue campus bike paths & malls · playing hype music',
+        x: train.xtra.x,
+        z: train.xtra.z,
+      }, false);
+      return;
+    }
     if (drum && drumHit && (Math.hypot(x - drumHit.x, y - drumHit.y) <= drumHit.r ||
       (x >= drumHit.bx && x <= drumHit.bx + drumHit.bw && y >= drumHit.by && y <= drumHit.by + drumHit.bh))) {
       select({
@@ -641,6 +672,13 @@ export function campusMap(world, landmarks, shops, guide, actions) {
       const pt = project(special.x, special.z);
       if (Math.abs(pt[0]) <= half + 16 && Math.abs(pt[1]) <= half + 16) {
         trainMarker(mc, pt[0], pt[1], 8.5, special.heading, yaw);
+      }
+    }
+    // Boilermaker Xtra Special VIII live campus bike-path mini locomotive icon
+    if (special?.xtra && Number.isFinite(special.xtra.x) && Number.isFinite(special.xtra.z)) {
+      const pt = project(special.xtra.x, special.xtra.z);
+      if (Math.abs(pt[0]) <= half + 16 && Math.abs(pt[1]) <= half + 16) {
+        trainMarker(mc, pt[0], pt[1], 7.0, special.xtra.heading, yaw);
       }
     }
 

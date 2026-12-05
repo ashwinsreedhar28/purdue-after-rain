@@ -45,9 +45,46 @@ const HONK_LANDMARKS = [
 const CRUISE_SPEED = 9.8; // ~22 mph classic campus parade cruise
 const LANE_OFFSET = 1.52;
 const HEAR_RANGE = 310;
+const SPECIAL_MUSIC_RANGE = 130;
+const XTRA_MUSIC_RANGE = 98;
+const XTRA_CRUISE_SPEED = 5.8; // ~13 mph zippy campus bike-path electric cruise
 const MAX_ACCEL = 2.6;
 const COMFORT_DECEL = 4.2;
 const HARD_DECEL = 7.5;
+
+// Strictly Purdue campus bike-path & pedestrian mall waypoints for Boilermaker Xtra Special VIII
+// (Never leaves campus onto Chauncey or off-campus car streets; 0 steps, 0 U-turns, 0 collisions)
+const XTRA_ROUTE_WAYPOINTS = [
+  [-230, -285], // Gateway to the Future Arch / Stadium Mall Bike Path (north)
+  [-75, -96],   // Stadium Mall Bike Path (Forney / DSAI / Armstrong)
+  [-12, -22],   // Engineering Mall / Engineering Fountain perimeter
+  [-4, 145],    // Centennial Mall / WALC / Bell Tower
+  [-25, 315],   // Memorial Mall / Stewart / Hello Walk
+  [-172, 385],  // Founders Park / Loeb Fountain perimeter
+  [-235, 140],  // Freedom Square / Armory / 3rd St Bike Path east
+  [-480, 140],  // 3rd St Bike Path mid (Krach / Frieda Parker)
+  [-685, 138],  // 3rd St Bike Path west (CoRec / Shreve / Wiley)
+  [-680, -160], // Martin Jischke Bike Path (CoRec / Rankin Track)
+  [-465, -285], // West Stadium campus bike path eastbound back to Gateway Arch
+];
+
+const XTRA_BELL_LANDMARKS = [
+  [-230, -285], // Gateway to the Future Arch
+  [-15, -22],   // Engineering Fountain
+  [-6, 145],    // Bell Tower / WALC
+  [-168, 382],  // Loeb Fountain / Founders Park
+  [-235, 140],  // Freedom Square / 3rd St
+  [-480, 140],  // Krach / Frieda Parker
+  [-680, 136],  // CoRec / Wiley
+];
+
+const XTRA_WHEEL_POSITIONS = [
+  { x: -0.60, y: 0.25, z: 0.98 },
+  { x: 0.60, y: 0.25, z: 0.98 },
+  { x: -0.62, y: 0.29, z: -0.88 },
+  { x: 0.62, y: 0.29, z: -0.88 },
+];
+
 const WHEEL_POSITIONS = [
   { x: -1.04, y: 0.44, z: 2.38, r: 0.44, scaleY: 1.0, scaleX: 1.0 },
   { x: 1.04, y: 0.44, z: 2.38, r: 0.44, scaleY: 1.0, scaleX: 1.0 },
@@ -58,7 +95,7 @@ const WHEEL_POSITIONS = [
   { x: -1.04, y: 0.46, z: -2.92, r: 0.46, scaleY: 1.05, scaleX: 1.25 },
   { x: 1.04, y: 0.46, z: -2.92, r: 0.46, scaleY: 1.05, scaleX: 1.25 },
 ];
-const STEAM_COUNT = 14;
+const STEAM_COUNT = 20;
 const EMBER_COUNT = 18;
 const _emberColor = new T.Color();
 
@@ -103,6 +140,172 @@ function loopFor(router, points) {
   const segs = [];
   for (let i = 0; i < line.length; i++) {
     const a = line[i], b = line[(i + 1) % line.length];
+    const mx = b[0] - a[0], mz = b[1] - a[1];
+    const length = Math.hypot(mx, mz);
+    if (length <= 0.05) continue;
+    segs.push({ a, b, length, dx: mx / length, dz: mz / length, startS: cum });
+    cum += length;
+  }
+  return segs;
+}
+
+// Dedicated Purdue campus-only bike-path & mall router for Boilermaker Xtra Special VIII:
+// Strictly allows cycleway, pedestrian, and connecting campus footways inside core campus
+// (NEVER steps, NEVER car streets, NEVER fountains/buildings, 0 U-turns).
+function buildCampusBikeLoop(roads, world, waypoints) {
+  const allowed = new Set(['cycleway', 'pedestrian', 'footway']);
+  const nodes = [];
+  const ids = new Map();
+  const inCampus = (x, z) => x >= -725 && x <= 145 && z >= -300 && z <= 435;
+  const nearMonument = (x, z) =>
+    Math.hypot(x - 0.8, z + 4.7) < 13.0 ||
+    Math.hypot(x + 22.7, z - 146.0) < 9.0 ||
+    Math.hypot(x + 173.0, z - 397.1) < 10.0 ||
+    Math.hypot(x + 31.15, z - 168.85) < 14.0;
+
+  function nodeId(pt) {
+    const k = pt[0].toFixed(1) + ',' + pt[1].toFixed(1);
+    let idx = ids.get(k);
+    if (idx === undefined) {
+      idx = nodes.length;
+      ids.set(k, idx);
+      nodes.push({ pt, edges: [], bike: false });
+    }
+    return idx;
+  }
+
+  for (let r = 0; r < roads.length; r++) {
+    const [type, , , pts] = roads[r];
+    if (!allowed.has(type) || !pts || pts.length < 2) continue;
+    const isBike = type === 'cycleway' || type === 'pedestrian';
+    const mult = type === 'cycleway' ? 1.0 : type === 'pedestrian' ? 1.25 : 3.2;
+    for (let i = 1; i < pts.length; i++) {
+      const a0 = pts[i - 1], b0 = pts[i];
+      if (!inCampus(a0[0], a0[1]) || !inCampus(b0[0], b0[1])) continue;
+      const mx = (a0[0] + b0[0]) * 0.5, mz = (a0[1] + b0[1]) * 0.5;
+      if (nearMonument(mx, mz) || world.buildingAt?.(mx, mz)) continue;
+      const a = nodeId(a0), b = nodeId(b0);
+      if (a === b) continue;
+      const step = Math.hypot(b0[0] - a0[0], b0[1] - a0[1]);
+      if (step < 0.05) continue;
+      const w = step * mult;
+      nodes[a].edges.push([b, w]);
+      nodes[b].edges.push([a, w]);
+      if (isBike) {
+        nodes[a].bike = true;
+        nodes[b].bike = true;
+      }
+    }
+  }
+  if (!nodes.length) return [];
+
+  // Largest connected component on campus
+  const comp = new Int32Array(nodes.length).fill(-1);
+  let mainComp = 0, bestSz = 0;
+  for (let i = 0; i < nodes.length; i++) {
+    if (comp[i] !== -1) continue;
+    const q = [i];
+    comp[i] = i;
+    for (let j = 0; j < q.length; j++) {
+      const edges = nodes[q[j]].edges;
+      for (let e = 0; e < edges.length; e++) {
+        const nb = edges[e][0];
+        if (comp[nb] === -1) { comp[nb] = i; q.push(nb); }
+      }
+    }
+    if (q.length > bestSz) { bestSz = q.length; mainComp = i; }
+  }
+
+  function near(x, z) {
+    let best = -1, score = Infinity;
+    for (let i = 0; i < nodes.length; i++) {
+      if (comp[i] !== mainComp) continue;
+      const p = nodes[i].pt;
+      const d = (p[0] - x) ** 2 + (p[1] - z) ** 2 + (nodes[i].bike ? 0 : 400);
+      if (d < score) { score = d; best = i; }
+    }
+    return best;
+  }
+
+  const dist = new Float64Array(nodes.length);
+  const prev = new Int32Array(nodes.length);
+  function route(a, b) {
+    if (a < 0 || b < 0) return [];
+    dist.fill(Infinity);
+    prev.fill(-1);
+    dist[a] = 0;
+    const [ex, ez] = nodes[b].pt;
+    const heap = [];
+    const push = (idx, pri, c) => {
+      let i = heap.length;
+      heap.push(null);
+      while (i > 0 && heap[(i - 1) >> 1][1] > pri) {
+        heap[i] = heap[(i - 1) >> 1];
+        i = (i - 1) >> 1;
+      }
+      heap[i] = [idx, pri, c];
+    };
+    const pop = () => {
+      const top = heap[0], end = heap.pop();
+      if (!heap.length) return top;
+      let i = 0;
+      while (i * 2 + 1 < heap.length) {
+        let j = i * 2 + 1;
+        if (j + 1 < heap.length && heap[j + 1][1] < heap[j][1]) j++;
+        if (heap[j][1] >= end[1]) break;
+        heap[i] = heap[j];
+        i = j;
+      }
+      heap[i] = end;
+      return top;
+    };
+    push(a, 0, 0);
+    while (heap.length) {
+      const [u, , c] = pop();
+      if (u === b) break;
+      if (dist[u] !== c) continue;
+      const edges = nodes[u].edges;
+      for (let e = 0; e < edges.length; e++) {
+        const v = edges[e][0], next = c + edges[e][1];
+        if (next >= dist[v]) continue;
+        dist[v] = next;
+        prev[v] = u;
+        const p = nodes[v].pt;
+        push(v, next + Math.hypot(p[0] - ex, p[1] - ez), next);
+      }
+    }
+    if (!Number.isFinite(dist[b])) return [];
+    const out = [];
+    for (let cur = b; cur !== -1; cur = prev[cur]) out.push(nodes[cur].pt);
+    return out.reverse();
+  }
+
+  const raw = [];
+  const wIds = waypoints.map(([x, z]) => near(x, z));
+  for (let i = 0; i < wIds.length; i++) {
+    const leg = route(wIds[i], wIds[(i + 1) % wIds.length]);
+    if (leg.length < 2) return [];
+    raw.push(...leg.slice(0, -1));
+  }
+  // Prune any out-and-back U-turn spurs (A -> B -> A)
+  let pruned = true;
+  while (pruned && raw.length > 6) {
+    pruned = false;
+    for (let i = 0; i < raw.length; i++) {
+      const pPrev = raw[(i - 1 + raw.length) % raw.length];
+      const pNext = raw[(i + 1) % raw.length];
+      if (Math.hypot(pPrev[0] - pNext[0], pPrev[1] - pNext[1]) < 1.5) {
+        raw.splice(i, 2);
+        pruned = true;
+        break;
+      }
+    }
+  }
+
+  let cum = 0;
+  const segs = [];
+  for (let i = 0; i < raw.length; i++) {
+    const a = raw[i], b = raw[(i + 1) % raw.length];
     const mx = b[0] - a[0], mz = b[1] - a[1];
     const length = Math.hypot(mx, mz);
     if (length <= 0.05) continue;
@@ -561,14 +764,587 @@ function buildLocomotiveModel() {
   return { root, wheelMesh, lampMat, beamMesh, beamMat, flamePivot, flameMat };
 }
 
-// --- ZERO-createOscillator() PRE-BAKED WEBAUDIO HORN & BRASS WHISTLE ENGINE ---
+// Compact 256x128 CanvasTexture for Boilermaker Xtra Special VIII signage:
+// - Top half: "XTRA SPECIAL" Old Gold side plaques
+// - Bottom-left: Front smokebox gold-ringed "VIII" medallion
+// - Bottom-right: Rear "PURDUE · VIII" badge
+function createXtraSignageTexture() {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  if (!ctx) return null;
+
+  ctx.fillStyle = '#111317';
+  ctx.fillRect(0, 0, 256, 128);
+
+  // Top half: "XTRA SPECIAL" plaque
+  ctx.strokeStyle = '#e8c25c';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(5, 6, 246, 52);
+  ctx.fillStyle = '#f2d57c';
+  ctx.font = 'bold 24px Georgia, "Times New Roman", serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('XTRA SPECIAL', 128, 33);
+
+  // Bottom-left: Front medallion "VIII"
+  ctx.beginPath();
+  ctx.arc(64, 96, 27, 0, Math.PI * 2);
+  ctx.fillStyle = '#0f1115';
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = '#ebc865';
+  ctx.stroke();
+  ctx.fillStyle = '#f4d982';
+  ctx.font = 'bold 23px Georgia, "Times New Roman", serif';
+  ctx.fillText('VIII', 64, 98);
+
+  // Bottom-right: Rear "PURDUE · VIII"
+  ctx.strokeStyle = '#e4be58';
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(136, 74, 112, 44);
+  ctx.fillStyle = '#efd074';
+  ctx.font = 'bold 21px Georgia, "Times New Roman", serif';
+  ctx.fillText('PURDUE', 192, 91);
+  ctx.fillStyle = '#d8b452';
+  ctx.font = 'bold 10px sans-serif';
+  ctx.fillText('XTRA SPECIAL VIII', 192, 108);
+
+  const tex = new T.CanvasTexture(c);
+  tex.colorSpace = T.SRGBColorSpace;
+  tex.anisotropy = 2;
+  return tex;
+}
+
+// Boilermaker Xtra Special VIII — Purdue's iconic miniature electric golf-cart locomotive
+// (~3.35m long x 1.26m wide, built to zip along Purdue's campus bike paths & malls blasting hype music!)
+function buildXtraLocomotiveModel() {
+  const root = new T.Group();
+  root.name = 'Boilermaker Xtra Special VIII';
+
+  const bodyParts = [];
+  const glassParts = [];
+  const lampParts = [];
+  const eqParts = [];
+
+  const black = '#14171c';
+  const jetDark = '#0d0f13';
+  const charcoal = '#252a32';
+  const gold = '#ddb752';
+  const brightGold = '#f2d374';
+  const darkGold = '#aa8734';
+  const brass = '#e6c35c';
+
+  function add(list, geo, color) {
+    list.push(paintGeo(geo, color));
+  }
+  function box(w, h, d, x, y, z, color, rx = 0, ry = 0, rz = 0, target = bodyParts) {
+    const g = new T.BoxGeometry(w, h, d);
+    if (rx) g.rotateX(rx);
+    if (ry) g.rotateY(ry);
+    if (rz) g.rotateZ(rz);
+    g.translate(x, y, z);
+    add(target, g, color);
+  }
+  function cyl(rt, rb, h, segs, x, y, z, color, rx = 0, ry = 0, rz = 0, target = bodyParts) {
+    const g = new T.CylinderGeometry(rt, rb, h, segs);
+    if (rx) g.rotateX(rx);
+    if (ry) g.rotateY(ry);
+    if (rz) g.rotateZ(rz);
+    g.translate(x, y, z);
+    add(target, g, color);
+  }
+
+  // 1. Compact golf-cart chassis & Old Gold running-board stripes
+  box(1.14, 0.20, 3.04, 0, 0.34, -0.02, jetDark);
+  box(1.24, 0.08, 2.94, 0, 0.46, -0.02, black);
+  for (const sx of [-0.63, 0.63]) {
+    box(0.03, 0.05, 2.86, sx, 0.47, -0.02, brightGold);
+  }
+
+  // 2. Cute mini slatted cowcatcher & twin side steam cylinders
+  box(1.10, 0.10, 0.16, 0, 0.22, 1.50, black);
+  for (const s of [-1, 1]) {
+    box(0.06, 0.06, 0.66, s * 0.26, 0.31, 1.64, gold, 0.38, s * 0.48, 0);
+    box(0.05, 0.05, 0.62, s * 0.26, 0.16, 1.66, black, 0, s * 0.50, 0);
+  }
+  for (let i = -3; i <= 3; i++) {
+    const u = i / 3;
+    const bx = u * 0.46;
+    const zTop = 1.46 + (1 - Math.abs(u)) * 0.18;
+    const zBot = 1.66 + (1 - Math.abs(u)) * 0.28;
+    const pitch = Math.atan2(zBot - zTop, 0.28);
+    box(0.038, 0.32, 0.038, bx, 0.28, (zTop + zBot) * 0.5, i === 0 ? brightGold : charcoal, pitch);
+  }
+  for (const sx of [-0.52, 0.52]) {
+    cyl(0.18, 0.18, 0.56, 10, sx, 0.38, 1.24, black, Math.PI / 2);
+    cyl(0.195, 0.195, 0.05, 10, sx, 0.38, 1.52, brightGold, Math.PI / 2);
+    cyl(0.075, 0.075, 0.06, 8, sx * 0.85, 0.66, 1.38, brightGold, Math.PI / 2);
+    cyl(0.062, 0.062, 0.03, 8, sx * 0.85, 0.66, 1.41, '#fff6d8', Math.PI / 2, 0, 0, lampParts);
+  }
+
+  // 3. Mini cylindrical black boiler + 3 Old Gold boiler bands + flared smokestack + brass headlamp & bell
+  cyl(0.42, 0.42, 1.22, 14, 0, 0.94, 0.88, black, Math.PI / 2);
+  cyl(0.43, 0.43, 0.08, 14, 0, 0.94, 1.49, jetDark, Math.PI / 2);
+  for (const bz of [0.46, 0.88, 1.30]) {
+    cyl(0.435, 0.435, 0.055, 14, 0, 0.94, bz, brightGold, Math.PI / 2);
+  }
+  box(0.92, 0.42, 1.06, 0, 0.66, 0.80, black);
+  // Mini flared diamond smokestack
+  cyl(0.14, 0.16, 0.24, 10, 0, 1.44, 1.18, black);
+  cyl(0.30, 0.14, 0.52, 12, 0, 1.80, 1.18, black);
+  cyl(0.315, 0.30, 0.07, 12, 0, 2.08, 1.18, brightGold);
+  cyl(0.24, 0.24, 0.05, 10, 0, 2.11, 1.18, jetDark);
+  // Mini Victorian headlamp
+  box(0.32, 0.34, 0.28, 0, 1.52, 1.42, black);
+  box(0.36, 0.04, 0.32, 0, 1.70, 1.44, brightGold);
+  cyl(0.14, 0.14, 0.05, 12, 0, 1.52, 1.57, brightGold, Math.PI / 2);
+  cyl(0.115, 0.115, 0.03, 12, 0, 1.52, 1.60, '#fff5cf', Math.PI / 2, 0, 0, lampParts);
+  // Mini brass bell & steam dome
+  cyl(0.05, 0.11, 0.16, 8, 0, 1.48, 0.78, brightGold);
+  cyl(0.18, 0.21, 0.26, 10, 0, 1.42, 0.48, black);
+  cyl(0.19, 0.19, 0.05, 10, 0, 1.52, 0.48, brightGold);
+
+  // 4. Open-air Black & Old Gold Victorian golf-cart passenger cab + 4 Reamer Club hype crew + flags!
+  box(1.22, 0.62, 1.72, 0, 0.80, -0.60, black);
+  box(1.10, 0.12, 1.54, 0, 0.88, -0.60, charcoal); // interior seats
+  for (const sx of [-0.62, 0.62]) {
+    box(0.03, 0.05, 1.72, sx, 1.10, -0.60, brightGold);
+    // 4 gleaming gold canopy posts
+    box(0.07, 0.94, 0.07, sx * 0.93, 1.56, 0.18, brightGold);
+    box(0.07, 0.94, 0.07, sx * 0.93, 1.56, -1.36, brightGold);
+  }
+  // Curved black & Old Gold Victorian canopy roof
+  box(1.38, 0.09, 1.94, 0, 2.04, -0.60, black);
+  box(1.42, 0.04, 1.98, 0, 1.99, -0.60, brightGold);
+  // Clear mini windshield
+  glassParts.push(prepPlain(new T.BoxGeometry(1.12, 0.68, 0.04).translate(0, 1.52, 0.20)));
+
+  // Twin roof-mounted black & Old Gold PA hype speakers (with pulsing gold beat LED bars!)
+  for (const sx of [-0.46, 0.46]) {
+    box(0.28, 0.24, 0.34, sx, 2.18, -1.12, jetDark);
+    box(0.30, 0.03, 0.36, sx, 2.31, -1.12, brightGold);
+    cyl(0.09, 0.09, 0.04, 10, sx, 2.18, -0.94, charcoal, Math.PI / 2);
+    // Glowing gold beat equalizer accent ring on front & back of speaker pod
+    box(0.22, 0.05, 0.03, sx, 2.18, -0.93, '#ffd966', 0, 0, 0, eqParts);
+    box(0.22, 0.05, 0.03, sx, 2.18, -1.30, '#ffd966', 0, 0, 0, eqParts);
+  }
+
+  // Rear bumper & ruby taillights
+  box(1.18, 0.10, 0.18, 0, 0.36, -1.56, charcoal);
+  for (const sx of [-0.46, 0.46]) {
+    box(0.18, 0.09, 0.04, sx, 0.66, -1.48, '#ff352c', 0, 0, 0, lampParts);
+  }
+
+  // 2 front Reamer Club pilots + 2 cheering rear hype riders waving mini Purdue flags!
+  const crew = [
+    [-0.28, -0.22, '#ddb752', '#cfa082', '#1b1d22', false],
+    [0.28, -0.22, '#22262e', '#9c6b52', '#1b1d22', false],
+    [-0.30, -0.98, '#f0e7d0', '#d8aa8c', '#4a3222', true],
+    [0.30, -0.98, '#ddb752', '#8a5b44', '#181615', true],
+  ];
+  for (const [rx, rz, top, skin, hair, flag] of crew) {
+    box(0.30, 0.36, 0.22, rx, 1.24, rz, top);
+    const hd = new T.IcosahedronGeometry(0.115, 1);
+    hd.translate(rx, 1.54, rz);
+    add(bodyParts, hd, skin);
+    cyl(0.12, 0.125, 0.06, 8, rx, 1.62, rz, hair);
+    if (flag) {
+      const sgn = rx < 0 ? -1 : 1;
+      // Raised cheering arm + wooden pole + Old Gold & Black Purdue hype pennant!
+      box(0.08, 0.34, 0.08, rx + sgn * 0.20, 1.48, rz, top, 0, 0, -sgn * 0.38);
+      cyl(0.014, 0.014, 0.72, 6, rx + sgn * 0.34, 1.88, rz, '#d8c290', 0, 0, -sgn * 0.24);
+      box(0.02, 0.24, 0.38, rx + sgn * 0.42, 2.12, rz - 0.16, sgn < 0 ? brightGold : jetDark);
+      box(0.026, 0.10, 0.18, rx + sgn * 0.42, 2.12, rz - 0.14, sgn < 0 ? jetDark : brightGold);
+    }
+  }
+
+  const bodyMat = new T.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.34,
+    metalness: 0.42,
+  });
+  const bodyMesh = new T.Mesh(mergeAndDispose(bodyParts), bodyMat);
+  bodyMesh.castShadow = true;
+  bodyMesh.receiveShadow = true;
+  root.add(bodyMesh);
+
+  const glassMat = new T.MeshLambertMaterial({
+    color: '#73919e',
+    transparent: true,
+    opacity: 0.44,
+    depthWrite: false,
+  });
+  root.add(new T.Mesh(mergeAndDispose(glassParts), glassMat));
+
+  const lampMat = new T.MeshBasicMaterial({ vertexColors: true });
+  root.add(new T.Mesh(mergeAndDispose(lampParts), lampMat));
+
+  const eqMat = new T.MeshBasicMaterial({ vertexColors: true });
+  root.add(new T.Mesh(mergeAndDispose(eqParts), eqMat));
+
+  // Signage decals (1 compact 256x128 CanvasTexture)
+  const signTex = createXtraSignageTexture();
+  if (signTex) {
+    const signParts = [];
+    const leftP = makeSubUVPlane(1.44, 0.36, 0.01, 0.51, 0.99, 0.99);
+    leftP.rotateY(-Math.PI / 2);
+    leftP.translate(-0.625, 0.80, -0.60);
+    signParts.push(leftP);
+    const rightP = makeSubUVPlane(1.44, 0.36, 0.01, 0.51, 0.99, 0.99);
+    rightP.rotateY(Math.PI / 2);
+    rightP.translate(0.625, 0.80, -0.60);
+    signParts.push(rightP);
+    const frontM = makeSubUVPlane(0.46, 0.46, 0.02, 0.02, 0.48, 0.48);
+    frontM.translate(0, 0.94, 1.545);
+    signParts.push(frontM);
+    const rearP = makeSubUVPlane(0.82, 0.32, 0.52, 0.04, 0.98, 0.46);
+    rearP.rotateY(Math.PI);
+    rearP.translate(0, 0.84, -1.475);
+    signParts.push(rearP);
+    root.add(new T.Mesh(mergeAndDispose(signParts), new T.MeshLambertMaterial({ map: signTex })));
+  }
+
+  // 4 spinning mini gold-spoked wheels (1 InstancedMesh draw call)
+  const wParts = [
+    paintGeo(new T.CylinderGeometry(0.26, 0.26, 0.16, 10).rotateZ(Math.PI / 2), '#171b20'),
+    paintGeo(new T.CylinderGeometry(0.20, 0.20, 0.175, 10).rotateZ(Math.PI / 2), brightGold),
+    paintGeo(new T.CylinderGeometry(0.15, 0.15, 0.185, 8).rotateZ(Math.PI / 2), '#1c2026'),
+  ];
+  for (let s = 0; s < 3; s++) {
+    const spoke = new T.BoxGeometry(0.195, 0.34, 0.038);
+    spoke.rotateX((s * Math.PI) / 3);
+    wParts.push(paintGeo(spoke, gold));
+  }
+  const wheelMesh = new T.InstancedMesh(mergeAndDispose(wParts), bodyMat, XTRA_WHEEL_POSITIONS.length);
+  wheelMesh.frustumCulled = false;
+  root.add(wheelMesh);
+
+  // Dusk/night mini headlamp beam cone (hidden in daytime)
+  const beamGeo = new T.CylinderGeometry(1.10, 0.14, 5.4, 10, 1, true);
+  beamGeo.rotateX(Math.PI / 2);
+  beamGeo.translate(0, 0, 2.7);
+  beamGeo.rotateX(0.18);
+  beamGeo.translate(0, 1.52, 1.60);
+  const bPos = beamGeo.attributes.position;
+  const bCol = new Float32Array(bPos.count * 3);
+  for (let i = 0; i < bPos.count; i++) {
+    const tFade = T.MathUtils.clamp(1 - (bPos.getZ(i) - 1.60) / 5.2, 0, 1);
+    const w = tFade * tFade;
+    bCol[i * 3] = 1.0 * w;
+    bCol[i * 3 + 1] = 0.88 * w;
+    bCol[i * 3 + 2] = 0.62 * w;
+  }
+  beamGeo.setAttribute('color', new T.BufferAttribute(bCol, 3));
+  const beamMat = new T.MeshBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.0,
+    blending: T.AdditiveBlending,
+    depthWrite: false,
+    side: T.DoubleSide,
+  });
+  const beamMesh = new T.Mesh(beamGeo, beamMat);
+  beamMesh.visible = false;
+  root.add(beamMesh);
+
+  return { root, wheelMesh, lampMat, eqMat, beamMesh, beamMat };
+}
+
+// --- ZERO-createOscillator() PRE-BAKED WEBAUDIO HORN, BRASS WHISTLE & GAME-DAY MUSIC ENGINE ---
 // Uses AudioBuffer + AudioBufferSourceNode exclusively so tools/check.js's
 // AudioContext.prototype.createOscillator counter (window.chaseTones) stays 100% untouched!
+const MUSIC_SR = 22050;
+function midiHz(note) { return 440 * Math.pow(2, (note - 69) / 12); }
+
+function makeAudioRng(seed) {
+  let s = seed | 0 || 2025;
+  return () => {
+    s = (s * 16807) % 2147483647;
+    return (s / 1073741823.5) - 1;
+  };
+}
+
+function addLoopKick(buf, startSec, amp, fStart, fEnd, decay, sr = MUSIC_SR) {
+  const n = buf.length, i0 = Math.floor(startSec * sr);
+  const dur = Math.floor(Math.min(0.42, decay * 5.0) * sr);
+  let phase = 0;
+  for (let k = 0; k < dur; k++) {
+    const t = k / sr;
+    const f = fEnd + (fStart - fEnd) * Math.exp(-t * 36);
+    phase += (2 * Math.PI * f) / sr;
+    const env = Math.min(1, t / 0.003) * Math.exp(-t / decay);
+    buf[(i0 + k) % n] += (Math.sin(phase) + Math.exp(-t * 150) * 0.28) * env * amp;
+  }
+}
+
+function addLoopSnare(buf, startSec, amp, rng, bodyHz = 210, sr = MUSIC_SR) {
+  const n = buf.length, i0 = Math.floor(startSec * sr);
+  const dur = Math.floor(0.18 * sr);
+  let lp = 0, bp = 0;
+  for (let k = 0; k < dur; k++) {
+    const t = k / sr;
+    const raw = rng();
+    lp += 0.26 * (raw - lp);
+    bp += 0.56 * ((raw - lp) - bp);
+    const env = Math.min(1, t / 0.002) * Math.exp(-t / 0.055);
+    const body = Math.sin(2 * Math.PI * bodyHz * t) * Math.exp(-t * 32) * 0.42;
+    buf[(i0 + k) % n] += (bp * 0.9 + body) * env * amp;
+  }
+}
+
+function addLoopHat(buf, startSec, amp, rng, open = false, sr = MUSIC_SR) {
+  const n = buf.length, i0 = Math.floor(startSec * sr);
+  const dur = Math.floor((open ? 0.14 : 0.042) * sr);
+  let prev = 0;
+  for (let k = 0; k < dur; k++) {
+    const t = k / sr;
+    const raw = rng();
+    const hp = raw - prev;
+    prev = raw * 0.84;
+    const env = Math.min(1, t / 0.002) * Math.exp(-t / (open ? 0.055 : 0.014));
+    buf[(i0 + k) % n] += hp * env * amp;
+  }
+}
+
+function addLoopTone(buf, startSec, durSec, midi, amp, harmonics, opts = {}, sr = MUSIC_SR) {
+  const n = buf.length, i0 = Math.floor(startSec * sr);
+  const rel = opts.release ?? 0.09;
+  const total = Math.floor((durSec + rel) * sr);
+  const f = midiHz(midi);
+  const atk = opts.attack ?? 0.015;
+  const detune = opts.detune ?? 0.003;
+  const beatSec = opts.duckBeat ?? 0;
+  for (let k = 0; k < total; k++) {
+    const t = k / sr;
+    let env = t < atk ? t / atk : t < durSec ? 0.72 + 0.28 * Math.exp(-(t - atk) / 0.18) : 0.72 * Math.exp(-(t - durSec) / Math.max(0.02, rel * 0.45));
+    if (env < 0.0005) continue;
+    let duck = 1;
+    if (beatSec > 0) {
+      const bp = ((startSec + t) % beatSec) / beatSec;
+      duck = 0.34 + 0.66 * Math.min(1, bp * 2.8);
+    }
+    const w = 2 * Math.PI * f * t;
+    let s = 0;
+    for (let h = 0; h < harmonics.length; h++) {
+      if (!harmonics[h]) continue;
+      s += harmonics[h] * Math.sin(w * (h + 1));
+    }
+    if (detune > 0) {
+      s = s * 0.68 + 0.20 * Math.sin(w * (1 + detune)) + 0.16 * Math.sin(w * (1 - detune));
+    }
+    buf[(i0 + k) % n] += s * env * duck * amp;
+  }
+}
+
+function normalizeLoopBuffer(data, targetPeak = 0.84, lpHz = 5200, sr = MUSIC_SR) {
+  const rc = 1 / (2 * Math.PI * lpHz), dt = 1 / sr, alpha = dt / (rc + dt);
+  let y = data[data.length - 1];
+  for (let i = 0; i < data.length; i++) { y += alpha * (data[i] - y); data[i] = y; }
+  let peak = 0.001;
+  for (let i = 0; i < data.length; i++) {
+    const v = Math.tanh(data[i] * 0.96);
+    data[i] = v;
+    const a = Math.abs(v);
+    if (a > peak) peak = a;
+  }
+  const sc = targetPeak / peak;
+  for (let i = 0; i < data.length; i++) data[i] *= sc;
+}
+
+// 1. BOILERMAKER SPECIAL IX — 132 BPM Purdue Marching Brass & Game-Day Tailgate Rock Anthem (Bb Major)
+function bakeSpecialMusicLoop(audioCtx) {
+  const bpm = 132, beat = 60 / bpm, bars = 4;
+  const len = Math.round(bars * 4 * beat * MUSIC_SR);
+  const buf = audioCtx.createBuffer(1, len, MUSIC_SR);
+  const data = buf.getChannelData(0);
+  const rng = makeAudioRng(9091);
+  const brassH = [1.0, 0.78, 0.56, 0.36, 0.22, 0.10];
+  const bassH = [1.0, 0.52, 0.22, 0.08];
+
+  // Marching bass drum, crisp snare cadence & stadium claps across 4 bars
+  for (let bar = 0; bar < bars; bar++) {
+    const b0 = bar * 4 * beat;
+    for (let q = 0; q < 4; q++) {
+      addLoopKick(data, b0 + q * beat, 0.58, 125, 48, 0.11);
+      addLoopHat(data, b0 + (q + 0.5) * beat, 0.16, rng, q === 3);
+      if (q === 1 || q === 3) addLoopSnare(data, b0 + q * beat, 0.44, rng, 225);
+    }
+    // Classic marching snare pickup roll into next bar
+    addLoopSnare(data, b0 + 3.5 * beat, 0.24, rng, 240);
+    addLoopSnare(data, b0 + 3.75 * beat, 0.30, rng, 245);
+    if (bar === 3) {
+      addLoopKick(data, b0 + 3.5 * beat, 0.46, 130, 50, 0.10);
+      addLoopSnare(data, b0 + 3.875 * beat, 0.32, rng, 250);
+    }
+  }
+
+  // Driving sousaphone / rock bass line in Bb major (Bb -> Eb -> F -> Bb)
+  const bassBars = [
+    [[0, 46], [0.5, 46], [1, 53], [1.5, 46], [2, 46], [2.5, 50], [3, 53], [3.5, 50]],
+    [[0, 51], [0.5, 51], [1, 55], [1.5, 51], [2, 51], [2.5, 55], [3, 58], [3.5, 55]],
+    [[0, 53], [0.5, 53], [1, 57], [1.5, 53], [2, 53], [2.5, 57], [3, 60], [3.5, 57]],
+    [[0, 46], [0.5, 46], [1, 50], [1.5, 53], [2, 58], [2.5, 53], [3, 50], [3.5, 53]],
+  ];
+  for (let bar = 0; bar < bars; bar++) {
+    const b0 = bar * 4 * beat;
+    for (const [pos, note] of bassBars[bar]) {
+      addLoopTone(data, b0 + pos * beat, beat * 0.42, note - 12, 0.34, bassH, { attack: 0.008, detune: 0 });
+    }
+  }
+
+  // Triumphant Purdue brass horn fanfare melody & harmony stabs (Bb major)
+  const leadNotes = [
+    // Bar 1 (Bb): soaring brass fanfare
+    [0.0, 0.65, 70], [0.75, 0.22, 70], [1.0, 0.45, 74], [1.5, 0.45, 77], [2.0, 0.90, 82], [3.0, 0.45, 79], [3.5, 0.42, 77],
+    // Bar 2 (Eb): bright uplifting response
+    [4.0, 0.65, 75], [4.75, 0.22, 75], [5.0, 0.45, 79], [5.5, 0.45, 82], [6.0, 0.90, 84], [7.0, 0.45, 82], [7.5, 0.42, 79],
+    // Bar 3 (F7): proud brass climb
+    [8.0, 0.45, 77], [8.5, 0.45, 81], [9.0, 0.45, 84], [9.5, 0.45, 81], [10.0, 0.70, 86], [10.75, 0.22, 84], [11.0, 0.85, 81],
+    // Bar 4 (Bb): "BOILER UP!" brass cadence punch
+    [12.0, 0.45, 82], [12.5, 0.45, 77], [13.0, 0.45, 74], [13.5, 0.45, 77], [14.0, 1.35, 82], [15.5, 0.42, 77],
+  ];
+  for (const [pos, dur, note] of leadNotes) {
+    addLoopTone(data, pos * beat, dur * beat, note, 0.22, brassH, { attack: 0.014, detune: 0.0038 });
+    addLoopTone(data, pos * beat, dur * beat, note - 12, 0.13, brassH, { attack: 0.018, detune: 0.0025 });
+  }
+
+  // Stadium brass chord punches on beats 1 & 3
+  const chords = [
+    [58, 62, 65], // Bb
+    [63, 67, 70], // Eb
+    [60, 65, 69], // F
+    [58, 62, 65], // Bb
+  ];
+  for (let bar = 0; bar < bars; bar++) {
+    const b0 = bar * 4 * beat;
+    for (const q of [0, 2, 3.5]) {
+      for (const n of chords[bar]) {
+        addLoopTone(data, b0 + q * beat, beat * (q === 3.5 ? 0.36 : 0.52), n, 0.10, brassH, { attack: 0.012, detune: 0.003 });
+      }
+    }
+  }
+
+  normalizeLoopBuffer(data, 0.86, 5400);
+  return buf;
+}
+
+// 2. BOILERMAKER XTRA SPECIAL VIII — 138 BPM High-Energy Campus Hype-Up / Pep-Rally Anthem (G Minor / Bb)
+function bakeXtraHypeLoop(audioCtx) {
+  const bpm = 138, beat = 60 / bpm, bars = 4;
+  const len = Math.round(bars * 4 * beat * MUSIC_SR);
+  const buf = audioCtx.createBuffer(1, len, MUSIC_SR);
+  const data = buf.getChannelData(0);
+  const rng = makeAudioRng(8088);
+  const hypeBrassH = [1.0, 0.85, 0.68, 0.45, 0.28, 0.14];
+  const synthH = [1.0, 0.62, 0.35, 0.18, 0.08];
+  const subH = [1.0, 0.35, 0.12];
+
+  // Punchy 138 BPM game-day hype beat (heavy 808 kick + crisp snare/clap + energetic 16th hats!)
+  for (let bar = 0; bar < bars; bar++) {
+    const b0 = bar * 4 * beat;
+    // Driving syncopated hype kick pattern
+    for (const kp of [0, 0.75, 1.5, 2.0, 2.75, 3.5]) {
+      addLoopKick(data, b0 + kp * beat, kp % 1 === 0 ? 0.68 : 0.48, 142, 44, 0.13);
+    }
+    // Snare/clap drop on beats 2 & 4 + hype double-claps on bar 4
+    addLoopSnare(data, b0 + 1.0 * beat, 0.52, rng, 205);
+    addLoopSnare(data, b0 + 3.0 * beat, 0.54, rng, 205);
+    if (bar === 1 || bar === 3) {
+      addLoopSnare(data, b0 + 3.5 * beat, 0.36, rng, 220);
+      addLoopSnare(data, b0 + 3.75 * beat, 0.42, rng, 230);
+    }
+    // Driving 8th & 16th hi-hat groove
+    for (let s = 0; s < 16; s++) {
+      const amp = (s % 4 === 2) ? 0.22 : (s % 2 === 0 ? 0.12 : 0.085);
+      addLoopHat(data, b0 + (s * 0.25) * beat, amp, rng, s === 14);
+    }
+  }
+
+  // Pumping 808 / synth bass progression (Gm -> Bb -> C -> D)
+  const roots = [43, 46, 48, 50];
+  for (let bar = 0; bar < bars; bar++) {
+    const b0 = bar * 4 * beat;
+    const r = roots[bar];
+    for (const [pos, dur, oct] of [[0, 0.65, 0], [0.75, 0.55, 0], [1.5, 0.45, 12], [2.0, 0.65, 0], [2.75, 0.55, 0], [3.5, 0.40, 12]]) {
+      addLoopTone(data, b0 + pos * beat, dur * beat, r + oct, 0.36, subH, { attack: 0.006, detune: 0, duckBeat: beat });
+    }
+  }
+
+  // Iconic stadium horn drop stabs ("BWAH! BWAH! BWAH!") on bar starts & syncopations
+  const hornStabs = [
+    [0.0, 0.45, [55, 62, 67]], [0.75, 0.35, [55, 62, 67]], [2.0, 0.55, [58, 65, 70]],
+    [4.0, 0.45, [58, 65, 70]], [4.75, 0.35, [58, 65, 70]], [6.0, 0.55, [60, 67, 72]],
+    [8.0, 0.45, [60, 67, 72]], [8.75, 0.35, [60, 67, 72]], [10.0, 0.55, [62, 69, 74]],
+    [12.0, 0.38, [62, 69, 74]], [12.5, 0.38, [62, 69, 74]], [13.0, 0.38, [65, 72, 77]], [14.0, 0.85, [67, 74, 79]],
+  ];
+  for (const [pos, dur, notes] of hornStabs) {
+    for (const n of notes) {
+      addLoopTone(data, pos * beat, dur * beat, n, 0.16, hypeBrassH, { attack: 0.010, detune: 0.0045, duckBeat: beat });
+    }
+  }
+
+  // Catchy bouncy upper synth-brass campus hype riff
+  const riff = [
+    [0.0, 0.32, 79], [0.5, 0.28, 82], [1.0, 0.32, 86], [1.5, 0.32, 82], [2.0, 0.45, 79], [3.0, 0.40, 82],
+    [4.0, 0.32, 82], [4.5, 0.28, 86], [5.0, 0.32, 89], [5.5, 0.32, 86], [6.0, 0.45, 82], [7.0, 0.40, 86],
+    [8.0, 0.32, 84], [8.5, 0.28, 87], [9.0, 0.32, 91], [9.5, 0.32, 87], [10.0, 0.45, 84], [11.0, 0.40, 87],
+    [12.0, 0.28, 86], [12.5, 0.28, 89], [13.0, 0.28, 91], [13.5, 0.28, 89], [14.0, 0.70, 91], [15.0, 0.45, 86],
+  ];
+  for (const [pos, dur, note] of riff) {
+    addLoopTone(data, pos * beat, dur * beat, note, 0.17, synthH, { attack: 0.008, detune: 0.0035, duckBeat: beat });
+  }
+
+  normalizeLoopBuffer(data, 0.86, 5600);
+  return buf;
+}
+
+// 3. Playful mini brass bell ding-ding + high mini whistle chirp for Xtra Special VIII
+function bakeXtraBellChirp(audioCtx) {
+  const sr = audioCtx.sampleRate;
+  const dur = 1.15;
+  const len = Math.floor(sr * dur);
+  const buf = audioCtx.createBuffer(1, len, sr);
+  const data = buf.getChannelData(0);
+  // Two bright brass bell strikes (t=0.00, t=0.28) + cheerful mini whistle chirp (t=0.56..0.96)
+  const rings = [0.0, 0.28];
+  const bellPartials = [[1174.66, 0.50, 4.2], [2349.32, 0.28, 6.5], [2959.96, 0.18, 9.0], [3520.0, 0.12, 11.5]];
+  for (let i = 0; i < len; i++) {
+    const t = i / sr;
+    let s = 0;
+    for (let r = 0; r < rings.length; r++) {
+      const lt = t - rings[r];
+      if (lt >= 0 && lt < 0.65) {
+        const atk = Math.min(1, lt / 0.004);
+        for (let p = 0; p < bellPartials.length; p++) {
+          const [f, a, dec] = bellPartials[p];
+          s += Math.sin(2 * Math.PI * f * lt) * a * atk * Math.exp(-lt * dec);
+        }
+      }
+    }
+    if (t >= 0.56 && t <= 0.98) {
+      const lt = t - 0.56, rem = 0.98 - t;
+      const env = Math.min(1, lt / 0.03) * Math.min(1, rem / 0.08);
+      const bend = 1 - 0.04 * Math.exp(-lt * 20);
+      s += (Math.sin(2 * Math.PI * 880 * bend * t) * 0.24 + Math.sin(2 * Math.PI * 1108.73 * bend * t) * 0.18 + Math.sin(2 * Math.PI * 1318.5 * bend * t) * 0.14) * env;
+    }
+    data[i] = Math.tanh(s * 0.9) * 0.55;
+  }
+  return buf;
+}
+
 function createSpecialHornAudio() {
   let ctx = null;
   let hornBuffer = null;
   let whistleBuffer = null;
   let boostBuffer = null;
+  let xtraBellBuffer = null;
+  let specialMusicBuf = null;
+  let xtraMusicBuf = null;
+  let specialChannel = null;
+  let xtraChannel = null;
   const activeSources = new Set();
 
   function bakeFreightHorn(audioCtx) {
@@ -736,6 +1512,9 @@ function createSpecialHornAudio() {
         hornBuffer = bakeFreightHorn(ctx);
         whistleBuffer = bakeBrassWhistle(ctx);
         boostBuffer = bakeBoostRoar(ctx);
+        xtraBellBuffer = bakeXtraBellChirp(ctx);
+        specialMusicBuf = bakeSpecialMusicLoop(ctx);
+        xtraMusicBuf = bakeXtraHypeLoop(ctx);
       }
       if (ctx.state === 'suspended') ctx.resume().catch(() => {});
     } catch {
@@ -811,7 +1590,114 @@ function createSpecialHornAudio() {
     src.start(ctx.currentTime);
   }
 
+  function makeLoopChannel(buffer) {
+    if (!ctx || !buffer) return null;
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.loop = true;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 1200;
+    filter.Q.value = 0.6;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    const panner = typeof ctx.createStereoPanner === 'function' ? ctx.createStereoPanner() : null;
+    if (panner) {
+      panner.pan.value = 0;
+      src.connect(filter).connect(gain).connect(panner).connect(ctx.destination);
+    } else {
+      src.connect(filter).connect(gain).connect(ctx.destination);
+    }
+    src.start(ctx.currentTime);
+    return { src, filter, gain, panner };
+  }
+
+  function stopLoopChannel(ch) {
+    if (!ch) return;
+    try {
+      ch.src.stop();
+      ch.src.disconnect();
+      ch.filter.disconnect();
+      ch.gain.disconnect();
+      if (ch.panner) ch.panner.disconnect();
+    } catch {}
+  }
+
+  function updateMusic(sDist, sPan, sDriving, sDuck, xDist, xPan, indoors, soundEnabled) {
+    if (!ctx || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    const audibleS = soundEnabled && !indoors && (sDriving || sDist < SPECIAL_MUSIC_RANGE);
+    const audibleX = soundEnabled && !indoors && xDist < XTRA_MUSIC_RANGE;
+
+    if (audibleS && !specialChannel && specialMusicBuf) specialChannel = makeLoopChannel(specialMusicBuf);
+    if (audibleX && !xtraChannel && xtraMusicBuf) xtraChannel = makeLoopChannel(xtraMusicBuf);
+
+    if (specialChannel) {
+      let vol = 0, freq = 680;
+      if (audibleS) {
+        const norm = sDriving ? 0 : T.MathUtils.clamp(sDist / SPECIAL_MUSIC_RANGE, 0, 1);
+        const fall = Math.pow(1 - norm, 1.55);
+        vol = (sDriving ? 0.145 : fall * 0.140) * (sDuck ? 0.55 : 1.0);
+        freq = T.MathUtils.lerp(5200, 680, norm);
+      }
+      specialChannel.gain.gain.setTargetAtTime(vol, now, 0.08);
+      specialChannel.filter.frequency.setTargetAtTime(freq, now, 0.10);
+      if (specialChannel.panner) {
+        specialChannel.panner.pan.setTargetAtTime(sDriving ? 0 : T.MathUtils.clamp(sPan, -0.88, 0.88), now, 0.08);
+      }
+    }
+
+    if (xtraChannel) {
+      let vol = 0, freq = 680;
+      if (audibleX) {
+        const norm = T.MathUtils.clamp(xDist / XTRA_MUSIC_RANGE, 0, 1);
+        const fall = Math.pow(1 - norm, 1.55);
+        vol = fall * 0.145;
+        freq = T.MathUtils.lerp(5400, 720, norm);
+      }
+      xtraChannel.gain.gain.setTargetAtTime(vol, now, 0.08);
+      xtraChannel.filter.frequency.setTargetAtTime(freq, now, 0.10);
+      if (xtraChannel.panner) {
+        xtraChannel.panner.pan.setTargetAtTime(T.MathUtils.clamp(xPan, -0.88, 0.88), now, 0.08);
+      }
+    }
+  }
+
+  function playXtraBell(distance, pan) {
+    if (!ctx || ctx.state !== 'running' || !xtraBellBuffer) return;
+    const normDist = T.MathUtils.clamp(distance / 140, 0, 1);
+    const falloff = Math.pow(1 - normDist, 1.6);
+    const volume = falloff * 0.135;
+    if (volume < 0.01) return;
+    const src = ctx.createBufferSource();
+    src.buffer = xtraBellBuffer;
+    src.playbackRate.value = 0.98 + Math.random() * 0.04;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = T.MathUtils.lerp(4200, 900, normDist);
+    const gain = ctx.createGain();
+    gain.gain.value = volume;
+    const panner = typeof ctx.createStereoPanner === 'function' ? ctx.createStereoPanner() : null;
+    if (panner) {
+      panner.pan.value = T.MathUtils.clamp(pan, -1, 1);
+      src.connect(filter).connect(gain).connect(panner).connect(ctx.destination);
+    } else {
+      src.connect(filter).connect(gain).connect(ctx.destination);
+    }
+    const entry = { src, filter, gain, panner };
+    activeSources.add(entry);
+    src.onended = () => {
+      try { src.disconnect(); filter.disconnect(); gain.disconnect(); if (panner) panner.disconnect(); } catch {}
+      activeSources.delete(entry);
+    };
+    src.start(ctx.currentTime);
+  }
+
   function silence() {
+    stopLoopChannel(specialChannel);
+    specialChannel = null;
+    stopLoopChannel(xtraChannel);
+    xtraChannel = null;
     for (const entry of activeSources) {
       try {
         entry.src.stop();
@@ -826,7 +1712,7 @@ function createSpecialHornAudio() {
     activeSources.clear();
   }
 
-  return { unlock, play, playBoost, silence };
+  return { unlock, play, playBoost, playXtraBell, updateMusic, silence };
 }
 
 export function buildBoilermakerSpecial(scene, world, traffic) {
@@ -837,6 +1723,54 @@ export function buildBoilermakerSpecial(scene, world, traffic) {
 
   const { root, wheelMesh, lampMat, beamMesh, beamMat, flamePivot, flameMat } = buildLocomotiveModel();
   scene.add(root);
+
+  // --- BOILERMAKER XTRA SPECIAL VIII (Campus Bike-Path & Mall Electric Mascot Locomotive) ---
+  const xtraPath = buildCampusBikeLoop(world.roads, world, XTRA_ROUTE_WAYPOINTS);
+  const xtraTotal = xtraPath.length ? xtraPath[xtraPath.length - 1].startS + xtraPath[xtraPath.length - 1].length : 0;
+  const xtraModel = buildXtraLocomotiveModel();
+  scene.add(xtraModel.root);
+  const xtraCornerLimit = xtraPath.map((edge, i) => {
+    const next = xtraPath[(i + 1) % xtraPath.length];
+    const dot = edge.dx * next.dx + edge.dz * next.dz;
+    if (dot > 0.94) return XTRA_CRUISE_SPEED;
+    if (dot > 0.72) return 4.4;
+    if (dot > 0.35) return 3.3;
+    return 2.5;
+  });
+  // Start Xtra Special VIII on 3rd St Bike Path near Armory/Lawson (~240m from spawn, >440m from PMU & >750m from 210 W Wood St!)
+  let xStartIdx = 0, xBestD = Infinity;
+  for (let i = 0; i < xtraPath.length; i++) {
+    const d = Math.hypot(xtraPath[i].a[0] + 240, xtraPath[i].a[1] - 140);
+    if (d < xBestD) { xBestD = d; xStartIdx = i; }
+  }
+  let xSegIdx = xStartIdx;
+  let xOffset = 0;
+  let xSpeed = XTRA_CRUISE_SPEED * 0.85;
+  let xWheelAngle = 0;
+  let xBellCooldown = 8.0;
+  let xBellCount = 0;
+  let xLastLm = -1;
+  let xChugTimer = 0.2;
+  let xx = xtraPath.length ? xtraPath[xSegIdx].a[0] : -240;
+  let xz = xtraPath.length ? xtraPath[xSegIdx].a[1] : 140;
+  let xy = world.ground(xx, xz) + 0.30;
+  let xHeading = xtraPath.length ? Math.atan2(xtraPath[xSegIdx].dx, xtraPath[xSegIdx].dz) : 0;
+  let xPitch = 0, xRoll = 0;
+
+  function updateXtraWheelMatrices() {
+    for (let i = 0; i < XTRA_WHEEL_POSITIONS.length; i++) {
+      const w = XTRA_WHEEL_POSITIONS[i];
+      _dummy.position.set(w.x, w.y, w.z);
+      _dummy.rotation.set(xWheelAngle, 0, 0);
+      _dummy.scale.set(1, 1, 1);
+      _dummy.updateMatrix();
+      xtraModel.wheelMesh.setMatrixAt(i, _dummy.matrix);
+    }
+    xtraModel.wheelMesh.instanceMatrix.needsUpdate = true;
+  }
+  updateXtraWheelMatrices();
+  xtraModel.root.position.set(xx, xy, xz);
+  xtraModel.root.rotation.set(0, xHeading, 0);
 
   // World-space animated white steam puffs (1 InstancedMesh draw call, 0 allocs)
   const steamGeo = new T.IcosahedronGeometry(0.28, 0);
@@ -1343,16 +2277,166 @@ export function buildBoilermakerSpecial(scene, world, traffic) {
     }
     } // end !playerDriven
 
-    // 3. Distance culling (keeps PMU High peak completely untouched when across campus)
+    // 2b. Advance Boilermaker Xtra Special VIII strictly along Purdue campus bike paths & malls
+    if (xtraPath.length) {
+      let xEdge = xtraPath[xSegIdx];
+      const xRem = xEdge.length - xOffset;
+      let xTarget = XTRA_CRUISE_SPEED;
+      const xLim = xtraCornerLimit[xSegIdx];
+      if (xLim < xTarget && xRem < 10) {
+        const tg = Math.sqrt(Math.max(0, xLim * xLim + 2 * 2.2 * Math.max(0, xRem - 1.2)));
+        if (tg < xTarget) xTarget = tg;
+      }
+      // Yield politely if player is standing right on the bike path ahead
+      let xYield = false;
+      if (player && !indoors) {
+        const pdx = player.x - xx, pdz = player.z - xz;
+        const xSin = Math.sin(xHeading), xCos = Math.cos(xHeading);
+        const fwd = pdx * xSin + pdz * xCos;
+        const lat = Math.abs(pdx * xCos - pdz * xSin);
+        if (fwd > 1.2 && fwd < 9.5 && lat < 1.35) {
+          const yg = Math.sqrt(2 * 3.0 * Math.max(0, fwd - 3.0));
+          if (yg < xTarget) xTarget = yg;
+          if (fwd < 3.4) xYield = true;
+        }
+      }
+      if (xYield) xTarget = 0;
+      if (xTarget < xSpeed) xSpeed = Math.max(xTarget, xSpeed - (xYield ? 6.5 : 3.6) * stepDt);
+      else xSpeed = Math.min(xTarget, xSpeed + 2.8 * stepDt);
+
+      xOffset += xSpeed * stepDt;
+      while (xOffset >= xEdge.length) {
+        xOffset -= xEdge.length;
+        xSegIdx = (xSegIdx + 1) % xtraPath.length;
+        xEdge = xtraPath[xSegIdx];
+      }
+      xx = xEdge.a[0] + xEdge.dx * xOffset;
+      xz = xEdge.a[1] + xEdge.dz * xOffset;
+      xy = world.ground(xx, xz) + 0.30;
+
+      // Look-ahead smooth steering on bike paths
+      let xLookIdx = xSegIdx, xLookOff = xOffset + 2.6;
+      while (xLookOff > xtraPath[xLookIdx].length) {
+        xLookOff -= xtraPath[xLookIdx].length;
+        xLookIdx = (xLookIdx + 1) % xtraPath.length;
+      }
+      const xLSeg = xtraPath[xLookIdx];
+      const xlx = xLSeg.a[0] + xLSeg.dx * xLookOff;
+      const xlz = xLSeg.a[1] + xLSeg.dz * xLookOff;
+      const xTargetH = Math.hypot(xlx - xx, xlz - xz) > 0.18 ? Math.atan2(xlx - xx, xlz - xz) : Math.atan2(xEdge.dx, xEdge.dz);
+      const xHDiff = Math.atan2(Math.sin(xTargetH - xHeading), Math.cos(xTargetH - xHeading));
+      const xYawStep = (1.3 + xSpeed * 0.34) * stepDt;
+      const xYawDelta = stepDt > 0 ? T.MathUtils.clamp(xHDiff * Math.min(1, stepDt * 7.5), -xYawStep, xYawStep) : xHDiff;
+      xHeading += xYawDelta;
+
+      const xSin = Math.sin(xHeading), xCos = Math.cos(xHeading);
+      const xyF = world.ground(xx + xSin * 1.4, xz + xCos * 1.4);
+      const xyR = world.ground(xx - xSin * 1.4, xz - xCos * 1.4);
+      const xtPitch = T.MathUtils.clamp(-Math.atan2(xyF - xyR, 2.8), -0.18, 0.18);
+      const xtRoll = T.MathUtils.clamp(-(stepDt > 1e-4 ? xYawDelta / stepDt : 0) * xSpeed * 0.008, -0.05, 0.05);
+      xPitch += (xtPitch - xPitch) * Math.min(1, stepDt * 8.0);
+      xRoll += (xtRoll - xRoll) * Math.min(1, stepDt * 7.0);
+
+      // Cheerful brass bell ding-ding + mini whistle chirp near campus landmarks or the player
+      xBellCooldown -= stepDt;
+      let ringBell = false;
+      if (xBellCooldown <= 0) {
+        ringBell = true;
+        xBellCooldown = 16.0 + ((xBellCount * 3 + 2) % 6);
+      } else if (xBellCooldown < 6.0 && player && !indoors) {
+        const pd = Math.hypot(xx - player.x, xz - player.z);
+        if (pd < 42) {
+          ringBell = true;
+          xBellCooldown = 13.0;
+        } else {
+          for (let li = 0; li < XTRA_BELL_LANDMARKS.length; li++) {
+            if (li === xLastLm) continue;
+            const lm = XTRA_BELL_LANDMARKS[li];
+            if (Math.hypot(xx - lm[0], xz - lm[1]) < 18) {
+              xLastLm = li;
+              ringBell = true;
+              xBellCooldown = 14.0;
+              break;
+            }
+          }
+        }
+      }
+      if (ringBell && soundEnabled && !indoors && player) {
+        xBellCount++;
+        const dxB = xx - player.x, dzB = xz - player.z, dB = Math.hypot(dxB, dzB);
+        if (dB < 140) {
+          const panB = dB > 0.5 ? (dxB * Math.cos(cameraYaw) + dzB * Math.sin(cameraYaw)) / dB : 0;
+          hornAudio.playXtraBell(dB, panB);
+        }
+        spawnPuff(xx + xSin * 1.18, xy + 2.15, xz + xCos * 1.18, xSin * 0.8, 2.4, xCos * 0.8, 1.35, 0.52);
+      }
+    }
+
+    // 2c. Continuous spatial hype music for BOTH Boilermaker Special IX & Boilermaker Xtra Special VIII
     const px = player ? player.x : 0;
     const pz = player ? player.z : 0;
-    const d2 = (x - px) * (x - px) + (z - pz) * (z - pz);
+    const rightCamX = Math.cos(cameraYaw), rightCamZ = Math.sin(cameraYaw);
+    const sDx = x - px, sDz = z - pz, sDist = Math.hypot(sDx, sDz);
+    const sPan = sDist > 0.5 ? (sDx * rightCamX + sDz * rightCamZ) / sDist : 0;
+    const xDx = xx - px, xDz = xz - pz, xDist = Math.hypot(xDx, xDz);
+    const xPan = xDist > 0.5 ? (xDx * rightCamX + xDz * rightCamZ) / xDist : 0;
+    hornAudio.updateMusic(sDist, sPan, playerDriven, honkBurstRemaining > 0.2, xDist, xPan, indoors, soundEnabled);
+
+    // 3. Distance culling (keeps PMU High & Wood St Medium peaks cleanly untouched when across campus)
+    const d2 = sDx * sDx + sDz * sDz;
     const visible = playerDriven || (!indoors && d2 < cullRangeSq(tier));
+    const xCullR = (tier === 0 || tier === 'Low') ? 160 : (tier === 2 || tier === 'High') ? 290 : 220;
+    const xVisible = xtraPath.length > 0 && !indoors && (xDx * xDx + xDz * xDz) < xCullR * xCullR;
     root.visible = visible;
-    steamMesh.visible = visible;
+    xtraModel.root.visible = xVisible;
+    steamMesh.visible = visible || xVisible;
+
+    if (xVisible) {
+      xtraModel.root.position.set(xx, xy, xz);
+      xtraModel.root.rotation.set(xPitch, xHeading, xRoll, 'YXZ');
+      xWheelAngle += (xSpeed * stepDt) / 0.26;
+      updateXtraWheelMatrices();
+      const xGlow = T.MathUtils.clamp(evening, 0, 1);
+      xtraModel.lampMat.color.setScalar(0.76 + xGlow * 0.40);
+      // Pulse the roof PA speaker gold equalizer bars in sync with the 138 BPM hype beat!
+      const beatPulse = 0.65 + 0.55 * Math.pow(0.5 + 0.5 * Math.sin(seconds * (138 / 60) * Math.PI * 2), 2);
+      xtraModel.eqMat.color.setScalar(beatPulse);
+      const xBeam = T.MathUtils.smoothstep(xGlow, 0.25, 0.78);
+      xtraModel.beamMesh.visible = xBeam > 0.02;
+      if (xtraModel.beamMesh.visible) xtraModel.beamMat.opacity = xBeam * 0.24;
+
+      xChugTimer -= stepDt;
+      if (xChugTimer <= 0 && Math.abs(xSpeed) > 0.8) {
+        xChugTimer = 0.48;
+        const xSin = Math.sin(xHeading), xCos = Math.cos(xHeading);
+        spawnPuff(xx + xSin * 1.18, xy + 2.12, xz + xCos * 1.18, xSin * (xSpeed * 0.16), 1.35, xCos * (xSpeed * 0.16), 1.15, 0.34);
+      }
+    }
+
     if (!visible) {
       flamePivot.visible = false;
       emberMesh.visible = false;
+      if (!xVisible) return;
+      // Still advance shared steam puffs for Xtra Special VIII when Special IX is culled
+      for (let i = 0; i < STEAM_COUNT; i++) {
+        const p = puffs[i];
+        if (p.age < p.life) {
+          p.age += stepDt;
+          const u = p.age / p.life;
+          p.x += p.vx * stepDt;
+          p.y += p.vy * (1 - u * 0.45) * stepDt;
+          p.z += p.vz * stepDt;
+          const grow = p.baseScale * (0.45 + u * 1.75) * (1 - u * u * 0.65);
+          if (grow > 0.04) {
+            _dummy.position.set(p.x, p.y, p.z);
+            _dummy.rotation.set(u * 1.4 + i, u * 1.1, i * 0.7);
+            _dummy.scale.setScalar(grow);
+            _dummy.updateMatrix();
+            steamMesh.setMatrixAt(i, _dummy.matrix);
+          } else steamMesh.setMatrixAt(i, _hiddenMat);
+        } else steamMesh.setMatrixAt(i, _hiddenMat);
+      }
+      steamMesh.instanceMatrix.needsUpdate = true;
       return;
     }
 
@@ -1539,6 +2623,10 @@ export function buildBoilermakerSpecial(scene, world, traffic) {
     boosting: () => boostIntensity > 0.05,
     boostLevel: () => boostIntensity,
     cabPose: () => ({ x, y, z, heading, pitch, speed, boosting: boostIntensity > 0.05 }),
-    pose: () => ({ x, y, z, heading, speed, playerDriven, boosting: boostIntensity > 0.05, honkCount, honking: honkBurstRemaining > 0, loopLength: Math.round(total) }),
+    xtraPose: () => ({ x: xx, y: xy, z: xz, heading: xHeading, speed: xSpeed, bellCount: xBellCount, loopLength: Math.round(xtraTotal) }),
+    pose: () => ({
+      x, y, z, heading, speed, playerDriven, boosting: boostIntensity > 0.05, honkCount, honking: honkBurstRemaining > 0, loopLength: Math.round(total),
+      xtra: xtraPath.length ? { x: xx, y: xy, z: xz, heading: xHeading, speed: xSpeed, loopLength: Math.round(xtraTotal) } : null,
+    }),
   };
 }

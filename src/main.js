@@ -2452,6 +2452,7 @@ async function boot(){
       goToBus(index=1){const b=transit.buses[index];position.set(b.x+6,world.ground(b.x+6,b.z)+.3,b.z);nextHud=0;},
       buses:()=>transit.buses.map(({x,z,wait,arrived})=>({x,z,wait,stop:transit.destinations[arrived]})),
       boilermakerSpecial:()=>special.pose(),
+      xtraSpecial:()=>special.xtraPose(),
       worldsLargestDrum:()=>bigDrum.pose(),
       goToDrum(dist=6.5,side=4.5){const p=bigDrum.pose(),sh=Math.sin(p.heading),ch=Math.cos(p.heading);const sx=p.x+sh*dist+ch*side,sz=p.z+ch*dist-sh*side;position.set(sx,world.ground(sx,sz)+.3,sz);yaw=Math.atan2(p.x-sx,p.z-sz);pitch=.04;nextHud=0;},
       hitDrum:()=>hitBigDrum(),
@@ -2483,6 +2484,7 @@ async function boot(){
       openCharacter:openCharacterStudio,
       setPosition(x,z,y){position.set(x,y??Math.max(world.ground(x,z)+.3,fountainRun.floorAt(x,z)),z);velocity.set(0,0,0);grounded=true;nextHud=0;},
       goToSpecial(dist=10,side=5){const p=special.pose(),sh=Math.sin(p.heading),ch=Math.cos(p.heading);const sx=p.x+sh*dist+ch*side,sz=p.z+ch*dist-sh*side;position.set(sx,world.ground(sx,sz)+.3,sz);yaw=Math.atan2(p.x-sx,p.z-sz);pitch=.04;nextHud=0;},
+      goToXtraSpecial(dist=6.5,side=3.8){const p=special.xtraPose(),sh=Math.sin(p.heading),ch=Math.cos(p.heading);const sx=p.x+sh*dist+ch*side,sz=p.z+ch*dist-sh*side;position.set(sx,world.ground(sx,sz)+.3,sz);yaw=Math.atan2(p.x-sx,p.z-sz);pitch=.02;nextHud=0;},
       heading:()=>yaw,
       aim:(angle,tilt=0)=>{yaw=angle;pitch=tilt;},
       bench(n=30){
