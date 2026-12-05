@@ -341,7 +341,7 @@ function buildHarrysLinePeople(world) {
 // =========================================================================
 // 1b. HARRY'S NIGHTTIME EJECTION VIGNETTE:
 //     A Harry's bouncer (black shirt w/ yellow/gold "HARRY'S" lettering)
-//     escorting a girl named Hubauer out Harry's NW corner door while the
+//     escorting a girl named Kate out Harry's NW corner door while the
 //     nighttime line watches. Attached directly to Harry's line group so it
 //     costs 0 draw calls during daytime and 0 draw calls away from Harry's.
 // =========================================================================
@@ -430,7 +430,7 @@ function mergeTintedParts(specs) {
 
 function createHarrysEjectionVignette(parentGroup, world, shared) {
   const root = new T.Group();
-  root.name = "Harry's nighttime ejection vignette (Hubauer & Bouncer)";
+  root.name = "Harry's nighttime ejection vignette (Kate & Bouncer)";
   parentGroup.add(root);
 
   const vtxMat = shared.railMat; // vertexColors MeshLambertMaterial
@@ -531,8 +531,8 @@ function createHarrysEjectionVignette(parentGroup, world, shared) {
   bouncer.scale.setScalar(1.06);
   root.add(bouncer);
 
-  // ---- Build Hubauer (college girl in night-out top, long chestnut/blonde hair, crossbody bag) ----
-  const hubauer = new T.Group();
+  // ---- Build Kate (college girl in night-out top, long chestnut/blonde hair, crossbody bag) ----
+  const kate = new T.Group();
   const hSkin = '#e7c3a8';
   const hTop = '#8e2842';     // stylish deep berry/burgundy night-out top
   const hSkirt = '#20242e';   // dark mini-skirt / high-waisted denim
@@ -540,7 +540,7 @@ function createHarrysEjectionVignette(parentGroup, world, shared) {
   const hHair = '#8a5d34';    // long flowing golden-chestnut hair
   const hHairHi = '#a87544';
 
-  const hubauerTorsoGeo = trackGeo(mergeTintedParts([
+  const kateTorsoGeo = trackGeo(mergeTintedParts([
     // Sculpted feminine torso + flared dark skirt/hips
     [new T.CylinderGeometry(0.155, 0.125, 0.44, 8), hTop, 0, 1.15, 0, 0, 0, 0, 1.0, 1.0, 0.72],
     [new T.CylinderGeometry(0.135, 0.195, 0.28, 8), hSkirt, 0, 0.82, 0, 0, 0, 0, 1.0, 1.0, 0.78],
@@ -549,11 +549,11 @@ function createHarrysEjectionVignette(parentGroup, world, shared) {
     [new T.BoxGeometry(0.15, 0.11, 0.055), '#17191f', -0.17, 0.88, 0.06, 0, 0.22, 0.1],
     [new T.BoxGeometry(0.02, 0.56, 0.015), '#e2be64', 0.0, 1.13, 0.115, 0, 0, 0.48],
   ]));
-  hubauer.add(new T.Mesh(hubauerTorsoGeo, vtxMat));
+  kate.add(new T.Mesh(kateTorsoGeo, vtxMat));
 
-  const hubauerHead = new T.Group();
-  hubauerHead.position.set(0, 1.48, 0);
-  const hubauerHeadGeo = trackGeo(mergeTintedParts([
+  const kateHead = new T.Group();
+  kateHead.position.set(0, 1.48, 0);
+  const kateHeadGeo = trackGeo(mergeTintedParts([
     [new T.IcosahedronGeometry(0.122, 1), hSkin, 0, 0.06, 0.01],
     // Hair crown + bangs
     [new T.IcosahedronGeometry(0.132, 1), hHair, 0, 0.10, -0.018, 0, 0, 0, 1.02, 0.84, 1.04],
@@ -564,8 +564,8 @@ function createHarrysEjectionVignette(parentGroup, world, shared) {
     [new T.BoxGeometry(0.065, 0.30, 0.085), hHairHi, -0.115, -0.02, -0.01, 0, 0, 0.08],
     [new T.BoxGeometry(0.065, 0.30, 0.085), hHairHi, 0.115, -0.02, -0.01, 0, 0, -0.08],
   ]));
-  hubauerHead.add(new T.Mesh(hubauerHeadGeo, vtxMat));
-  hubauer.add(hubauerHead);
+  kateHead.add(new T.Mesh(kateHeadGeo, vtxMat));
+  kate.add(kateHead);
 
   const hArmL = makeArm(hTop, hSkin, 0.45, 0.044);
   hArmL.position.set(-0.185, 1.32, 0);
@@ -575,11 +575,11 @@ function createHarrysEjectionVignette(parentGroup, world, shared) {
   hLegL.position.set(-0.085, 0.72, 0);
   const hLegR = makeLeg(hSkin, hShoe, 0.72, 0.056);
   hLegR.position.set(0.085, 0.72, 0);
-  hubauer.add(hArmL, hArmR, hLegL, hLegR);
-  hubauer.scale.setScalar(0.92);
-  root.add(hubauer);
+  kate.add(hArmL, hArmR, hLegL, hLegR);
+  kate.scale.setScalar(0.92);
+  root.add(kate);
 
-  const hBadge = makeNameplateSprite('Hubauer', '#f3cc70');
+  const hBadge = makeNameplateSprite('Kate', '#f3cc70');
   const bBadge = makeNameplateSprite("Harry's Bouncer", '#ffd24c');
   disposables.push(hBadge.tex, hBadge.mat, bBadge.tex, bBadge.mat);
   root.add(hBadge.sprite, bBadge.sprite);
@@ -593,11 +593,11 @@ function createHarrysEjectionVignette(parentGroup, world, shared) {
   const OUT_YAW = Math.atan2(H_STAND.x - H_DOOR.x, H_STAND.z - H_DOOR.z); // W out the door clear of signal pole (~-1.75 rad)
   const IN_YAW = OUT_YAW + Math.PI;
 
-  const hubauerPos = new T.Vector3(H_STAND.x, world.ground(H_STAND.x, H_STAND.z) + SIDEWALK_LIFT, H_STAND.z);
+  const katePos = new T.Vector3(H_STAND.x, world.ground(H_STAND.x, H_STAND.z) + SIDEWALK_LIFT, H_STAND.z);
   const bouncerPos = new T.Vector3(B_STAND.x, world.ground(B_STAND.x, B_STAND.z) + SIDEWALK_LIFT, B_STAND.z);
 
-  const hubauerProfile = {
-    name: 'Hubauer',
+  const kateProfile = {
+    name: 'Kate',
     major: { name: "Harry's Nightlife · Cut Off" },
     complaint: "Wait—tell him I'm literally fine! I just leaned over for free popcorn and bumped ONE barstool!",
     reply: "Fine, whatever, I'm going to Brothers anyway. Tell the line I didn't even get my Baltimore Zoo!",
@@ -605,7 +605,7 @@ function createHarrysEjectionVignette(parentGroup, world, shared) {
   const bouncerProfile = {
     name: "Harry's Bouncer",
     major: { name: "Harry's Chocolate Shop · Security" },
-    complaint: "Sorry Hubauer, you're done for the night. Keep it moving down State Street—got a line halfway to Red Wok.",
+    complaint: "Sorry Kate, you're done for the night. Keep it moving down State Street—got a line halfway to Red Wok.",
     reply: "Go grab some water and a Von's pretzel. Come back tomorrow once you've got your sea legs back.",
   };
 
@@ -625,7 +625,7 @@ function createHarrysEjectionVignette(parentGroup, world, shared) {
     let bx, bz, bYaw, bWalk = 0, bEscort = 0, bPoint = 0, bVisScale = 1;
 
     if (cycle < 3.6) {
-      // Phase 1: Bouncer actively escorts Hubauer straight out Harry's corner door onto the sidewalk
+      // Phase 1: Bouncer actively escorts Kate straight out Harry's corner door onto the sidewalk
       const u = cycle / 3.6;
       const ease = u * u * (3 - 2 * u);
       hx = T.MathUtils.lerp(H_DOOR.x, H_STAND.x, ease) + Math.sin(u * Math.PI * 3) * 0.08;
@@ -644,7 +644,7 @@ function createHarrysEjectionVignette(parentGroup, world, shared) {
       bPoint = T.MathUtils.smoothstep(u, 0.45, 0.9);
       bVisScale = T.MathUtils.smoothstep(cycle, 0.0, 0.35);
     } else if (cycle < 7.6) {
-      // Phase 2: Standoff on the corner sidewalk — Hubauer pleads, bouncer shakes head & points her away
+      // Phase 2: Standoff on the corner sidewalk — Kate pleads, bouncer shakes head & points her away
       const u = (cycle - 3.6) / 4.0;
       hx = H_STAND.x + Math.sin(t * 2.4) * 0.05;
       hz = H_STAND.z + Math.cos(t * 2.0) * 0.04;
@@ -658,7 +658,7 @@ function createHarrysEjectionVignette(parentGroup, world, shared) {
       bYaw = Math.atan2(hx - bx, hz - bz);
       bPoint = 1.0;
     } else if (cycle < 10.6) {
-      // Phase 3: Hubauer huffs off toward the corner; bouncer turns back to Harry's door (showing big gold "HARRY'S" back print!)
+      // Phase 3: Kate huffs off toward the corner; bouncer turns back to Harry's door (showing big gold "HARRY'S" back print!)
       const u = (cycle - 7.6) / 3.0;
       const ease = u * u * (3 - 2 * u);
       hx = T.MathUtils.lerp(H_STAND.x, H_LEAVE.x, ease);
@@ -684,20 +684,20 @@ function createHarrysEjectionVignette(parentGroup, world, shared) {
 
     const hy = world.ground(hx, hz) + SIDEWALK_LIFT;
     const by = world.ground(bx, bz) + SIDEWALK_LIFT;
-    hubauerPos.set(hx, hy, hz);
+    katePos.set(hx, hy, hz);
     bouncerPos.set(bx, by, bz);
 
-    // Position & animate Hubauer
+    // Position & animate Kate
     const hStep = Math.sin(t * 7.8) * 0.52 * hWalk;
-    hubauer.position.set(hx, hy + Math.abs(Math.sin(t * 7.8)) * 0.03 * hWalk, hz);
-    hubauer.rotation.set(0, hYaw, hSway);
-    hubauer.scale.setScalar(0.92 * Math.max(0.001, hVisScale));
+    kate.position.set(hx, hy + Math.abs(Math.sin(t * 7.8)) * 0.03 * hWalk, hz);
+    kate.rotation.set(0, hYaw, hSway);
+    kate.scale.setScalar(0.92 * Math.max(0.001, hVisScale));
     hLegL.rotation.x = hStep;
     hLegR.rotation.x = -hStep;
     const wave = Math.sin(t * 6.5);
     hArmL.rotation.set(-0.25 - hProtest * (1.05 + 0.32 * wave), 0, -0.18 - hProtest * 0.42);
     hArmR.rotation.set(-0.25 - hProtest * (1.05 - 0.32 * wave), 0, 0.18 + hProtest * 0.42);
-    hubauerHead.rotation.set(0.06 * Math.sin(t * 5.0), hWalk && cycle < 3.6 ? 0.65 : Math.sin(t * 4.2) * 0.22, 0);
+    kateHead.rotation.set(0.06 * Math.sin(t * 5.0), hWalk && cycle < 3.6 ? 0.65 : Math.sin(t * 4.2) * 0.22, 0);
 
     // Position & animate Harry's Bouncer
     const bStep = Math.sin(t * 6.8) * 0.44 * bWalk;
@@ -706,7 +706,7 @@ function createHarrysEjectionVignette(parentGroup, world, shared) {
     bouncer.scale.setScalar(1.06 * Math.max(0.001, bVisScale));
     bLegL.rotation.x = bStep;
     bLegR.rotation.x = -bStep;
-    // Left arm steers Hubauer by the shoulder while escorting; right arm emphatically points out to the street!
+    // Left arm steers Kate by the shoulder while escorting; right arm emphatically points out to the street!
     const pointJab = Math.sin(t * 5.4) * 0.14;
     bArmL.rotation.set(bEscort ? -1.15 : (bPoint ? -0.45 : bStep * 0.5), 0, bEscort ? 0.18 : -0.14);
     bArmR.rotation.set(bPoint ? (-1.45 + pointJab) : (bEscort ? -0.85 : -bStep * 0.5), 0, bPoint ? 0.32 : 0.14);
@@ -724,10 +724,10 @@ function createHarrysEjectionVignette(parentGroup, world, shared) {
   }
 
   function nearby(player, range) {
-    if (!parentGroup.visible || hubauer.scale.x < 0.2) return null;
+    if (!parentGroup.visible || kate.scale.x < 0.2) return null;
     let closest = null, best = range;
-    const dH = player.distanceToSquared(hubauerPos);
-    if (dH < best) { best = dH; closest = { profile: hubauerProfile, position: hubauerPos }; }
+    const dH = player.distanceToSquared(katePos);
+    if (dH < best) { best = dH; closest = { profile: kateProfile, position: katePos }; }
     const dB = player.distanceToSquared(bouncerPos);
     if (dB < best) { best = dB; closest = { profile: bouncerProfile, position: bouncerPos }; }
     return closest;
@@ -737,7 +737,7 @@ function createHarrysEjectionVignette(parentGroup, world, shared) {
     for (const d of disposables) d.dispose();
   }
 
-  return { root, update, nearby, dispose, hubauerPos, bouncerPos };
+  return { root, update, nearby, dispose, katePos, bouncerPos };
 }
 
 // =========================================================================

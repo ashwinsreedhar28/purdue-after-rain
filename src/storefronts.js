@@ -265,26 +265,26 @@ function drawInteriorScene(c,kind,background,color){
   // Base architectural interior depth gradient
   const glaze=c.createLinearGradient(0,gy,0,gy+gh);
   if(kind==='cafe'){
-    glaze.addColorStop(0,'#21201d');glaze.addColorStop(.24,'#4d3b2b');
-    glaze.addColorStop(.58,'#6c5035');glaze.addColorStop(.88,'#2e241c');glaze.addColorStop(1,'#181410');
+    glaze.addColorStop(0,'#342c24');glaze.addColorStop(.24,'#6d523a');
+    glaze.addColorStop(.58,'#916c46');glaze.addColorStop(.88,'#453427');glaze.addColorStop(1,'#241c16');
   }else if(kind==='pub'){
-    glaze.addColorStop(0,'#171412');glaze.addColorStop(.26,'#38261a');
-    glaze.addColorStop(.60,'#543722');glaze.addColorStop(.88,'#241913');glaze.addColorStop(1,'#120e0b');
+    glaze.addColorStop(0,'#27201a');glaze.addColorStop(.26,'#573a25');
+    glaze.addColorStop(.60,'#7c5130');glaze.addColorStop(.88,'#3a271c');glaze.addColorStop(1,'#1e1611');
   }else if(kind==='ice_cream'){
-    glaze.addColorStop(0,'#2b333a');glaze.addColorStop(.25,'#5e534a');
-    glaze.addColorStop(.56,'#7e6c5a');glaze.addColorStop(.88,'#3d3530');glaze.addColorStop(1,'#1f1c1a');
+    glaze.addColorStop(0,'#3b4650');glaze.addColorStop(.25,'#7f7062');
+    glaze.addColorStop(.56,'#a38c73');glaze.addColorStop(.88,'#544941');glaze.addColorStop(1,'#2c2724');
   }else if(kind==='asian'){
-    glaze.addColorStop(0,'#1c1816');glaze.addColorStop(.25,'#4c3224');
-    glaze.addColorStop(.56,'#6b452c');glaze.addColorStop(.88,'#2a1e18');glaze.addColorStop(1,'#16110e');
+    glaze.addColorStop(0,'#2f241f');glaze.addColorStop(.25,'#6f4832');
+    glaze.addColorStop(.56,'#96603b');glaze.addColorStop(.88,'#422d22');glaze.addColorStop(1,'#241914');
   }else if(kind==='pizza'){
-    glaze.addColorStop(0,'#1f1a18');glaze.addColorStop(.26,'#523426');
-    glaze.addColorStop(.58,'#6f452d');glaze.addColorStop(.88,'#2b1e19');glaze.addColorStop(1,'#15100d');
+    glaze.addColorStop(0,'#322621');glaze.addColorStop(.26,'#744934');
+    glaze.addColorStop(.58,'#985f3d');glaze.addColorStop(.88,'#422d24');glaze.addColorStop(1,'#231914');
   }else if(kind==='fast_casual'){
-    glaze.addColorStop(0,'#1e272e');glaze.addColorStop(.24,'#3e4648');
-    glaze.addColorStop(.56,'#5e5445');glaze.addColorStop(.88,'#2a2c2e');glaze.addColorStop(1,'#16191b');
+    glaze.addColorStop(0,'#313b42');glaze.addColorStop(.24,'#63675d');
+    glaze.addColorStop(.56,'#8d795a');glaze.addColorStop(.88,'#46443e');glaze.addColorStop(1,'#242628');
   }else{
-    glaze.addColorStop(0,'#1c2830');glaze.addColorStop(.25,'#2f3c44');
-    glaze.addColorStop(.56,'#4d463e');glaze.addColorStop(.88,'#23282b');glaze.addColorStop(1,'#14191c');
+    glaze.addColorStop(0,'#2c3b46');glaze.addColorStop(.25,'#4b5c66');
+    glaze.addColorStop(.56,'#75695a');glaze.addColorStop(.88,'#383f44');glaze.addColorStop(1,'#20262a');
   }
   c.fillStyle=glaze;c.fillRect(gx,gy,gw,gh);
 
@@ -389,12 +389,12 @@ function drawInteriorScene(c,kind,background,color){
     c.fillStyle='#323438';c.fillRect(36,262,192,52);
     c.fillStyle='#5c4534';c.fillRect(412,254,190,10);
     for(const lx of [92,184,458,548]){
-      const pool=c.createRadialGradient(lx,146,4,lx,176,84);
-      pool.addColorStop(0,'rgba(255,226,166,0.46)');pool.addColorStop(.5,'rgba(232,178,104,0.16)');pool.addColorStop(1,'rgba(232,178,104,0)');
+      const pool=c.createRadialGradient(lx,146,4,lx,176,94);
+      pool.addColorStop(0,'rgba(255,234,178,0.68)');pool.addColorStop(.5,'rgba(242,192,118,0.28)');pool.addColorStop(1,'rgba(232,178,104,0)');
       c.fillStyle=pool;c.fillRect(gx,gy,gw,gh);
       c.fillStyle='#1f2226';c.fillRect(lx-1,gy,2,26);
       c.fillStyle='#2a2e33';c.beginPath();c.moveTo(lx-12,gy+34);c.lineTo(lx+12,gy+34);c.lineTo(lx+5,gy+24);c.lineTo(lx-5,gy+24);c.closePath();c.fill();
-      c.fillStyle='#ffe8b8';c.fillRect(lx-7,gy+34,14,3);
+      c.fillStyle='#ffefc4';c.fillRect(lx-8,gy+34,16,4);
     }
   }else{
     // Retail vitrines & shelves
@@ -414,10 +414,10 @@ function drawInteriorScene(c,kind,background,color){
   c.beginPath();c.moveTo(166,gy);c.lineTo(198,gy);c.lineTo(124,gy+gh);c.lineTo(96,gy+gh);c.closePath();c.fill();
   c.beginPath();c.moveTo(418,gy);c.lineTo(504,gy);c.lineTo(426,gy+gh);c.lineTo(364,gy+gh);c.closePath();c.fill();
 
-  // Deep realistic shadow cast by the 3D pitched awning onto upper glass
-  const awningShadow=c.createLinearGradient(0,gy,0,gy+54);
-  awningShadow.addColorStop(0,'rgba(6,8,12,0.82)');
-  awningShadow.addColorStop(.48,'rgba(8,10,14,0.34)');
+  // Realistic shadow cast by the 3D pitched awning onto upper glass (keeps interior bright & readable!)
+  const awningShadow=c.createLinearGradient(0,gy,0,gy+46);
+  awningShadow.addColorStop(0,'rgba(6,8,12,0.44)');
+  awningShadow.addColorStop(.52,'rgba(8,10,14,0.16)');
   awningShadow.addColorStop(1,'rgba(8,10,14,0)');
   c.fillStyle=awningShadow;c.fillRect(gx,gy,gw,54);
 
@@ -484,11 +484,11 @@ function artwork(shop){
   c.fillStyle='rgba(255,248,232,0.74)';c.font='700 10px system-ui';c.textAlign='center';
   c.fillText(shop.hours?.label||'OPEN DAILY',320,218,106);
 
-  // Crisp illuminated fascia signboard (y: 6..108) with subtle overhead gooseneck-lamp light cones
+  // Crisp illuminated fascia signboard (y: 6..108) with bright overhead gooseneck-lamp light cones
   c.fillStyle=background;c.fillRect(0,6,640,102);
   for(const lx of [150,320,490]){
-    const cone=c.createRadialGradient(lx,8,4,lx,54,116);
-    cone.addColorStop(0,'rgba(255,242,208,0.22)');cone.addColorStop(.6,'rgba(255,232,188,0.06)');cone.addColorStop(1,'rgba(255,232,188,0)');
+    const cone=c.createRadialGradient(lx,8,4,lx,54,132);
+    cone.addColorStop(0,'rgba(255,244,212,0.38)');cone.addColorStop(.55,'rgba(255,232,188,0.14)');cone.addColorStop(1,'rgba(255,232,188,0)');
     c.fillStyle=cone;c.fillRect(0,6,640,102);
   }
   c.fillStyle='#5c4d44';c.fillRect(0,0,640,7);
@@ -858,19 +858,19 @@ export function buildStorefronts(scene,world,shops){
       const sidewalkY=y+.28;
       const panelH=3.14;
       const panelCenterY=sidewalkY+panelH*.5;
-      const face=signPanel(scene,material,width,panelH,x+nx*.21,panelCenterY,z+nz*.21,yaw,shop.name+' exterior storefront');
+      const face=signPanel(scene,material,width,panelH,x+nx*.29,panelCenterY,z+nz*.29,yaw,shop.name+' exterior storefront');
       storefrontWindows.push({x,z,nx,nz,sidewalkY,width,yaw,kind,shop});
       occupied.push([x,z,width]);
-      // 3D architectural storefront frame & fascia cabinet
+      // 3D architectural storefront frame & fascia cabinet (proud of procedural building pilasters at 0.24m)
       const frameTint=kind==='cafe'?'#3b2e26':kind==='pub'?'#243028':'#2c2a29';
-      frames.push([x+nx*.19,panelCenterY,z+nz*.19,yaw,width,frameTint]);
+      frames.push([x+nx*.27,panelCenterY,z+nz*.27,yaw,width,frameTint]);
       // 3D pitched striped fabric awning mounted right below the fascia signboard & above display glass
-      awnings.push([x+nx*.20,sidewalkY+2.24,z+nz*.20,yaw,width+.08,shop.storefront.background]);
+      awnings.push([x+nx*.28,sidewalkY+2.24,z+nz*.28,yaw,width+.08,shop.storefront.background]);
       // 3D gooseneck sign lamps above the fascia signboard
       const lampCount=width>4.2?3:2;
       for(let li=0;li<lampCount;li++){
         const u=((li+.5)/lampCount-.5)*width*.74;
-        const lx=x+nz*u+nx*.22, lz=z-nx*u+nz*.22;
+        const lx=x+nz*u+nx*.30, lz=z-nx*u+nz*.30;
         lamps.push([lx,sidewalkY+3.12,lz,yaw]);
       }
       // Sidewalk patio seating + A-frame chalkboard menu boards for eateries with verified clear sidewalk space
@@ -1077,17 +1077,17 @@ export function buildStorefronts(scene,world,shops){
           sign.userData.lightKey=key;
           if('emissiveIntensity' in sign.material){
             if(open){
-              sign.material.emissiveIntensity=.22+dusk*.72;
-              sign.material.emissive.setRGB(1,.90-dusk*.04,.74-dusk*.12);
+              sign.material.emissiveIntensity=.30+dusk*.92;
+              sign.material.emissive.setRGB(1,.93-dusk*.04,.78-dusk*.08);
               if(sign.material.color)sign.material.color.setRGB(1,1,1);
             }else{
-              // Closed storefront: interior lights and fascia sign are switched off
-              sign.material.emissiveIntensity=.012+dusk*.028;
-              sign.material.emissive.setRGB(.52,.58,.72);
-              if(sign.material.color)sign.material.color.setRGB(.74-dusk*.30,.76-dusk*.28,.80-dusk*.22);
+              // Closed storefront: dim commercial security night-light & readable fascia under street/gooseneck lamps
+              sign.material.emissiveIntensity=.14+dusk*.24;
+              sign.material.emissive.setRGB(.70,.75,.86);
+              if(sign.material.color)sign.material.color.setRGB(.84-dusk*.12,.86-dusk*.10,.90-dusk*.08);
             }
           }else if(sign.material.color){
-            sign.material.color.setRGB(.88+dusk*.15,.88+dusk*.08,.86-dusk*.04);
+            sign.material.color.setRGB(.90+dusk*.14,.90+dusk*.08,.88-dusk*.04);
           }
         }
       }

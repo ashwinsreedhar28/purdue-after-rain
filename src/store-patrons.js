@@ -16,9 +16,9 @@ import { isStoreOpen, storeHoursFor } from './store-hours.js';
 //   PMU, and 210 W Wood St incur 0 draw calls and 0 triangles.
 // - Strictly gated by real West Lafayette operating hours (isStoreOpen): 0 people when closed.
 
-const MAX_WINDOW = 220;
-const MAX_SEATED = 120;
-const MAX_STANDING = 160;
+const MAX_WINDOW = 280;
+const MAX_SEATED = 140;
+const MAX_STANDING = 180;
 
 // Collegiate wardrobe palette applied exclusively to torsos/sleeves via aTintMask = 1.0
 const TOP_PALETTE = [
@@ -120,20 +120,24 @@ function mergeMaskedParts(partSpecs) {
   return merged;
 }
 
-// Layer 1: Low-relief warm-backlit indoor window patron bust (~48 tris, depth 0.024m, anchored at local y = 0)
+// Layer 1: Grounded low-relief indoor restaurant/shop diner behind glass (~84 tris, depth 0.036m, anchored to sill)
 function buildWindowPatronGeo() {
   return mergeMaskedParts([
-    // Head + hair cap (fixed warm-dark silhouette)
-    [new T.BoxGeometry(0.21, 0.23, 0.022).translate(0, 0.72, 0), '#3b2e26', 0],
-    [new T.BoxGeometry(0.225, 0.09, 0.024).translate(0, 0.81, 0.001), '#221b17', 0],
+    // Warm-lit head + hair cap
+    [new T.BoxGeometry(0.21, 0.23, 0.034).translate(0, 0.72, 0), '#d9ad8a', 0],
+    [new T.BoxGeometry(0.225, 0.095, 0.036).translate(0, 0.82, 0.002), '#2b2019', 0],
     // Neck
-    [new T.BoxGeometry(0.085, 0.07, 0.018).translate(0, 0.59, 0), '#3b2e26', 0],
-    // Shoulders & upper torso (tinted by WINDOW_PALETTE via instanceColor)
-    [new T.BoxGeometry(0.42, 0.44, 0.024).translate(0, 0.34, 0), '#ffffff', 1],
-    // Lower torso / seated lap fade
-    [new T.BoxGeometry(0.38, 0.16, 0.022).translate(0, 0.08, 0), '#2b2420', 0],
-    // Subtle raised forearm / mug gesture on right side
-    [new T.BoxGeometry(0.11, 0.22, 0.022).rotateZ(0.22).translate(0.23, 0.28, 0.002), '#ffffff', 1],
+    [new T.BoxGeometry(0.085, 0.07, 0.028).translate(0, 0.59, 0), '#ce9f7d', 0],
+    // Collegiate hoodie / sweater torso (tinted by vibrant TOP_PALETTE via instanceColor)
+    [new T.BoxGeometry(0.42, 0.46, 0.036).translate(0, 0.33, 0), '#ffffff', 1],
+    // Arms resting toward indoor counter/table
+    [new T.BoxGeometry(0.10, 0.24, 0.032).rotateZ(-0.14).translate(-0.24, 0.28, 0.004), '#ffffff', 1],
+    [new T.BoxGeometry(0.10, 0.24, 0.032).rotateZ(0.20).translate(0.24, 0.29, 0.005), '#ffffff', 1],
+    // Ceramic ramen bowl / coffee cup on window counter ledge
+    [new T.BoxGeometry(0.10, 0.08, 0.032).translate(0.12, 0.13, 0.008), '#f4ead6', 0],
+    // Grounded dark-wood restaurant booth/counter apron extending cleanly down to the window sill (no floating torsos!)
+    [new T.BoxGeometry(0.56, 0.055, 0.034).translate(0, 0.07, 0.006), '#5a3d29', 0],
+    [new T.BoxGeometry(0.54, 0.28, 0.028).translate(0, -0.09, 0.002), '#2d2119', 0],
   ]);
 }
 
@@ -283,21 +287,21 @@ export function buildStorePatrons(scene, world, { storefrontWindows = [], bistro
     const tx = nz, tz = -nx; // tangent along storefront wall
     const isEatery = kind !== 'retail';
 
-    // 2 bays (left & right of center glass door) -> up to 4 patrons during rush, 1-2 off-peak
-    const bayOffsets = width >= 4.4
+    // 2 bays (left & right of center glass door) -> up to 4 vivid indoor diners during rush, 2+ off-peak
+    const bayOffsets = width >= 4.2
       ? [-width * 0.34, -width * 0.19, width * 0.19, width * 0.34]
       : [-width * 0.27, width * 0.27];
-    const ranks = bayOffsets.length === 4 ? [0.20, 0.68, 0.38, 0.84] : [0.22, 0.64];
+    const ranks = bayOffsets.length === 4 ? [0.14, 0.46, 0.24, 0.68] : [0.14, 0.44];
 
     for (let b = 0; b < bayOffsets.length; b++) {
-      const u = bayOffsets[b] + (rng() - 0.5) * 0.18;
-      // Sit 0.228m out from building wall (0.018m proud of signPanel at 0.21m -> 0 Z-fighting)
-      const px = x + tx * u + nx * 0.228;
-      const pz = z + tz * u + nz * 0.228;
-      // Seated waist height for cafes/restaurants/bars; slightly taller standing browsers/cashiers for retail
-      const py = sidewalkY + (isEatery ? 0.58 + rng() * 0.10 : 0.68 + rng() * 0.12);
-      const scale = 0.88 + rng() * 0.18;
-      const colHex = WINDOW_PALETTE[Math.floor(rng() * WINDOW_PALETTE.length)];
+      const u = bayOffsets[b] + (rng() - 0.5) * 0.16;
+      // Sit 0.312m out from building wall (0.022m proud of signPanel at 0.29m -> sleek glass-plane depth, 0 Z-fighting)
+      const px = x + tx * u + nx * 0.312;
+      const pz = z + tz * u + nz * 0.312;
+      // Grounded cleanly to the lower glass sill (~sidewalkY + 0.44) so the counter apron meets the kickplate flush
+      const py = sidewalkY + (isEatery ? 0.64 + rng() * 0.04 : 0.68 + rng() * 0.05);
+      const scale = 0.92 + rng() * 0.14;
+      const colHex = TOP_PALETTE[Math.floor(rng() * TOP_PALETTE.length)];
       colorObj.set(colHex);
       windowSlots.push({
         x: px,
@@ -316,6 +320,50 @@ export function buildStorePatrons(scene, world, { storefrontWindows = [], bistro
     }
   }
 
+  // ---- LAYER 1B: Grounded Indoor Window Diners strictly inside Bespoke Floor-to-Ceiling Glass Bays ----
+  const BESPOKE_WINDOW_DINERS = [
+    // Strings Ramen SE corner glowing sidelights (strictly inside glass, never on solid brick piers!)
+    { name: 'Strings', kind: 'asian', x: 569.50, z: 505.30, yaw: 0.825, offsets: [-1.22, 1.22], d: 0.18 },
+    // Noodles & Company grand chamfered SW corner bay windows
+    { name: 'Noodles & Company', kind: 'asian', x: 593.05, z: 504.80, yaw: -0.834, offsets: [-2.82, -2.38, 2.38, 2.82], d: 0.16 },
+    // Greyhouse Coffee corner display windows (Northwestern & State St)
+    { name: 'Greyhouse Coffee', kind: 'cafe', x: 500.08, z: 501.40, yaw: -1.608, offsets: [-0.82, 0.82], d: 0.16 },
+    { name: 'Greyhouse Coffee', kind: 'cafe', x: 503.40, z: 504.46, yaw: -0.019, offsets: [-0.90, 0.90], d: 0.16 },
+    // Mad Mushroom Pizza Pierce St display bay
+    { name: 'Mad Mushroom Pizza', kind: 'pizza', x: 402.28, z: 496.80, yaw: -1.567, offsets: [-0.72, 0.72], d: 0.16 },
+    // Potbelly Sandwich Shop Northwestern Ave sidelights
+    { name: 'Potbelly', kind: 'fast_casual', x: 482.96, z: 448.80, yaw: 1.562, offsets: [-1.06, 1.06], d: 0.18 },
+  ];
+  for (let i = 0; i < BESPOKE_WINDOW_DINERS.length; i++) {
+    const bw = BESPOKE_WINDOW_DINERS[i];
+    const shopObj = { name: bw.name, type: 'restaurant', hours: storeHoursFor({ name: bw.name, type: 'restaurant' }) };
+    const rng = makeRand(hashSeed(bw.name + ':bwin:' + i));
+    const c = Math.cos(bw.yaw), s = Math.sin(bw.yaw);
+    const baseY = world.ground(bw.x + s * 0.9, bw.z + c * 0.9) + 0.28;
+    for (let j = 0; j < bw.offsets.length; j++) {
+      const u = bw.offsets[j];
+      const px = bw.x + c * u + s * bw.d;
+      const pz = bw.z - s * u + c * bw.d;
+      const py = baseY + 0.72 + rng() * 0.04;
+      const colHex = TOP_PALETTE[Math.floor(rng() * TOP_PALETTE.length)];
+      colorObj.set(colHex);
+      windowSlots.push({
+        x: px,
+        y: py,
+        z: pz,
+        yaw: bw.yaw,
+        scale: 0.96 + rng() * 0.14,
+        rank: j % 2 === 0 ? 0.14 : 0.44,
+        phase: rng() * Math.PI * 2,
+        kind: bw.kind,
+        shop: shopObj,
+        r: colorObj.r,
+        g: colorObj.g,
+        b: colorObj.b,
+      });
+    }
+  }
+
   // ---- LAYER 2A: Real 3D Seated Diners at Sidewalk Bistro Tables ----
   for (let i = 0; i < bistroTables.length; i++) {
     const t = bistroTables[i];
@@ -324,7 +372,7 @@ export function buildStorePatrons(scene, world, { storefrontWindows = [], bistro
     const rng = makeRand(hashSeed((shop.name || '') + ':tbl:' + i));
     const cosY = Math.cos(tableYaw), sinY = Math.sin(tableYaw);
     const sides = [-1, 1];
-    const ranks = [0.25, 0.65]; // 1 seated diner during quiet open hours; pair during lunch/dinner rush
+    const ranks = [0.12, 0.42]; // Pairs of friends eating together during open hours!
     for (let sIdx = 0; sIdx < sides.length; sIdx++) {
       const side = sides[sIdx];
       const px = tx + cosY * (side * 0.62);
@@ -472,11 +520,11 @@ export function buildStorePatrons(scene, world, { storefrontWindows = [], bistro
   const windowGeo = buildWindowPatronGeo();
   const windowMat = makeMaskedCharacterMaterial({
     transparent: true,
-    opacity: 0.84,
-    depthWrite: false,
-    emissive: new T.Color('#6b4724'),
+    opacity: 0.90,
+    depthWrite: true,
+    emissive: new T.Color('#7a5732'),
     emissiveIntensity: 0.22,
-  }, false);
+  }, true);
   const windowMesh = new T.InstancedMesh(windowGeo, windowMat, MAX_WINDOW);
   windowMesh.count = 0;
   windowMesh.visible = false;
@@ -533,7 +581,7 @@ export function buildStorePatrons(scene, world, { storefrontWindows = [], bistro
     }
 
     const dusk = Math.max(0, Math.min(1, (evening - 0.16) / 0.56));
-    windowMat.emissiveIntensity = 0.16 + dusk * 0.58;
+    windowMat.emissiveIntensity = 0.18 + dusk * 0.34;
 
     const nowSec = typeof performance !== 'undefined' ? performance.now() * 0.001 : 0;
     const hourBucket = Math.floor((((hour % 24) + 24) % 24) * 4); // 15-minute buckets
@@ -550,7 +598,7 @@ export function buildStorePatrons(scene, world, { storefrontWindows = [], bistro
     lastAnimTime = nowSec;
 
     // Tight distance culling: 0 draw calls & 0 tris at Spawn, Engineering Fountain, PMU, and 210 W Wood St
-    const range = tier === 0 ? 68 : tier === 1 ? 88 : 122;
+    const range = tier === 0 ? 72 : tier === 1 ? 96 : 135;
     const rangeSq = range * range;
 
     // 1. Compact Layer 1 window patrons

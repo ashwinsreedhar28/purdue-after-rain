@@ -83,33 +83,36 @@ function makeKit(evening) {
     const doorW = sidelights ? Math.min(2.15, width * 0.56) : Math.min(2.25, width - 0.34);
 
     // Outer recessed surround jambs, header & grounded dark sill threshold
-    w.box(-width * 0.5 + 0.08, height * 0.5, recess * 0.45, 0.16, height, recess + 0.12, frame);
-    w.box(width * 0.5 - 0.08, height * 0.5, recess * 0.45, 0.16, height, recess + 0.12, frame);
-    w.box(0, height - 0.08, recess * 0.45, width, 0.16, recess + 0.14, frame);
-    w.box(0, 0.03, recess * 0.65, width + 0.12, 0.06, recess + 0.56, '#393734'); // concrete threshold
-    w.box(0, 0.045, recess + 0.16, doorW + 0.25, 0.03, 0.68, '#232528');        // walk-off entry mat
+    w.box(-width * 0.5 + 0.08, height * 0.5, recess * 0.55, 0.16, height, recess + 0.14, frame);
+    w.box(width * 0.5 - 0.08, height * 0.5, recess * 0.55, 0.16, height, recess + 0.14, frame);
+    w.box(0, height - 0.08, recess * 0.55, width, 0.16, recess + 0.16, frame);
+    w.box(0, 0.03, recess * 0.72, width + 0.12, 0.06, recess + 0.58, '#393734'); // concrete threshold
+    w.box(0, 0.045, recess + 0.22, doorW + 0.25, 0.03, 0.68, '#232528');        // walk-off entry mat
 
-    // Recessed warm backlit interior backing behind the glazing
-    w.glow(0, height * 0.5, 0.04, width - 0.22, height - 0.18, 0.06, interior);
+    // Recessed warm backlit glass & glowing interior depth (proud of backing wall at d <= 0.01)
+    const paneD = recess * 0.38;
+    const mullD = recess * 0.50;
+    const handleD = recess * 0.62;
+    w.glow(0, height * 0.5, paneD - 0.03, width - 0.22, height - 0.18, 0.04, interior);
 
-    // Door frame + glass leaves + horizontal push rails + vertical handles
-    w.box(0, doorH + 0.04, recess * 0.28, width - 0.18, 0.09, 0.10, frame); // transom bar
+    // Door frame + glowing glass leaves + horizontal push rails + vertical handles
+    w.box(0, doorH + 0.04, mullD, width - 0.18, 0.09, 0.10, frame); // transom bar
     if (doubleDoor) {
-      w.box(0, doorH * 0.5, recess * 0.32, 0.06, doorH, 0.07, frame); // center meeting stile
+      w.box(0, doorH * 0.5, mullD, 0.065, doorH, 0.08, frame); // center meeting stile
       for (const s of [-1, 1]) {
         const cx = s * doorW * 0.25;
         const leafW = doorW * 0.48;
-        w.box(cx, 0.14, recess * 0.30, leafW, 0.28, 0.06, kick);
-        w.box(cx, doorH * 0.54, recess * 0.26, leafW - 0.06, doorH - 0.36, 0.04, glass);
-        w.box(cx, 1.06, recess * 0.34, leafW - 0.08, 0.055, 0.04, handle); // push bar
-        w.box(s * 0.11, 1.08, recess * 0.38, 0.036, 0.34, 0.045, handle);  // pull handle
-        if (stripe) w.box(cx, 1.24, recess * 0.31, leafW - 0.08, 0.07, 0.025, stripe);
+        w.box(cx, 0.15, mullD, leafW, 0.30, 0.08, kick);
+        w.glow(cx, doorH * 0.54, paneD, leafW - 0.08, doorH - 0.36, 0.03, interior);
+        w.box(cx, 1.06, handleD, leafW - 0.10, 0.055, 0.04, handle); // push bar
+        w.box(s * 0.11, 1.08, handleD + 0.04, 0.038, 0.34, 0.045, handle); // pull handle
+        if (stripe) w.box(cx, 1.24, mullD + 0.02, leafW - 0.08, 0.07, 0.025, stripe);
       }
     } else {
-      w.box(0, 0.14, recess * 0.30, doorW, 0.28, 0.06, kick);
-      w.box(0, doorH * 0.54, recess * 0.26, doorW - 0.08, doorH - 0.36, 0.04, glass);
-      w.box(doorW * 0.36, 1.06, recess * 0.36, 0.04, 0.32, 0.05, handle);
-      if (stripe) w.box(0, 1.24, recess * 0.31, doorW - 0.10, 0.07, 0.025, stripe);
+      w.box(0, 0.15, mullD, doorW, 0.30, 0.08, kick);
+      w.glow(0, doorH * 0.54, paneD, doorW - 0.10, doorH - 0.36, 0.03, interior);
+      w.box(doorW * 0.36, 1.06, handleD + 0.02, 0.04, 0.32, 0.05, handle);
+      if (stripe) w.box(0, 1.24, mullD + 0.02, doorW - 0.10, 0.07, 0.025, stripe);
     }
 
     // Sidelights flanking the doors when the corner face is wide (>= 3.4m)
@@ -117,18 +120,20 @@ function makeKit(evening) {
       const sideW = (width - doorW - 0.36) * 0.5;
       for (const s of [-1, 1]) {
         const sx = s * (doorW * 0.5 + sideW * 0.5 + 0.06);
-        w.box(s * (doorW * 0.5 + 0.03), doorH * 0.5, recess * 0.32, 0.07, doorH, 0.08, frame);
-        w.box(sx, 0.26, recess * 0.28, sideW, 0.52, 0.08, kick);
-        w.box(sx, 0.52 + (doorH - 0.52) * 0.5, recess * 0.24, sideW - 0.04, doorH - 0.56, 0.04, glass);
+        w.box(s * (doorW * 0.5 + 0.03), doorH * 0.5, mullD, 0.075, doorH, 0.09, frame);
+        w.box(sx, 0.28, mullD, sideW, 0.56, 0.09, kick);
+        w.glow(sx, 0.56 + (doorH - 0.56) * 0.5, paneD, sideW - 0.06, doorH - 0.60, 0.03, interior);
+        // Subtle horizontal mid-mullion across sidelight glass
+        w.box(sx, 1.52, mullD, sideW, 0.045, 0.05, frame);
       }
     }
 
     // Transom glass & mullions above doors
     const transY = doorH + 0.08 + transomH * 0.5;
-    w.box(0, transY, recess * 0.26, width - 0.24, transomH - 0.06, 0.04, glass);
+    w.glow(0, transY, paneD, width - 0.24, transomH - 0.06, 0.03, interior);
     if (width > 2.6) {
       for (const s of [-1, 1]) {
-        w.box(s * width * 0.22, transY, recess * 0.30, 0.05, transomH, 0.06, frame);
+        w.box(s * width * 0.22, transY, mullD, 0.055, transomH, 0.07, frame);
       }
     }
   }
@@ -154,12 +159,14 @@ function makeKit(evening) {
   // Tall display window bay wrapping the flanking street walls of a corner building
   function cornerBayWindow(w, u, width, yBase, height, frame = '#24272b', kick = '#2f2b28', interior = '#d6994c') {
     const cy = yBase + height * 0.5;
-    w.box(u, cy, 0.08, width + 0.16, height + 0.14, 0.12, frame);
-    w.box(u, 0.28, 0.11, width + 0.16, 0.56, 0.14, kick);
-    w.glow(u, cy + 0.16, 0.06, width - 0.06, height - 0.42, 0.04, interior);
-    w.box(u, cy + 0.16, 0.13, width - 0.06, height - 0.42, 0.03, '#4c606a');
-    w.box(u, cy + height * 0.22, 0.16, width, 0.055, 0.04, frame);
-    if (width > 2.2) w.box(u, cy + 0.16, 0.16, 0.055, height - 0.40, 0.04, frame);
+    // Perimeter frame rails (keeps center glass open so warm interior glow shines cleanly!)
+    w.box(u - width * 0.5 - 0.04, cy, 0.14, 0.10, height + 0.14, 0.14, frame);
+    w.box(u + width * 0.5 + 0.04, cy, 0.14, 0.10, height + 0.14, 0.14, frame);
+    w.box(u, yBase + height + 0.04, 0.14, width + 0.16, 0.10, 0.14, frame);
+    w.box(u, 0.28, 0.15, width + 0.16, 0.56, 0.16, kick);
+    w.glow(u, cy + 0.16, 0.12, width - 0.04, height - 0.38, 0.04, interior);
+    w.box(u, cy + height * 0.22, 0.17, width, 0.055, 0.05, frame);
+    if (width > 2.2) w.box(u, cy + 0.16, 0.17, 0.055, height - 0.36, 0.05, frame);
   }
 
   function finish(group, name) {
@@ -251,8 +258,8 @@ export function buildCornerEntrances(scene, world) {
     const cx = 500.40, cz = 504.10, yaw = -0.644;
     const y = groundAt(cx - 0.6, cz + 0.8);
     const w = k.wall(cx, y, cz, yaw);
-    // Historic dark-charcoal timber & brick corner surround wrapping past the 1m bevel
-    w.box(0, 1.98, 0.08, 3.15, 3.96, 0.42, '#222428');
+    // Historic dark-charcoal timber & brick corner surround cleanly behind portal glazing
+    w.box(0, 1.98, -0.06, 3.15, 3.96, 0.16, '#222428');
     w.box(-1.54, 1.98, 0.18, 0.28, 3.96, 0.36, '#7a493c'); // flanking brick piers
     w.box(1.54, 1.98, 0.18, 0.28, 3.96, 0.36, '#7a493c');
     w.box(0, 3.96, 0.22, 3.45, 0.20, 0.48, '#cfc2ae');     // limestone cornice lintel
@@ -290,7 +297,7 @@ export function buildCornerEntrances(scene, world) {
     const cx = 402.70, cz = 499.95, yaw = -1.081;
     const y = groundAt(cx - 0.9, cz + 0.5);
     const w = k.wall(cx, y, cz, yaw);
-    w.box(0, 1.92, 0.08, 2.55, 3.84, 0.38, '#2b212a');
+    w.box(0, 1.92, -0.06, 2.55, 3.84, 0.16, '#2b212a');
     w.box(0, 3.86, 0.18, 2.85, 0.18, 0.42, '#c8b8a2');
     k.portal(w, 2.24, 3.24, {
       frame: '#261e26',
@@ -323,27 +330,78 @@ export function buildCornerEntrances(scene, world) {
     const cx = 569.50, cz = 505.30, yaw = 0.825;
     const y = groundAt(cx + 0.8, cz + 0.7);
     const w = k.wall(cx, y, cz, yaw);
-    w.box(0, 1.98, 0.08, 3.68, 3.96, 0.34, '#292625');
-    w.box(-1.82, 1.98, 0.16, 0.30, 3.96, 0.32, '#c8bba7');
-    w.box(1.82, 1.98, 0.16, 0.30, 3.96, 0.32, '#c8bba7');
-    k.portal(w, 3.34, 3.30, {
-      frame: '#232020',
-      kick: '#2d2420',
-      glass: '#495459',
-      interior: '#e69848',
-      handle: '#d9b882',
-      recess: 0.34,
+    // Backing surround cleanly BEHIND the recessed portal (front face d = 0.01) so warm interior shines out!
+    w.box(0, 1.98, -0.07, 3.84, 3.96, 0.16, '#231e1c');
+    // Flanking limestone architectural corner piers with warm Japanese cedar-slat inner reveals
+    for (const s of [-1, 1]) {
+      w.box(s * 1.84, 1.98, 0.16, 0.30, 3.96, 0.34, '#c8bba7');
+      w.box(s * 1.66, 1.68, 0.22, 0.12, 3.36, 0.28, '#9e6b3f'); // warm natural cedar vertical trim
+      // Warm brass architectural wall sconce on each pier
+      w.box(s * 1.84, 2.32, 0.36, 0.12, 0.24, 0.10, '#2b2420');
+      w.glow(s * 1.84, 2.32, 0.42, 0.08, 0.16, 0.03, '#ffd285');
+    }
+    // Warm cedar transom frieze strip above the glowing doors
+    w.box(0, 3.24, 0.24, 3.44, 0.16, 0.24, '#8d5b34');
+    // Glowing recessed double glass entry doors, sidelights & warm interior ramen-bar backdrop
+    k.portal(w, 3.26, 3.22, {
+      frame: '#231c19',
+      kick: '#3a281d',
+      glass: '#f2b866',
+      interior: '#f2ae58',
+      handle: '#e5c17a',
+      recess: 0.36,
       sidelights: true,
       doubleDoor: true,
+      stripe: '#b8322a',
     });
-    k.canopy(w, 3.92, 3.34, 1.44, 0.48, '#282322', '#c88f4c', 2);
-    w.sign(0, 3.58, 1.58, 3.66, 0.42, (ctx, W, H) => {
-      ctx.fillStyle = '#241f1e';
+    // Traditional dark-cedar Japanese shoji transom lattice & crisp illuminated RAMEN sign inside the transom
+    w.box(0, 0.96, 0.16, 2.86, 0.06, 0.04, '#362319');
+    w.sign(0, 2.82, 0.20, 1.32, 0.34, (ctx, W, H) => {
+      ctx.fillStyle = '#261815';
       ctx.fillRect(0, 0, W, H);
-      ctx.strokeStyle = '#d9a45b';
-      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#ff6a4a';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(10, 10, W - 20, H - 20);
+      paintText(ctx, 'OPEN  ·  RAMEN  ·  麺', W / 2, H * 0.53, 40, '#ff8e6b', 'system-ui', '900');
+    });
+    // Illuminated wooden wall-mounted menu box on the right pier with crisp printed ramen menu header
+    w.box(1.78, 1.48, 0.36, 0.56, 0.72, 0.09, '#3b2619');
+    w.sign(1.78, 1.48, 0.415, 0.46, 0.60, (ctx, W, H) => {
+      ctx.fillStyle = '#fbf0d9';
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#b82e26';
+      ctx.fillRect(0, 0, W, 32);
+      paintText(ctx, 'RAMEN MENU', W / 2, 17, 20, '#fff7e8', 'system-ui', '900');
+      ctx.fillStyle = '#3a2a20';
+      for (let r = 0; r < 5; r++) {
+        ctx.fillRect(34, 44 + r * 15, W - 110, 5);
+        ctx.fillRect(W - 60, 44 + r * 15, 28, 5);
+      }
+    });
+    // Cantilevered dark-timber & gold-trimmed canopy with warm cedar soffit & 3 downlights
+    k.canopy(w, 4.02, 3.34, 1.54, 0.50, '#231c1a', '#d8a056', 3);
+    w.box(0, 3.35, 0.84, 3.84, 0.04, 1.38, '#9c683d'); // warm cedar wood soffit ceiling
+    // Two glowing hanging Japanese chochin paper lanterns suspended beneath the canopy!
+    for (const s of [-1, 1]) {
+      const lx = s * 1.42, lz = 1.06;
+      w.box(lx, 3.16, lz, 0.025, 0.36, 0.025, '#1d1918');       // lantern cord
+      w.box(lx, 2.97, lz, 0.22, 0.045, 0.22, '#1f1a18');        // black lacquered top cap
+      w.glow(lx, 2.75, lz, 0.28, 0.38, 0.28, s < 0 ? '#ff6f48' : '#ffd280'); // glowing crimson & cream chochin
+      w.box(lx, 2.75, lz, 0.295, 0.025, 0.295, '#3b1c18');      // center bamboo rib
+      w.box(lx, 2.54, lz, 0.20, 0.045, 0.20, '#1f1a18');        // black bottom ring
+    }
+    w.sign(0, 3.59, 1.68, 3.78, 0.44, (ctx, W, H) => {
+      ctx.fillStyle = '#201816';
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = '#e6af62';
+      ctx.lineWidth = 5;
       ctx.strokeRect(8, 8, W - 16, H - 16);
-      paintText(ctx, 'STRINGS RAMEN', W / 2, H * 0.52, 42, '#f5e4cb', 'system-ui', '800');
+      // Red Japanese hanko stamp badge on left
+      ctx.fillStyle = '#c83228';
+      ctx.fillRect(28, 28, 64, 72);
+      paintText(ctx, '麺', 60, 66, 44, '#fff4df', 'serif', 'bold');
+      paintText(ctx, 'STRINGS RAMEN', W * 0.56, H * 0.43, 40, '#fff2db', 'system-ui', '900');
+      paintText(ctx, 'AUTHENTIC JAPANESE RAMEN SHOP', W * 0.56, H * 0.76, 17, '#e6b873', 'system-ui', '700');
     });
   }
 
@@ -353,7 +411,7 @@ export function buildCornerEntrances(scene, world) {
     const cx = 593.05, cz = 504.80, yaw = -0.834;
     const y = groundAt(cx - 0.8, cz + 0.8);
     const w = k.wall(cx, y, cz, yaw);
-    w.box(0, 2.08, 0.08, 7.18, 4.16, 0.36, '#3b2b20');
+    w.box(0, 2.08, -0.07, 7.18, 4.16, 0.16, '#3b2b20');
     for (const px of [-3.46, -1.78, 1.78, 3.46]) {
       w.box(px, 2.08, 0.16, 0.32, 4.16, 0.34, '#c7b8a2');
     }
@@ -386,7 +444,7 @@ export function buildCornerEntrances(scene, world) {
     const lcx = 593.70, lcz = 428.20, lyaw = -2.356;
     const ly = groundAt(lcx - 0.8, lcz - 0.8);
     const lw = k.wall(lcx, ly, lcz, lyaw);
-    lw.box(0, 1.98, 0.08, 4.90, 3.96, 0.32, '#282c31');
+    lw.box(0, 1.98, -0.07, 4.90, 3.96, 0.16, '#282c31');
     k.portal(lw, 4.30, 3.28, {
       frame: '#23272c',
       kick: '#2c3138',
@@ -614,7 +672,7 @@ export function buildCornerEntrances(scene, world) {
     const cx = 481.25, cz = 367.85, yaw = 0.78;
     const y = groundAt(cx + 0.9, cz + 0.9);
     const w = k.wall(cx, y, cz, yaw);
-    w.box(0, 1.98, 0.06, 3.20, 3.96, 0.42, '#262b30');
+    w.box(0, 1.98, -0.07, 3.20, 3.96, 0.16, '#262b30');
     k.portal(w, 2.74, 3.24, {
       frame: '#21262b',
       kick: '#2a3036',
@@ -652,8 +710,8 @@ export function buildCornerEntrances(scene, world) {
     const cx = 302.20, cz = 497.85, yaw = -0.766;
     const y = groundAt(cx - 0.8, cz + 0.8);
     const w = ku.wall(cx, y, cz, yaw);
-    // Warm limestone & bronze corner surround
-    w.box(0, 1.98, 0.08, 3.85, 3.96, 0.34, '#242220');
+    // Warm limestone & bronze corner surround cleanly behind portal glazing
+    w.box(0, 1.98, -0.07, 3.85, 3.96, 0.16, '#242220');
     w.box(-1.90, 1.98, 0.16, 0.30, 3.96, 0.34, '#c7b8a3');
     w.box(1.90, 1.98, 0.16, 0.30, 3.96, 0.34, '#c7b8a3');
     ku.portal(w, 3.46, 3.30, {
