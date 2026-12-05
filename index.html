@@ -47,6 +47,10 @@
 <div id="world-message" role="status"></div>
 <div id="health-status" hidden><span>Health</span><progress id="health-meter" max="100" value="100" aria-label="Player health"></progress></div>
 <button id="student-talk" type="button" hidden>Talk to <span id="student-name"></span> <kbd>C</kbd></button>
+<div id="earhart-luke-actions" role="group" aria-label="Luke outside Earhart Hall" hidden>
+  <button id="earhart-report" type="button">Report to your RA</button>
+  <button id="earhart-talk" type="button">Talk to Luke <kbd>C</kbd></button>
+</div>
 <button id="info-kiosk" type="button" hidden><span id="info-kiosk-name">Campus Information</span> · Open Map <kbd>E</kbd></button>
 <div id="pond-actions"><button id="pond-sit" type="button" hidden>Sit at Sinninger Pond <kbd>E</kbd></button><button id="pond-dive" type="button" hidden>Dive into Pond <kbd>G</kbd></button></div>
 <button id="slayter-sled" type="button" hidden>Grab Dining Tray &amp; Sled Slayter Hill <kbd>G</kbd></button>
@@ -206,6 +210,7 @@
   <div id="student-major"></div>
   <p id="student-line" role="status"></p>
   <button id="student-reply" type="button">How are you getting through it?</button>
+  <button id="student-report-luke" type="button" hidden>Report to your RA</button>
 </dialog>
 <!-- story-dev -->
 <dialog id="story-setup" aria-labelledby="story-setup-heading">

@@ -31,6 +31,87 @@ export const distanceToAmpmGuest=position=>Math.hypot(position.x-ampmGuest.x,pos
 const palette=['#c07b55','#e5c482','#638f89','#9e666d','#6b7d99','#c1a89b','#8e9c63','#966b57'];
 const complexions=['#714833','#8c5c42','#5f392d','#9e6950','#603a2c','#b07a5e','#79533c','#4e3027'];
 
+function npcLabel(name, dialogue = []) {
+  const canvas = document.createElement('canvas');
+  const hasDialogue = dialogue.length > 0;
+  canvas.width = hasDialogue ? 368 : 128;
+  canvas.height = hasDialogue ? 136 : 58;
+  const ctx = canvas.getContext('2d');
+  const { width, height } = canvas;
+  const boxBottom = height - (hasDialogue ? 16 : 3);
+  ctx.fillStyle = '#141b24';
+  ctx.strokeStyle = '#c7a46c';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.roundRect(3, 3, width - 6, boxBottom - 3, 13);
+  ctx.fill();
+  ctx.stroke();
+
+  if (hasDialogue) {
+    ctx.beginPath();
+    ctx.moveTo(width / 2 - 11, boxBottom - 1);
+    ctx.lineTo(width / 2, height - 2);
+    ctx.lineTo(width / 2 + 11, boxBottom - 1);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#f9daa0';
+  ctx.font = '700 29px system-ui, sans-serif';
+  ctx.fillText(name, width / 2, hasDialogue ? 27 : height / 2);
+  ctx.fillStyle = '#fff6e8';
+  ctx.font = '600 25px system-ui, sans-serif';
+  dialogue.forEach((line, i) => ctx.fillText(line, width / 2, 65 + i * 31, width - 24));
+
+  const texture = new T.CanvasTexture(canvas);
+  texture.colorSpace = T.SRGBColorSpace;
+  const sprite = new T.Sprite(new T.SpriteMaterial({ map: texture, transparent: true, depthWrite: false, toneMapped: false }));
+  const scale = hasDialogue ? 3.4 : 0.96;
+  sprite.scale.set(scale, scale * height / width, 1);
+  sprite.center.set(0.5, 0);
+  sprite.position.y = 1.96;
+  sprite.raycast = () => {};
+  return sprite;
+}
+
+function earhartLuke(scene, world) {
+  const x = -939, z = 344;
+  const luke = person('#74638e', '#ba8d71', 12);
+  luke.model.name = 'Luke · Earhart Hall';
+  luke.model.position.set(x, world.ground(x, z) + 0.3, z);
+  const bubble = npcLabel('Luke', ['man I loooove freshman!', 'They are the baddest']);
+  const reportKey = 'purdue-earhart-luke-reported';
+  let reported = localStorage.getItem(reportKey) === 'yes';
+  bubble.visible = false;
+  luke.model.add(bubble);
+  luke.model.visible = false;
+  scene.add(luke.model);
+
+  function nearby(player) {
+    return !reported && luke.model.position.distanceToSquared(player) < 11 * 11;
+  }
+
+  function update(t, camera, player) {
+    if (reported) return;
+    luke.model.visible = luke.model.position.distanceToSquared(camera) < 55 * 55;
+    bubble.visible = luke.model.visible && nearby(player);
+    if (!luke.model.visible) return;
+    luke.pose(0, false, false, 0, 0, t);
+    if (bubble.visible) luke.model.rotation.y = Math.atan2(player.x - x, player.z - z);
+  }
+
+  function report() {
+    reported = true;
+    luke.model.visible = false;
+    bubble.visible = false;
+    localStorage.setItem(reportKey, 'yes');
+  }
+
+  return { nearby, report, update };
+}
+
 function dance(scene,world){
   const {x,z}=parkCenter;
   const crowd=new T.Group();crowd.name='Tommy Johnston Neighborhood Park cookout';scene.add(crowd);
@@ -264,6 +345,8 @@ function policeScene(scene,world){
   const group=new T.Group();group.name='Fictional 1 AM VERVE police scene';group.visible=false;scene.add(group);
   const officers=[person('#263443','#ae7c61'),person('#283745','#92654d')];
   const stopped=person('#a28274','#b18068');
+  stopped.model.name = 'Luke · VERVE arrest scene';
+  stopped.model.add(npcLabel('Luke'));
   for(const officer of officers){uniform(officer);group.add(officer.model);}
   stopped.model.scale.setScalar(.79);group.add(stopped.model);
   const cuffs=new T.Mesh(new T.TorusGeometry(.05,.009,6,12),new T.MeshLambertMaterial({color:'#a68b56'}));
@@ -682,6 +765,7 @@ export function neighborhoodScenes(scene,world,material){
   const {crowd,update:danceAt,nearby:danceNearby}=dance(scene,world);
   const grill=barbecue(scene,world,material);
   const police=policeScene(scene,world);
+  const luke=earhartLuke(scene,world);
   const ampm=ampmCharacters(scene,world);
   const rawls=rawlsSmokers(scene,world);
   const chiller=chillerImSmoker(scene,world);
@@ -716,6 +800,7 @@ export function neighborhoodScenes(scene,world,material){
     const arrest=atOne&&nearVerve;
     const elapsed=arrest?Math.min(t-start,23.4):0;
     police(arrest,elapsed);
+    luke.update(t,camera,player);
     const nearRawls=Math.hypot(camera.x-rawlsLawnCenter.x,camera.z-rawlsLawnCenter.z)<115;
     rawls.update(t,nearRawls);
     const nearChiller=Math.hypot(camera.x-chillerImSpot.x,camera.z-chillerImSpot.z)<115;
@@ -765,5 +850,5 @@ export function neighborhoodScenes(scene,world,material){
     }
     return closest;
   }
-  return {update,nearby,state:()=>state,ampm};
+  return {update,nearby,state:()=>state,ampm,earhartLuke:luke};
 }
