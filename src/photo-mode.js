@@ -30,6 +30,8 @@ export function createPhotoMode({
   let anchorZ = 0;
   let prevFov = 57;
   let drag = null;
+  const activePointers = new Map();
+  let pinchDist = 0;
   let flashTimer = 0;
   const keys = new Set();
 
@@ -71,10 +73,13 @@ export function createPhotoMode({
     prevFov = camera.fov;
     keys.clear();
     drag = null;
+    activePointers.clear();
+    pinchDist = 0;
     if (document.pointerLockElement) document.exitPointerLock?.();
     resetOrbit(yawHint);
     document.body.classList.add('photo-mode');
-    if (statusEl) statusEl.textContent = 'Drag to orbit · Scroll zoom · WASD/QE move · Space snap';
+    const isCoarse = typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches;
+    if (statusEl) statusEl.textContent = isCoarse ? 'Drag to orbit · Pinch to zoom · Tap Snap PNG' : 'Drag to orbit · Scroll zoom · WASD/QE move · Space snap';
     onToggle?.(true);
     syncUi();
   }
@@ -84,6 +89,8 @@ export function createPhotoMode({
     active = false;
     keys.clear();
     drag = null;
+    activePointers.clear();
+    pinchDist = 0;
     camera.fov = prevFov;
     camera.updateProjectionMatrix();
     document.body.classList.remove('photo-mode');
@@ -221,10 +228,29 @@ export function createPhotoMode({
   canvas.addEventListener('pointerdown', e => {
     if (!active || e.button !== 0) return;
     canvas.setPointerCapture?.(e.pointerId);
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (activePointers.size === 1) {
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      pinchDist = 0;
+    } else if (activePointers.size === 2) {
+      drag = null;
+      const [a, b] = [...activePointers.values()];
+      pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
+    }
   });
   canvas.addEventListener('pointermove', e => {
-    if (!active || !drag || drag.id !== e.pointerId) return;
+    if (!active || !activePointers.has(e.pointerId)) return;
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (activePointers.size === 2) {
+      const [a, b] = [...activePointers.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinchDist > 4 && d > 4) {
+        orbitDist = T.MathUtils.clamp(orbitDist * (pinchDist / d), 2.2, 34);
+      }
+      pinchDist = d;
+      return;
+    }
+    if (!drag || drag.id !== e.pointerId) return;
     const dx = e.clientX - drag.x;
     const dy = e.clientY - drag.y;
     drag.x = e.clientX;
@@ -233,10 +259,18 @@ export function createPhotoMode({
     orbitPitch = T.MathUtils.clamp(orbitPitch + dy * 0.0045, -0.35, 1.25);
   });
   const endDrag = e => {
-    if (drag && drag.id === e.pointerId) drag = null;
+    activePointers.delete(e.pointerId);
+    if (activePointers.size < 2) pinchDist = 0;
+    if (activePointers.size === 1) {
+      const [[id, pt]] = [...activePointers.entries()];
+      drag = { id, x: pt.x, y: pt.y };
+    } else if (drag && drag.id === e.pointerId) {
+      drag = null;
+    }
   };
   canvas.addEventListener('pointerup', endDrag);
   canvas.addEventListener('pointercancel', endDrag);
+  canvas.addEventListener('lostpointercapture', endDrag);
   canvas.addEventListener('wheel', e => {
     if (!active) return;
     e.preventDefault();

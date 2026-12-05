@@ -199,7 +199,7 @@ input{accent-color:var(--gold)}
   #controls{display:none}
   #touch{display:flex;position:absolute;bottom:45px;left:20px;right:20px;justify-content:space-between;align-items:end}
   #touch>*{pointer-events:auto}
-  #touch button{min-height:46px}
+  #touch button{min-height:46px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
   #stick{
     width:96px;height:96px;border:1.5px solid rgba(223,185,120,.38);border-radius:50%;
     background:rgba(16,22,30,.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
@@ -349,10 +349,26 @@ input{accent-color:var(--gold)}
 #pete-toggle{width:100%;margin:-4px 0 8px;font-size:.84rem;border-color:rgba(237,106,96,.48);color:#ffd0c4}
 #pete-toggle[data-removed="true"]{border-color:rgba(169,234,211,.48);color:var(--mint)}
 .dialog-actions{display:flex;gap:8px;flex-wrap:wrap}
-#touch .touch-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:min(238px,calc(100% - 106px))}
+#touch .touch-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:min(264px,calc(100% - 108px))}
 #touch .touch-actions button{padding-inline:.58rem;font-size:.85rem}
+#touch .touch-flight,#touch .touch-para,#touch .touch-special{display:none}
+#touch .touch-actions button.held{filter:brightness(1.22);transform:scale(.96)}
+#touch-thr-up,#touch-para-slow{border-color:rgba(169,234,211,.68);color:var(--mint);font-weight:700}
+#touch-thr-dn,#touch-para-fast{border-color:rgba(240,180,120,.62);color:#ffdcb4;font-weight:680}
+#touch-special-horn{border-color:rgba(223,185,120,.66);color:var(--gold);font-weight:700}
+body.flying #touch .touch-actions button:not(.touch-flight),
+body.parachuting #touch .touch-actions button:not(.touch-para),
+body.driving-special #touch .touch-actions button:not(.touch-special):not(#touch-jump),
+body.on-bus #touch .touch-actions button:not(.touch-bus-only){display:none}
+body.flying #touch .touch-flight,
+body.parachuting #touch .touch-para,
+body.driving-special #touch .touch-special{display:inline-flex;align-items:center;justify-content:center}
+body.flying #emote-menu,body.flying #paint-button,
+body.parachuting #emote-menu,body.parachuting #paint-button,
+body.driving-special #emote-menu,body.driving-special #paint-button,
+body.on-bus #emote-menu,body.on-bus #paint-button{display:none}
 #time-resume{margin-bottom:.5rem}
-#brake-hint,body.riding #jump-hint,body.riding #web-hint,body.riding #touch-web{display:none}
+#brake-hint,body.riding #jump-hint,body.riding #web-hint,body.riding #touch-web,body.riding #touch-bus{display:none}
 body.riding #brake-hint{display:inline}
 
 #ampm-offer{
@@ -442,11 +458,11 @@ body.riding #brake-hint{display:inline}
   .wordmark{font-size:.66rem;letter-spacing:.06em}
   .wordmark small,body.playing .wordmark>div{display:none}
   .toolbar{gap:4px;flex-wrap:wrap;justify-content:flex-end;flex:1 1 auto;min-width:0}
-  .toolbar button{font-size:.70rem;padding:5px 7px;white-space:nowrap}
-  #boundary-notice{top:132px;font-size:.74rem;padding:5px 11px;max-width:calc(100% - 24px);white-space:normal;text-align:center}
-  .location{left:12px;top:84px;padding:7px 11px;min-width:0}
-  #minimap{right:12px;top:84px;width:90px;height:90px}
-  #nav-guide{top:182px;right:12px;max-width:196px}
+  .toolbar button{font-size:.66rem;padding:4px 6px;white-space:nowrap}
+  #boundary-notice{top:138px;font-size:.74rem;padding:5px 11px;max-width:calc(100% - 24px);white-space:normal;text-align:center}
+  .location{left:12px;top:92px;padding:7px 10px;min-width:0;max-width:calc(100% - 122px)}
+  #minimap{right:12px;top:92px;width:90px;height:90px}
+  #nav-guide{top:190px;right:12px;max-width:196px}
   #pete-alert{top:125px;left:12px;transform:none;max-width:calc(100% - 115px);font-size:.76rem;padding:5px 11px}
   #emote-menu{left:12px}
   footer{padding-inline:12px;font-size:.64rem}
@@ -489,6 +505,7 @@ body.inside #minimap,body.inside #touch-web,body.inside #touch-bus,body.inside #
   #world-tools{left:12px;bottom:203px;flex-wrap:wrap;right:12px;pointer-events:none}
   #world-tools button{min-height:44px;pointer-events:auto}
   #world-tools kbd{display:none}
+  #world-message{top:46%}
   #health-status{left:12px;top:218px}
 }
 #paint-feedback{margin-top:.45rem;color:#dbbe88;font-size:.81rem}

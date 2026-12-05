@@ -716,22 +716,57 @@ export function campusMap(world, landmarks, shops, guide, actions) {
     const rect = full.getBoundingClientRect();
     return [(e.clientX - rect.left) / rect.width * full.width, (e.clientY - rect.top) / rect.height * full.height];
   }
+  const mapPointers = new Map();
+  let mapPinchDist = 0;
+  let wasPinching = false;
   full.addEventListener('wheel', e => { e.preventDefault(); scaleBy(Math.exp(-e.deltaY * .002), ...point(e)); }, { passive: false });
   full.addEventListener('pointerdown', e => {
     if (e.button !== 0) return;
     full.setPointerCapture(e.pointerId);
     const [x, y] = point(e);
-    drag = { id: e.pointerId, x, y, travelled: 0 };
+    mapPointers.set(e.pointerId, { x, y });
+    if (mapPointers.size === 1) {
+      drag = { id: e.pointerId, x, y, travelled: 0 };
+      mapPinchDist = 0;
+      wasPinching = false;
+    } else if (mapPointers.size === 2) {
+      drag = null;
+      wasPinching = true;
+      const [a, b] = [...mapPointers.values()];
+      mapPinchDist = Math.hypot(a.x - b.x, a.y - b.y);
+    }
   });
   full.addEventListener('pointermove', e => {
-    if (drag?.id !== e.pointerId) return;
+    if (!mapPointers.has(e.pointerId)) return;
     const [x, y] = point(e);
+    mapPointers.set(e.pointerId, { x, y });
+    if (mapPointers.size === 2) {
+      const [a, b] = [...mapPointers.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (mapPinchDist > 4 && d > 4) {
+        scaleBy(d / mapPinchDist, (a.x + b.x) * 0.5, (a.y + b.y) * 0.5);
+      }
+      mapPinchDist = d;
+      return;
+    }
+    if (drag?.id !== e.pointerId) return;
     const dx = x - drag.x, dy = y - drag.y;
     drag.travelled += Math.hypot(dx, dy); drag.x = x; drag.y = y;
     panX += dx; panY += dy; constrain(); renderFull();
   });
   full.addEventListener('pointerup', e => {
-    if (drag?.id !== e.pointerId) return;
+    mapPointers.delete(e.pointerId);
+    if (mapPointers.size < 2) mapPinchDist = 0;
+    if (mapPointers.size === 1) {
+      const [[id, pt]] = [...mapPointers.entries()];
+      drag = { id, x: pt.x, y: pt.y, travelled: 99 };
+      return;
+    }
+    if (wasPinching || drag?.id !== e.pointerId) {
+      drag = null;
+      if (mapPointers.size === 0) wasPinching = false;
+      return;
+    }
     const click = drag.travelled < 7; drag = null;
     if (!click) return;
     const [x, y] = point(e);
@@ -789,7 +824,14 @@ export function campusMap(world, landmarks, shops, guide, actions) {
     if (nearest) select(nearest);
     else dropCustomPin(x, y);
   });
-  full.addEventListener('lostpointercapture', () => drag = null);
+  const clearMapPointer = e => {
+    if (e?.pointerId !== undefined) mapPointers.delete(e.pointerId);
+    else mapPointers.clear();
+    if (mapPointers.size < 2) mapPinchDist = 0;
+    if (mapPointers.size === 0) { drag = null; wasPinching = false; }
+  };
+  full.addEventListener('pointercancel', clearMapPointer);
+  full.addEventListener('lostpointercapture', clearMapPointer);
   function open(position, encounter, special = null, bigDrum = null) {
     player = position; threat = encounter; train = special; drum = bigDrum;
     locatePete.hidden = !threat;

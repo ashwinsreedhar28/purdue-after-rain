@@ -610,7 +610,7 @@ export function buildParachute(scene, world) {
     };
   }
 
-  function hudText() {
+  function hudText(isTouch = false) {
     if (!active) return '';
     const altFt = Math.round(agl * M_TO_FT);
     const modeTag = phase === 'FREEFALL'
@@ -620,7 +620,8 @@ export function buildParachute(scene, world) {
         : descentMode === 'DIVE'
           ? 'FAST DIVE'
           : 'GLIDE';
-    return `🪂 Parachute · ${altFt} ft · ${modeTag} (${sinkRate.toFixed(1)} m/s) · WASD Steer · Space Slow · Shift Dive`;
+    const hint = isTouch ? 'Stick Steer · Hold Flare · Hold Dive' : 'WASD Steer · Space Slow · Shift Dive';
+    return `🪂 Parachute · ${altFt} ft · ${modeTag} (${sinkRate.toFixed(1)} m/s) · ${hint}`;
   }
 
   function dispose() {

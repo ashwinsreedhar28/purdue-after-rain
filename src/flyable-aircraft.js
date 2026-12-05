@@ -1434,13 +1434,17 @@ export function buildFlyableAircraft(scene, world, opts = {}) {
     };
   }
 
-  function hudText() {
+  function hudText(isTouch = false) {
     const c = cockpitPose();
     if (!c) return '';
     const hdg = String(c.headingDeg).padStart(3, '0');
-    const hint = !c.airborne
-      ? (c.airspeedKt >= 42 ? 'Pull Up [Space/↑] to Takeoff!' : 'Throttle [W/Shift] · Steer [A/D] · Rwy [R]')
-      : 'Up [Space/↑] · Down [↓/Q/Ctrl] · Power [W/S] · Bank [A/D] · POV [F] · Jump [E]';
+    const hint = isTouch
+      ? (!c.airborne
+        ? (c.airspeedKt >= 42 ? 'Stick Up to Takeoff!' : 'Hold Thr+ · Stick Steer · Rwy')
+        : 'Stick Bank/Pitch · Thr+/− · POV · Jump')
+      : (!c.airborne
+        ? (c.airspeedKt >= 42 ? 'Pull Up [Space/↑] to Takeoff!' : 'Throttle [W/Shift] · Steer [A/D] · Rwy [R]')
+        : 'Up [Space/↑] · Down [↓/Q/Ctrl] · Power [W/S] · Bank [A/D] · POV [F] · Jump [E]');
     return `${c.tail} ${c.shortName} · ${c.airspeedKt} kt · ${c.altitudeFt} ft · HDG ${hdg}° · THR ${c.throttlePct}% · ${hint}`;
   }
 
