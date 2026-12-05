@@ -70,7 +70,7 @@ The public address is `purdueafterrain.com` (also reachable via `purdue-after-ra
 
 GitHub Actions checks pull requests and pushes to `main` with the development and production browser suites. For production, it deploys the tested build to the shared Worker and verifies the bundle at both public addresses. The deploy job needs the `CLOUDFLARE_DEPLOY_ENABLED=true` repository variable, plus the `CLOUDFLARE_ACCOUNT_ID` variable and `CLOUDFLARE_API_TOKEN` secret in the `purdue-production` environment.
 
-The **Check Ashwin's fork** workflow opens a pull request when the fork has new commits. For an Actions-created pull request, use **Approve workflows to run** if GitHub asks. Review the changes and wait for the checks before merging. GitHub Actions then rechecks the merged code before deploying. Keep Story Mode updates on `story-preview`.
+The **Check Ashwin's fork** workflow opens a pull request when the fork has new commits. For an Actions-created pull request, use **Approve workflows to run** if GitHub asks. Review the changes, wait for the checks, and select **Create a merge commit** so the sync can recognize the merged fork commits. GitHub Actions then rechecks the merged code before deploying. Keep Story Mode updates on `story-preview`.
 
 ## Build and check
 
