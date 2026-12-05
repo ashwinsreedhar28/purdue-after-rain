@@ -118,7 +118,7 @@ const landmarks=[
   ['Target','Target',479.3,499.2],
   ['Neon Cactus','Neon Cactus',1129,584.7],
   ['WALC','Wilmeth Active Learning Center (WALC)',48,130,[2,135,.12]],
-  ['Earhart Hall','Earhart Hall',-947.4,304.5],
+  ['Earhart Hall','Earhart Hall',-947.4,304.5,[-939,351,-.04]],
   ['Cary Quadrangle','Cary Quadrangle South (CQS)',-344,-363.5,[-349,-316,.10]],
   ['Windsor Halls','Windsor Halls',-607.2,220.5],
   ['South Hall','South Hall',-1091,291.8,[-1006,322,.14]],
