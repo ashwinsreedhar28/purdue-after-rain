@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { enhanceCharacterMaterial } from '../character-lighting.js';
+import { isStoreOpen } from '../store-hours.js';
 
 // Authentic Chauncey Village outdoor seating patios verified against Tippecanoe Spring 2025 aerials:
 // 1. Noodles & Company (102 N Chauncey Ave, Building 302408404):
@@ -164,8 +165,11 @@ function makeChalkboardTexture() {
 export function buildChaunceyPatios(scene, world) {
   const groundAt = (x, z) => world.ground(x, z) + 0.288;
   const staticCol = makeCollector();
-  const patronCol = makeCollector();
-  const bulbCol = makeCollector();
+  const noodlesPatronCol = makeCollector();
+  const viennaPatronCol = makeCollector();
+  const noodlesBulbCol = makeCollector();
+  const viennaBulbCol = makeCollector();
+  const viennaSmokers = [];
 
   const group = new T.Group();
   group.name = 'Chauncey outdoor patios';
@@ -194,36 +198,53 @@ export function buildChaunceyPatios(scene, world) {
     }
   }
 
-  function addSeatedPatron(x, z, yaw, jacketColor, skinColor, pantsColor, hairColor, laptop = false) {
+  function addSeatedPatron(col, x, z, yaw, jacketColor, skinColor, pantsColor, hairColor, laptop = false, smoker = false) {
     const y = groundAt(x, z);
     const s = Math.sin(yaw), c = Math.cos(yaw);
     const toWorld = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
 
     // Seated torso leaning slightly forward toward table
     const [tx, tz] = toWorld(0, -0.04);
-    patronCol.box(0.34, 0.44, 0.20, tx, y + 0.76, tz, jacketColor, 0.09, yaw);
+    col.box(0.34, 0.44, 0.20, tx, y + 0.76, tz, jacketColor, 0.09, yaw);
     // Head + hair crown
     const [hx, hz] = toWorld(0, -0.01);
-    patronCol.sphere(0.125, 6, 5, hx, y + 1.11, hz, skinColor);
-    patronCol.cyl(0.126, 0.132, 0.09, 6, hx, y + 1.17, hz, hairColor, -0.08, yaw);
+    col.sphere(0.125, 6, 5, hx, y + 1.11, hz, skinColor);
+    col.cyl(0.126, 0.132, 0.09, 6, hx, y + 1.17, hz, hairColor, -0.08, yaw);
     // Seated thighs & lower legs
     for (const lx of [-0.095, 0.095]) {
       const [ux, uz] = toWorld(lx, 0.14);
-      patronCol.box(0.11, 0.11, 0.34, ux, y + 0.54, uz, pantsColor, 0, yaw);
+      col.box(0.11, 0.11, 0.34, ux, y + 0.54, uz, pantsColor, 0, yaw);
       const [kx, kz] = toWorld(lx, 0.29);
-      patronCol.box(0.10, 0.43, 0.10, kx, y + 0.28, kz, pantsColor, 0, yaw);
-      patronCol.box(0.11, 0.06, 0.20, kx + s * 0.04, y + 0.05, kz + c * 0.04, '#24292e', 0, yaw);
+      col.box(0.10, 0.43, 0.10, kx, y + 0.28, kz, pantsColor, 0, yaw);
+      col.box(0.11, 0.06, 0.20, kx + s * 0.04, y + 0.05, kz + c * 0.04, '#24292e', 0, yaw);
     }
-    // Forearms resting on / reaching toward table
+    // Forearms resting on / reaching toward table (smokers hold right hand slightly elevated)
     for (const lx of [-0.19, 0.19]) {
-      const [ax, az] = toWorld(lx, 0.14);
-      patronCol.box(0.085, 0.085, 0.32, ax, y + 0.78, az, jacketColor, 0.22, yaw);
+      const raised = smoker && lx < 0;
+      const [ax, az] = toWorld(raised ? -0.21 : lx, raised ? 0.19 : 0.14);
+      col.box(0.085, 0.085, 0.32, ax, y + (raised ? 0.85 : 0.78), az, jacketColor, raised ? -0.28 : 0.22, yaw);
+      if (raised) {
+        const [handX, handZ] = toWorld(-0.22, 0.31);
+        col.sphere(0.042, 5, 4, handX, y + 0.90, handZ, skinColor);
+      }
     }
     if (laptop) {
       const [lx, lz] = toWorld(0, 0.44);
-      patronCol.box(0.32, 0.018, 0.22, lx, y + 0.77, lz, '#cfd4da', 0, yaw);
+      col.box(0.32, 0.018, 0.22, lx, y + 0.77, lz, '#cfd4da', 0, yaw);
       const [sx, sz] = toWorld(0, 0.53);
-      patronCol.box(0.32, 0.20, 0.016, sx, y + 0.87, sz, '#c5cbd2', -0.22, yaw);
+      col.box(0.32, 0.20, 0.016, sx, y + 0.87, sz, '#c5cbd2', -0.22, yaw);
+    }
+    if (smoker) {
+      const [handX, handZ] = toWorld(-0.22, 0.33);
+      const [mouthX, mouthZ] = toWorld(-0.02, 0.13);
+      const idx = viennaSmokers.length;
+      viennaSmokers.push({
+        handX, handY: y + 0.915, handZ,
+        mouthX, mouthY: y + 1.055, mouthZ,
+        yaw,
+        period: 6.4 + (idx % 4) * 1.15,
+        offset: idx * 2.17,
+      });
     }
   }
 
@@ -238,6 +259,8 @@ export function buildChaunceyPatios(scene, world) {
       umbrellaTrim = null,
       chairs = [],
       items = 'cafe',
+      patronTarget = viennaPatronCol,
+      ashtray = false,
     } = opts;
     const y = groundAt(x, z);
 
@@ -264,6 +287,10 @@ export function buildChaunceyPatios(scene, world) {
       staticCol.cyl(0.095, 0.085, 0.022, 7, x + 0.03, y + 0.78, z + 0.12, '#efe7d6');
       staticCol.box(0.08, 0.04, 0.07, x + 0.03, y + 0.808, z + 0.12, '#c8924d');
     }
+    if (ashtray) {
+      staticCol.cyl(0.056, 0.048, 0.024, 8, x - 0.19, y + 0.78, z - 0.13, '#3c3a39');
+      staticCol.cyl(0.040, 0.036, 0.008, 8, x - 0.19, y + 0.793, z - 0.13, '#6d6965');
+    }
 
     // Optional patio umbrella
     if (umbrella) {
@@ -286,9 +313,11 @@ export function buildChaunceyPatios(scene, world) {
       addChair(cx, cz, faceYaw, ch.seat || '#5c3c2e');
       if (ch.patron) {
         addSeatedPatron(
+          patronTarget,
           cx, cz, faceYaw,
           ch.patron.jacket, ch.patron.skin, ch.patron.pants, ch.patron.hair,
-          Boolean(ch.patron.laptop)
+          Boolean(ch.patron.laptop),
+          Boolean(ch.patron.smoker)
         );
       }
     }
@@ -313,7 +342,7 @@ export function buildChaunceyPatios(scene, world) {
     }
   }
 
-  function addStringLights(ax, az, bx, bz, yOffset = 3.15, sag = 0.32, bulbs = 7) {
+  function addStringLights(bulbTarget, ax, az, bx, bz, yOffset = 3.15, sag = 0.32, bulbs = 7) {
     const ya = groundAt(ax, az) + yOffset;
     const yb = groundAt(bx, bz) + yOffset;
     // Subtle dark catenary wire segments
@@ -334,7 +363,7 @@ export function buildChaunceyPatios(scene, world) {
       const t = i / (bulbs + 1);
       const x = ax + (bx - ax) * t, z = az + (bz - az) * t;
       const y = ya + (yb - ya) * t - Math.sin(t * Math.PI) * sag - 0.06;
-      bulbCol.sphere(0.048, 5, 4, x, y, z, '#ffd68a');
+      bulbTarget.sphere(0.048, 5, 4, x, y, z, '#ffd68a');
     }
   }
 
@@ -379,6 +408,7 @@ export function buildChaunceyPatios(scene, world) {
       round: true, radius: 0.48, topColor: '#373230',
       umbrella: '#4e301e', umbrellaTrim: '#e8be59',
       items: 'noodles',
+      patronTarget: noodlesPatronCol,
       chairs: [
         { ang: -1.45, seat: '#7a3326', patron: { jacket: '#c9a65d', skin: '#d2a486', pants: '#34414f', hair: '#2c221e' } },
         { ang: 1.55, seat: '#7a3326', patron: { jacket: '#3b4a5c', skin: '#9c6c52', pants: '#2d333b', hair: '#1d1a19' } },
@@ -388,6 +418,7 @@ export function buildChaunceyPatios(scene, world) {
     addCafeTable(599.85, 509.85, {
       round: true, radius: 0.48, topColor: '#373230',
       items: 'noodles',
+      patronTarget: noodlesPatronCol,
       chairs: [
         { ang: -1.65, seat: '#7a3326' },
         { ang: 1.45, seat: '#7a3326', patron: { jacket: '#8d4c52', skin: '#dca98c', pants: '#434b54', hair: '#5d3e2d' } },
@@ -398,6 +429,7 @@ export function buildChaunceyPatios(scene, world) {
       round: true, radius: 0.48, topColor: '#373230',
       umbrella: '#4e301e', umbrellaTrim: '#e8be59',
       items: 'noodles',
+      patronTarget: noodlesPatronCol,
       chairs: [
         { ang: -1.40, seat: '#7a3326', patron: { jacket: '#4d6c63', skin: '#b88668', pants: '#363b42', hair: '#24201f' } },
         { ang: 1.65, seat: '#7a3326' },
@@ -407,6 +439,7 @@ export function buildChaunceyPatios(scene, world) {
     addCafeTable(604.30, 509.65, {
       round: true, radius: 0.44, topColor: '#373230',
       items: 'noodles',
+      patronTarget: noodlesPatronCol,
       chairs: [
         { ang: -1.90, seat: '#7a3326' },
         { ang: 1.15, seat: '#7a3326' },
@@ -418,10 +451,10 @@ export function buildChaunceyPatios(scene, world) {
       const py = groundAt(px, pz);
       staticCol.cyl(0.032, 0.036, 3.10, 5, px, py + 1.55, pz, '#22262b');
     }
-    addStringLights(595.75, 508.20, 595.75, 511.65, 3.05, 0.22, 4);
-    addStringLights(595.75, 511.65, 600.10, 511.68, 3.05, 0.26, 6);
-    addStringLights(600.10, 511.68, 604.25, 511.72, 3.05, 0.26, 6);
-    addStringLights(604.25, 511.72, 605.20, 508.25, 3.05, 0.24, 5);
+    addStringLights(noodlesBulbCol, 595.75, 508.20, 595.75, 511.65, 3.05, 0.22, 4);
+    addStringLights(noodlesBulbCol, 595.75, 511.65, 600.10, 511.68, 3.05, 0.26, 6);
+    addStringLights(noodlesBulbCol, 600.10, 511.68, 604.25, 511.72, 3.05, 0.26, 6);
+    addStringLights(noodlesBulbCol, 604.25, 511.72, 605.20, 508.25, 3.05, 0.24, 5);
   }
 
   // =========================================================================
@@ -471,29 +504,29 @@ export function buildChaunceyPatios(scene, world) {
     addCafeTable(519.65, 500.45, {
       round: true, radius: 0.44, topColor: '#7a5438', rimColor: '#262422',
       umbrella: '#2f4f3c', umbrellaTrim: '#f2e7d2',
-      items: 'cafe',
+      items: 'cafe', ashtray: true,
       chairs: [
         { ang: -1.55, seat: '#3f5a46' },
-        { ang: 1.50, seat: '#3f5a46', patron: { jacket: '#b78950', skin: '#b58468', pants: '#2f353d', hair: '#211c1a' } },
+        { ang: 1.50, seat: '#3f5a46', patron: { jacket: '#b78950', skin: '#b58468', pants: '#2f353d', hair: '#211c1a', smoker: true } },
       ],
     });
     addCafeTable(522.10, 502.55, {
       round: true, radius: 0.45, topColor: '#7a5438', rimColor: '#262422',
       umbrella: '#7a2f32', umbrellaTrim: '#f2e7d2',
-      items: 'cafe',
+      items: 'cafe', ashtray: true,
       chairs: [
         { ang: 0.05, seat: '#5a3a29', patron: { jacket: '#70586d', skin: '#dfac8e', pants: '#3e4752', hair: '#694732' } },
-        { ang: Math.PI - 0.05, seat: '#5a3a29', patron: { jacket: '#394048', skin: '#8d5f4a', pants: '#45484f', hair: '#1a1818' } },
+        { ang: Math.PI - 0.05, seat: '#5a3a29', patron: { jacket: '#394048', skin: '#8d5f4a', pants: '#45484f', hair: '#1a1818', smoker: true } },
       ],
     });
     addCafeTable(519.65, 503.35, {
       round: false, size: 0.84, topColor: '#7a5438', rimColor: '#262422',
       umbrella: '#7a2f32', umbrellaTrim: '#f2e7d2',
-      items: 'cafe',
+      items: 'cafe', ashtray: true,
       chairs: [
         { ang: -1.55, seat: '#7a3b34', patron: { jacket: '#4d6552', skin: '#cf9e80', pants: '#333b44', hair: '#38271e', laptop: true } },
         { ang: 0.05, seat: '#7a3b34' },
-        { ang: 1.55, seat: '#7a3b34', patron: { jacket: '#c8b99c', skin: '#c49375', pants: '#2f3842', hair: '#2e221b' } },
+        { ang: 1.55, seat: '#7a3b34', patron: { jacket: '#c8b99c', skin: '#c49375', pants: '#2f3842', hair: '#2e221b', smoker: true } },
       ],
     });
     addCafeTable(521.85, 505.45, {
@@ -507,9 +540,9 @@ export function buildChaunceyPatios(scene, world) {
     });
     addCafeTable(519.55, 506.35, {
       round: true, radius: 0.43, topColor: '#7a5438', rimColor: '#262422',
-      items: 'cafe',
+      items: 'cafe', ashtray: true,
       chairs: [
-        { ang: -1.40, seat: '#3f5a46' },
+        { ang: -1.40, seat: '#3f5a46', patron: { jacket: '#5e4338', skin: '#d4a182', pants: '#2f3640', hair: '#241d19', smoker: true } },
         { ang: 1.65, seat: '#3f5a46' },
       ],
     });
@@ -517,9 +550,9 @@ export function buildChaunceyPatios(scene, world) {
     // A couple of light sidewalk bistro tables & chairs right in front of Vienna's South St doorway
     addCafeTable(525.55, 507.35, {
       round: true, radius: 0.42, topColor: '#7a5438', rimColor: '#262422',
-      items: 'cafe',
+      items: 'cafe', ashtray: true,
       chairs: [
-        { ang: -1.55, seat: '#5a3a29', patron: { jacket: '#7e5c4a', skin: '#d6a485', pants: '#323942', hair: '#2a1f19' } },
+        { ang: -1.55, seat: '#5a3a29', patron: { jacket: '#7e5c4a', skin: '#d6a485', pants: '#323942', hair: '#2a1f19', smoker: true } },
         { ang: 1.55, seat: '#5a3a29' },
       ],
     });
@@ -557,14 +590,14 @@ export function buildChaunceyPatios(scene, world) {
     addPlanterBox(545.60, 508.75, 0.72, 0.46, 0.56, '#8f4f38', '#466a42', '#e7c36a');
 
     // Warm festoon cafe string lights criss-crossing Vienna's west courtyard & framing the front entrance
-    addStringLights(518.5, 498.6, 523.5, 500.6, 3.15, 0.24, 6);
-    addStringLights(523.5, 500.6, 518.5, 503.4, 3.15, 0.24, 6);
-    addStringLights(518.5, 503.4, 523.5, 505.6, 3.15, 0.24, 6);
-    addStringLights(523.5, 505.6, 518.7, 507.2, 3.10, 0.22, 5);
-    addStringLights(523.9, 506.0, 533.4, 506.1, 3.10, 0.26, 8);
+    addStringLights(viennaBulbCol, 518.5, 498.6, 523.5, 500.6, 3.15, 0.24, 6);
+    addStringLights(viennaBulbCol, 523.5, 500.6, 518.5, 503.4, 3.15, 0.24, 6);
+    addStringLights(viennaBulbCol, 518.5, 503.4, 523.5, 505.6, 3.15, 0.24, 6);
+    addStringLights(viennaBulbCol, 523.5, 505.6, 518.7, 507.2, 3.10, 0.22, 5);
+    addStringLights(viennaBulbCol, 523.9, 506.0, 533.4, 506.1, 3.10, 0.26, 8);
   }
 
-  // Build final merged meshes (3 core draw calls + optional 1 chalkboard sign = 4 max)
+  // Build final merged meshes (strictly distance-culled outside Chauncey)
   const staticGeo = staticCol.merge();
   const staticMat = new T.MeshLambertMaterial({ vertexColors: true });
   const staticMesh = new T.Mesh(staticGeo, staticMat);
@@ -572,23 +605,70 @@ export function buildChaunceyPatios(scene, world) {
   staticMesh.receiveShadow = true;
   group.add(staticMesh);
 
-  const patronGeo = patronCol.merge();
   const patronMat = enhanceCharacterMaterial(new T.MeshLambertMaterial({ vertexColors: true }));
-  const patronMesh = new T.Mesh(patronGeo, patronMat);
-  patronMesh.castShadow = false;
-  patronMesh.receiveShadow = true;
-  group.add(patronMesh);
+  const noodlesPatronMesh = new T.Mesh(noodlesPatronCol.merge(), patronMat);
+  noodlesPatronMesh.castShadow = false;
+  noodlesPatronMesh.receiveShadow = true;
+  group.add(noodlesPatronMesh);
 
-  const bulbGeo = bulbCol.merge();
-  const bulbMat = new T.MeshBasicMaterial({ color: '#ffd991', vertexColors: true });
-  const bulbMesh = new T.Mesh(bulbGeo, bulbMat);
-  group.add(bulbMesh);
+  const viennaPatronMesh = new T.Mesh(viennaPatronCol.merge(), patronMat);
+  viennaPatronMesh.castShadow = false;
+  viennaPatronMesh.receiveShadow = true;
+  group.add(viennaPatronMesh);
+
+  const noodlesBulbMat = new T.MeshBasicMaterial({ color: '#ffd991', vertexColors: true });
+  const noodlesBulbMesh = new T.Mesh(noodlesBulbCol.merge(), noodlesBulbMat);
+  group.add(noodlesBulbMesh);
+
+  const viennaBulbMat = new T.MeshBasicMaterial({ color: '#ffd991', vertexColors: true });
+  const viennaBulbMesh = new T.Mesh(viennaBulbCol.merge(), viennaBulbMat);
+  group.add(viennaBulbMesh);
+
+  // Vienna afternoon/evening/sunset seated smokers (12:00–21:30):
+  // GPU-instanced lit cigarettes, pulsing cherry-orange embers, and gently curling smoke wisps
+  const PUFFS_PER_SMOKER = 7;
+  const smokerCount = viennaSmokers.length;
+  const cigCol = makeCollector();
+  cigCol.box(0.011, 0.011, 0.028, 0, 0, 0.014, '#c78c49'); // cork filter
+  cigCol.box(0.010, 0.010, 0.064, 0, 0, 0.060, '#f3efe6'); // white paper body
+  cigCol.box(0.010, 0.010, 0.011, 0, 0, 0.096, '#5c5855'); // ash collar
+  const cigMesh = new T.InstancedMesh(cigCol.merge(), new T.MeshLambertMaterial({ vertexColors: true }), smokerCount);
+  cigMesh.frustumCulled = false;
+  cigMesh.raycast = () => {};
+  cigMesh.visible = false;
+  group.add(cigMesh);
+
+  const emberGeo = new T.IcosahedronGeometry(0.0125, 0);
+  const emberMat = new T.MeshBasicMaterial({ color: '#ff6a1f' });
+  const emberMesh = new T.InstancedMesh(emberGeo, emberMat, smokerCount);
+  emberMesh.frustumCulled = false;
+  emberMesh.raycast = () => {};
+  emberMesh.visible = false;
+  group.add(emberMesh);
+
+  const smokeGeo = new T.IcosahedronGeometry(0.048, 1);
+  const smokeMat = new T.MeshBasicMaterial({
+    color: '#ebe6dc',
+    transparent: true,
+    opacity: 0.30,
+    depthWrite: false,
+  });
+  const smokeMesh = new T.InstancedMesh(smokeGeo, smokeMat, smokerCount * PUFFS_PER_SMOKER);
+  smokeMesh.frustumCulled = false;
+  smokeMesh.raycast = () => {};
+  smokeMesh.visible = false;
+  group.add(smokeMesh);
 
   scene.add(group);
 
-  // Midpoint between Vienna (532, 508) and Noodles (600, 510)
+  // Midpoint between Vienna (522, 504) and Noodles (600, 510)
   const anchorX = 566.0;
   const anchorZ = 509.0;
+  const viennaX = 522.0;
+  const viennaZ = 504.0;
+  const dummy = new T.Object3D();
+  const emberColor = new T.Color();
+  const vStart = performance.now() * 0.001;
 
   return function updateChaunceyPatios(px, pz, tier = 1, active = true, hour = 13, weather = null) {
     if (!active) {
@@ -601,19 +681,124 @@ export function buildChaunceyPatios(scene, world) {
     group.visible = inRange;
     if (!inRange) return;
 
-    // Hide outdoor seated diners in active rain/snow or late night (11pm–7am)
+    // Hide outdoor seated diners in active rain/snow or outside each venue's real operating hours
     const wKind = weather?.kind ?? 'clear';
     const wStr = Number.isFinite(weather?.strength) ? weather.strength : (wKind === 'clear' ? 0 : 1);
     const badWeather = (wKind === 'rain' || wKind === 'snow') && wStr > 0.22;
     const h = ((Number.isFinite(hour) ? hour : 13) % 24 + 24) % 24;
-    patronMesh.visible = !badWeather && h >= 7.0 && h <= 23.0;
+    const noodlesOpen = isStoreOpen('Noodles & Company', h);
+    const viennaOpen = isStoreOpen('Vienna Coffee House & Bakery', h);
 
-    // Warm festoon café bulbs glow at golden hour / evening / night (visible subtly in daylight too)
-    const dusk = h >= 17.5 || h < 6.5;
-    bulbMesh.visible = dusk;
+    noodlesPatronMesh.visible = !badWeather && noodlesOpen;
+    viennaPatronMesh.visible = !badWeather && viennaOpen;
+
+    // Warm festoon café bulbs glow at golden hour / evening while each patio is open
+    const dusk = h >= 17.0 || h < 6.5;
+    noodlesBulbMesh.visible = dusk && noodlesOpen;
+    viennaBulbMesh.visible = dusk && viennaOpen;
     if (dusk) {
-      const intensity = h >= 19.2 || h < 5.5 ? 1.0 : 0.78;
-      bulbMat.color.setRGB(1.0 * intensity, 0.85 * intensity, 0.56 * intensity);
+      const intensity = h >= 19.0 || h < 5.5 ? 1.0 : 0.82;
+      noodlesBulbMat.color.setRGB(1.0 * intensity, 0.85 * intensity, 0.56 * intensity);
+      viennaBulbMat.color.setRGB(1.0 * intensity, 0.85 * intensity, 0.56 * intensity);
     }
+
+    // Vienna seated smokers active during afternoon / evening / sunset (12:00–21:30)
+    const vdx = px - viennaX;
+    const vdz = pz - viennaZ;
+    const showSmokers = !badWeather && viennaOpen && h >= 12.0 && h <= 21.5 && (vdx * vdx + vdz * vdz < 95 * 95);
+    cigMesh.visible = showSmokers;
+    emberMesh.visible = showSmokers;
+    smokeMesh.visible = showSmokers;
+    if (!showSmokers) return;
+
+    const now = performance.now() * 0.001 - vStart;
+    // Slightly warmer, more luminous golden-hour smoke tint during sunset (16:30–20:30)
+    const sunsetWarmth = (h >= 16.5 && h <= 20.5) ? 1 : 0;
+    smokeMat.color.setRGB(0.92 + sunsetWarmth * 0.06, 0.89 + sunsetWarmth * 0.02, 0.85 - sunsetWarmth * 0.05);
+    smokeMat.opacity = h >= 17.0 ? 0.34 : 0.27;
+
+    let puffIdx = 0;
+    for (let i = 0; i < smokerCount; i++) {
+      const sm = viennaSmokers[i];
+      const phase = ((now + sm.offset) % sm.period) / sm.period;
+      // Smooth drag curve: raise cigarette to mouth for ~18% of cycle, pause, lower back to casual rest
+      let drag = 0;
+      if (phase < 0.09) drag = Math.sin((phase / 0.09) * Math.PI * 0.5);
+      else if (phase < 0.17) drag = 1;
+      else if (phase < 0.26) drag = Math.cos(((phase - 0.17) / 0.09) * Math.PI * 0.5);
+
+      const cx = sm.handX + (sm.mouthX - sm.handX) * drag;
+      const cy = sm.handY + (sm.mouthY - sm.handY) * drag;
+      const cz = sm.handZ + (sm.mouthZ - sm.handZ) * drag;
+      const cigYaw = sm.yaw + (1 - drag) * 0.38;
+      const cigPitch = -0.14 - drag * 0.06;
+
+      dummy.position.set(cx, cy, cz);
+      dummy.rotation.set(cigPitch, cigYaw, 0, 'YXZ');
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      cigMesh.setMatrixAt(i, dummy.matrix);
+
+      // Glowing ember at the lit tip (+0.101 along rotated cigarette forward)
+      const tipDist = 0.101;
+      const cp = Math.cos(cigPitch);
+      const tx = cx + Math.sin(cigYaw) * cp * tipDist;
+      const ty = cy - Math.sin(cigPitch) * tipDist;
+      const tz = cz + Math.cos(cigYaw) * cp * tipDist;
+      const glow = 0.72 + drag * 0.65 + 0.14 * Math.sin(now * 4.2 + i * 1.9);
+      dummy.position.set(tx, ty, tz);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(0.85 + drag * 0.45);
+      dummy.updateMatrix();
+      emberMesh.setMatrixAt(i, dummy.matrix);
+      emberColor.setRGB(
+        Math.min(1, 0.92 + drag * 0.08),
+        Math.min(1, 0.24 + drag * 0.42 * glow),
+        0.04 + drag * 0.06
+      );
+      emberMesh.setColorAt(i, emberColor);
+
+      // 4 ambient wisps curling up from the lit tip + 3 soft exhale plumes after a drag
+      const fx = Math.sin(sm.yaw), fz = Math.cos(sm.yaw);
+      for (let p = 0; p < PUFFS_PER_SMOKER; p++) {
+        if (p < 4) {
+          const life = ((now * 0.42 + sm.offset * 0.37 + p * 0.25) % 1);
+          const rise = 0.04 + life * 0.68;
+          const sway = Math.sin(life * 5.2 + now * 1.3 + i + p) * (0.04 + life * 0.09);
+          const driftX = life * 0.22 + sway;
+          const driftZ = life * 0.10 - sway * 0.55;
+          const sz = Math.sin(life * Math.PI) * (0.45 + life * 1.25);
+          dummy.position.set(tx + driftX, ty + rise, tz + driftZ);
+          dummy.rotation.set(life * 1.8, life * 2.1 + p, 0);
+          dummy.scale.set(sz * 1.15, sz * 0.95, sz * 1.15);
+        } else {
+          // Exhale window right after lowering the cigarette (phase 0.22..0.68)
+          const exIndex = p - 4;
+          const exRaw = (phase - 0.22 - exIndex * 0.07) / 0.36;
+          if (exRaw > 0 && exRaw < 1) {
+            const out = 0.10 + exRaw * 0.58;
+            const rise = 0.04 + exRaw * 0.62;
+            const spread = Math.sin(exRaw * 4.0 + i + exIndex) * 0.08;
+            const sz = Math.sin(exRaw * Math.PI) * (0.75 + exRaw * 1.65);
+            dummy.position.set(
+              sm.mouthX + fx * out + exRaw * 0.14 + spread,
+              sm.mouthY + rise,
+              sm.mouthZ + fz * out + exRaw * 0.08 - spread * 0.6
+            );
+            dummy.rotation.set(exRaw * 1.4, exRaw * 2.4 + exIndex, 0);
+            dummy.scale.set(sz * 1.25, sz * 0.95, sz * 1.25);
+          } else {
+            dummy.position.set(0, -100, 0);
+            dummy.scale.setScalar(0.0001);
+          }
+        }
+        dummy.updateMatrix();
+        smokeMesh.setMatrixAt(puffIdx++, dummy.matrix);
+      }
+    }
+    cigMesh.instanceMatrix.needsUpdate = true;
+    emberMesh.instanceMatrix.needsUpdate = true;
+    if (emberMesh.instanceColor) emberMesh.instanceColor.needsUpdate = true;
+    smokeMesh.instanceMatrix.needsUpdate = true;
   };
 }

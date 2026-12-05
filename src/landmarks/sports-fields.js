@@ -9,10 +9,22 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // - Hull "All-American" Marching Band Practice Field (#44): black permeable asphalt + white drill grid + 3 south director towers
 // - CoRec / Black & Gold Softball Diamond (#39): clay infield, outfield turf, backstop, dugouts, foul poles
 // - 8 Outdoor Tennis Courts (#51, #186-#190 CoRec; #1203-#1204 WLHS): blue/green acrylic hard courts + 3D nets
-// - 4 CoRec Sand Volleyball Courts (#50, #191-#193): beach sand pits, timber curbs, boundary lines, 3D nets
-// - 6 Outdoor Basketball Courts (#40, #41 CoRec/TREC; #645, #1125, #1257, #1266) + 2 Rec Pads (#43, #1256): hoops & lines
+// - 4 CoRec Sand Volleyball Courts (#50, #191-#193) + Pickett Memorial Park 2 Lighted Sand Volleyball Courts (#43)
+// - Pickett Memorial Park & Purdue Arboretum: meandering stone creek/swale, circular fitness & seating pods, welcome sign,
+//     Dean Pickett memorial boulder, Purdue Arboretum red steel sculpture, picnic tables, benches, floodlights & Cattail Trailhead
+// - 6 Outdoor Basketball Courts (#40, #41 CoRec/TREC; #645, #1125, #1257, #1266) + 1 Rec Pad (#1256): hoops & lines
 
 export const sportsFieldLandmarks = [
+  [
+    'Pickett Memorial Park',
+    'Pickett Memorial Park · Purdue Arboretum',
+    -1345.0,
+    -256.0,
+    [-1346.0, -266.0, 0.08],
+    'W. Stadium Ave. & McCormick Rd.',
+    [-1346.0, -266.0],
+    [-1358.0, -256.0],
+  ],
   [
     'Rankin Track & Field',
     'Dave Rankin Track & Field Complex',
@@ -917,6 +929,36 @@ function createVolleyballSandTexture() {
   });
 }
 
+function createDoubleVolleyballSandTexture() {
+  return makeCanvasTexture(512, 256, (ctx, w, h) => {
+    // Unified golden beach sand pit (2 side-by-side N-S sand volleyball courts)
+    ctx.fillStyle = '#d9c090';
+    ctx.fillRect(0, 0, w, h);
+    // Subtle raked sand ripples
+    ctx.fillStyle = 'rgba(182, 152, 102, 0.16)';
+    for (let y = 0; y < h; y += 10) {
+      ctx.fillRect(0, y, w, 4);
+    }
+    // Weathered timber perimeter curb border
+    ctx.strokeStyle = '#6c543c';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(5, 5, w - 10, h - 10);
+    // Two side-by-side regulation court boundary tapes (West & East courts)
+    ctx.strokeStyle = '#1e2c3d';
+    ctx.lineWidth = 3.5;
+    for (const cx of [w * 0.27, w * 0.73]) {
+      const cw = w * 0.34;
+      const ch = h * 0.74;
+      const x0 = cx - cw * 0.5;
+      const y0 = (h - ch) * 0.5;
+      ctx.strokeRect(x0, y0, cw, ch);
+      // Center net shadow line
+      ctx.fillStyle = 'rgba(40, 34, 24, 0.22)';
+      ctx.fillRect(x0 - 6, h * 0.5 - 2.5, cw + 12, 5);
+    }
+  });
+}
+
 function createBasketballCourtTexture() {
   return makeCanvasTexture(512, 256, (ctx, w, h) => {
     // Charcoal-slate outdoor acrylic court surface
@@ -1129,6 +1171,7 @@ export function buildSportsFields(scene, world) {
   const softballTex = createSoftballDiamondTexture();
   const tennisTex = createTennisCourtTexture();
   const sandTex = createVolleyballSandTexture();
+  const doubleSandTex = createDoubleVolleyballSandTexture();
   const bballTex = createBasketballCourtTexture();
 
   const footballMat = purdueFootballTex ? makeSurfaceMaterial(purdueFootballTex, { roughness: 0.92 }) : null;
@@ -1152,24 +1195,28 @@ export function buildSportsFields(scene, world) {
   const softballMat = softballTex ? makeSurfaceMaterial(softballTex, { roughness: 0.92, transparent: true, alphaTest: 0.15 }) : null;
   const tennisMat = tennisTex ? makeSurfaceMaterial(tennisTex, { roughness: 0.78 }) : null;
   const sandMat = sandTex ? makeSurfaceMaterial(sandTex, { roughness: 0.96 }) : null;
+  const doubleSandMat = doubleSandTex ? makeSurfaceMaterial(doubleSandTex, { roughness: 0.96 }) : null;
   const bballMat = bballTex ? makeSurfaceMaterial(bballTex, { roughness: 0.82 }) : null;
 
-  // Organize into 5 spatially-culled clusters so Engineering Fountain / State St pay ZERO cost!
+  // Organize into 6 spatially-culled clusters so Engineering Fountain / State St pay ZERO cost!
   const clusters = {
     rossAde: { group: new T.Group(), props: makePropBatch(), nets: [], x: -345, z: -760, radius: 740 },
     wlhsTrack: { group: new T.Group(), props: makePropBatch(), nets: [], x: 172, z: -668, radius: 540 },
     rankinTrack: { group: new T.Group(), props: makePropBatch(), nets: [], x: -752, z: -202, radius: 500 },
     corecWest: { group: new T.Group(), props: makePropBatch(), nets: [], x: -960, z: -20, radius: 600 },
+    pickettPark: { group: new T.Group(), props: makePropBatch(), nets: [], x: -1335, z: -255, radius: 420 },
     campusMisc: { group: new T.Group(), props: makePropBatch(), nets: [], x: 750, z: -250, radius: 980 },
   };
   clusters.rossAde.group.name = 'Athletics Fields (Ross-Ade & Bimel)';
   clusters.wlhsTrack.group.name = 'West Lafayette Track & Field';
   clusters.rankinTrack.group.name = 'Dave Rankin Track & Field Complex';
   clusters.corecWest.group.name = 'CoRec & Hull Outdoor Courts';
+  clusters.pickettPark.group.name = 'Pickett Memorial Park & Sand Volleyball';
   clusters.campusMisc.group.name = 'Campus Neighborhood Courts';
 
   const glowParts = [];
   const rankinGlowParts = [];
+  const pickettGlowParts = [];
   const rankinGlowMats = [];
   function addGlow(w, h, d, x, y, z, yaw = 0, target = glowParts) {
     const g = new T.BoxGeometry(w, h, d);
@@ -1617,9 +1664,57 @@ export function buildSportsFields(scene, world) {
       continue;
     }
 
-    // 9. MULTI-SPORT RECREATION PADS (#43 West, #1256 East)
-    if (idx === 43 || idx === 1256) {
-      const target = idx === 43 ? clusters.corecWest : clusters.campusMisc;
+    // 9. PICKETT MEMORIAL PARK LIGHTED SAND VOLLEYBALL COURTS (#43: 2 side-by-side N-S beach courts)
+    if (idx === 43) {
+      const pk = clusters.pickettPark;
+      if (doubleSandMat) {
+        const mesh = new T.Mesh(
+          drapedQuad(world, cx, cz, lenU + 0.6, lenV + 0.6, ux, uz, vx, vz, 3, 2, 0.27),
+          doubleSandMat
+        );
+        mesh.name = 'Pickett Park Sand Volleyball Courts';
+        mesh.receiveShadow = true;
+        mesh.matrixAutoUpdate = false;
+        mesh.updateMatrix();
+        pk.group.add(mesh);
+      }
+      // Raised weathered timber perimeter curb around the 30.1m x 23.9m sand pit
+      const hw = lenU * 0.5 + 0.22;
+      const hd = lenV * 0.5 + 0.22;
+      const cy = world.ground(cx, cz) + 0.24;
+      for (const s of [-hd, hd]) {
+        pk.props.box(lenU + 0.6, 0.18, 0.22, cx + vx * s, cy + 0.09, cz + vz * s, '#6c543c', Math.atan2(vx, vz));
+      }
+      for (const s of [-hw, hw]) {
+        pk.props.box(0.22, 0.18, lenV + 0.6, cx + ux * s, cy + 0.09, cz + uz * s, '#6c543c', Math.atan2(vx, vz));
+      }
+      // Two side-by-side regulation N-S volleyball nets (matching the 4 net posts visible on satellite)
+      const netSpan = 9.4;
+      const netYaw = Math.atan2(vx, vz); // plane width runs along U (E-W), facing N-S
+      for (const sideOff of [-lenU * 0.23, lenU * 0.23]) {
+        const ncx = cx + ux * sideOff;
+        const ncz = cz + uz * sideOff;
+        const halfW = netSpan * 0.52;
+        for (const s of [-halfW, halfW]) {
+          const px = ncx + ux * s;
+          const pz = ncz + uz * s;
+          const py = world.ground(px, pz) + 0.22;
+          pk.props.cyl(0.065, 0.065, 2.55, px, py + 1.27, pz, '#c8cfd4', 6);
+        }
+        const ncy = world.ground(ncx, ncz) + 0.22;
+        pk.props.box(netSpan * 1.04, 0.09, 0.05, ncx, ncy + 2.38, ncz, '#f5f6f3', netYaw);
+        pk.props.box(netSpan * 1.04, 0.07, 0.05, ncx, ncy + 1.48, ncz, '#f5f6f3', netYaw);
+        const ng = new T.PlaneGeometry(netSpan * 1.02, 0.85).rotateY(netYaw).translate(ncx, ncy + 1.92, ncz).toNonIndexed();
+        pk.nets.push(ng);
+        for (const s of [-netSpan * 0.44, netSpan * 0.44]) {
+          pk.props.cyl(0.025, 0.025, 1.25, ncx + ux * s, ncy + 2.55, ncz + uz * s, '#d83b2e', 5);
+        }
+      }
+      continue;
+    }
+
+    // 10. MULTI-SPORT RECREATION PAD (#1256 East)
+    if (idx === 1256) {
       if (bballMat) {
         const mesh = new T.Mesh(
           drapedQuad(world, cx, cz, lenU, lenV, ux, uz, vx, vz, 3, 3, 0.27),
@@ -1629,9 +1724,337 @@ export function buildSportsFields(scene, world) {
         mesh.receiveShadow = true;
         mesh.matrixAutoUpdate = false;
         mesh.updateMatrix();
-        target.group.add(mesh);
+        clusters.campusMisc.group.add(mesh);
       }
-      addBasketballHoops(target.props, world, rect);
+      addBasketballHoops(clusters.campusMisc.props, world, rect);
+    }
+  }
+
+  // ---- PICKETT MEMORIAL PARK & PURDUE ARBORETUM (W. Stadium Ave. & McCormick Rd.) ----
+  // Satellite-verified park architecture inside west map edge (x >= -1371.5):
+  // meandering stone drainage creek/swale, circular outdoor fitness & creekside seating pods,
+  // Pickett Memorial Park welcome sign, Dean Pickett 1971 memorial boulder, Purdue Arboretum red steel
+  // sculpture, picnic tables & benches, Cattail Trailhead post, and athletic floodlight masts.
+  {
+    const pk = clusters.pickettPark;
+    const pp = pk.props;
+
+    // Terrain-conforming flat polygon helpers merged into pk.props (0 extra draw calls)
+    const addDrapedDisc = (cx, cz, radius, segs, color, lift = 0.25) => {
+      const positions = [];
+      const cy = world.ground(cx, cz) + lift;
+      for (let i = 0; i < segs; i++) {
+        const a0 = (i / segs) * Math.PI * 2;
+        const a1 = ((i + 1) / segs) * Math.PI * 2;
+        const x0 = cx + Math.cos(a0) * radius, z0 = cz + Math.sin(a0) * radius;
+        const x1 = cx + Math.cos(a1) * radius, z1 = cz + Math.sin(a1) * radius;
+        positions.push(
+          cx, cy, cz,
+          x1, world.ground(x1, z1) + lift, z1,
+          x0, world.ground(x0, z0) + lift, z0
+        );
+      }
+      const g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+      g.computeVertexNormals();
+      pp.add(g, color);
+    };
+
+    const addDrapedRibbon = (pts, halfWidth, color, lift = 0.26) => {
+      const positions = [];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const [ax, az] = pts[i];
+        const [bx, bz] = pts[i + 1];
+        const dx = bx - ax, dz = bz - az;
+        const len = Math.hypot(dx, dz) || 1;
+        const nx = -dz / len, nz = dx / len;
+        const hw = typeof halfWidth === 'function' ? halfWidth(i, pts.length) : halfWidth;
+        const p0x = ax - nx * hw, p0z = az - nz * hw;
+        const p1x = ax + nx * hw, p1z = az + nz * hw;
+        const p2x = bx - nx * hw, p2z = bz - nz * hw;
+        const p3x = bx + nx * hw, p3z = bz + nz * hw;
+        const y0 = world.ground(p0x, p0z) + lift;
+        const y1 = world.ground(p1x, p1z) + lift;
+        const y2 = world.ground(p2x, p2z) + lift;
+        const y3 = world.ground(p3x, p3z) + lift;
+        // Counter-clockwise when viewed from +Y so normals point straight UP
+        positions.push(
+          p0x, y0, p0z, p1x, y1, p1z, p2x, y2, p2z,
+          p1x, y1, p1z, p3x, y3, p3z, p2x, y2, p2z
+        );
+      }
+      const g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+      g.computeVertexNormals();
+      pp.add(g, color);
+    };
+
+    const addBoulder = (x, z, sx, sy, sz, color = '#7d7a73', yaw = 0) => {
+      const g = new T.DodecahedronGeometry(0.55, 0);
+      g.scale(sx, sy, sz);
+      if (yaw) g.rotateY(yaw);
+      g.translate(x, world.ground(x, z) + 0.22 + sy * 0.34, z);
+      pp.add(g, color);
+    };
+
+    // 1. Meandering stone-lined drainage creek / swale + feeder branch from service-drive culvert
+    const mainCreek = [
+      [-1287.5, -308.5], [-1296.0, -303.0], [-1304.0, -295.5], [-1311.5, -288.0],
+      [-1319.0, -280.0], [-1325.0, -271.5], [-1333.5, -267.0], [-1339.5, -258.0],
+      [-1347.5, -252.0], [-1355.5, -245.0], [-1363.0, -236.0], [-1371.0, -225.0],
+    ];
+    const lotFeeder = [
+      [-1331.5, -283.5], [-1329.5, -278.5], [-1327.0, -273.5], [-1325.0, -271.5],
+    ];
+    // Wide rocky riprap bank bed + narrow clear dark stream channel down the center
+    addDrapedRibbon(mainCreek, 2.2, '#757065', 0.256);
+    addDrapedRibbon(mainCreek, 1.0, '#2e4954', 0.270);
+    addDrapedRibbon(lotFeeder, 1.45, '#757065', 0.256);
+    addDrapedRibbon(lotFeeder, 0.62, '#2e4954', 0.270);
+
+    // Concrete culvert headwalls at W Stadium Ave (-1287.5, -308.5) & service drive (-1331.5, -283.5)
+    for (const [cx, cz, yaw] of [
+      [-1287.5, -308.5, -0.55],
+      [-1331.5, -283.5, 0.35],
+    ]) {
+      const cy = world.ground(cx, cz) + 0.22;
+      pp.box(3.0, 1.05, 0.55, cx, cy + 0.45, cz, '#a8a59c', yaw);
+      pp.box(3.2, 0.16, 0.68, cx, cy + 1.02, cz, '#bdb9b0', yaw);
+      pp.cyl(0.36, 0.36, 0.62, cx, cy + 0.36, cz, '#1c2024', 8, Math.PI * 0.5, yaw);
+    }
+
+    // Scattered natural faceted granite creekside boulders along the swale
+    for (const [bx, bz, sx, sy, sz, yaw] of [
+      [-1305.5, -293.0, 1.05, 0.58, 0.85, 0.4],
+      [-1317.5, -281.8, 1.15, 0.64, 0.92, 1.1],
+      [-1326.5, -269.5, 0.95, 0.52, 0.82, 2.2],
+      [-1336.0, -263.0, 1.25, 0.68, 0.98, 0.8],
+      [-1344.0, -254.5, 1.05, 0.58, 0.88, 1.7],
+      [-1351.8, -248.5, 1.18, 0.64, 0.96, 0.3],
+      [-1359.5, -239.5, 1.00, 0.55, 0.85, 2.5],
+      [-1367.5, -230.0, 1.12, 0.60, 0.92, 1.3],
+      [-1331.0, -279.0, 0.85, 0.48, 0.72, 0.9],
+      [-1342.0, -257.5, 0.78, 0.44, 0.68, 2.0],
+    ]) {
+      addBoulder(bx, bz, sx, sy, sz, '#7d7a73', yaw);
+    }
+
+    // 2. Circular Concrete Outdoor Fitness Pod (-1364.5, -262.0) & Creekside Seating Pod (-1366.0, -249.0)
+    // Connecting concrete walkway from parking lot south edge -> fitness pod -> seating pod
+    const podWalk = [
+      [-1364.5, -272.5], [-1364.5, -267.0], [-1364.5, -262.0], [-1365.2, -255.5], [-1366.0, -249.0],
+    ];
+    addDrapedRibbon(podWalk, 1.15, '#c5c1b8', 0.258);
+    // Spur walk east to welcome sign & memorial boulder
+    addDrapedRibbon([[-1364.5, -267.0], [-1358.5, -268.0], [-1350.0, -269.8]], 0.95, '#c5c1b8', 0.258);
+
+    // Outdoor Fitness / Calisthenics Circular Pad (r = 5.2m)
+    addDrapedDisc(-1364.5, -262.0, 5.45, 20, '#9f9b92', 0.252);
+    addDrapedDisc(-1364.5, -262.0, 5.15, 20, '#cbc7be', 0.264);
+
+    // 4 Authentic Dark-Steel Outdoor Fitness / Calisthenics Stations on the pad
+    {
+      const fy = world.ground(-1364.5, -262.0) + 0.26;
+      // (a) Pull-up / calisthenics rig (NW quadrant)
+      const rx = -1366.3, rz = -263.8;
+      pp.cyl(0.06, 0.06, 2.45, rx - 0.9, fy + 1.22, rz, '#2c333a', 6);
+      pp.cyl(0.06, 0.06, 2.15, rx + 0.9, fy + 1.07, rz, '#2c333a', 6);
+      pp.cyl(0.06, 0.06, 2.45, rx, fy + 1.22, rz + 1.1, '#2c333a', 6);
+      pp.box(1.9, 0.055, 0.055, rx, fy + 2.25, rz, '#cfb991');
+      pp.box(1.2, 0.055, 0.055, rx - 0.45, fy + 2.38, rz + 0.55, '#cfb991', 0.85);
+      // (b) Parallel dip bars (NE quadrant)
+      const dx = -1362.5, dz = -263.2;
+      for (const s of [-0.32, 0.32]) {
+        pp.cyl(0.045, 0.045, 1.32, dx - 0.75, fy + 0.66, dz + s, '#2c333a', 6);
+        pp.cyl(0.045, 0.045, 1.32, dx + 0.75, fy + 0.66, dz + s, '#2c333a', 6);
+        pp.box(1.6, 0.05, 0.05, dx, fy + 1.32, dz + s, '#cfb991');
+      }
+      // (c) Inclined core / sit-up bench (SW quadrant)
+      const bx = -1366.2, bz = -260.0;
+      pp.cyl(0.05, 0.05, 0.78, bx - 0.55, fy + 0.39, bz, '#2c333a', 6);
+      pp.cyl(0.05, 0.05, 0.46, bx + 0.55, fy + 0.23, bz, '#2c333a', 6);
+      pp.box(1.5, 0.09, 0.46, bx, fy + 0.58, bz, '#464e56', 0.35, -0.22);
+      // (d) Vertical fitness instruction / step station (SE quadrant)
+      const sx = -1362.4, sz = -260.2;
+      pp.cyl(0.06, 0.06, 1.85, sx, fy + 0.92, sz, '#2c333a', 6);
+      pp.box(0.55, 0.42, 0.06, sx, fy + 1.62, sz, '#22262b', -0.45);
+      pp.box(0.48, 0.34, 0.07, sx, fy + 1.62, sz, '#cfb991', -0.45);
+    }
+
+    // Creekside Circular Seating / Gathering Pod (r = 3.8m)
+    addDrapedDisc(-1366.0, -249.0, 4.0, 18, '#9f9b92', 0.252);
+    addDrapedDisc(-1366.0, -249.0, 3.75, 18, '#cbc7be', 0.264);
+
+    // Helper: slatted cedar & black-steel park bench
+    const addBench = (x, z, yaw) => {
+      const y = world.ground(x, z) + 0.24;
+      const sx = Math.sin(yaw), cz = Math.cos(yaw);
+      // Seat slats & backrest
+      pp.box(1.85, 0.07, 0.48, x, y + 0.46, z, '#8c623d', yaw);
+      pp.box(1.85, 0.36, 0.06, x - sx * 0.22, y + 0.78, z - cz * 0.22, '#8c623d', yaw, -0.18);
+      // Twin cast-iron legs
+      const rx = cz, rz = -sx;
+      for (const s of [-0.72, 0.72]) {
+        pp.box(0.09, 0.46, 0.46, x + rx * s, y + 0.23, z + rz * s, '#25292e', yaw);
+      }
+    };
+
+    // Helper: wooden picnic table with twin benches
+    const addPicnicTable = (x, z, yaw) => {
+      const y = world.ground(x, z) + 0.22;
+      const sx = Math.sin(yaw), cz = Math.cos(yaw);
+      // Tabletop
+      pp.box(2.1, 0.08, 0.82, x, y + 0.76, z, '#946b45', yaw);
+      // Twin side benches
+      for (const side of [-0.74, 0.74]) {
+        pp.box(2.1, 0.07, 0.32, x + sx * side, y + 0.45, z + cz * side, '#8b633f', yaw);
+      }
+      // Galvanized steel A-frame supports
+      const rx = cz, rz = -sx;
+      for (const s of [-0.75, 0.75]) {
+        pp.box(0.07, 0.74, 1.52, x + rx * s, y + 0.37, z + rz * s, '#565e66', yaw);
+      }
+    };
+
+    // Helper: park trash/recycling receptacle
+    const addTrashBin = (x, z) => {
+      const y = world.ground(x, z) + 0.24;
+      pp.cyl(0.32, 0.30, 0.92, x, y + 0.46, z, '#293e32', 8);
+      pp.cyl(0.34, 0.34, 0.09, x, y + 0.94, z, '#1e2428', 8);
+    };
+
+    // Furnish creekside seating pod (2 benches, 2 limestone seating boulders, trash bin)
+    addBench(-1367.8, -250.3, 0.95);
+    addBench(-1364.2, -247.5, -2.15);
+    addTrashBin(-1363.2, -250.5);
+    addBoulder(-1367.5, -247.2, 1.05, 0.56, 0.85, '#c2bcb0', 0.6);
+    addBoulder(-1365.4, -251.5, 0.95, 0.52, 0.78, '#bdb7aa', 1.9);
+
+    // Bench & trash bin beside the fitness pod
+    addBench(-1359.0, -264.0, -1.35);
+    addTrashBin(-1359.6, -262.3);
+
+    // 3. Pickett Memorial Park Welcome Sign at parking-lot entrance (-1349.5, -269.8)
+    {
+      const sx = -1349.5, sz = -269.8, sy = world.ground(sx, sz) + 0.22;
+      const yaw = -0.35; // faces SSW toward park visitors & lawn
+      // Purdue brick & Indiana limestone monument plinth
+      pp.box(2.75, 0.48, 0.66, sx, sy + 0.24, sz, '#864336', yaw);
+      pp.box(2.88, 0.14, 0.76, sx, sy + 0.55, sz, '#cfc8ba', yaw);
+      // Twin dark-bronze timber sign posts & sloped capstone header
+      const rx = Math.cos(yaw), rz = -Math.sin(yaw);
+      for (const off of [-1.12, 1.12]) {
+        pp.box(0.18, 1.72, 0.18, sx + rx * off, sy + 1.38, sz + rz * off, '#282c32', yaw);
+      }
+      pp.box(2.58, 0.14, 0.34, sx, sy + 2.26, sz, '#22262b', yaw);
+      pp.box(2.64, 0.06, 0.38, sx, sy + 2.34, sz, '#cfb991', yaw);
+      // Dark sign backing box
+      pp.box(2.12, 1.04, 0.12, sx, sy + 1.56, sz, '#1c1f24', yaw);
+
+      const signTex = makeCanvasTexture(256, 128, (ctx, w, h) => {
+        ctx.fillStyle = '#181b20';
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = '#cfb991';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(7, 7, w - 14, h - 14);
+        ctx.fillStyle = '#cfb991';
+        ctx.font = '800 13px "Helvetica Neue", Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('PURDUE ARBORETUM', w / 2, 30);
+        ctx.fillStyle = '#f5f2eb';
+        ctx.font = '900 22px "Helvetica Neue", Arial, sans-serif';
+        ctx.fillText('PICKETT', w / 2, 62);
+        ctx.fillText('MEMORIAL PARK', w / 2, 88);
+        ctx.fillStyle = '#b9a37b';
+        ctx.font = '600 11px "Helvetica Neue", Arial, sans-serif';
+        ctx.fillText('EST. 1971  ·  CATTAIL TRAIL', w / 2, 110);
+      });
+      if (signTex) {
+        const signMat = new T.MeshStandardMaterial({
+          map: signTex,
+          emissiveMap: signTex,
+          emissive: new T.Color('#fff5e0'),
+          emissiveIntensity: 0.12,
+          roughness: 0.55,
+        });
+        const nx = Math.sin(yaw), nz = Math.cos(yaw);
+        for (const dir of [1, -1]) {
+          const face = new T.Mesh(new T.PlaneGeometry(2.02, 0.96), signMat);
+          face.position.set(sx + nx * 0.075 * dir, sy + 1.56, sz + nz * 0.075 * dir);
+          face.rotation.y = dir > 0 ? yaw : yaw + Math.PI;
+          face.name = 'Pickett Memorial Park Sign Face';
+          face.matrixAutoUpdate = false;
+          face.updateMatrix();
+          pk.group.add(face);
+        }
+        rankinGlowMats.push({ mat: signMat, day: 0.1, night: 0.55 });
+      }
+    }
+
+    // 4. Dean Pickett (1971) Memorial Glacial Boulder & Bronze Plaque (-1358.5, -268.0)
+    {
+      const mx = -1358.5, mz = -268.0, my = world.ground(mx, mz) + 0.22;
+      addDrapedDisc(mx, mz, 1.45, 12, '#9c9689', 0.255);
+      addBoulder(mx, mz, 1.48, 1.18, 1.16, '#7c7870', 0.42);
+      // Angled brushed-bronze memorial plaque mounted on the glacial boulder face
+      pp.box(0.56, 0.36, 0.06, mx + 0.20, my + 0.72, mz + 0.50, '#6e522d', 0.38, -0.38);
+      pp.box(0.48, 0.28, 0.07, mx + 0.21, my + 0.72, mz + 0.51, '#c7a467', 0.38, -0.38);
+    }
+
+    // 5. Purdue Arboretum Red Folded-Steel Outdoor Sculpture (Kaikoo VI-inspired) (-1356.0, -258.5)
+    {
+      const ax = -1356.0, az = -258.5, ay = world.ground(ax, az) + 0.22;
+      // Two-tier limestone & concrete sculpture plinth
+      pp.box(2.5, 0.28, 2.5, ax, ay + 0.14, az, '#b7b2a6', 0.32);
+      pp.box(1.85, 0.26, 1.85, ax, ay + 0.40, az, '#cac5ba', 0.32);
+      // Interlocking bold vermilion-crimson folded steel plates rising ~3.8m
+      pp.box(0.22, 3.35, 1.32, ax - 0.28, ay + 2.05, az - 0.10, '#c83526', 0.42, 0.16);
+      pp.box(1.48, 2.45, 0.22, ax + 0.25, ay + 1.68, az + 0.18, '#b32a1d', -0.58, -0.18);
+      pp.box(1.75, 0.24, 1.05, ax + 0.05, ay + 2.82, az - 0.04, '#d94230', 0.82, 0.24);
+      pp.box(0.22, 1.95, 0.92, ax + 0.38, ay + 3.10, az - 0.26, '#c23123', 1.15, -0.22);
+    }
+
+    // 6. Picnic Tables, Overlook Benches & Cattail Trailhead Marker Post
+    addPicnicTable(-1326.0, -246.5, 0.06);
+    addPicnicTable(-1315.5, -246.5, -0.04);
+    addPicnicTable(-1348.5, -234.5, 0.65);
+    addBench(-1320.8, -246.8, 0.0);
+    addBench(-1338.5, -225.5, 1.57);
+    addTrashBin(-1336.5, -245.5);
+
+    // Cattail Trailhead cedar sign post near the service-drive crosswalk (-1315.5, -303.5)
+    {
+      const tx = -1315.5, tz = -303.5, ty = world.ground(tx, tz) + 0.22;
+      pp.box(0.22, 2.05, 0.22, tx, ty + 1.02, tz, '#6d5036', 0.2);
+      pp.box(0.76, 0.36, 0.09, tx, ty + 1.72, tz, '#254231', 0.2);
+      pp.box(0.66, 0.10, 0.10, tx, ty + 1.72, tz, '#cfb991', 0.2);
+    }
+
+    // 7. Warm Park Path Lamp Posts (illuminate welcome sign, sculpture & fitness pod at dusk)
+    for (const [lx, lz] of [
+      [-1361.5, -270.0],
+      [-1360.5, -255.0],
+      [-1347.5, -267.5],
+      [-1345.0, -246.5],
+    ]) {
+      const ly = world.ground(lx, lz) + 0.22;
+      pp.cyl(0.06, 0.09, 3.45, lx, ly + 1.72, lz, '#262b30', 6);
+      pp.cyl(0.24, 0.12, 0.18, lx, ly + 3.55, lz, '#262b30', 6);
+      addGlow(0.24, 0.34, 0.24, lx, ly + 3.32, lz, 0, pickettGlowParts);
+    }
+
+    // 8. Athletic Floodlight Masts: 2 flanking the Sand Volleyball Courts + 2 on Intramural Gold Fields
+    for (const [lx, lz, yaw, h] of [
+      [-1337.5, -231.5, Math.PI * 0.5, 14.5],  // Sand Volleyball West mast (aimed East)
+      [-1303.5, -231.5, -Math.PI * 0.5, 14.5], // Sand Volleyball East mast (aimed West)
+      [-1308.0, -172.0, -0.3, 21.0],           // Intramural Field South lane mast
+      [-1244.0, -216.0, -Math.PI * 0.5, 21.0], // Intramural Gold Field East mast
+    ]) {
+      const ly = world.ground(lx, lz) + 0.22;
+      pp.cyl(0.16, 0.28, h, lx, ly + h * 0.5, lz, '#666e76', 6);
+      pp.box(3.4, 0.95, 0.42, lx, ly + h, lz, '#292f36', yaw);
+      addGlow(3.1, 0.68, 0.22, lx + Math.sin(yaw) * 0.24, ly + h, lz + Math.cos(yaw) * 0.24, yaw, pickettGlowParts);
     }
   }
 
@@ -1742,6 +2165,22 @@ export function buildSportsFields(scene, world) {
     rLamps.updateMatrix();
     clusters.rankinTrack.group.add(rLamps);
     rankinGlowMats.push({ mat: rLampMat, day: 0.12, night: 2.2 });
+  }
+  if (pickettGlowParts.length) {
+    const pGlowGeo = mergeGeometries(pickettGlowParts);
+    for (const g of pickettGlowParts) g.dispose();
+    const pLampMat = new T.MeshStandardMaterial({
+      color: '#e8e4da',
+      emissive: new T.Color('#ffe8be'),
+      emissiveIntensity: 0.14,
+      roughness: 0.3,
+    });
+    const pLamps = new T.Mesh(pGlowGeo, pLampMat);
+    pLamps.name = 'Pickett Park Floodlights & Path Lamps';
+    pLamps.matrixAutoUpdate = false;
+    pLamps.updateMatrix();
+    clusters.pickettPark.group.add(pLamps);
+    rankinGlowMats.push({ mat: pLampMat, day: 0.14, night: 2.15 });
   }
 
   let lastX = Infinity, lastZ = Infinity, lastTier = -1, lastEvening = -1;

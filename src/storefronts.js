@@ -5,6 +5,7 @@ import { chaunceyPodiumIds } from './landmarks/chauncey-podiums.js';
 import { cornerModeledShopNames } from './landmarks/corner-entrances.js';
 import { northwesternStadiumIds } from './landmarks/northwestern-stadium.js';
 import { HI_VINE_ID } from './landmarks/hivine.js';
+import { storeHoursFor, isStoreOpen } from './store-hours.js';
 
 // Original sign artwork for the simulator. Colors describe the store identity;
 // a name without a profile uses a storefront appropriate to its business type.
@@ -477,8 +478,8 @@ function artwork(shop){
   c.fillStyle=kind==='pub'||kind==='cafe'?'#e6c47e':'#cfd4d8';
   c.fillRect(362,232,6,34); // vertical pull handle
   c.fillRect(274,244,92,5); // horizontal push bar
-  c.fillStyle='rgba(255,248,232,0.68)';c.font='700 10px system-ui';c.textAlign='center';
-  c.fillText('OPEN DAILY',320,218);
+  c.fillStyle='rgba(255,248,232,0.74)';c.font='700 10px system-ui';c.textAlign='center';
+  c.fillText(shop.hours?.label||'OPEN DAILY',320,218,106);
 
   // Crisp illuminated fascia signboard (y: 6..108) with subtle overhead gooseneck-lamp light cones
   c.fillStyle=background;c.fillRect(0,6,640,102);
@@ -811,6 +812,7 @@ export function buildStorefronts(scene,world,shops){
 
   for(const shop of priority){
     shop.storefront=storefrontIdentity(shop);
+    shop.hours=storeHoursFor(shop);
     if(modeled.has(shop.name))continue;
     const inside=indoorGroup(shop);
     if(inside){grouped.find(entry=>entry.group===inside).shops.push(shop);continue;}
@@ -873,8 +875,13 @@ export function buildStorefronts(scene,world,shops){
         }
       }
       exteriorArrival(world,shop,front.door?.x??x,front.door?.z??z,nx,nz);
+      face.userData.shop=shop;
       signs.push(face);
-      if(shop.name==='Red Wok'||shop.name==='Poke Hibachi')signs.push(...brandedBlade(scene,shop,front));
+      if(shop.name==='Red Wok'||shop.name==='Poke Hibachi'){
+        const blades=brandedBlade(scene,shop,front);
+        for(const p of blades)p.userData.shop=shop;
+        signs.push(...blades);
+      }
     }else{
       // A narrow blade remains visible when adjacent tenants share the same building face.
       const wall=findFront(world,shop,segments,[]);
@@ -882,7 +889,9 @@ export function buildStorefronts(scene,world,shops){
         if((wall.building&&(standaloneRestaurantIds.has(wall.building.id)||modeledBuildingIds.has(wall.building.id)||chaunceyPodiumIds.has(wall.building.id)))||cornerModeledShopNames.has(shop.name)){
           if(!shop.arrival)exteriorArrival(world,shop,wall.x,wall.z,wall.nx,wall.nz,true);
         }else{
-          signs.push(...brandedBlade(scene,shop,wall));
+          const blades=brandedBlade(scene,shop,wall);
+          for(const p of blades)p.userData.shop=shop;
+          signs.push(...blades);
           exteriorArrival(world,shop,wall.x,wall.z,wall.nx,wall.nz,true);
         }
       }else if(!cornerModeledShopNames.has(shop.name)&&!shop.arrival){
@@ -1014,7 +1023,9 @@ export function buildStorefronts(scene,world,shops){
   let lastEvening=-1;
   return (x,z,active,tier=1)=>{
     const evening=world.evening?.value??.5;
+    const hour=world.evening?.clock?.value?.x??13;
     const dusk=Math.max(0,Math.min(1,(evening-.16)/.56));
+    const duskBucket=Math.round(dusk*25);
     const tintChanged=Math.abs(evening-lastEvening)>.02;
     if(tintChanged){
       lastEvening=evening;
@@ -1031,12 +1042,26 @@ export function buildStorefronts(scene,world,shops){
     for(const sign of signs){
       const vis=active&&Math.hypot(sign.position.x-x,sign.position.z-z)<signRange;
       sign.visible=vis;
-      if(vis&&tintChanged&&sign.material){
-        if('emissiveIntensity' in sign.material){
-          sign.material.emissiveIntensity=.22+dusk*.72;
-          sign.material.emissive.setRGB(1,.90-dusk*.04,.74-dusk*.12);
-        }else if(sign.material.color){
-          sign.material.color.setRGB(.88+dusk*.15,.88+dusk*.08,.86-dusk*.04);
+      if(vis&&sign.material){
+        const shop=sign.userData?.shop;
+        const open=shop?isStoreOpen(shop.hours||shop,hour):true;
+        const key=(open?100:0)+duskBucket;
+        if(sign.userData.lightKey!==key){
+          sign.userData.lightKey=key;
+          if('emissiveIntensity' in sign.material){
+            if(open){
+              sign.material.emissiveIntensity=.22+dusk*.72;
+              sign.material.emissive.setRGB(1,.90-dusk*.04,.74-dusk*.12);
+              if(sign.material.color)sign.material.color.setRGB(1,1,1);
+            }else{
+              // Closed storefront: interior lights and fascia sign are switched off
+              sign.material.emissiveIntensity=.012+dusk*.028;
+              sign.material.emissive.setRGB(.52,.58,.72);
+              if(sign.material.color)sign.material.color.setRGB(.74-dusk*.30,.76-dusk*.28,.80-dusk*.22);
+            }
+          }else if(sign.material.color){
+            sign.material.color.setRGB(.88+dusk*.15,.88+dusk*.08,.86-dusk*.04);
+          }
         }
       }
     }

@@ -1,5 +1,6 @@
 import { distanceLabel, groundDistance } from './navigation.js';
 import { isTouchDevice } from './mobile-profile.js';
+import { storeHoursStatus } from './store-hours.js';
 
 const shopTypes = new Set(['bar', 'pub', 'cafe', 'restaurant', 'fast_food', 'department_store', 'bakery', 'pastry', 'supermarket', 'clothes', 'hairdresser', 'convenience', 'books', 'beauty', 'ice_cream', 'nightclub', 'beverages', 'copyshop', 'gift', 'mobile_phone', 'dentist', 'bank', 'jewelry', 'massage', 'tea', 'deli', 'shoes', 'cinema', 'pharmacy', 'fuel']);
 const diningTypes = new Set(['restaurant', 'fast_food', 'cafe', 'bar', 'pub', 'ice_cream', 'deli', 'biergarten', 'food_court']);
@@ -484,7 +485,9 @@ export function campusMap(world, landmarks, shops, guide, actions) {
       const { background, color, name } = place.storefront;
       sign.style.background = background; sign.style.color = color; sign.textContent = name;
     }
-    summary.textContent = (place.address ? place.address + ' · ' : '') + (route.length ? distanceLabel(guide.routeLength(route)) + ' walking route' : 'No mapped walking route');
+    const hasHours = Boolean(place.hours || place.storefront || storeLandmarks.has(place.name) || diningTypes.has(place.type) || shopTypes.has(place.type));
+    const hoursSuffix = hasHours ? ' · ' + storeHoursStatus(place, world.evening?.clock?.value?.x ?? 13) : '';
+    summary.textContent = (place.address ? place.address + ' · ' : '') + (route.length ? distanceLabel(guide.routeLength(route)) + ' walking route' : 'No mapped walking route') + hoursSuffix;
     walk.disabled = !route.length; visit.disabled = false;
     for (const item of buttons) item.button.setAttribute('aria-pressed', String(item.place === place));
     if (fit && route.length) fitRoute(route);

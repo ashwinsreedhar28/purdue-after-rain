@@ -248,7 +248,7 @@ async function boot(){
   const slayterResult=()=>lazySlayterHill.result;
   const slayterSled=()=>slayterResult()?.playerSled;
   const lazyAthletics=lazy.register({name:'athletics',x:-220,z:-680,radius:460,build:s=>buildAthletics(s,world,finishMaterial)});
-  const lazySportsFields=lazy.register({name:'sportsFields',points:[[-850,-450],[-420,-640],[-945,80]],radius:420,build:s=>buildSportsFields(s,world)});
+  const lazySportsFields=lazy.register({name:'sportsFields',points:[[-850,-450],[-420,-640],[-945,80],[-1340,-260]],radius:420,build:s=>buildSportsFields(s,world)});
   const lazyRiverfront=lazy.register({name:'riverfront',points:[[960,560],[1220,810]],radius:420,build:s=>buildRiverfront(s,world,finishMaterial)});
   const lazyDiningCourts=lazy.register({name:'diningCourts',points:[[-760,160],[-487,-385]],radius:420,build:s=>buildDiningCourts(s,world,finishMaterial)});
   const lazyResidenceHalls=lazy.register({name:'residenceHalls',points:[[-740,180],[-1200,260],[-560,-240],[-580,-640],[182,639]],radius:440,build:s=>buildResidenceHalls(s,world,finishMaterial)});
