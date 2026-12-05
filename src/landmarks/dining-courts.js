@@ -132,6 +132,21 @@ function makeBatch(ox, oz) {
     g.translate(x, y, z);
     add(g, color, finish);
   }
+  function cyl(rt, rb, h, segs, x, y, z, color, finish = 0, rx = 0, rz = 0, ry = 0) {
+    const g = new T.CylinderGeometry(rt, rb, h, segs);
+    if (rx) g.rotateX(rx);
+    if (rz) g.rotateZ(rz);
+    if (ry) g.rotateY(ry);
+    g.translate(x, y, z);
+    add(g, color, finish);
+  }
+  function shrub(x, y, z, rx, ry, rz, color, seed = 0) {
+    const g = new T.IcosahedronGeometry(1, 0);
+    g.scale(rx, ry, rz);
+    g.rotateY(seed * 1.37);
+    g.translate(x, y + ry * 0.72, z);
+    add(g, color, 0);
+  }
   function quad(w, h, x, y, z, color, finish = 0, yaw = 0) {
     const g = new T.PlaneGeometry(w, h);
     if (yaw) g.rotateY(yaw);
@@ -189,7 +204,7 @@ function makeBatch(ox, oz) {
     mesh.updateMatrix();
     return mesh;
   }
-  return { add, box, quad, extrudeRing, gableRoof, wallFrame, build };
+  return { add, box, cyl, shrub, quad, extrudeRing, gableRoof, wallFrame, build };
 }
 
 function visitEdges(m, b, minSpan, cb) {
@@ -267,11 +282,12 @@ function buildSignMesh(b, name, cfg, placements) {
 // 1. WILEY DINING COURT (184280688)
 //    Single-story lodge-style brick & soaring glass marketplace (5.9m eaves, 9.8m clerestory peak)
 // ============================================================================
-function buildWileyDiningCourt(scene, b, material) {
+function buildWileyDiningCourt(scene, b, material, world) {
   const group = new T.Group();
   group.name = 'Wiley Dining Court';
   group.position.set(b.x, b.y, b.z);
   const m = makeBatch(b.x, b.z);
+  const gy = (wx, wz) => (world?.ground ? world.ground(wx, wz) - b.y : 0);
   const base = -1.6;
   const plinthTop = 1.25;
   const eaveY = 5.95;
@@ -318,6 +334,7 @@ function buildWileyDiningCourt(scene, b, material) {
     const isEastService = mx > -556.0 && nx > 0.7;
     const isNorthMainEntry = nz < -0.85 && mz < -13.5 && span >= 12.0;
     const isSouthMainEntry = nz > 0.85 && mz > 28.5 && span >= 12.0;
+    const isWestSideEntry = nx < -0.85 && span >= 4.0 && span <= 5.2 && (Math.abs(mz + 2.25) < 1.5 || Math.abs(mz - 19.45) < 1.5);
     const isWestCurvedBay = mx < -615.0 && nx < -0.35;
 
     // Indiana limestone water-table sill & deep cantilevered dark-bronze eaves with underside soffit
@@ -358,6 +375,36 @@ function buildWileyDiningCourt(scene, b, material) {
       return;
     }
 
+    // West NW & SW real OSM dining court entrance vestibules (facing Martin Jischke Dr / CoRec walkways)
+    if (isWestSideEntry) {
+      const entryY = gy(mx + nx * 0.8, mz + nz * 0.8);
+      // Limestone jamb piers & dark-bronze double-door glowing glass foyer
+      for (const sx of [-1.75, 1.75]) {
+        wall.box(0.54, eaveY - entryY - 0.15, 0.44, sx, (eaveY + entryY) * 0.5, 0.18, P.stoneLight, 3);
+        // Classic bronze carriage wall lantern flanking the west doors
+        wall.box(0.16, 0.28, 0.18, sx, entryY + 2.65, 0.46, P.bronzeDark, 0);
+        wall.box(0.11, 0.20, 0.14, sx, entryY + 2.63, 0.48, P.glassWarmB, 7);
+      }
+      wall.quad(2.85, 3.15, 0, entryY + 1.68, 0.12, P.glassWarmB, 5);
+      for (const mu of [-0.95, 0, 0.95]) {
+        wall.quad(0.08, 3.15, mu, entryY + 1.68, 0.15, P.bronzeDark, 0);
+      }
+      wall.quad(2.85, 0.08, 0, entryY + 2.48, 0.15, P.bronzeDark, 0);
+      // Brushed-gold vertical door pull handles
+      for (const hx of [-0.14, 0.14]) {
+        wall.box(0.04, 0.52, 0.08, hx, entryY + 1.15, 0.18, P.goldAccent, 0);
+      }
+      // Cantilevered dark-bronze & Old Gold entrance canopy with glowing recessed soffit & limestone stoop
+      wall.box(4.5, 0.34, 2.25, 0, entryY + 3.65, 1.14, P.bronzeDark, 0);
+      wall.box(4.62, 0.08, 2.34, 0, entryY + 3.85, 1.16, P.goldAccent, 0);
+      wall.box(3.8, 0.06, 1.65, 0, entryY + 3.45, 1.12, P.glassWarmB, 5);
+      for (const sx of [-1.85, 1.85]) {
+        wall.box(0.24, 3.48, 0.24, sx, entryY + 1.74, 2.02, P.stoneLight, 3);
+      }
+      wall.box(4.8, 0.30, 2.4, 0, entryY - 0.06, 1.2, P.stoneMid, 3);
+      return;
+    }
+
     // East service/kitchen end: quiet brick masonry with high clerestory vents
     if (isEastService) {
       if (span >= 8.0) {
@@ -380,15 +427,275 @@ function buildWileyDiningCourt(scene, b, material) {
       wall.box(ww + 0.22, 0.16, 0.24, u, 1.48, 0.11, P.stoneLight, 3);
       // Limestone structural pier between window bays
       if (bi < bays - 1) {
-        wall.box(0.56, eaveY - plinthTop - 0.2, 0.36, u + pitch * 0.5, (eaveY + plinthTop) * 0.5, 0.14, P.stoneMid, 3);
+        const pierU = u + pitch * 0.5;
+        wall.box(0.56, eaveY - plinthTop - 0.2, 0.36, pierU, (eaveY + plinthTop) * 0.5, 0.14, P.stoneMid, 3);
+        // Warm Purdue bronze carriage sconces along the curved west rotunda piers
+        if (isWestCurvedBay && span >= 7.5) {
+          wall.box(0.18, 0.34, 0.20, pierU, 2.85, 0.38, P.bronzeDark, 0);
+          wall.box(0.12, 0.22, 0.15, pierU, 2.84, 0.41, P.glassWarmB, 7);
+          wall.box(0.24, 0.06, 0.24, pierU, 3.04, 0.38, P.bronzeDark, 0);
+        }
       }
     }
-    // West bay facade sign facing Martin Jischke Dr / CoRec
+    // Raised curved Indiana-limestone foundation planter bed hugging the west rotunda bay plinth
     if (isWestCurvedBay && span >= 7.5 && Math.abs(mz - 8.5) < 6.5) {
+      const bedY = gy(mx + nx * 1.1, mz + nz * 1.1);
+      wall.box(span - 0.35, 0.88, 1.55, 0, bedY + 0.12, 0.82, P.stoneMid, 3);
+      wall.box(span - 0.22, 0.10, 1.68, 0, bedY + 0.58, 0.84, P.stoneLight, 3);
+      wall.box(span - 0.68, 0.08, 1.22, 0, bedY + 0.55, 0.80, '#46372c', 0);
+      const shrubColors = ['#38583a', '#466842', '#314f34', '#6d3338'];
+      const nShrubs = 6;
+      for (let si = 0; si < nShrubs; si++) {
+        const su = -((nShrubs - 1) * 0.5) * 1.25 + si * 1.25;
+        const [sx, sz] = wall.worldPoint(su, 0.84 + ((si % 2) ? 0.14 : -0.10));
+        const r = 0.52 + (si % 3) * 0.12;
+        m.shrub(sx, bedY + 0.52, sz, r * 1.15, r * 0.88, r, shrubColors[(si + e.i) % shrubColors.length], si + e.i * 3);
+      }
+      // West bay fascia sign facing Martin Jischke Dr / CoRec
       const [px, pz] = wall.worldPoint(0, 0.96);
       signPlacements.push({ x: px + b.x, y: eaveY + 0.14, z: pz + b.z, w: 6.8, h: 0.48, angle: wall.angle });
     }
   });
+
+  // ==========================================================================
+  // WILEY DINING COURT — WEST PLAZA, MONUMENT SIGN, PATIO SEATING & LIGHTING
+  // (Martin Jischke Dr frontage directly across from CoRec, x = -658..-630)
+  // ==========================================================================
+  const addShrubCluster = (wx, wz, count, spread, seed, yLift = 0) => {
+    const palette = ['#39583a', '#496b44', '#2f4c33', '#56744c', '#6c3238'];
+    for (let i = 0; i < count; i++) {
+      const a = seed * 1.7 + i * 2.399;
+      const dist = count === 1 ? 0 : spread * (0.28 + 0.72 * ((i + 0.5) / count));
+      const sx = wx + Math.cos(a) * dist;
+      const sz = wz + Math.sin(a) * dist;
+      const sy = gy(sx, sz) + yLift;
+      const r = 0.46 + ((i * 37 + seed * 13) % 5) * 0.08;
+      m.shrub(sx - b.x, sy, sz - b.z, r * 1.15, r * 0.86, r, palette[(i + seed) % palette.length], i + seed);
+    }
+  };
+  const addGrassTuft = (wx, wz, seed, yLift = 0) => {
+    const sy = gy(wx, wz) + yLift;
+    const lx = wx - b.x, lz = wz - b.z;
+    for (let k = 0; k < 4; k++) {
+      const ang = seed + k * 0.785;
+      m.box(0.08, 0.72 + (k % 2) * 0.16, 0.24, lx + Math.cos(ang) * 0.10, sy + 0.36, lz + Math.sin(ang) * 0.10, k % 2 ? '#a89a6e' : '#738252', 0, ang);
+    }
+  };
+  const addBollardLight = (wx, wz) => {
+    const sy = gy(wx, wz);
+    const lx = wx - b.x, lz = wz - b.z;
+    m.cyl(0.11, 0.13, 0.16, 8, lx, sy + 0.04, lz, P.stoneMid, 3);
+    m.cyl(0.095, 0.10, 0.74, 8, lx, sy + 0.48, lz, P.bronzeDark, 0);
+    m.cyl(0.088, 0.088, 0.20, 8, lx, sy + 0.94, lz, P.glassWarmB, 7);
+    m.cyl(0.115, 0.105, 0.09, 8, lx, sy + 1.07, lz, P.bronzeDark, 0);
+  };
+  const addCampusBench = (wx, wz, yaw) => {
+    const sy = gy(wx, wz);
+    const lx = wx - b.x, lz = wz - b.z;
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    const loc = (u, y, v) => [lx + u * c + v * s, sy + y, lz - u * s + v * c];
+    // Cast-iron legs & armrests
+    for (const u of [-0.82, 0.82]) {
+      const [px, py, pz] = loc(u, 0.24, 0);
+      m.box(0.09, 0.48, 0.56, px, py, pz, P.bronzeDark, 0, yaw);
+      const [ax, ay, az] = loc(u, 0.62, 0);
+      m.box(0.08, 0.06, 0.52, ax, ay, az, P.bronzeDark, 0, yaw);
+    }
+    // Warm cedar seat & backrest slats
+    const [sx, sy2, sz] = loc(0, 0.45, 0.05);
+    m.box(1.92, 0.07, 0.46, sx, sy2, sz, '#8a5d3b', 0, yaw);
+    const [bx2, by2, bz2] = loc(0, 0.78, -0.22);
+    m.box(1.92, 0.34, 0.07, bx2, by2, bz2, '#805434', 0, yaw);
+  };
+  const addTrashBin = (wx, wz) => {
+    const sy = gy(wx, wz);
+    const lx = wx - b.x, lz = wz - b.z;
+    m.cyl(0.30, 0.28, 0.88, 10, lx, sy + 0.44, lz, P.bronzeDark, 0);
+    m.cyl(0.32, 0.32, 0.09, 10, lx, sy + 0.90, lz, P.goldAccent, 0);
+  };
+  const addBikeRack = (wx, wz, yaw, hoops = 5) => {
+    const sy = gy(wx, wz);
+    const lx = wx - b.x, lz = wz - b.z;
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    const totalLen = (hoops - 1) * 0.78 + 0.6;
+    m.box(totalLen, 0.07, 0.92, lx, sy + 0.01, lz, P.stoneMid, 3, yaw);
+    for (let i = 0; i < hoops; i++) {
+      const u = -((hoops - 1) * 0.5) * 0.78 + i * 0.78;
+      const hx = lx + u * c, hz = lz - u * s;
+      // Inverted-U dark bronze bike loop
+      for (const side of [-0.30, 0.30]) {
+        m.box(0.05, 0.78, 0.05, hx + side * s, sy + 0.42, hz + side * c, P.bronzeDark, 0, yaw);
+      }
+      m.box(0.05, 0.05, 0.65, hx, sy + 0.80, hz, P.bronzeDark, 0, yaw);
+      // Park a lightweight stylized student bicycle on alternating loops
+      if (i % 2 === 0) {
+        const bx2 = hx + 0.22 * c, bz2 = hz - 0.22 * s;
+        const bikeCols = ['#b53238', '#2a5885', '#cfb991', '#386c4d'];
+        const bc = bikeCols[(i + Math.abs(Math.round(wz))) % bikeCols.length];
+        for (const woff of [-0.52, 0.52]) {
+          m.cyl(0.30, 0.30, 0.05, 10, bx2 + woff * s, sy + 0.34, bz2 + woff * c, '#1d2024', 0, 0, Math.PI * 0.5, yaw);
+        }
+        m.box(0.05, 0.06, 0.96, bx2, sy + 0.58, bz2, bc, 0, yaw);
+        m.box(0.05, 0.42, 0.05, bx2 - 0.14 * s, sy + 0.72, bz2 - 0.14 * c, bc, 0, yaw);
+        m.box(0.05, 0.46, 0.05, bx2 + 0.36 * s, sy + 0.74, bz2 + 0.36 * c, bc, 0, yaw);
+        m.box(0.46, 0.04, 0.05, bx2 + 0.38 * s, sy + 0.96, bz2 + 0.38 * c, '#22252a', 0, yaw);
+      }
+    }
+  };
+  const addSeatWall = (ax, az, bx2, bz2, h = 0.52) => {
+    const mx = (ax + bx2) * 0.5, mz = (az + bz2) * 0.5;
+    const len = Math.hypot(bx2 - ax, bz2 - az);
+    const yaw = Math.atan2(-(bz2 - az), bx2 - ax);
+    const sy = gy(mx, mz);
+    const lx = mx - b.x, lz = mz - b.z;
+    // Deeply grounded Purdue brick base + beveled overhanging Indiana limestone seat cap
+    m.box(len, h + 0.34, 0.54, lx, sy + (h - 0.34) * 0.5, lz, P.wileyBrick, 1, yaw);
+    m.box(len + 0.10, 0.10, 0.64, lx, sy + h + 0.04, lz, P.stoneLight, 3, yaw);
+  };
+
+  // 1. HERO MARTIN JISCHKE DR ARRIVAL ISLAND & PURDUE MONUMENT SIGN (-652.8, 8.6)
+  //    Sized cleanly inside the green arrival triangle (clear of both converging crosswalk walks!)
+  {
+    const sx = -652.8, sz = 8.6;
+    const sy = gy(sx, sz);
+    const lx = sx - b.x, lz = sz - b.z;
+    // Stepped Indiana limestone planter wall with open recessed dark-cedar mulch bed (3.4m x 5.6m)
+    const bedW = 3.4, bedD = 5.6;
+    m.box(bedW, 0.56, bedD, lx + 0.1, sy + 0.04, lz, P.stoneMid, 3);
+    // 4-sided overhanging beveled limestone coping frame leaving rich dark mulch exposed inside
+    m.box(bedW + 0.18, 0.09, 0.28, lx + 0.1, sy + 0.35, lz - bedD * 0.5 + 0.06, P.stoneLight, 3);
+    m.box(bedW + 0.18, 0.09, 0.28, lx + 0.1, sy + 0.35, lz + bedD * 0.5 - 0.06, P.stoneLight, 3);
+    m.box(0.28, 0.09, bedD - 0.2, lx + 0.1 - bedW * 0.5 + 0.06, sy + 0.35, lz, P.stoneLight, 3);
+    m.box(0.28, 0.09, bedD - 0.2, lx + 0.1 + bedW * 0.5 - 0.06, sy + 0.35, lz, P.stoneLight, 3);
+    m.box(bedW - 0.42, 0.06, bedD - 0.42, lx + 0.1, sy + 0.32, lz, '#3f3025', 0);
+    // Iconic Purdue red-brick & Indiana limestone monument sign facing West toward CoRec
+    m.box(1.12, 0.72, 4.95, lx, sy + 0.42, lz, P.stoneMid, 3);
+    m.box(1.24, 0.11, 5.12, lx, sy + 0.80, lz, P.stoneLight, 3);
+    // Brick monument body & twin end piers with limestone caps + warm bronze pier lanterns
+    m.box(0.76, 1.32, 3.65, lx, sy + 1.48, lz, P.wileyBrick, 1);
+    m.box(0.92, 0.14, 3.92, lx, sy + 2.18, lz, P.stoneLight, 3);
+    for (const dz of [-2.08, 2.08]) {
+      m.box(0.94, 1.62, 0.68, lx, sy + 1.62, lz + dz, P.wileyBrickDeep, 1);
+      m.box(1.08, 0.14, 0.82, lx, sy + 2.46, lz + dz, P.stoneLight, 3);
+      m.box(0.28, 0.34, 0.28, lx, sy + 2.68, lz + dz, P.bronzeDark, 0);
+      m.box(0.20, 0.24, 0.20, lx, sy + 2.68, lz + dz, P.glassWarmB, 7);
+      m.box(0.36, 0.07, 0.36, lx, sy + 2.88, lz + dz, P.bronzeDark, 0);
+    }
+    // Recessed ground uplight bars washing both faces of the monument sign at sunset/night
+    for (const dx of [-0.90, 0.90]) {
+      m.box(0.18, 0.08, 2.6, lx + dx, sy + 0.36, lz, P.bronzeDark, 0);
+      m.box(0.12, 0.05, 2.3, lx + dx, sy + 0.41, lz, P.glassWarmB, 7);
+    }
+    // Crisp double-sided WILEY DINING COURT monument plaques (added to existing sign atlas -> +0 draw calls!)
+    signPlacements.push(
+      { x: sx - 0.40, y: sy + 1.50, z: sz, w: 3.45, h: 0.68, angle: -Math.PI * 0.5 },
+      { x: sx + 0.40, y: sy + 1.50, z: sz, w: 3.45, h: 0.68, angle: Math.PI * 0.5 },
+    );
+    // Low layered evergreen & burgundy barberry corner plantings (keeping front sign center 100% unobstructed!)
+    addShrubCluster(sx - 1.05, sz - 2.05, 2, 0.55, 11, 0.24);
+    addShrubCluster(sx - 1.05, sz + 2.05, 2, 0.55, 19, 0.24);
+    addShrubCluster(sx + 1.15, sz - 1.95, 2, 0.58, 27, 0.24);
+    addShrubCluster(sx + 1.15, sz + 1.95, 2, 0.58, 33, 0.24);
+    for (const [gx, gz, gs] of [
+      [sx + 1.25, sz - 0.9, 2], [sx + 1.25, sz + 0.9, 3],
+      [sx - 1.15, sz - 1.15, 4], [sx - 1.15, sz + 1.15, 5],
+    ]) addGrassTuft(gx, gz, gs, 0.26);
+  }
+
+  // 2. CENTRAL GATHERING MEDALLION PLAZA (-639.0, 8.6)
+  //    Flush brick-paver & limestone-banded focal plaza sitting cleanly above the +0.286 walkway plane
+  {
+    const px = -639.0, pz = 8.6;
+    const py = gy(px, pz) + 0.295;
+    const lx = px - b.x, lz = pz - b.z;
+    m.cyl(3.45, 3.50, 0.04, 16, lx, py, lz, P.stoneLight, 3);
+    m.cyl(3.08, 3.10, 0.05, 16, lx, py + 0.004, lz, '#7f5042', 1);
+    m.cyl(1.18, 1.20, 0.056, 16, lx, py + 0.008, lz, P.stoneMid, 3);
+  }
+
+  // 3. CURVED BRICK & INDIANA LIMESTONE SEAT WALLS FLANKING THE ENTRY FORECOURT
+  //    Set cleanly back along the outer green edge of the converging walks (zero sidewalk overlap!)
+  addSeatWall(-650.4, 1.1, -644.8, 2.9, 0.50);
+  addSeatWall(-644.8, 2.9, -640.6, 4.5, 0.50);
+  addSeatWall(-650.4, 16.1, -644.8, 14.3, 0.50);
+  addSeatWall(-644.8, 14.3, -640.6, 12.7, 0.50);
+  // Subtle lush garden plantings tucked right behind the curved seat walls
+  addShrubCluster(-647.5, -0.4, 4, 1.35, 51);
+  addShrubCluster(-642.2, 1.8, 3, 1.05, 59);
+  addShrubCluster(-647.5, 17.6, 4, 1.35, 67);
+  addShrubCluster(-642.2, 15.4, 3, 1.05, 73);
+  addShrubCluster(-651.5, -5.5, 4, 1.9, 81);
+  addShrubCluster(-651.5, 21.8, 4, 1.9, 89);
+
+  // 4. OUTDOOR DINING COURT PAVED PATIO TERRACES (6 CAFÉ TABLE SETS + 4 UMBRELLAS)
+  //    Continuous limestone-curbed brick & brushed-concrete patio decks beside both SW & NW entrances
+  for (const [cx, cz, yaw, tables] of [
+    // South Dining Patio Terrace (linked cleanly to SW walk & entrance)
+    [-636.8, 20.6, 0.34, [
+      [-636.6, 18.2, true, 1],
+      [-633.6, 22.8, true, 2],
+      [-638.8, 22.4, false, 3],
+    ]],
+    // North Dining Patio Terrace (linked cleanly to NW walk & entrance)
+    [-636.8, -3.4, -0.34, [
+      [-636.6, -1.0, true, 4],
+      [-633.6, -5.6, true, 5],
+      [-638.8, -5.2, false, 6],
+    ]],
+  ]) {
+    const py = gy(cx, cz);
+    const lx = cx - b.x, lz = cz - b.z;
+    // Grounded architectural patio terrace slab + limestone border curb (sits cleanly at +0.29m matching sidewalks)
+    m.box(7.8, 0.56, 7.2, lx, py + 0.01, lz, P.stoneLight, 3, yaw);
+    m.box(7.35, 0.58, 6.75, lx, py + 0.015, lz, '#968f84', 3, yaw);
+    for (const [tx, tz, umb, seed] of tables) {
+      const ty = py + 0.31;
+      const sx = tx - b.x, sz2 = tz - b.z;
+      // Place patio table set flush on the +0.31m terrace deck
+      m.cyl(0.36, 0.42, 0.07, 8, sx, ty + 0.035, sz2, P.bronzeDark, 0);
+      m.cyl(0.055, 0.065, 0.74, 8, sx, ty + 0.40, sz2, P.bronzeDark, 0);
+      m.cyl(0.68, 0.68, 0.06, 12, sx, ty + 0.76, sz2, '#34383e', 2);
+      m.cyl(0.71, 0.71, 0.03, 12, sx, ty + 0.77, sz2, P.goldAccent, 0);
+      for (let ci = 0; ci < 4; ci++) {
+        const a = seed * 0.4 + ci * (Math.PI * 0.5) + 0.35;
+        const chx = sx + Math.cos(a) * 0.96, chz = sz2 + Math.sin(a) * 0.96;
+        const cyaw = Math.atan2(-Math.cos(a), -Math.sin(a));
+        m.box(0.46, 0.05, 0.44, chx, ty + 0.45, chz, '#3a3f46', 2, cyaw);
+        m.box(0.44, 0.42, 0.05, chx + Math.cos(a) * 0.20, ty + 0.68, chz + Math.sin(a) * 0.20, '#30343a', 2, cyaw);
+        m.cyl(0.03, 0.03, 0.44, 6, chx, ty + 0.22, chz, P.bronzeDark, 0);
+      }
+      if (umb) {
+        m.cyl(0.035, 0.04, 2.55, 8, sx, ty + 1.28, sz2, P.bronzeDark, 0);
+        m.cyl(0.16, 1.48, 0.46, 8, sx, ty + 2.48, sz2, seed % 2 === 0 ? '#b79759' : '#32363d', 0, 0, 0, seed * 0.3);
+        m.cyl(1.49, 1.50, 0.07, 8, sx, ty + 2.24, sz2, seed % 2 === 0 ? '#2b2d31' : '#cfa85c', 0, 0, 0, seed * 0.3);
+        m.cyl(0.28, 0.28, 0.05, 8, sx, ty + 2.25, sz2, P.glassWarmB, 7);
+      }
+    }
+  }
+
+  // 5. CAMPUS BENCHES, TRASH/RECYCLING RECEPTACLES & STUDENT BIKE RACKS
+  //    Benches tucked cleanly off walkways facing the central medallion plaza & rotunda
+  addCampusBench(-635.2, 5.2, -1.95);
+  addCampusBench(-635.2, 12.0, -1.19);
+  addCampusBench(-645.2, 8.6, Math.PI * 0.5);
+  addTrashBin(-641.2, 5.1);
+  addTrashBin(-641.2, 12.1);
+  addTrashBin(-630.5, 1.6);
+  addTrashBin(-630.5, 15.6);
+  // Classic Purdue U-loop bike racks with parked student bikes outside NW & SW entrances
+  addBikeRack(-630.8, -11.2, 0.18, 5);
+  addBikeRack(-631.0, 25.8, -0.18, 5);
+
+  // 6. WARM ILLUMINATED PEDESTRIAN BOLLARD PATH LIGHTS (Sunset & Night plaza glow!)
+  for (const [bx2, bz2] of [
+    [-657.4, 2.5], [-657.4, 14.7],
+    [-648.6, 3.8], [-648.6, 13.4],
+    [-641.8, 5.9], [-641.8, 11.3],
+    [-633.6, 2.0], [-633.6, 15.2],
+    [-630.6, -5.2], [-630.6, 22.2],
+  ]) {
+    addBollardLight(bx2, bz2);
+  }
 
   group.add(m.build(material, 'Wiley Dining Court Structure', true));
   const signs = buildSignMesh(
@@ -642,7 +949,7 @@ export function buildDiningCourts(scene, world, material) {
   const lookup = new Map(world.buildings.map((item) => [item.id, item]));
   const clusters = [];
   const wiley = lookup.get(WILEY_DINING_ID);
-  if (wiley) clusters.push(buildWileyDiningCourt(scene, wiley, material));
+  if (wiley) clusters.push(buildWileyDiningCourt(scene, wiley, material, world));
   const ford = lookup.get(FORD_DINING_ID);
   if (ford) clusters.push(buildFordDiningCourt(scene, ford, material));
   const windsor = lookup.get(WINDSOR_ID);
