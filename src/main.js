@@ -84,6 +84,8 @@ import { buildNorthwesternStadium, northwesternStadiumLandmarks } from './landma
 import { buildCampusLifeIcons, campusLifeLandmarks } from './landmarks/campus-life-icons.js';
 import { buildAthletics, athleticsLandmarks } from './landmarks/athletics.js';
 import { buildSportsFields, sportsFieldLandmarks } from './landmarks/sports-fields.js';
+import { imCourts, imCourtNearby } from './im-rules.js';
+import { imCourtUi } from './im-courts.js';
 import { buildRiverfront, riverfrontLandmarks } from './landmarks/riverfront.js';
 import { buildWabashRiver } from './landmarks/wabash-river.js';
 import { buildWabashLanding, wabashLandingLandmarks } from './landmarks/wabash-landing.js';
@@ -181,6 +183,7 @@ const landmarks=[
   ...monumentLandmarks,
   ...athleticsLandmarks,
   ...sportsFieldLandmarks,
+  ...Object.values(imCourts).map(court=>[court.name,court.name,court.x,court.z,court.arrival,null,null,[court.x,court.z]]),
   ...greekCoopLandmarks,
   ...riverfrontLandmarks,
   ...wabashLandingLandmarks,
@@ -501,7 +504,14 @@ async function boot(){
     },
     chat:chat.append,
     chatWait:chat.wait,
+    im(packet){imSports.receive(packet);},
     toss(...args){projectiles.toss(...args);},
+  });
+  const imDialog=$('#im-match'), imJoin=$('#im-join');
+  const imSports=imCourtUi(imDialog,{
+    get connected(){return online.connected;},
+    now:online.whoseTime,
+    send:online.sendIm,
   });
   online.setProfile(playerProfile);
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -695,6 +705,7 @@ async function boot(){
     if(paintDialog.open)paintDialog.close();
     if(phiEntry.open)phiEntry.close();
     if(fraternityDialog.open){fraternityDialog.close();challenger=null;}
+    if(imDialog.open)imDialog.close();
     if(shopDialog.open)shopDialog.close();
     if(characterDialog.open)characterStudio.close();
     if(passportDialog?.open)passportDialog.close();
@@ -1332,6 +1343,19 @@ async function boot(){
     return playing&&!indoors&&!paintDialog.open&&!story?.modal&&grounded&&!riding&&!bus&&!anchor&&!isCaught()&&ampmArrest===null&&!slayterSled()?.active()&&
       !dialogMap.open&&!settings.open&&!chatDialog.open&&!studentDialog.open&&!canAcceptAmpmOffer();
   }
+  function availableImCourt(){
+    return playing&&!indoors&&!story?.active&&grounded&&!riding&&!bus&&!anchor&&!isCaught()&&
+      ampmArrest===null&&!policeChase&&!flyable.flying()&&!parachute.active()&&!special.driving()?
+      imCourtNearby(position.x,position.z):null;
+  }
+  imJoin.addEventListener('click',()=>{
+    const court=availableImCourt();
+    if(!court||document.querySelector('dialog[open]'))return;
+    document.exitPointerLock?.();
+    clear();
+    velocity.set(0,0,0);
+    imSports.start(court);
+  });
   function challengeFraternity(greeter){
     if(!greeter||!canSpeakNearby()||story?.active||policeChase||special.driving()||
       flyable.flying()||parachute.active()||document.querySelector('dialog[open]'))return;
@@ -1590,7 +1614,7 @@ async function boot(){
   addEventListener('blur',clear);
   document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==canvas)clear();});
   addEventListener('keydown',event=>{
-    if(story?.modal||dialogMap.open||settings.open||chatDialog.open||studentDialog.open||paintDialog.open||phiEntry.open||fraternityDialog.open||shopDialog.open||characterDialog.open||passportDialog.open||dieDialog.open||photoMode.active||isCaught()||ampmArrest!==null)return;
+    if(story?.modal||dialogMap.open||settings.open||chatDialog.open||studentDialog.open||paintDialog.open||phiEntry.open||fraternityDialog.open||imDialog.open||shopDialog.open||characterDialog.open||passportDialog.open||dieDialog.open||photoMode.active||isCaught()||ampmArrest!==null)return;
     if(event.code==='KeyM'){event.preventDefault();open(dialogMap);return;}
     if(!playing)return;
     if(event.code==='KeyO'&&!event.repeat){event.preventDefault();photoMode.toggle(yaw);return;}
@@ -2302,6 +2326,12 @@ async function boot(){
     if(boundaryNotice.textContent!==edgeText)boundaryNotice.textContent=edgeText;
     $('#conditions').textContent=(!weatherOverride&&liveWeather.conditionText())||(weather.kind==='snow'?'Snow':weather.kind==='rain'?'Rain':'Overcast');
     const snowReady=!indoors&&snowing()&&!bus&&!isCaught()&&!policeChase&&ampmArrest===null;
+    const court=availableImCourt();
+    imJoin.hidden=!court;
+    if(court){
+      const label='Play '+imCourts[court].name;
+      if(imJoin.textContent!==label)imJoin.textContent=label;
+    }
     if(declinedAmpmOffer&&distanceToAmpmGuest(position)>8)declinedAmpmOffer=false;
     ampmPrompt.hidden=!canAcceptAmpmOffer();
     const phiStair=indoorRoom===phi&&phi.nearbyStair(position);
@@ -2479,6 +2509,11 @@ async function boot(){
   let drawLecture,makeLectureRoom;
   function render(dt){
     if(contextLost)return;
+    if(imDialog.open){
+      if(online.enabled)online.update(dt,position,avatar.model.rotation.y,0,0,legacyCoatIndex(playerProfile),0);
+      imSports.frame();
+      return;
+    }
     if(import.meta.env?.STORY!==false&&story.lesson){
       drawLecture??=makeLectureRoom();
       drawLecture(renderer,story.lesson);

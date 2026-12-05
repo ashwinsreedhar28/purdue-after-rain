@@ -1,4 +1,5 @@
 import { roomEffects } from './world-effects.js';
+import { imMatches } from './im-matches.js';
 import { DurableObject } from 'cloudflare:workers';
 import campus from './worker.js';
 import { openRoom, roomLimit, roomMessage, roomPlayer } from './room.js';
@@ -22,6 +23,12 @@ export default {
 export class CampusRoom extends DurableObject {
   constructor(ctx,env){
     super(ctx,env);
+    this.sports=imMatches((id,packet)=>{
+      for(const socket of this.sockets()){
+        if(socket.deserializeAttachment()?.id!==id)continue;
+        try{socket.send(JSON.stringify(packet));}catch{socket.close(1011,'Connection lost');}
+      }
+    });
     ctx.blockConcurrencyWhile(async()=>{
       this.effects=roomEffects(await ctx.storage.get('world-effects'),value=>{
         const expires=Math.min(...[...value.paint,...value.fires].map(record=>record.until));
@@ -69,14 +76,17 @@ export class CampusRoom extends DurableObject {
   webSocketMessage(socket, text) {
     const player = socket.deserializeAttachment();
     if (!player) return;
-    if (roomMessage(text, player, message => this.broadcast(socket,message),Date.now(),message => socket.send(JSON.stringify(message)),this.effects) === 'close') {
+    if (roomMessage(text, player, message => this.broadcast(socket,message),Date.now(),message => socket.send(JSON.stringify(message)),this.effects,this.sports) === 'close') {
       socket.close(1008,'Invalid traffic');
     } else socket.serializeAttachment(player);
   }
 
   webSocketClose(socket) {
     const player = socket.deserializeAttachment();
-    if (player) this.broadcast(socket,['leave',player.id]);
+    if (player){
+      this.sports.leave(player.id);
+      this.broadcast(socket,['leave',player.id]);
+    }
     if(socket.readyState===WebSocket.CLOSING)socket.close(1000);
   }
 }

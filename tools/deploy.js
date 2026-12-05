@@ -24,7 +24,7 @@ const expected = await readFile(`dist/${bundle}`);
 // Only update the Worker that owns the room when its deployed code or config differs.
 const roomSources = [
   'server', legacy, 'src/chat-rules.js', 'src/climate.js', 'src/emotes.js',
-  'src/majors.js', 'src/world-effects-rules.js',
+  'src/majors.js', 'src/world-effects-rules.js', 'src/im-rules.js',
 ];
 const legacyTree = execFileSync('git', ['ls-tree', 'HEAD', ...roomSources], { encoding: 'utf8' });
 const legacyTag = `room-${execFileSync('git', ['hash-object', '--stdin'], {

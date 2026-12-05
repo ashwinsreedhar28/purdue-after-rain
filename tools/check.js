@@ -1,3 +1,4 @@
+import './check-im.js';
 import { roomEffects } from '../server/world-effects.js';
 import { fireLifetime, paintLifetime } from '../src/world-effects-rules.js';
 import * as T from 'three';

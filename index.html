@@ -45,6 +45,7 @@
   <button id="special-boost" type="button" hidden>🔥 Boost <kbd>Shift</kbd></button>
   <button id="fly-plane" type="button" hidden>Fly Aircraft <kbd>E</kbd></button>
   <button id="drum-hit" type="button" hidden>🥁 Hit World’s Largest Drum <kbd>H</kbd></button>
+  <button id="im-join" type="button" hidden>Play intramurals</button>
 </div>
 <aside id="landmark-card" aria-live="polite" hidden><div class="landmark-card-head"><strong id="landmark-card-title"></strong><span id="landmark-card-year"></span><button id="landmark-card-close" type="button" aria-label="Dismiss landmark card">×</button></div><p id="landmark-card-body"></p></aside>
 <div id="passport-toast" role="status" aria-live="polite" hidden></div>
@@ -319,6 +320,28 @@
   <div class="ampm-actions">
   <button id="ampm-run" type="button" hidden>Run away</button>
   <button id="ampm-retry" class="primary" type="button" autofocus>Return to Engineering Mall</button>
+  </div>
+</dialog>
+<dialog id="im-match" aria-labelledby="im-title">
+  <div class="dialog-head"><h2 id="im-title">Intramurals</h2><button data-close type="button">Leave court</button></div>
+  <div class="im-scoreboard">
+    <span>You <span class="im-player-key">●</span></span>
+    <strong id="im-score" aria-label="Match score">0 – 0</strong>
+    <span><span class="im-opponent-key">●</span> Opponent</span>
+  </div>
+  <canvas id="im-court" width="660" height="390" tabindex="0" aria-label="Intramural court. Move with WASD or arrow keys and press Space to act."></canvas>
+  <div id="im-status" role="status"></div>
+  <p id="im-guide"></p>
+  <p class="im-keyboard"><kbd>W A S D</kbd> or arrows to move · <kbd>Space</kbd> to act</p>
+  <div class="im-controls">
+    <div class="im-directions" role="group" aria-label="Move player">
+      <button data-im-move="ArrowLeft" type="button" aria-label="Move left">←</button>
+      <button data-im-move="ArrowUp" type="button" aria-label="Move up">↑</button>
+      <button data-im-move="ArrowDown" type="button" aria-label="Move down">↓</button>
+      <button data-im-move="ArrowRight" type="button" aria-label="Move right">→</button>
+    </div>
+    <button id="im-action" class="primary" type="button">Act</button>
+    <button id="im-replay" type="button" hidden>Play again</button>
   </div>
 </dialog>
 <dialog id="fraternity-challenge" aria-labelledby="fraternity-question">
