@@ -270,7 +270,7 @@ function buildEmbankmentGrid(segU, segV, sampleXZ, evalLift, baseGround, opts = 
 
 export function buildPotterPlaza(scene, world, material) {
   const origin = { x: 145.0, y: 0, z: 170.0 };
-  const baseGround = (x, z) => world.ground(x, z) - potterPlazaLift(x, z);
+  const baseGround = world.baseGround || ((x, z) => world.ground(x, z) - potterPlazaLift(x, z));
   const lx = x => x - origin.x;
   const lz = z => z - origin.z;
 
@@ -656,8 +656,36 @@ export function buildPotterPlaza(scene, world, material) {
 
   // =========================================================================
   // 6. GATEWAY PLAZA WARM TAN/TERRACOTTA BRICK PAVER APRON (x = 138..209)
-  //    Flush terrain-hugging brick apron aligned cleanly to Bay 3 & Gateway Plaza
+  //    4m-subdivided X/Z terrain-draped quads at baseGround + 0.285 (zero floating slabs, zero cycleway Z-fighting)
   // =========================================================================
+  function addDrapedQuad(x0, x1, z0, z1, yOff, color, finish = 3, step = 4) {
+    if (x1 <= x0 + 0.01 || z1 <= z0 + 0.01) return;
+    const cols = Math.max(1, Math.ceil((x1 - x0) / step));
+    const rows = Math.max(1, Math.ceil((z1 - z0) / step));
+    const pos = new Float32Array((cols + 1) * (rows + 1) * 3);
+    for (let r = 0; r <= rows; r++) {
+      const wz = z0 + ((z1 - z0) * r) / rows;
+      for (let c = 0; c <= cols; c++) {
+        const wx = x0 + ((x1 - x0) * c) / cols;
+        const idx = (r * (cols + 1) + c) * 3;
+        pos[idx] = lx(wx);
+        pos[idx + 1] = baseGround(wx, wz) + yOff;
+        pos[idx + 2] = lz(wz);
+      }
+    }
+    const indices = [];
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const a = r * (cols + 1) + c, b = a + 1, d = (r + 1) * (cols + 1) + c, e = d + 1;
+        indices.push(a, d, e, a, e, b);
+      }
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.BufferAttribute(pos, 3));
+    g.setIndex(indices);
+    g.computeVertexNormals();
+    shell.add(g, color, finish);
+  }
   const brickPads = [
     [138.0, 161.2, 160.2, 164.4], // North Gateway promenade between North & South planters
     [138.0, 158.6, 169.5, 174.0], // South Gateway promenade
@@ -665,18 +693,9 @@ export function buildPotterPlaza(scene, world, material) {
     [164.4, 208.5, 174.6, 179.4], // Dudley & Lambertus south terracotta arcade promenade
   ];
   for (const [x0, x1, z0, z1] of brickPads) {
-    const cols = Math.max(1, Math.round((x1 - x0) / 8));
-    for (let i = 0; i < cols; i++) {
-      const xa = x0 + ((x1 - x0) * i) / cols;
-      const xb = x0 + ((x1 - x0) * (i + 1)) / cols;
-      const xm = (xa + xb) * 0.5, zm = (z0 + z1) * 0.5;
-      const ya = baseGround(xa, zm) + 0.287;
-      const yb = baseGround(xb, zm) + 0.287;
-      const rz = Math.atan2(yb - ya, xb - xa);
-      addBox(shell, xb - xa + 0.04, 0.010, z1 - z0, xm, (ya + yb) * 0.5, zm, brickGateway, 3, 0, 0, rz);
-      addBox(shell, xb - xa + 0.04, 0.012, 0.22, xm, (ya + yb) * 0.5 + 0.001, z0 + 0.11, limestone, 3, 0, 0, rz);
-      addBox(shell, xb - xa + 0.04, 0.012, 0.22, xm, (ya + yb) * 0.5 + 0.001, z1 - 0.11, limestone, 3, 0, 0, rz);
-    }
+    addDrapedQuad(x0, x1, z0, z0 + 0.22, 0.285, limestone, 3, 4);
+    addDrapedQuad(x0, x1, z0 + 0.22, z1 - 0.22, 0.285, brickGateway, 3, 4);
+    addDrapedQuad(x0, x1, z1 - 0.22, z1, 0.285, limestone, 3, 4);
   }
 
   // Modern black tubular steel bike-rack loops tucked into the Gateway Plaza north planter niche

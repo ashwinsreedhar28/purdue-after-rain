@@ -18,6 +18,7 @@ import { HAAS_ID, HAAS_HEIGHT, HAAS_DIAGONAL_ROAD, isHaasPlazaTreeExclusion } fr
 import { createEarthworks } from './landmarks/earthworks.js';
 import { createEngineeringMallTerraces } from './landmarks/eng-mall-terraces.js';
 import { createCampusLawnCurbs } from './landmarks/campus-lawn-curbs.js';
+import { isCentennialPlanter } from './landmarks/centennial-mall.js';
 import { mseeEmbankmentLift } from './landmarks/msee-embankments.js';
 import { potterPlazaLift } from './landmarks/potter-plaza.js';
 import { GATEWAY_ID, GATEWAY_HEIGHT, KNOY_ID, KNOY_HEIGHT } from './landmarks/grissom-potter-plaza.js';
@@ -91,13 +92,14 @@ function batches(scene, chunks, material, castShadow=false, registry=null, cellS
   for(const [key,list] of chunks.entries()){
     const merged=mergeGeometries(list);
     if(merged){
+      merged.computeBoundingSphere();
       const mesh=new T.Mesh(merged,material);
       mesh.castShadow=castShadow;mesh.receiveShadow=true;
       mesh.matrixAutoUpdate=false;mesh.updateMatrix();
       scene.add(mesh);
       if(registry){
         const [cx,cz]=key.split(',').map(Number);
-        registry.push({mesh,x:(cx+.5)*cellSize,z:(cz+.5)*cellSize,building:castShadow});
+        registry.push({mesh,x:(cx+.5)*cellSize,z:(cz+.5)*cellSize,r:merged.boundingSphere?.radius||180,building:castShadow});
       }
     }
     list.forEach(g=>g.dispose());
@@ -130,6 +132,8 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     const i=Math.floor(sx),j=Math.floor(sz),u=sx-i,v=sz-j,p=j*w+i;
     return ((samples[p]*(1-u)+samples[p+1]*u)*(1-v)+(samples[p+w]*(1-u)+samples[p+w+1]*u)*v)*.01;
   }
+  const worldBaseGround=(x,z)=>airportGround(x,z,baseGround(x,z));
+  const roadGround=(x,z)=>airportGround(x,z,baseGround(x,z)+pmuDrivewayLift(x,z));
   const areas=data.areas.map(([type,r])=>[type,r.map(meters)]);
   const engMall=createEngineeringMallTerraces(areas,baseGround,inRing);
   const {terraceRings,terraceByRing,evalTerrace,terraceLift}=engMall;
@@ -156,7 +160,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     const colors=new Float32Array(position.count*3);
     for(let i=0;i<position.count;i++){
       const x=position.getX(i),z=position.getZ(i);
-      position.setY(i,samples[(row+Math.floor(i/(cols+1)))*w+col+i%(cols+1)]*.01+dsigPatioOffset(x,z));
+      position.setY(i,airportGround(x,z,samples[(row+Math.floor(i/(cols+1)))*w+col+i%(cols+1)]*.01+dsigPatioOffset(x,z)));
       const value=.5+.24*Math.sin(x*.019+Math.sin(z*.032))+.12*Math.sin(x*.33-z*.17);
       shade.copy(dark).lerp(light,value).toArray(colors,i*3);
     }
@@ -269,12 +273,40 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
       for(let gz=Math.floor(bz0/24);gz<=Math.floor(bz1/24);gz++)addTo(preBldgGrid,gx+','+gz,rec);
   }
   const preBuildingAt=(x,z)=>preBldgGrid.get(cell(x,z,24))?.find(b=>x>=b.box[0]&&x<=b.box[2]&&z>=b.box[1]&&z<=b.box[3]&&inRing(x,z,b.ring)&&!b.holes.some(h=>inRing(x,z,h)));
-  const lawnCurbs=createCampusLawnCurbs(areas,roads,baseGround,inRing,{
+  const lawnCurbs=createCampusLawnCurbs(areas,roads,worldBaseGround,inRing,{
     terraceRings,
+    isSculptedRing:earthworks.isSculptedRing,
+    isGolfArea:(type,ring)=>!!classifyGolfArea(type,ring),
+    isCentennialPlanter,
     isPavedLandcover,
     isExcludedHardscape:(x,z)=>isStewartPmuHardscape(x,z)||isUnionTerraceSurface(x,z)||isHicksPitSurface(x,z)||isChaunceyPodiumZone(x,z)||isCircleKForecourt(x,z)||isPmuEntranceSurface(x,z),
     buildingAt:preBuildingAt,
   });
+  // Deduplicate overlapping parking polygons (skip smaller lot whose centroid & >=60% vertices lie inside a larger lot)
+  const duplicateParkingRings=new Set();
+  {
+    const parkList=[];
+    for(const [type,ring] of areas){
+      if(type!=='parking'||ring.length<3)continue;
+      let minX=Infinity,minZ=Infinity,maxX=-Infinity,maxZ=-Infinity,sx=0,sz=0,a2=0;
+      for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+        const [x,z]=ring[i];
+        if(x<minX)minX=x;if(x>maxX)maxX=x;if(z<minZ)minZ=z;if(z>maxZ)maxZ=z;
+        sx+=x;sz+=z;a2+=ring[j][0]*z-x*ring[j][1];
+      }
+      parkList.push({ring,box:[minX,minZ,maxX,maxZ],area:Math.abs(a2)*.5,cx:sx/ring.length,cz:sz/ring.length});
+    }
+    for(const p of parkList){
+      for(const q of parkList){
+        if(q.area<=p.area*1.01)continue;
+        if(p.cx<q.box[0]||p.cx>q.box[2]||p.cz<q.box[1]||p.cz>q.box[3])continue;
+        if(!inRing(p.cx,p.cz,q.ring))continue;
+        let inside=0;
+        for(let i=0;i<p.ring.length;i++)if(inRing(p.ring[i][0],p.ring[i][1],q.ring))inside++;
+        if(inside>=p.ring.length*.6){duplicateParkingRings.add(p.ring);break;}
+      }
+    }
+  }
   const cover={water:'#334753',wood:'#414b40',forest:'#414b40',park:'#525d4b',pitch:'#556552',parking:'#555961',garden:'#626951',grass:'#59634c',grassland:'#535f4f',wetland:'#455a50',meadow:'#566251',recreation_ground:'#586055'};
   const greenProtectedTypes=new Set(['pitch','wood','forest','meadow','wetland','garden','recreation_ground']);
   // Areas with flush decals/props at +0.22 (parking-lots.js LOT_Y, sports-fields.js, ponds); plain turf/park overlays sit lower at +0.12 for clean walkway clearance.
@@ -282,6 +314,18 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
   const golfExcludedRings=[];
   for(const [type,ring] of areas){
     if(type==='water'&&isSinningerPondRing(ring))continue;
+    if(type==='parking'&&duplicateParkingRings.has(ring))continue;
+    let minX=Infinity,minZ=Infinity,maxX=-Infinity,maxZ=-Infinity;
+    for(let i=0;i<ring.length;i++){
+      const [rx,rz]=ring[i];
+      if(rx<minX)minX=rx;if(rx>maxX)maxX=rx;if(rz<minZ)minZ=rz;if(rz>maxZ)maxZ=rz;
+    }
+    const areaCx=(minX+maxX)*.5, areaCz=(minZ+maxZ)*.5;
+    const largePoly=Math.max(maxX-minX,maxZ-minZ)>180;
+    const overPmuPit=maxX>=172&&minX<=258&&maxZ>=440&&minZ<=461;
+    const overHicksPit=maxX>=22&&minX<=123&&maxZ>=465&&minZ<=491;
+    const overDsigPit=maxX>=360&&minX<=384&&maxZ>=184&&minZ<=206;
+    const checkPits=overPmuPit||overHicksPit||overDsigPit;
     const terraceSpec=terraceByRing.get(ring)||null;
     const isTerrace=!!terraceSpec;
     const isSculpted=!isTerrace&&earthworks.isSculptedRing(ring);
@@ -294,14 +338,17 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     // Large land patches follow the elevation surface via adaptive terrain-curvature bisection; terraces, sculpted embankments & golf features subdivide uniformly.
     const flat=geo.toNonIndexed();
     const f=flat.attributes.position;
-    const coords=[], colors=(isTerrace||isSculpted||golfKind)?[]:null;
+    const hasVertColors=isTerrace||isSculpted||!!golfKind;
+    const triBuckets=largePoly?new Map():null;
+    const singleBucket={coords:[],colors:hasVertColors?[]:null};
     const edgeGrass=new T.Color('#4d5b44'), crownGrass=new T.Color('#667452'), vGrass=new T.Color();
     const isDetailed=isTerrace||isSculpted||!!golfKind;
     const isHighArea=highAreaTypes.has(type);
     const flatYOff=isHighArea?.22:isContainedLawn?.225:type==='garden'?.145:type==='park'?.095:.125;
     const curvUp=isHighArea?.035:isContainedLawn?.045:.06;
-    const curvDown=.08;
-    const maxEdgeSq=isTerrace?terraceSpec.maxEdge**2:isSculpted?ewSpec.maxEdge**2:golfKind?(golfKind==='fairway'?14**2:10**2):isContainedLawn?14**2:30**2;
+    const curvDown=type==='parking'?.03:.08;
+    let maxEdgeSq=isTerrace?terraceSpec.maxEdge**2:isSculpted?ewSpec.maxEdge**2:golfKind?(golfKind==='fairway'?14**2:10**2):type==='parking'?24**2:isContainedLawn?14**2:30**2;
+    if(checkPits)maxEdgeSq=Math.min(maxEdgeSq,6**2);
     function triangle(a,b,c,depth=0){
       const d=(u,v)=>(u[0]-v[0])**2+(u[1]-v[1])**2;
       const dab=d(a,b), dbc=d(b,c), dca=d(c,a), maxD=Math.max(dab,dbc,dca);
@@ -315,11 +362,11 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
       }else{
         let split=depth<16&&maxD>maxEdgeSq;
         if(!split&&depth<16&&maxD>25){
-          const ya=baseGround(a[0],a[1]), yb=baseGround(b[0],b[1]), yc=baseGround(c[0],c[1]);
-          const d1=(ya+yb)*.5-baseGround((a[0]+b[0])*.5,(a[1]+b[1])*.5);
-          const d2=(yb+yc)*.5-baseGround((b[0]+c[0])*.5,(b[1]+c[1])*.5);
-          const d3=(yc+ya)*.5-baseGround((c[0]+a[0])*.5,(c[1]+a[1])*.5);
-          const d4=(ya+yb+yc)/3-baseGround((a[0]+b[0]+c[0])/3,(a[1]+b[1]+c[1])/3);
+          const ya=worldBaseGround(a[0],a[1]), yb=worldBaseGround(b[0],b[1]), yc=worldBaseGround(c[0],c[1]);
+          const d1=(ya+yb)*.5-worldBaseGround((a[0]+b[0])*.5,(a[1]+b[1])*.5);
+          const d2=(yb+yc)*.5-worldBaseGround((b[0]+c[0])*.5,(b[1]+c[1])*.5);
+          const d3=(yc+ya)*.5-worldBaseGround((c[0]+a[0])*.5,(c[1]+a[1])*.5);
+          const d4=(ya+yb+yc)/3-worldBaseGround((a[0]+b[0]+c[0])/3,(a[1]+b[1]+c[1])/3);
           if(Math.max(d1,d2,d3,d4)>curvUp||Math.min(d1,d2,d3,d4)<-curvDown)split=true;
         }
         if(split){
@@ -336,35 +383,53 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
           return;
         }
       }
+      if(checkPits){
+        const tcx=(a[0]+b[0]+c[0])/3, tcz=(a[1]+b[1]+c[1])/3;
+        if((overPmuPit&&isUnionTerracePit(tcx,tcz))||(overHicksPit&&isInHicksPit(tcx,tcz))||(overDsigPit&&isInDsigPatio(tcx,tcz)))return;
+      }
+      let bucket=singleBucket;
+      if(largePoly){
+        const bKey=cell((a[0]+b[0]+c[0])/3,(a[1]+b[1]+c[1])/3,250);
+        bucket=triBuckets.get(bKey);
+        if(!bucket){bucket={coords:[],colors:hasVertColors?[]:null};triBuckets.set(bKey,bucket);}
+      }
+      const {coords,colors}=bucket;
       for(const [x,z] of [a,b,c]){
         if(isTerrace){
           const lift=evalTerrace(terraceSpec,x,z);
           const u=T.MathUtils.clamp((lift-terraceSpec.edgeH)/(terraceSpec.crownH||.01),0,1);
-          coords.push(x,baseGround(x,z)+.29+lift,z);
+          coords.push(x,worldBaseGround(x,z)+.29+lift,z);
           vGrass.copy(edgeGrass).lerp(crownGrass,u);
           colors.push(vGrass.r,vGrass.g,vGrass.b);
         }else if(isSculpted){
           const lift=earthworks.liftForRing(x,z,ring);
-          coords.push(x,baseGround(x,z)+.22+lift,z);
+          coords.push(x,airportGround(x,z,baseGround(x,z)+lift)+.22,z);
           earthworks.shadeGrass(x,z,lift,ewSpec.maxLift,colors);
         }else if(golfKind){
           const yLift=golfKind==='green'?.255:golfKind==='tee'?.252:.225;
-          coords.push(x,baseGround(x,z)+yLift,z);
+          coords.push(x,worldBaseGround(x,z)+yLift,z);
           const dEdge=(golfKind==='fairway'||golfKind==='green')?distToEdge(x,z,ring):4;
           shadeGolfVertex(golfKind,x,z,dEdge,colors);
-        }else coords.push(x,baseGround(x,z)+flatYOff,z);
+        }else coords.push(x,worldBaseGround(x,z)+flatYOff,z);
       }
     }
     const xy=i=>[f.getX(i),f.getZ(i)];
     for(let i=0;i<f.count;i+=3)triangle(xy(i),xy(i+1),xy(i+2));
-    const mesh=new T.BufferGeometry();
-    mesh.setAttribute('position',new T.Float32BufferAttribute(coords,3));
-    mesh.computeVertexNormals();
-    const areaSurf=(type==='water'||golfKind==='creek')?7:type==='parking'?1:(isTerrace||isSculpted||isContainedLawn||golfKind||greenProtectedTypes.has(type))?-1:0;
-    if(isTerrace||isSculpted||golfKind){
-      mesh.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-      addTo(surface,cell(p.getX(0),p.getZ(0),250),tagSurface(mesh,areaSurf));
-    }else addTo(surface,cell(p.getX(0),p.getZ(0),250),tagSurface(paint(mesh,cover[type]||cover.grass),areaSurf));
+    const isCoreCampusPark=type==='park'&&areaCx>-1100&&areaCx<700&&areaCz>-600&&areaCz<850;
+    const areaSurf=(type==='water'||golfKind==='creek')?7:type==='parking'?1:(isTerrace||isSculpted||isContainedLawn||golfKind||isCoreCampusPark||greenProtectedTypes.has(type))?-1:0;
+    const emitAreaBucket=(bKey,bucket)=>{
+      if(!bucket.coords.length)return;
+      const mesh=new T.BufferGeometry();
+      mesh.setAttribute('position',new T.Float32BufferAttribute(bucket.coords,3));
+      mesh.computeVertexNormals();
+      if(hasVertColors){
+        mesh.setAttribute('color',new T.Float32BufferAttribute(bucket.colors,3));
+        addTo(surface,bKey,tagSurface(mesh,areaSurf));
+      }else addTo(surface,bKey,tagSurface(paint(mesh,cover[type]||cover.grass),areaSurf));
+    };
+    if(largePoly){
+      for(const [bKey,bucket] of triBuckets.entries())emitAreaBucket(bKey,bucket);
+    }else emitAreaBucket(cell(p.getX(0),p.getZ(0),250),singleBucket);
     flat.dispose();geo.dispose();
   }
   const lawnCurbsBuilt=lawnCurbs.buildCurbs(scene,ground);
@@ -500,7 +565,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     }
     if(type==='cycleway'){
       // State Street Redevelopment red-clay paver cycle tracks along Mitch Daniels Blvd / State St & Grant St
-      const stateTrack=(mz>=455&&mz<=565&&mx>=-1020&&mx<=760)||(mx>=255&&mx<=320&&mz>=450&&mz<=580);
+      const stateTrack=(mz>=488&&mz<=565&&mx>=-660&&mx<=760)||(mz>=495&&mz<=588&&mx>=-1020&&mx<-660)||(mx>=255&&mx<=320&&mz>=450&&mz<=580);
       return {surf:stateTrack?3:4,yOff:.292};
     }
     if(type==='pedestrian'){
@@ -528,21 +593,29 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     const ring=rawRing.slice();
     while(ring.length>3&&Math.hypot(ring[0][0]-ring[ring.length-1][0],ring[0][1]-ring[ring.length-1][1])<.4)ring.pop();
     if(ring.length<3)return;
+    let minX=Infinity,minZ=Infinity,maxX=-Infinity,maxZ=-Infinity;
+    for(let i=0;i<ring.length;i++){
+      const [rx,rz]=ring[i];
+      if(rx<minX)minX=rx;if(rx>maxX)maxX=rx;if(rz<minZ)minZ=rz;if(rz>maxZ)maxZ=rz;
+    }
+    const largePoly=Math.max(maxX-minX,maxZ-minZ)>180;
     const geo=new T.ShapeGeometry(shapeOf(ring)).rotateX(-Math.PI/2);
     const flat=geo.toNonIndexed();
     const f=flat.attributes.position;
-    const coords=[];
-    const maxSq=maxEdge*maxEdge;
+    const triBuckets=largePoly?new Map():null;
+    const singleCoords=[];
+    const effMaxEdge=Math.min(maxEdge,7);
+    const maxSq=effMaxEdge*effMaxEdge;
     function tri(a,b,c,depth=0){
       const d=(u,v)=>(u[0]-v[0])**2+(u[1]-v[1])**2;
       const dab=d(a,b), dbc=d(b,c), dca=d(c,a), maxD=Math.max(dab,dbc,dca);
       let split=depth<10&&maxD>maxSq;
-      if(!split&&depth<10&&maxD>16){
-        const ya=baseGround(a[0],a[1]), yb=baseGround(b[0],b[1]), yc=baseGround(c[0],c[1]);
-        const d1=Math.abs((ya+yb)*.5-baseGround((a[0]+b[0])*.5,(a[1]+b[1])*.5));
-        const d2=Math.abs((yb+yc)*.5-baseGround((b[0]+c[0])*.5,(b[1]+c[1])*.5));
-        const d3=Math.abs((yc+ya)*.5-baseGround((c[0]+a[0])*.5,(c[1]+a[1])*.5));
-        const d4=Math.abs((ya+yb+yc)/3-baseGround((a[0]+b[0]+c[0])/3,(a[1]+b[1]+c[1])/3));
+      if(!split&&depth<10&&maxD>9){
+        const ya=worldBaseGround(a[0],a[1]), yb=worldBaseGround(b[0],b[1]), yc=worldBaseGround(c[0],c[1]);
+        const d1=Math.abs((ya+yb)*.5-worldBaseGround((a[0]+b[0])*.5,(a[1]+b[1])*.5));
+        const d2=Math.abs((yb+yc)*.5-worldBaseGround((b[0]+c[0])*.5,(b[1]+c[1])*.5));
+        const d3=Math.abs((yc+ya)*.5-worldBaseGround((c[0]+a[0])*.5,(c[1]+a[1])*.5));
+        const d4=Math.abs((ya+yb+yc)/3-worldBaseGround((a[0]+b[0]+c[0])/3,(a[1]+b[1]+c[1])/3));
         if(Math.max(d1,d2,d3,d4)>.015)split=true;
       }
       if(split){
@@ -556,28 +629,195 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
           const m=[(c[0]+a[0])*.5,(c[1]+a[1])*.5];
           tri(c,m,b,depth+1);tri(m,a,b,depth+1);
         }
-      }else for(const [x,z] of [a,b,c])coords.push(x,baseGround(x,z)+yOff,z);
+      }else{
+        let coords=singleCoords;
+        if(largePoly){
+          const bKey=cell((a[0]+b[0]+c[0])/3,(a[1]+b[1]+c[1])/3,250);
+          coords=triBuckets.get(bKey);
+          if(!coords){coords=[];triBuckets.set(bKey,coords);}
+        }
+        for(const [x,z] of [a,b,c])coords.push(x,worldBaseGround(x,z)+yOff,z);
+      }
     }
     const xy=i=>[f.getX(i),f.getZ(i)];
     for(let i=0;i<f.count;i+=3)tri(xy(i),xy(i+1),xy(i+2));
-    const mesh=new T.BufferGeometry();
-    mesh.setAttribute('position',new T.Float32BufferAttribute(coords,3));
-    mesh.computeVertexNormals();
-    addTo(surface,cell(ring[0][0],ring[0][1],250),tagSurface(paint(mesh,surfPalette[surfId]),surfId));
+    const emitPlaza=(bKey,coords)=>{
+      if(!coords.length)return;
+      const mesh=new T.BufferGeometry();
+      mesh.setAttribute('position',new T.Float32BufferAttribute(coords,3));
+      mesh.computeVertexNormals();
+      addTo(surface,bKey,tagSurface(paint(mesh,surfPalette[surfId]),surfId));
+    };
+    if(largePoly){
+      for(const [bKey,coords] of triBuckets.entries())emitPlaza(bKey,coords);
+    }else emitPlaza(cell(ring[0][0],ring[0][1],250),singleCoords);
     flat.dispose();geo.dispose();
   }
 
-  // Verified circular campus plaza rings (eliminates grass moats around fountains, Bell Tower & gravesite)
+  // Verified circular campus plaza rings (eliminates grass moats around fountains & gravesite; Bell Tower uses bellApron below)
   const landmarkPlazaCenters=[
     [1.1,-4.7,16,5],      // Engineering Fountain Plaza (architectural unit pavers)
-    [-22.6,146.0,10,3],   // Purdue Bell Tower Plaza (red clay brick)
     [-172.8,397.5,14,3],  // Founders Park / Loeb Fountain Plaza (red clay brick)
     [-65.3,367.5,7,3],    // John Purdue Gravesite Plaza (red clay brick)
     [-76.3,367.5,7,3],    // John Purdue Memorial Fountain Plaza (red clay brick)
     [-960.6,339.6,5,5],   // Earhart Courtyard Circle
   ];
+  const filledLandmarkPlazas=new Set();
 
-  for(let [type,name,rawWidth,points] of roads){
+  // Pre-pass: cycleway segment spatial index, mid-segment crossing detector, and 1.5m-snapped deg>=3 junction graph
+  const preCycleSegs=[];
+  const preCycleGrid=new Map();
+  const cycleCrossSplits=new Map(); // `${ri}:${j}` -> array of {t, x, z}
+  const cycleJuncGrid=new Map();
+  const cycleJunctions=[];
+  {
+    const rawNodeGrid=new Map();
+    const rawNodes=[];
+    const clusterEndpoint=(x,z,halfW,surf)=>{
+      const gx=Math.round(x/1.5), gz=Math.round(z/1.5);
+      let best=null, bestD=1.5;
+      for(let ox=-1;ox<=1;ox++)for(let oz=-1;oz<=1;oz++){
+        const list=rawNodeGrid.get((gx+ox)+','+(gz+oz));
+        if(!list)continue;
+        for(const nd of list){
+          const d=Math.hypot(x-nd.sumX/nd.count,z-nd.sumZ/nd.count);
+          if(d<=bestD){bestD=d;best=nd;}
+        }
+      }
+      if(best){
+        best.sumX+=x;best.sumZ+=z;best.count++;
+        if(halfW>best.maxHalfW)best.maxHalfW=halfW;
+        if(surf!==3)best.allSurf3=false;
+      }else{
+        const nd={sumX:x,sumZ:z,count:1,maxHalfW:halfW,allSurf3:surf===3};
+        rawNodes.push(nd);
+        addTo(rawNodeGrid,gx+','+gz,nd);
+      }
+    };
+    for(let ri=0;ri<roads.length;ri++){
+      const [type,name,width,pts]=roads[ri];
+      if(type!=='cycleway'||/tunnel/i.test(name)||isDemolishedEverWay(type,pts)||pts.length<2)continue;
+      const hw=width*.5;
+      for(let j=1;j<pts.length;j++){
+        const [ax,az]=pts[j-1],[bx,bz]=pts[j];
+        const len=Math.hypot(bx-ax,bz-az);
+        if(len<.05)continue;
+        const mx=(ax+bx)*.5, mz=(az+bz)*.5;
+        if(isPmuGrantIslandCycleway(mx,mz))continue;
+        const {surf}=classifySegment(type,name,mx,mz);
+        const seg={ax,az,bx,bz,tx:(bx-ax)/len,tz:(bz-az)/len,len,halfW:hw,surf,ri,j,
+          minX:Math.min(ax,bx),maxX:Math.max(ax,bx),minZ:Math.min(az,bz),maxZ:Math.max(az,bz)};
+        preCycleSegs.push(seg);
+        const x0=Math.floor(seg.minX/16),x1=Math.floor(seg.maxX/16),z0=Math.floor(seg.minZ/16),z1=Math.floor(seg.maxZ/16);
+        for(let gx=x0;gx<=x1;gx++)for(let gz=z0;gz<=z1;gz++)addTo(preCycleGrid,gx+','+gz,seg);
+        clusterEndpoint(ax,az,hw,surf);
+        clusterEndpoint(bx,bz,hw,surf);
+      }
+    }
+    // Detect mid-segment cycleway crossings (adds deg>=4 junction and splits both crossing segments cleanly)
+    const checkedPairs=new Set();
+    for(const list of preCycleGrid.values()){
+      for(let a=0;a<list.length;a++){
+        const s1=list[a];
+        for(let b=a+1;b<list.length;b++){
+          const s2=list[b];
+          if(s1.ri===s2.ri&&Math.abs(s1.j-s2.j)<=1)continue;
+          const pKey=s1.ri<s2.ri||s1.ri===s2.ri&&s1.j<s2.j?`${s1.ri}:${s1.j}|${s2.ri}:${s2.j}`:`${s2.ri}:${s2.j}|${s1.ri}:${s1.j}`;
+          if(checkedPairs.has(pKey))continue;
+          checkedPairs.add(pKey);
+          if(s1.maxX<s2.minX||s2.maxX<s1.minX||s1.maxZ<s2.minZ||s2.maxZ<s1.minZ)continue;
+          const d1x=s1.bx-s1.ax,d1z=s1.bz-s1.az,d2x=s2.bx-s2.ax,d2z=s2.bz-s2.az;
+          const den=d1x*d2z-d1z*d2x;
+          if(Math.abs(den)<1e-4)continue;
+          const rx=s2.ax-s1.ax,rz=s2.az-s1.az;
+          const t=(rx*d2z-rz*d2x)/den, u=(rx*d1z-rz*d1x)/den;
+          if(t<=.02||t>=.98||u<=.02||u>=.98)continue;
+          const ix=s1.ax+d1x*t, iz=s1.az+d1z*t;
+          if(Math.hypot(ix-s1.ax,iz-s1.az)<=1.2||Math.hypot(ix-s1.bx,iz-s1.bz)<=1.2)continue;
+          if(Math.hypot(ix-s2.ax,iz-s2.az)<=1.2||Math.hypot(ix-s2.bx,iz-s2.bz)<=1.2)continue;
+          addTo(cycleCrossSplits,`${s1.ri}:${s1.j}`,{t,x:ix,z:iz});
+          addTo(cycleCrossSplits,`${s2.ri}:${s2.j}`,{t:u,x:ix,z:iz});
+          const nd={sumX:ix*4,sumZ:iz*4,count:4,maxHalfW:Math.max(s1.halfW,s2.halfW),allSurf3:s1.surf===3&&s2.surf===3};
+          rawNodes.push(nd);
+        }
+      }
+    }
+    for(const nd of rawNodes){
+      if(nd.count<3)continue;
+      const x=nd.sumX/nd.count, z=nd.sumZ/nd.count;
+      const junc={x,z,maxHalfW:nd.maxHalfW,surf:nd.allSurf3?3:4};
+      cycleJunctions.push(junc);
+      const gx=Math.floor(x/4), gz=Math.floor(z/4);
+      for(let ox=-1;ox<=1;ox++)for(let oz=-1;oz<=1;oz++)addTo(cycleJuncGrid,(gx+ox)+','+(gz+oz),junc);
+    }
+    // Emit ONE clean unstriped octagonal/12-gon junction pad per deg>=3 cycleway junction (+1.5mm above 0.292 arms)
+    const PAD_SIDES=12, PAD_YOFF=.2935;
+    for(const junc of cycleJunctions){
+      if(buildingAt(junc.x,junc.z,ground(junc.x,junc.z)+1.5))continue;
+      const padR=junc.maxHalfW*1.42+.30;
+      const col=surfPalette[junc.surf];
+      const coords=[], tint=[], surfs=[], puvs=[];
+      const cy=roadGround(junc.x,junc.z)+PAD_YOFF;
+      const ringPts=[];
+      for(let k=0;k<PAD_SIDES;k++){
+        const ang=k*(Math.PI*2/PAD_SIDES);
+        const px=junc.x+Math.cos(ang)*padR, pz=junc.z+Math.sin(ang)*padR;
+        ringPts.push([px,roadGround(px,pz)+PAD_YOFF,pz]);
+      }
+      const pushPadV=(px,py,pz)=>{
+        coords.push(px,py,pz);
+        tint.push(col.r,col.g,col.b);
+        surfs.push(junc.surf);
+        puvs.push(0,0,0);
+      };
+      for(let k=0;k<PAD_SIDES;k++){
+        const p0=ringPts[k], p1=ringPts[(k+1)%PAD_SIDES];
+        // Upward +Y winding: (C, P_{k+1}, P_k)
+        pushPadV(junc.x,cy,junc.z);pushPadV(p1[0],p1[1],p1[2]);pushPadV(p0[0],p0[1],p0[2]);
+      }
+      const g=new T.BufferGeometry();
+      g.setAttribute('position',new T.Float32BufferAttribute(coords,3));
+      g.setAttribute('color',new T.Float32BufferAttribute(tint,3));
+      g.setAttribute('aSurface',new T.Float32BufferAttribute(surfs,1));
+      g.setAttribute('aPathUV',new T.Float32BufferAttribute(puvs,3));
+      g.computeVertexNormals();
+      addTo(surface,cell(junc.x,junc.z,250),g);
+    }
+  }
+  function findCycleJunc(x,z){
+    const list=cycleJuncGrid.get(Math.floor(x/4)+','+Math.floor(z/4));
+    if(!list)return null;
+    let best=null, bestD=1.55;
+    for(let i=0;i<list.length;i++){
+      const d=Math.hypot(x-list[i].x,z-list[i].z);
+      if(d<=bestD){bestD=d;best=list[i];}
+    }
+    return best;
+  }
+  function distPtSeg(x,z,s){
+    const dx=s.bx-s.ax, dz=s.bz-s.az, l2=dx*dx+dz*dz||1;
+    const t=T.MathUtils.clamp(((x-s.ax)*dx+(z-s.az)*dz)/l2,0,1);
+    return Math.hypot(x-(s.ax+dx*t),z-(s.az+dz*t));
+  }
+  function isDuplicateCycleFootway(ax,az,bx,bz){
+    const len=Math.hypot(bx-ax,bz-az);
+    if(len<.05)return false;
+    const fx=(bx-ax)/len, fz=(bz-az)/len, mx=(ax+bx)*.5, mz=(az+bz)*.5;
+    const cx=Math.floor(mx/16), cz=Math.floor(mz/16);
+    for(let ox=-1;ox<=1;ox++)for(let oz=-1;oz<=1;oz++){
+      const list=preCycleGrid.get((cx+ox)+','+(cz+oz));
+      if(!list)continue;
+      for(let i=0;i<list.length;i++){
+        const c=list[i];
+        if(Math.abs(fx*c.tx+fz*c.tz)<=.80)continue;
+        if(distPtSeg(mx,mz,c)<=.6&&distPtSeg(ax,az,c)<=.6&&distPtSeg(bx,bz,c)<=.6)return true;
+      }
+    }
+    return false;
+  }
+
+  for(let ri=0;ri<roads.length;ri++){
+    let [type,name,rawWidth,points]=roads[ri];
     // Skip elevated indoor skybridge corridors (Honors & Rawls-Daniels), underground MSEE tunnel, demolished EVER stubs,
     // and the stray dirt path crossing concrete Chauncey Plaza (509..536, 514..520)
     if(type==='corridor'||/tunnel/i.test(name)||isDemolishedEverWay(type,points))continue;
@@ -596,7 +836,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
       for(const [px,pz] of points){sx+=px;sz+=pz;}
       const cx=sx/points.length, cz=sz/points.length;
       const {surf}=classifySegment(type,name,cx,cz);
-      addFilledPlaza(points,surf,.281,14);
+      addFilledPlaza(points,surf,.281,10);
       for(let j=1;j<points.length;j++){
         const [ax,az]=points[j-1],[bx,bz]=points[j],len=Math.hypot(bx-ax,bz-az);
         if(len<.05)continue;
@@ -605,13 +845,17 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
       continue;
     }
 
-    // Fill verified circular monument/fountain footway plaza loops to eliminate interior grass moats
+    // Fill verified circular monument/fountain footway plaza loops to eliminate interior grass moats (once per landmark)
     if(type==='footway'&&closed){
       let sx=0,sz=0;
       for(const [px,pz] of points){sx+=px;sz+=pz;}
       const cx=sx/points.length, cz=sz/points.length;
-      const match=landmarkPlazaCenters.find(([lx,lz,rad])=>Math.hypot(cx-lx,cz-lz)<rad);
-      if(match)addFilledPlaza(points,match[3],match[0]===1.1?.287:.281,10);
+      const matchIdx=landmarkPlazaCenters.findIndex(([lx,lz,rad])=>Math.hypot(cx-lx,cz-lz)<rad);
+      if(matchIdx>=0&&!filledLandmarkPlazas.has(matchIdx)){
+        filledLandmarkPlazas.add(matchIdx);
+        const match=landmarkPlazaCenters[matchIdx];
+        addFilledPlaza(points,match[3],match[0]===1.1?.283:.281,10);
+      }
     }
 
     // Match real Purdue promenade & heavy-traffic urban sidewalk widths
@@ -629,10 +873,30 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
       }
     }
 
-    let along=0;
+    // Expand cycleway mid-segment crossing splits if any exist on this polyline
+    let segPts=points;
+    if(type==='cycleway'){
+      let hasSplits=false;
+      for(let j=1;j<points.length;j++){if(cycleCrossSplits.has(`${ri}:${j}`)){hasSplits=true;break;}}
+      if(hasSplits){
+        segPts=[points[0]];
+        for(let j=1;j<points.length;j++){
+          const sp=cycleCrossSplits.get(`${ri}:${j}`);
+          if(sp){
+            sp.sort((u,v)=>u.t-v.t);
+            for(const pt of sp)segPts.push([pt.x,pt.z]);
+          }
+          segPts.push(points[j]);
+        }
+      }
+    }
+
     const halfW=width*.5;
-    for(let j=1;j<points.length;j++){
-      let [ax,az]=points[j-1], [bx,bz]=points[j];
+    const isWide=width>6.5;
+    const segs=[];
+    let alongAcc=0;
+    for(let j=1;j<segPts.length;j++){
+      const [ax,az]=segPts[j-1], [bx,bz]=segPts[j];
       const rawLen=Math.hypot(bx-ax,bz-az);
       if(rawLen<.05)continue;
       const dx=bx-ax, dz=bz-az;
@@ -642,69 +906,133 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
         addTo(segTarget,segKey,[ax,az,bx,bz,width]);
         if(type==='cycleway')addTo(cycleSegments,segKey,[ax,az,bx,bz,width]);
       }
-
-      // Subtle end-cap overlap at open walkway endpoints so T-junctions never show triangular notches
-      let e0=0, e1=0;
-      if(narrow&&!closed){
-        if(j===1)e0=Math.min(.55,halfW*.35);
-        if(j===points.length-1)e1=Math.min(.55,halfW*.35);
-      }
-      const tx=dx/rawLen, tz=dz/rawLen;
-      const sax=ax-tx*e0, saz=az-tz*e0, sbx=bx+tx*e1, sbz=bz+tz*e1;
-      const segLen=rawLen+e0+e1;
+      const tx=dx/rawLen, tz=dz/rawLen, nx=tz, nz=-tx;
       const mx=(ax+bx)*.5, mz=(az+bz)*.5;
       const inGumballAlley=mx>440.0&&mx<444.2&&mz>461.5&&mz<502.5;
-      if(narrow&&(inGumballAlley||isUnionTerraceSurface(mx,mz)||isHicksPitSurface(mx,mz)||isStewartPmuCourtyardSurface(type,mx,mz)||isPmuEntranceSurface(type,mx,mz))){along+=rawLen;continue;}
-      if(type==='cycleway'&&isPmuGrantIslandCycleway(mx,mz)){along+=rawLen;continue;}
+      const skipVis=(narrow&&(inGumballAlley||isUnionTerraceSurface(mx,mz)||isHicksPitSurface(mx,mz)||isStewartPmuCourtyardSurface(type,mx,mz)||isPmuEntranceSurface(type,mx,mz)))||
+        (type==='cycleway'&&isPmuGrantIslandCycleway(mx,mz))||
+        (type==='footway'&&isDuplicateCycleFootway(ax,az,bx,bz));
       const {surf,yOff}=classifySegment(type,name,mx,mz);
-      const roadColor=surfPalette[surf];
-
-      const inPmuDrive=mx>=273&&mx<=286&&mz>=374&&mz<=445;
-      const n=Math.ceil(segLen/(inPmuDrive?2:5)), ox=tz*halfW, oz=-tx*halfW;
+      const j0=type==='cycleway'?findCycleJunc(ax,az):null;
+      const j1=type==='cycleway'?findCycleJunc(bx,bz):null;
+      const trim0=j0?Math.min(rawLen*.42,j0.maxHalfW+.25):0;
+      const trim1=j1?Math.min(rawLen*.42,j1.maxHalfW+.25):0;
+      const isShortConn=narrow&&segPts.length===2&&rawLen<2.5;
+      segs.push({ax,az,bx,bz,rawLen,tx,tz,nx,nz,mx,mz,along:alongAcc,skipVis,surf,yOff,roadColor:surfPalette[surf],
+        j0,j1,trim0,trim1,e0:0,e1:0,isShortConn,startL:null,startR:null,endL:null,endR:null,bevel:null});
+      alongAcc+=rawLen;
+    }
+    if(!segs.length)continue;
+    for(let sIdx=0;sIdx<segs.length;sIdx++){
+      const s=segs[sIdx];
+      if(narrow&&!closed&&!s.isShortConn){
+        if(sIdx===0&&!s.j0)s.e0=Math.min(.55,halfW*.35);
+        if(sIdx===segs.length-1&&!s.j1)s.e1=Math.min(.55,halfW*.35);
+      }
+      const sax=s.ax+s.tx*(s.trim0-s.e0), saz=s.az+s.tz*(s.trim0-s.e0);
+      const sbx=s.bx-s.tx*(s.trim1-s.e1), sbz=s.bz-s.tz*(s.trim1-s.e1);
+      s.sax=sax;s.saz=saz;s.sbx=sbx;s.sbz=sbz;
+      s.effLen=Math.max(.02,s.rawLen-s.trim0-s.trim1+s.e0+s.e1);
+      const ox=s.nx*halfW, oz=s.nz*halfW;
+      s.startL=[sax-ox,saz-oz];s.startR=[sax+ox,saz+oz];
+      s.endL=[sbx-ox,sbz-oz];s.endR=[sbx+ox,sbz+oz];
+    }
+    // Continuous mitered joins between consecutive segments (clamped at miterLimit=1.6; clean bevel caps on sharp turns)
+    const joinCount=closed?segs.length:segs.length-1;
+    for(let sIdx=0;sIdx<joinCount;sIdx++){
+      const s0=segs[sIdx], s1=segs[(sIdx+1)%segs.length];
+      if(s0.skipVis||s1.skipVis||s0.trim1>0||s1.trim0>0||s0.e1>0||s1.e0>0)continue;
+      if(Math.hypot(s0.bx-s1.ax,s0.bz-s1.az)>.05)continue;
+      const dot=s0.tx*s1.tx+s0.tz*s1.tz;
+      const cross=s0.tx*s1.tz-s0.tz*s1.tx;
+      if(Math.abs(cross)<.002&&dot>.99)continue;
+      if(dot<=-.85)continue;
+      const vx=s0.bx, vz=s0.bz;
+      const inv=1/(1+dot);
+      const mx=(s0.nx+s1.nx)*inv, mz=(s0.nz+s1.nz)*inv;
+      const miterScale=Math.hypot(mx,mz);
+      const shift0=Math.abs((mx*s0.tx+mz*s0.tz)*halfW);
+      const shift1=Math.abs((mx*s1.tx+mz*s1.tz)*halfW);
+      const maxShift=Math.min(s0.effLen,s1.effLen)*.40;
+      if(miterScale<=1.6&&shift0<=maxShift&&shift1<=maxShift){
+        const vL=[vx-mx*halfW,vz-mz*halfW];
+        const vR=[vx+mx*halfW,vz+mz*halfW];
+        s0.endL=vL;s0.endR=vR;
+        s1.startL=vL;s1.startR=vR;
+      }else{
+        const outerSign=cross>0?1:-1;
+        const clampS=Math.min(1,1.6/(miterScale||1),maxShift/Math.max(shift0,shift1,1e-6));
+        const vIn=[vx-outerSign*mx*clampS*halfW,vz-outerSign*mz*clampS*halfW];
+        const o0=[vx+outerSign*s0.nx*halfW,vz+outerSign*s0.nz*halfW];
+        const o1=[vx+outerSign*s1.nx*halfW,vz+outerSign*s1.nz*halfW];
+        if(outerSign>0){s0.endL=vIn;s1.startL=vIn;}
+        else{s0.endR=vIn;s1.startR=vIn;}
+        let oMid=null;
+        if(dot<.75){
+          let bxM=s0.nx+s1.nx, bzM=s0.nz+s1.nz;
+          const bl=Math.hypot(bxM,bzM)||1;
+          oMid=[vx+outerSign*(bxM/bl)*halfW,vz+outerSign*(bzM/bl)*halfW];
+        }
+        s0.bevel={vx,vz,pivot:vIn,o0,o1,oMid};
+      }
+    }
+    for(let sIdx=0;sIdx<segs.length;sIdx++){
+      const s=segs[sIdx];
+      if(s.skipVis)continue;
+      const nearPmuDrive=Math.max(s.ax,s.bx)>=272&&Math.min(s.ax,s.bx)<=286&&Math.max(s.az,s.bz)>=374&&Math.min(s.az,s.bz)<=445;
+      const n=Math.max(1,Math.ceil(s.effLen/(nearPmuDrive?2:5)));
+      const uvHalfW=s.isShortConn?0:halfW;
       const coords=[], tint=[], surfs=[], puvs=[];
-      const push=(x,z,c,uAlong,uCross)=>{
-        coords.push(x,baseGround(x,z)+(inPmuDrive?pmuDrivewayLift(x,z):0)+yOff,z);
+      const {surf,yOff,roadColor}=s;
+      const push=(x,z,c,uAlong,uCross,hw=uvHalfW)=>{
+        coords.push(x,roadGround(x,z)+yOff,z);
         tint.push(c.r,c.g,c.b);
         surfs.push(surf);
-        puvs.push(uAlong,uCross,halfW);
+        puvs.push(uAlong,uCross,hw);
+      };
+      const pushUpTri=(pA,pB,pC,hw=0)=>{
+        // Ensure strictly +Y normal: ((B-A) x (C-A)).y = (Bz-Az)*(Cx-Ax) - (Bx-Ax)*(Cz-Az) > 0
+        const cr=(pB[1]-pA[1])*(pC[0]-pA[0])-(pB[0]-pA[0])*(pC[1]-pA[1]);
+        if(cr>=0){push(pA[0],pA[1],roadColor,0,0,hw);push(pB[0],pB[1],roadColor,0,0,hw);push(pC[0],pC[1],roadColor,0,0,hw);}
+        else{push(pA[0],pA[1],roadColor,0,0,hw);push(pC[0],pC[1],roadColor,0,0,hw);push(pB[0],pB[1],roadColor,0,0,hw);}
+      };
+      const pushUpTriUV=(ax,az,aA,aC,bx,bz,bA,bC,cx,cz,cA,cC,hw=uvHalfW)=>{
+        const cr=(bz-az)*(cx-ax)-(bx-ax)*(cz-az);
+        if(cr>=0){push(ax,az,roadColor,aA,aC,hw);push(bx,bz,roadColor,bA,bC,hw);push(cx,cz,roadColor,cA,cC,hw);}
+        else{push(ax,az,roadColor,aA,aC,hw);push(cx,cz,roadColor,cA,cC,hw);push(bx,bz,roadColor,bA,bC,hw);}
       };
       for(let i=0;i<n;i++){
         const f0=i/n, f1=(i+1)/n;
-        const x=sax+(sbx-sax)*f0, z=saz+(sbz-saz)*f0;
-        const xx=sax+(sbx-sax)*f1, zz=saz+(sbz-saz)*f1;
-        const qmx=(x+xx)*.5, qmz=(z+zz)*.5;
+        const l0x=s.startL[0]+(s.endL[0]-s.startL[0])*f0, l0z=s.startL[1]+(s.endL[1]-s.startL[1])*f0;
+        const r0x=s.startR[0]+(s.endR[0]-s.startR[0])*f0, r0z=s.startR[1]+(s.endR[1]-s.startR[1])*f0;
+        const l1x=s.startL[0]+(s.endL[0]-s.startL[0])*f1, l1z=s.startL[1]+(s.endL[1]-s.startL[1])*f1;
+        const r1x=s.startR[0]+(s.endR[0]-s.startR[0])*f1, r1z=s.startR[1]+(s.endR[1]-s.startR[1])*f1;
+        const c0x=(l0x+r0x)*.5, c0z=(l0z+r0z)*.5;
+        const c1x=(l1x+r1x)*.5, c1z=(l1z+r1z)*.5;
+        const qmx=(c0x+c1x)*.5, qmz=(c0z+c1z)*.5;
         if(buildingAt(qmx,qmz,ground(qmx,qmz)+1.5))continue;
-        const a0=along-e0+segLen*f0, a1=along-e0+segLen*f1;
-        push(x-ox,z-oz,roadColor,a0,-1);push(x+ox,z+oz,roadColor,a0,1);push(xx+ox,zz+oz,roadColor,a1,1);
-        push(x-ox,z-oz,roadColor,a0,-1);push(xx+ox,zz+oz,roadColor,a1,1);push(xx-ox,zz-oz,roadColor,a1,-1);
-      }
-      // Bridge outer corner notches where road/walkway segments bend (including closing corner on loops).
-      const nextPt=j+1<points.length?points[j+1]:closed?points[1]:null;
-      if(nextPt){
-        const [cx,cz]=nextPt;
-        const nextLen=Math.hypot(cx-bx,cz-bz);
-        if(nextLen>=.05){
-          const t1x=(cx-bx)/nextLen, t1z=(cz-bz)/nextLen;
-          const cross=tx*t1z-tz*t1x;
-          const dot=tx*t1x+tz*t1z;
-          if(Math.abs(cross)>.04&&dot>-.85){
-            const s=cross>0?1:-1;
-            const nx0=s*ox, nz0=s*oz;
-            const nx1=s*(cz-bz)*halfW/nextLen, nz1=-s*(cx-bx)*halfW/nextLen;
-            const endA=along+rawLen;
-            if(dot<.75){
-              let mx2=nx0+nx1, mz2=nz0+nz1;
-              const ml=Math.hypot(mx2,mz2)||1;
-              mx2=mx2/ml*halfW; mz2=mz2/ml*halfW;
-              push(bx,bz,roadColor,endA,0);push(bx+nx0,bz+nz0,roadColor,endA,s);push(bx+mx2,bz+mz2,roadColor,endA,s);
-              push(bx,bz,roadColor,endA,0);push(bx+mx2,bz+mz2,roadColor,endA,s);push(bx+nx1,bz+nz1,roadColor,endA,s);
-            }else{
-              push(bx,bz,roadColor,endA,0);push(bx+nx0,bz+nz0,roadColor,endA,s);push(bx+nx1,bz+nz1,roadColor,endA,s);
-            }
-          }
+        const a0=s.along+s.trim0-s.e0+s.effLen*f0, a1=s.along+s.trim0-s.e0+s.effLen*f1;
+        if(isWide){
+          // Wide roads (>6.5m): 2 quads across width with center seam sampled at roadGround so convex terrain ridges never poke through
+          pushUpTriUV(l0x,l0z,a0,-1,c1x,c1z,a1,0,c0x,c0z,a0,0);
+          pushUpTriUV(l0x,l0z,a0,-1,l1x,l1z,a1,-1,c1x,c1z,a1,0);
+          pushUpTriUV(c0x,c0z,a0,0,r1x,r1z,a1,1,r0x,r0z,a0,1);
+          pushUpTriUV(c0x,c0z,a0,0,c1x,c1z,a1,0,r1x,r1z,a1,1);
+        }else{
+          // Upward +Y winding: (L0, R1, R0) & (L0, L1, R1)
+          pushUpTriUV(l0x,l0z,a0,-1,r1x,r1z,a1,1,r0x,r0z,a0,1);
+          pushUpTriUV(l0x,l0z,a0,-1,l1x,l1z,a1,-1,r1x,r1z,a1,1);
         }
       }
-      along+=rawLen;
+      if(s.bevel&&!buildingAt(s.bevel.vx,s.bevel.vz,ground(s.bevel.vx,s.bevel.vz)+1.5)){
+        const {pivot,o0,o1,oMid}=s.bevel;
+        if(oMid){
+          pushUpTri(pivot,o0,oMid,0);
+          pushUpTri(pivot,oMid,o1,0);
+        }else{
+          pushUpTri(pivot,o0,o1,0);
+        }
+      }
       if(!coords.length)continue;
       const g=new T.BufferGeometry();
       g.setAttribute('position',new T.Float32BufferAttribute(coords,3));
@@ -712,7 +1040,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
       g.setAttribute('aSurface',new T.Float32BufferAttribute(surfs,1));
       g.setAttribute('aPathUV',new T.Float32BufferAttribute(puvs,3));
       g.computeVertexNormals();
-      addTo(surface,cell(ax,az,250),g);
+      addTo(surface,cell(s.ax,s.az,250),g);
     }
   }
 
@@ -738,7 +1066,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
       addFilledPlaza([
         [cx-ux*hl-vx*hw,cz-uz*hl-vz*hw],[cx+ux*hl-vx*hw,cz+uz*hl-vz*hw],
         [cx+ux*hl+vx*hw,cz+uz*hl+vz*hw],[cx-ux*hl+vx*hw,cz-uz*hl+vz*hw],
-      ],3,.283,8);
+      ],3,.288,7);
     }
   }
   // 4. Hovde Hall <-> Elliott Hall of Music wall-to-wall paved pedestrian breezeway & courtyard plaza
@@ -1083,12 +1411,13 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     const {x,z}=camera.position;
     if(tier===cullTier&&Math.abs(x-cullX)+Math.abs(z-cullZ)<16)return;
     cullX=x;cullZ=z;cullTier=tier;
-    const surfDistSq=(tier===0?580:tier===1?720:1020)**2;
+    const surfDist=tier===0?580:tier===1?720:1020;
     const bldgDistSq=(tier===0?520:tier===1?680:980)**2;
     const terrDistSq=(tier===0?760:tier===1?980:1320)**2;
     for(const c of surfaceChunks){
       const dx=c.x-x, dz=c.z-z;
-      c.mesh.visible=dx*dx+dz*dz<surfDistSq;
+      const d=surfDist+Math.min(c.r||0,140);
+      c.mesh.visible=dx*dx+dz*dz<d*d;
     }
     for(const c of buildingChunks){
       const dx=c.x-x, dz=c.z-z;
@@ -1115,9 +1444,9 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     groundFX.dispose?.();
   }
   const bellTower=buildings.find(b=>b.id===BELL_TOWER_ID)||null;
-  const worldApi={bounds,ground,roads,areas,buildings,bellTower,buildingAt,evening,snowCover,groundFX,trees:treePoints,lamps,lampLights:[],extraLights:engMallBuilt.pierLights||[],isPavedLandcover,
+  const worldApi={bounds,ground,baseGround:worldBaseGround,roadGround,roads,areas,buildings,bellTower,buildingAt,evening,snowCover,groundFX,trees:treePoints,lamps,lampLights:[],extraLights:engMallBuilt.pierLights||[],isPavedLandcover,
     updateCulling,dispose,
-    prepareGround:maxSize=>groundFX.bake(bounds,roads,areas,buildings,treePoints,ground,maxSize,worldApi.lampLights?.length?worldApi.lampLights:lamps,landcover),
+    prepareGround:maxSize=>groundFX.bake(bounds,roads,areas,buildings,treePoints,ground,maxSize,worldApi.lampLights?.length?worldApi.lampLights:lamps,landcover,worldBaseGround),
     traffic:(data.traffic||[]).map(([kind,x,z,direction,all])=>({kind,x:x/10,z:z/10,direction,all})),
     entrances:(data.entrances||[]).map(([x,z,main])=>({x:x/10,z:z/10,main})),places:data.places.map(([name,x,z,type,shop])=>({name,x:x/10,z:z/10,type,shop}))};
   return worldApi;

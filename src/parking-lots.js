@@ -3,7 +3,7 @@ import { buildGrantGarageLot } from './landmarks/grant-garage-lot.js';
 
 const CELL = 160;
 const GRID = 50;
-const PAINT_Y = 0.244;
+const PAINT_Y = 0.252;
 const LOT_Y = 0.22;
 
 const STREET_TYPES = new Set([
@@ -335,12 +335,67 @@ function pushParkedCar(b, f, style, rgb) {
   }
 }
 
-// Beveled precast concrete wheel stop (10 tris).
-function pushWheelStop(b, cx, cz, yaw, ground) {
+// Slope-aligned beveled precast concrete wheel stop (10 tris).
+function makeWheelStopFrame(cx, cz, yaw, ground, yOff) {
   const c = Math.cos(yaw), s = Math.sin(yaw);
-  const y0 = ground(cx, cz) + LOT_Y;
-  const f = { ox: cx, oy: y0, oz: cz, rx: c, ry: 0, rz: -s, ux: 0, uy: 1, uz: 0, fx: s, fy: 0, fz: c };
-  pushPrism(b, f, 0, 0, 0, 1.72, 1.64, 0.13, 0.18, 0.11, 0, RGB_CURB, true);
+  const rx0 = c, rz0 = -s;
+  const fx0 = s, fz0 = c;
+  const yc = ground(cx, cz);
+  const yR = ground(cx + rx0 * 0.85, cz + rz0 * 0.85);
+  const yL = ground(cx - rx0 * 0.85, cz - rz0 * 0.85);
+  const yF = ground(cx + fx0 * 0.15, cz + fz0 * 0.15);
+  const yB = ground(cx - fx0 * 0.15, cz - fz0 * 0.15);
+  const dr = Math.max(-0.25, Math.min(0.25, (yR - yL) / 1.70));
+  const df = Math.max(-0.25, Math.min(0.25, (yF - yB) / 0.30));
+  let rvx = rx0, rvy = dr, rvz = rz0;
+  const rl = Math.hypot(rvx, rvy, rvz) || 1;
+  rvx /= rl; rvy /= rl; rvz /= rl;
+  let fvx = fx0, fvy = df, fvz = fz0;
+  const dot = fvx * rvx + fvy * rvy + fvz * rvz;
+  fvx -= rvx * dot; fvy -= rvy * dot; fvz -= rvz * dot;
+  const fl = Math.hypot(fvx, fvy, fvz) || 1;
+  fvx /= fl; fvy /= fl; fvz /= fl;
+  const uvx = fvy * rvz - fvz * rvy;
+  const uvy = fvz * rvx - fvx * rvz;
+  const uvz = fvx * rvy - fvy * rvx;
+  const ul = Math.hypot(uvx, uvy, uvz) || 1;
+  const yBase = Math.min(yc, (yL + yR) * 0.5) + yOff - 0.015;
+  return {
+    ox: cx, oy: yBase, oz: cz,
+    rx: rvx, ry: rvy, rz: rvz,
+    ux: uvx / ul, uy: uvy / ul, uz: uvz / ul,
+    fx: fvx, fy: fvy, fz: fvz,
+  };
+}
+
+function pushWheelStop(b, cx, cz, yaw, ground) {
+  const f = makeWheelStopFrame(cx, cz, yaw, ground, LOT_Y);
+  pushPrism(b, f, 0, 0, 0, 1.72, 1.64, 0.145, 0.18, 0.11, 0, RGB_CURB, true);
+}
+
+// Sheared 8-vertex sloped curb prism following exact (ax, ya, az) -> (bx, yb, bz) elevations.
+function pushSlopedCurbPrism(b, ax, ya, az, bx, yb, bz, w, h, rgb, skipStart = false, skipEnd = false) {
+  const dx = bx - ax, dz = bz - az;
+  const len = Math.hypot(dx, dz);
+  if (len < 0.05) return;
+  const tx = dx / len, tz = dz / len;
+  const hw = w * 0.5;
+  const rx = tz * hw, rz = -tx * hw;
+  const b0x = ax - rx, b0z = az - rz;
+  const b1x = ax + rx, b1z = az + rz;
+  const b2x = bx + rx, b2z = bz + rz;
+  const b3x = bx - rx, b3z = bz - rz;
+  const ta = ya + h, tb = yb + h;
+  // Top (+Y)
+  pushQuad(b, b0x, ta, b0z, b3x, tb, b3z, b2x, tb, b2z, b1x, ta, b1z, rgb);
+  // Right (+X)
+  pushQuad(b, b2x, yb, b2z, b1x, ya, b1z, b1x, ta, b1z, b2x, tb, b2z, rgb);
+  // Left (-X)
+  pushQuad(b, b0x, ya, b0z, b3x, yb, b3z, b3x, tb, b3z, b0x, ta, b0z, rgb);
+  // End (+Z at B)
+  if (!skipEnd) pushQuad(b, b3x, yb, b3z, b2x, yb, b2z, b2x, tb, b2z, b3x, tb, b3z, rgb);
+  // Start (-Z at A)
+  if (!skipStart) pushQuad(b, b1x, ya, b1z, b0x, ya, b0z, b0x, ta, b0z, b1x, ta, b1z, rgb);
 }
 
 // Tall Purdue dark-bronze double-head architectural shoebox LED parking-lot light pole (~50 tris + dusk glow).
@@ -479,23 +534,36 @@ function createSignAtlas() {
   return tex;
 }
 
-// Flat terrain-following painted ribbon quad (2 tris, upward +Y normal).
+// Terrain-following painted ribbon subdivided into <= 2.5m segments so paint never sinks below curved lots.
 function pushPaintLine(b, ax, az, bx, bz, halfW, ground, rgb, yOff = PAINT_Y) {
   const dx = bx - ax, dz = bz - az;
   const len = Math.hypot(dx, dz);
   if (len < 0.08) return;
   const nx = (-dz / len) * halfW;
   const nz = (dx / len) * halfW;
-  const ya = ground(ax, az) + yOff;
-  const yb = ground(bx, bz) + yOff;
-  pushQuad(
-    b,
-    ax - nx, ya, az - nz,
-    ax + nx, ya, az + nz,
-    bx + nx, yb, bz + nz,
-    bx - nx, yb, bz - nz,
-    rgb,
-  );
+  let steps = 1;
+  if (len > 2.6) {
+    const gM = ground((ax + bx) * 0.5, (az + bz) * 0.5);
+    const sag = Math.abs(gM - (ground(ax, az) + ground(bx, bz)) * 0.5);
+    steps = sag > 0.014 ? Math.ceil(len / 2.5) : Math.max(1, Math.ceil(len / 6.0));
+  }
+  for (let i = 0; i < steps; i++) {
+    const t0 = i / steps, t1 = (i + 1) / steps;
+    const x0 = ax + dx * t0, z0 = az + dz * t0;
+    const x1 = ax + dx * t1, z1 = az + dz * t1;
+    const y0L = ground(x0 - nx, z0 - nz) + yOff;
+    const y0R = ground(x0 + nx, z0 + nz) + yOff;
+    const y1R = ground(x1 + nx, z1 + nz) + yOff;
+    const y1L = ground(x1 - nx, z1 - nz) + yOff;
+    pushQuad(
+      b,
+      x0 - nx, y0L, z0 - nz,
+      x0 + nx, y0R, z0 + nz,
+      x1 + nx, y1R, z1 + nz,
+      x1 - nx, y1L, z1 - nz,
+      rgb,
+    );
+  }
 }
 
 // Flat terrain-following painted rectangle centered at (cx, cz) aligned to (ux, uz) / (vx, vz).
@@ -515,7 +583,8 @@ function pushPaintRect(b, cx, cz, ux, uz, vx, vz, halfU, halfV, ground, rgb, yOf
 }
 
 export function buildParkingLots(scene, world) {
-  const ground = world.ground;
+  const baseGround = world.baseGround || world.ground;
+  const ground = baseGround;
   const areas = world.areas || [];
   const buildings = world.buildings || [];
   const roads = world.roads || [];
@@ -619,6 +688,8 @@ export function buildParkingLots(scene, world) {
   }
 
   const stats = { lots: 0, stalls: 0, ada: 0, cars: 0, poles: 0, signs: 0, chunks: 0 };
+  // Lightweight global 4m spatial index shared across all lots so overlapping OSM+GIS polygons never double-stamp.
+  const occupiedStalls = new Map();
   let lotIdx = -1;
 
   for (let aIdx = 0; aIdx < areas.length; aIdx++) {
@@ -628,6 +699,11 @@ export function buildParkingLots(scene, world) {
     if (!ring || ring.length < 3) continue;
     const area = polyArea(ring);
     if (area < 75) continue;
+    // Skip buried Chauncey Plaza lot area#1190 (centroid ~(534.8, 470.3), underneath Chauncey Plaza concrete)
+    let lCx = 0, lCz = 0;
+    for (let i = 0; i < ring.length; i++) { lCx += ring[i][0]; lCz += ring[i][1]; }
+    lCx /= ring.length; lCz /= ring.length;
+    if (Math.hypot(lCx - 534.8, lCz - 470.3) < 6.0) continue;
     // Bespoke Chauncey / AM:PM South St angled parking bays & Chase/Chipotle lot handled explicitly below
     let inAmpmChaunceyBlock = true;
     for (let i = 0; i < ring.length; i++) {
@@ -713,6 +789,22 @@ export function buildParkingLots(scene, world) {
           rowSlots.push(null);
           continue;
         }
+        // Prevent overlapping duplicate OSM+GIS parking polygons from double-stamping crossing paint lines or colliding cars.
+        let dupOverlap = false;
+        const stallPts = [[cx, cz], p1, p2, p3, p4];
+        for (let k = 0; k < stallPts.length; k++) {
+          const sk = Math.floor(stallPts[k][0] / 4) + ',' + Math.floor(stallPts[k][1] / 4);
+          const owner = occupiedStalls.get(sk);
+          if (owner !== undefined && owner !== lotIdx) {
+            dupOverlap = true;
+            break;
+          }
+        }
+        if (dupOverlap) {
+          rowSlots.push(null);
+          continue;
+        }
+        occupiedStalls.set(Math.floor(cx / 4) + ',' + Math.floor(cz / 4), lotIdx);
         const stall = { u, vc: row.vc, cx, cz, dir: row.dir, perim: row.perim, ada: false, rIdx, slotIdx };
         rowSlots.push(stall);
         validStalls.push(stall);
@@ -899,24 +991,40 @@ export function buildParkingLots(scene, world) {
     const BAY_BOOST = BAY_Y - LOT_Y;
 
     const pushAsphaltRect = (x0, z0, x1, z1, rgb = RGB_ASPHALT, yOff = BAY_Y) => {
-      const y00 = ground(x0, z0) + yOff, y10 = ground(x1, z0) + yOff;
-      const y11 = ground(x1, z1) + yOff, y01 = ground(x0, z1) + yOff;
-      pushQuad(ch.fixtures, x0, y00, z0, x0, y01, z1, x1, y11, z1, x1, y10, z0, rgb);
+      const nx = Math.max(1, Math.ceil(Math.abs(x1 - x0) / 4.0));
+      const nz = Math.max(1, Math.ceil(Math.abs(z1 - z0) / 4.0));
+      for (let ix = 0; ix < nx; ix++) {
+        const ax = x0 + ((x1 - x0) * ix) / nx;
+        const bx = x0 + ((x1 - x0) * (ix + 1)) / nx;
+        for (let iz = 0; iz < nz; iz++) {
+          const az = z0 + ((z1 - z0) * iz) / nz;
+          const bz = z0 + ((z1 - z0) * (iz + 1)) / nz;
+          const y00 = baseGround(ax, az) + yOff, y10 = baseGround(bx, az) + yOff;
+          const y11 = baseGround(bx, bz) + yOff, y01 = baseGround(ax, bz) + yOff;
+          pushQuad(ch.fixtures, ax, y00, az, ax, y01, bz, bx, y11, bz, bx, y10, az, rgb);
+        }
+      }
     };
     const pushCurbSpan = (ax, az, bx, bz, h = 0.14, w = 0.22) => {
       const dx = bx - ax, dz = bz - az;
       const len = Math.hypot(dx, dz);
       if (len < 0.2) return;
-      const mx = (ax + bx) * 0.5, mz = (az + bz) * 0.5;
-      const yaw = Math.atan2(dx, dz);
-      const y0 = ground(mx, mz) + BAY_Y - 0.02;
-      pushAxisBox(ch.fixtures, mx, y0, mz, yaw, w, h, len, RGB_CURB, true);
-      pushAxisBox(ch.fixtures, mx, y0 + h, mz, yaw, w * 0.92, 0.025, len, RGB_CURB_TOP, true);
+      const steps = Math.max(1, Math.ceil(len / 4.0));
+      for (let i = 0; i < steps; i++) {
+        const t0 = i / steps, t1 = (i + 1) / steps;
+        const sx0 = ax + dx * t0, sz0 = az + dz * t0;
+        const sx1 = ax + dx * t1, sz1 = az + dz * t1;
+        const ya = baseGround(sx0, sz0) + BAY_Y - 0.04;
+        const yb = baseGround(sx1, sz1) + BAY_Y - 0.04;
+        const bodyH = h + 0.02;
+        pushSlopedCurbPrism(ch.fixtures, sx0, ya, sz0, sx1, yb, sz1, w, bodyH, RGB_CURB, i > 0, i < steps - 1);
+        pushSlopedCurbPrism(ch.fixtures, sx0, ya + bodyH, sz0, sx1, yb + bodyH, sz1, w * 0.92, 0.025, RGB_CURB_TOP, i > 0, i < steps - 1);
+      }
     };
     const pushFlushWheelStop = (wx, wz, yaw) => {
-      const y0 = ground(wx, wz) + BAY_Y;
-      pushAxisBox(ch.fixtures, wx, y0, wz, yaw, 1.58, 0.11, 0.16, RGB_CURB, true);
-      pushAxisBox(ch.fixtures, wx, y0 + 0.11, wz, yaw, 1.50, 0.02, 0.12, RGB_CURB_TOP, true);
+      const f = makeWheelStopFrame(wx, wz, yaw, baseGround, BAY_Y);
+      pushPrism(ch.fixtures, f, 0, 0, 0, 1.58, 1.58, 0.125, 0.16, 0.16, 0, RGB_CURB, true);
+      pushPrism(ch.fixtures, f, 0, 0.125, 0, 1.50, 1.50, 0.02, 0.12, 0.12, 0, RGB_CURB_TOP, true);
     };
     const pushFlushCar = (px, pz, fx, fz, style, colorIdx) => {
       const frame = makeSlopeFrame(px, pz, fx, fz, ground);
@@ -1032,8 +1140,8 @@ export function buildParkingLots(scene, world) {
     roughness: 0.72,
     metalness: 0.02,
     polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -1,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
   });
   const solidMaterial = new T.MeshLambertMaterial({ vertexColors: true });
   const signAtlas = typeof document !== 'undefined' ? createSignAtlas() : null;
@@ -1075,7 +1183,16 @@ export function buildParkingLots(scene, world) {
     const glowGeo = toGeometry(ch.glow);
 
     let paintMesh = null, solidMesh = null, signMesh = null, glowMesh = null;
+    let paintR = 113, solidR = 113, signR = 113, glowR = 113;
+    let paintCx = ch.cx, paintCz = ch.cz, solidCx = ch.cx, solidCz = ch.cz;
+    let signCx = ch.cx, signCz = ch.cz, glowCx = ch.cx, glowCz = ch.cz;
     if (paintGeo) {
+      paintGeo.computeBoundingSphere();
+      if (paintGeo.boundingSphere) {
+        paintCx = paintGeo.boundingSphere.center.x;
+        paintCz = paintGeo.boundingSphere.center.z;
+        paintR = Math.min(113, paintGeo.boundingSphere.radius);
+      }
       paintMesh = new T.Mesh(paintGeo, paintMaterial);
       paintMesh.receiveShadow = true;
       paintMesh.matrixAutoUpdate = false;
@@ -1083,6 +1200,12 @@ export function buildParkingLots(scene, world) {
       root.add(paintMesh);
     }
     if (solidGeo) {
+      solidGeo.computeBoundingSphere();
+      if (solidGeo.boundingSphere) {
+        solidCx = solidGeo.boundingSphere.center.x;
+        solidCz = solidGeo.boundingSphere.center.z;
+        solidR = Math.min(113, solidGeo.boundingSphere.radius);
+      }
       solidMesh = new T.Mesh(solidGeo, solidMaterial);
       solidMesh.castShadow = false;
       solidMesh.receiveShadow = true;
@@ -1091,12 +1214,24 @@ export function buildParkingLots(scene, world) {
       root.add(solidMesh);
     }
     if (signGeo) {
+      signGeo.computeBoundingSphere();
+      if (signGeo.boundingSphere) {
+        signCx = signGeo.boundingSphere.center.x;
+        signCz = signGeo.boundingSphere.center.z;
+        signR = Math.min(113, signGeo.boundingSphere.radius);
+      }
       signMesh = new T.Mesh(signGeo, signMaterial);
       signMesh.matrixAutoUpdate = false;
       signMesh.updateMatrix();
       root.add(signMesh);
     }
     if (glowGeo) {
+      glowGeo.computeBoundingSphere();
+      if (glowGeo.boundingSphere) {
+        glowCx = glowGeo.boundingSphere.center.x;
+        glowCz = glowGeo.boundingSphere.center.z;
+        glowR = Math.min(113, glowGeo.boundingSphere.radius);
+      }
       glowMesh = new T.Mesh(glowGeo, glowMaterial);
       glowMesh.visible = false;
       glowMesh.matrixAutoUpdate = false;
@@ -1107,6 +1242,10 @@ export function buildParkingLots(scene, world) {
     if (paintMesh || solidMesh || signMesh || glowMesh) {
       chunks.push({
         cx: ch.cx, cz: ch.cz,
+        paintCx, paintCz, paintR,
+        solidCx, solidCz, solidR,
+        signCx, signCz, signR,
+        glowCx, glowCz, glowR,
         paintMesh, solidMesh, signMesh, glowMesh,
         lowVerts, medVerts, highVerts,
       });
@@ -1127,26 +1266,35 @@ export function buildParkingLots(scene, world) {
     if (tier === lastTier && duskOn === lastDuskOn && Math.abs(x - lastX) + Math.abs(z - lastZ) < 12) return;
     lastX = x; lastZ = z; lastTier = tier; lastDuskOn = duskOn;
 
-    // Tiered distance culling keeps Bell Tower / central-campus Medium peak comfortably under 720k tris & 300 draw calls.
-    const paintDistSq = (tier === 0 ? 185 : tier === 1 ? 240 : 380) ** 2;
-    const solidDistSq = (tier === 0 ? 118 : tier === 1 ? 148 : 275) ** 2;
-    const signDistSq = (tier === 0 ? 105 : tier === 1 ? 135 : 225) ** 2;
-    const glowDistSq = (tier === 0 ? 145 : tier === 1 ? 205 : 320) ** 2;
+    // Bounding-radius-aware tiered culling guarantees >= 45m (Low) / 65m (Med) / 175m (High) clearance
+    // beyond every chunk edge (eliminates 5m corner pop-in while keeping Medium <= 720k tris).
+    const paintDist = tier === 0 ? 85 : tier === 1 ? 135 : 270;
+    const solidDist = tier === 0 ? 45 : tier === 1 ? 65 : 175;
+    const signDist = tier === 0 ? 45 : tier === 1 ? 65 : 140;
+    const glowDist = tier === 0 ? 70 : tier === 1 ? 115 : 220;
 
     for (let i = 0; i < chunks.length; i++) {
       const c = chunks[i];
-      const dx = c.cx - x, dz = c.cz - z;
-      const d2 = dx * dx + dz * dz;
-      if (c.paintMesh) c.paintMesh.visible = d2 < paintDistSq;
+      if (c.paintMesh) {
+        const dx = c.paintCx - x, dz = c.paintCz - z, lim = paintDist + c.paintR;
+        c.paintMesh.visible = dx * dx + dz * dz < lim * lim;
+      }
       if (c.solidMesh) {
-        const vis = d2 < solidDistSq;
+        const dx = c.solidCx - x, dz = c.solidCz - z, lim = solidDist + c.solidR;
+        const vis = dx * dx + dz * dz < lim * lim;
         c.solidMesh.visible = vis;
         if (vis) {
           c.solidMesh.geometry.setDrawRange(0, tier === 0 ? c.lowVerts : tier === 1 ? c.medVerts : c.highVerts);
         }
       }
-      if (c.signMesh) c.signMesh.visible = d2 < signDistSq;
-      if (c.glowMesh) c.glowMesh.visible = duskOn && d2 < glowDistSq;
+      if (c.signMesh) {
+        const dx = c.signCx - x, dz = c.signCz - z, lim = signDist + c.signR;
+        c.signMesh.visible = dx * dx + dz * dz < lim * lim;
+      }
+      if (c.glowMesh) {
+        const dx = c.glowCx - x, dz = c.glowCz - z, lim = glowDist + c.glowR;
+        c.glowMesh.visible = duskOn && dx * dx + dz * dz < lim * lim;
+      }
     }
   }
 

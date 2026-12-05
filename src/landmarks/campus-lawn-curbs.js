@@ -18,8 +18,8 @@ const WALK_TYPES = new Set(['footway', 'pedestrian', 'cycleway', 'steps', 'path'
 
 const CURB_WIDTH = 0.17;
 const CURB_BEVEL = 0.04;
-const CURB_TOP_LIFT = 0.312;  // ~2.6cm subtle crisp concrete curb lip above +0.286 sidewalks
-const CURB_BOT_LIFT = 0.04;   // anchored cleanly below flat grass (+0.225) and landcover (+0.00)
+const CURB_TOP_LIFT = 0.324;  // crisp concrete curb lip cleanly above +0.286 sidewalks & +0.225 contained lawns
+const CURB_BOT_LIFT = 0.02;   // anchored cleanly below flat grass (+0.225) and terrain surface (+0.00)
 
 function cellKey(x, z, size = CELL_SIZE) {
   return Math.floor(x / size) + ',' + Math.floor(z / size);
@@ -46,21 +46,44 @@ export function createCampusLawnCurbs(areas, roads, baseGround, inRing, opts = {
     isPavedLandcover = () => false,
     isExcludedHardscape = () => false,
     buildingAt = () => null,
+    isSculptedRing = () => false,
+    isGolfArea = () => false,
+    isCentennialPlanter = () => false,
   } = opts;
 
-  // Spatial index of all paved road/walkway segments for fast O(1) perimeter checks
+  // Spatial index of all paved road/walkway segments (using world.js's effective widened widths)
+  // so curbs never protrude into widened promenades or campus sidewalks.
   const roadGrid = new Map();
   for (let rIdx = 0; rIdx < roads.length; rIdx++) {
-    const [type, name, width, pts] = roads[rIdx];
+    const [type, name, rawWidth, pts] = roads[rIdx];
     if (!pts || pts.length < 2 || type === 'corridor' || /tunnel/i.test(name || '')) continue;
+    let width = rawWidth;
+    const closed = pts.length >= 4 && Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < 0.8;
+    const midPt = pts[pts.length >> 1];
+    if (type === 'pedestrian') {
+      if (/3rd street/i.test(name || '')) width = Math.max(width, 5.6);
+      else if (midPt[0] > -20 && midPt[0] < 28 && midPt[1] > 50 && midPt[1] < 305) width = Math.max(width, 8.4);
+    } else if (type === 'footway' && !closed && name !== 'Stadium Mall') {
+      const spanEst = Math.hypot(pts[pts.length - 1][0] - pts[0][0], pts[pts.length - 1][1] - pts[0][1]);
+      if (spanEst >= 4) {
+        if (midPt[0] > 280 && midPt[0] < 595 && midPt[1] > 355 && midPt[1] < 565) width = Math.max(width, 3.6);
+        else if (midPt[0] > 270 && midPt[0] < 315 && midPt[1] > -260 && midPt[1] < 760) width = Math.max(width, 3.3);
+        else if (
+          (midPt[0] > -10 && midPt[0] < 280 && midPt[1] > 455 && midPt[1] < 535) ||
+          (midPt[0] > -690 && midPt[0] < -150 && midPt[1] > 85 && midPt[1] < 185) ||
+          (midPt[0] > -60 && midPt[0] < 190 && midPt[1] > -135 && midPt[1] < 140)
+        ) width = Math.max(width, 3.1);
+      }
+    }
     const isVeh = VEHICLE_CURB_TYPES.has(type) && width >= 5.5;
     const isWalk = WALK_TYPES.has(type) && width >= 1.2;
     if (!isVeh && !isWalk && type !== 'service') continue;
+    const halfW = width * 0.5;
     for (let j = 1; j < pts.length; j++) {
       const [ax, az] = pts[j - 1];
       const [bx, bz] = pts[j];
       if (Math.hypot(bx - ax, bz - az) < 0.25) continue;
-      addSegToGrid(roadGrid, { ax, az, bx, bz, halfW: width * 0.5, isVeh, isWalk }, width * 0.5 + 3.0);
+      addSegToGrid(roadGrid, { ax, az, bx, bz, halfW, isVeh, isWalk }, halfW + 3.0);
     }
   }
 
@@ -132,28 +155,34 @@ export function createCampusLawnCurbs(areas, roads, baseGround, inRing, opts = {
     return false;
   }
 
+  function isSinningerPondApron(x, z) {
+    return Math.hypot(x + 31.15, z - 168.85) < 11.2;
+  }
+
   const containedRings = new Set();
   const curbedSpecs = [];
 
   for (let i = 0; i < grassEntries.length; i++) {
     const e = grassEntries[i];
-    const { ring, cx, cz, area, wind } = e;
+    const { type, ring, cx, cz, area, wind } = e;
     if (terraceRings?.has(ring)) continue;
+    if (isSculptedRing(ring)) continue;
+    if (isGolfArea(type, ring)) continue;
     if (area < 5 || area > 12000) continue;
     // Focus on Purdue campus + Chauncey / West Lafayette corridor
     if (cx < -1150 || cx > 820 || cz < -780 || cz > 920) continue;
     // Exclude Birck Golf Complex fairways/greens (NW)
     if (cx < -620 && cz < -490) continue;
-    // Exclude Sinninger Pond & Armstrong Kirk Plaza custom concrete apron
-    if (Math.hypot(cx + 31.15, cz - 168.85) < 16) continue;
+    // Exclude Armstrong Kirk Plaza custom concrete apron
     if (cx > -186 && cx < -160 && cz > -286 && cz < -263) continue;
-    // Skip polygons whose centroid sits inside a building or bespoke hardscape courtyard
-    if (buildingAt(cx, cz) || isExcludedHardscape(cx, cz)) continue;
+    // Exclude the 6 OSM garden polygons that duplicate Centennial Mall's bespoke limestone planter beds
+    if (type === 'garden' && cx > -2 && cx < 13 && cz > 199 && cz < 276) continue;
+    // Skip polygons whose centroid sits inside a building, bespoke hardscape courtyard, Sinninger Pond apron, or Centennial planter
+    if (buildingAt(cx, cz) || isExcludedHardscape(cx, cz) || isSinningerPondApron(cx, cz) || isCentennialPlanter(cx, cz, 0.35)) continue;
 
+    // 1. Determine whether this grass/garden polygon is a concrete-contained campus lawn island
     let totalSamples = 0;
     let hardSamples = 0;
-    const edgeCurb = new Uint8Array(ring.length);
-
     for (let j = 0; j < ring.length; j++) {
       const [ax, az] = ring[j];
       const [bx, bz] = ring[(j + 1) % ring.length];
@@ -164,25 +193,73 @@ export function createCampusLawnCurbs(areas, roads, baseGround, inRing, opts = {
       const outX = (dz / len) * wind;
       const outZ = -(dx / len) * wind;
       const steps = Math.max(1, Math.ceil(len / 3.0));
-      let eHard = 0, eBlocked = 0;
-
       for (let s = 0; s < steps; s++) {
         const f = (s + 0.5) / steps;
         const mx = ax + dx * f, mz = az + dz * f;
         const ox = mx + outX * 1.45, oz = mz + outZ * 1.45;
         totalSamples++;
-
-        const nearPaved = queryRoad(mx, mz, 2.2, 'any') || isPavedLandcover(ox, oz) || !!buildingAt(ox, oz);
-        if (nearPaved) {
+        if (queryRoad(mx, mz, 2.2, 'any') || isPavedLandcover(ox, oz) || !!buildingAt(ox, oz)) {
           hardSamples++;
-          eHard++;
         }
-        // Skip curb along: building walls, vehicle street curbs (already built by road-markings.js),
-        // walkway interiors (never slice across a sidewalk), bespoke hardscapes, or shared grass-to-grass seams
+      }
+    }
+
+    if (totalSamples === 0 || hardSamples / totalSamples < 0.45) continue;
+    containedRings.add(ring);
+
+    // 2. Normalize ring winding so walking pts[j] -> pts[j+1] ALWAYS has outward normal on the RIGHT (-tz, tx),
+    //    remove duplicate/tiny vertices, and subdivide edges > 6 m into ~3 m sub-segments for crisp partial blocking.
+    const clean = [];
+    const nRaw = ring.length;
+    for (let j = 0; j < nRaw; j++) {
+      const pt = wind > 0 ? ring[nRaw - 1 - j] : ring[j];
+      if (!clean.length || Math.hypot(pt[0] - clean[clean.length - 1][0], pt[1] - clean[clean.length - 1][1]) >= 0.15) {
+        clean.push(pt);
+      }
+    }
+    while (clean.length > 2 && Math.hypot(clean[0][0] - clean[clean.length - 1][0], clean[0][1] - clean[clean.length - 1][1]) < 0.15) {
+      clean.pop();
+    }
+    if (clean.length < 3) continue;
+
+    const pts = [];
+    for (let j = 0; j < clean.length; j++) {
+      const a = clean[j];
+      const b = clean[(j + 1) % clean.length];
+      const dx = b[0] - a[0], dz = b[1] - a[1];
+      const len = Math.hypot(dx, dz);
+      const subCount = len > 9.0 ? Math.max(2, Math.round(len / 6.0)) : 1;
+      for (let s = 0; s < subCount; s++) {
+        const f = s / subCount;
+        pts.push([a[0] + dx * f, a[1] + dz * f]);
+      }
+    }
+
+    // 3. Emit curbs on ALL non-blocked sub-segments of every containedRings island
+    //    (never dropping edges for eHard < 0.5, since addFilledPlaza aprons & widened walks are not in raw 2 m landcover).
+    const edgeCurb = new Uint8Array(pts.length);
+    let hasAnyCurb = false;
+    for (let j = 0; j < pts.length; j++) {
+      const [ax, az] = pts[j];
+      const [bx, bz] = pts[(j + 1) % pts.length];
+      const dx = bx - ax, dz = bz - az;
+      const len = Math.hypot(dx, dz);
+      if (len < 0.15) continue;
+      // Since pts is oriented CCW in (x, z), outward normal is strictly RIGHT of (tx, tz) = (-tz, tx)
+      const outX = -dz / len;
+      const outZ = dx / len;
+      const subSteps = Math.max(1, Math.ceil(len / 1.5));
+      let eBlocked = 0;
+      for (let s = 0; s < subSteps; s++) {
+        const f = (s + 0.5) / subSteps;
+        const mx = ax + dx * f, mz = az + dz * f;
         if (
           buildingAt(mx, mz) ||
           buildingAt(mx + outX * 0.55, mz + outZ * 0.55) ||
           isExcludedHardscape(mx, mz) ||
+          isSinningerPondApron(mx, mz) ||
+          isCentennialPlanter(mx, mz, 0.35) ||
+          isCentennialPlanter(mx + outX * 0.25, mz + outZ * 0.25, 0.35) ||
           queryRoad(mx, mz, 0.95, 'vehCurb') ||
           queryRoad(mx, mz, 0, 'walkInterior') ||
           inOtherGrass(mx + outX * 0.85, mz + outZ * 0.85, ring)
@@ -190,18 +267,18 @@ export function createCampusLawnCurbs(areas, roads, baseGround, inRing, opts = {
           eBlocked++;
         }
       }
-      if (eHard / steps >= 0.5 && eBlocked / steps < 0.5) {
+      if (eBlocked / subSteps < 0.5) {
         edgeCurb[j] = 1;
+        hasAnyCurb = true;
       }
     }
 
-    if (totalSamples > 0 && hardSamples / totalSamples >= 0.45) {
-      containedRings.add(ring);
-      curbedSpecs.push({ ring, wind, edgeCurb });
+    if (hasAnyCurb) {
+      curbedSpecs.push({ pts, edgeCurb });
     }
   }
 
-  function buildCurbs(scene, ground) {
+  function buildCurbs(scene, _ground) {
     const curbMaterial = new T.MeshStandardMaterial({
       vertexColors: true,
       roughness: 0.88,
@@ -223,63 +300,145 @@ export function createCampusLawnCurbs(areas, roads, baseGround, inRing, opts = {
       buf.pos.push(ax, ay, az, bx, by, bz, cx, cy, cz);
       buf.col.push(rgb[0], rgb[1], rgb[2], rgb[0], rgb[1], rgb[2], rgb[0], rgb[1], rgb[2]);
     }
+    function sampleCross(cx, cz, vx, vz) {
+      // Grass-side inner skirt -> inner top bevel -> outer top edge -> outer skirt down into concrete/base
+      const x0 = cx - vx * 0.06, z0 = cz - vz * 0.06;
+      const x1 = cx - vx * 0.02, z1 = cz - vz * 0.02;
+      const x2 = cx + vx * (CURB_WIDTH - CURB_BEVEL), z2 = cz + vz * (CURB_WIDTH - CURB_BEVEL);
+      const x3 = cx + vx * CURB_WIDTH, z3 = cz + vz * CURB_WIDTH;
+      // Use baseGround consistently across all 3 points to match world.js lawns (+0.225) & walkways (+0.286)
+      const gIn = baseGround(x0, z0);
+      const gMid = baseGround(cx, cz);
+      const gOut = baseGround(x3, z3);
+      const topY = Math.max(gIn, gMid, gOut) + CURB_TOP_LIFT;
+      return [
+        x0, gIn + CURB_BOT_LIFT, z0,
+        x1, topY, z1,
+        x2, topY, z2,
+        x3, gOut + CURB_BOT_LIFT, z3,
+      ];
+    }
 
-    // Emit beveled concrete edging curb strictly along concrete-facing edges of contained grass islands.
-    // Travel along edge so outward vector is ALWAYS to the left/right consistently for outward CCW normals:
-    // If wind === +1 (CW), walking ax->bx has outward = (+dz, -dx) on the LEFT (-right), so walk bx->ax
-    // so outward is on the RIGHT! If wind === -1 (CCW), walking ax->bx already has outward on the RIGHT!
+    // Emit mitered, end-capped beveled concrete edging curbs along every curbed sub-segment.
+    // All pts arrays are oriented CCW in (x, z) so outward normal is strictly RIGHT (-tz, tx).
     for (let sIdx = 0; sIdx < curbedSpecs.length; sIdx++) {
-      const { ring, wind, edgeCurb } = curbedSpecs[sIdx];
-      for (let j = 0; j < ring.length; j++) {
-        if (!edgeCurb[j]) continue;
-        const pA = ring[j];
-        const pB = ring[(j + 1) % ring.length];
-        // Orient start->end so `out` is strictly to the RIGHT of (end - start)
-        const sx = wind > 0 ? pB[0] : pA[0];
-        const sz = wind > 0 ? pB[1] : pA[1];
-        const ex = wind > 0 ? pA[0] : pB[0];
-        const ez = wind > 0 ? pA[1] : pB[1];
-        const dx = ex - sx, dz = ez - sz;
+      const { pts, edgeCurb } = curbedSpecs[sIdx];
+      const n = pts.length;
+      const nx = new Float64Array(n);
+      const nz = new Float64Array(n);
+      const tx = new Float64Array(n);
+      const tz = new Float64Array(n);
+      const lens = new Float64Array(n);
+
+      for (let j = 0; j < n; j++) {
+        const [ax, az] = pts[j];
+        const [bx, bz] = pts[(j + 1) % n];
+        const dx = bx - ax, dz = bz - az;
         const len = Math.hypot(dx, dz);
-        if (len < 0.35) continue;
-        const tx = dx / len, tz = dz / len;
-        // Right of (tx, tz) is (-tz, tx) — verify: for CW pA=(0,0)->pB=(1,0), start=(1,0)->end=(0,0), t=(-1,0), right=(0,-1) = NORTH = OUTWARD!
-        const outX = -tz, outZ = tx;
+        lens[j] = len;
+        if (len >= 1e-6) {
+          tx[j] = dx / len;
+          tz[j] = dz / len;
+          nx[j] = -tz[j];
+          nz[j] = tx[j];
+        }
+      }
+
+      // Compute shared clamped outward miter vectors at every vertex joining two curbed edges
+      const miterX = new Float64Array(n);
+      const miterZ = new Float64Array(n);
+      for (let v = 0; v < n; v++) {
+        const prev = (v + n - 1) % n;
+        if (!edgeCurb[prev] || !edgeCurb[v]) continue;
+        let mx = nx[prev] + nx[v];
+        let mz = nz[prev] + nz[v];
+        const mLen = Math.hypot(mx, mz);
+        if (mLen < 1e-4) {
+          miterX[v] = nx[v];
+          miterZ[v] = nz[v];
+        } else {
+          mx /= mLen;
+          mz /= mLen;
+          const dot = mx * nx[v] + mz * nz[v];
+          let scale = Math.min(1.8, 1.0 / Math.max(0.55, dot));
+          // Prevent self-folding on very short concave edges while keeping both meeting edges identical
+          const tangProj = Math.abs(mx * tx[v] + mz * tz[v]);
+          const minLen = Math.min(lens[prev], lens[v]);
+          if (tangProj > 1e-4 && tangProj * scale * CURB_WIDTH > 0.42 * minLen) {
+            scale = Math.max(0.5, (0.42 * minLen) / (tangProj * CURB_WIDTH));
+          }
+          miterX[v] = mx * scale;
+          miterZ[v] = mz * scale;
+        }
+      }
+
+      for (let j = 0; j < n; j++) {
+        if (!edgeCurb[j] || lens[j] < 0.15) continue;
+        const prev = (j + n - 1) % n;
+        const next = (j + 1) % n;
+        const hasPrev = !!edgeCurb[prev] && lens[prev] >= 0.15;
+        const hasNext = !!edgeCurb[next] && lens[next] >= 0.15;
+
+        const [sx, sz] = pts[j];
+        const [ex, ez] = pts[next];
+        const dx = ex - sx, dz = ez - sz;
+        const outX = nx[j], outZ = nz[j];
+        const startVX = hasPrev ? miterX[j] : outX;
+        const startVZ = hasPrev ? miterZ[j] : outZ;
+        const endVX = hasNext ? miterX[next] : outX;
+        const endVZ = hasNext ? miterZ[next] : outZ;
+
         const buf = getBuf((sx + ex) * 0.5, (sz + ez) * 0.5);
-        const steps = Math.max(1, Math.ceil(len / 6.0));
+        let steps = 1;
+        if (lens[j] > 4.5) {
+          const gA = baseGround(sx, sz), gB = baseGround(ex, ez), gM = baseGround((sx + ex) * 0.5, (sz + ez) * 0.5);
+          steps = Math.abs(gM - (gA + gB) * 0.5) > 0.014 ? Math.ceil(lens[j] / 3.0) : Math.ceil(lens[j] / 8.0);
+        }
 
-        const sample = (f) => {
-          const cx = sx + dx * f, cz = sz + dz * f;
-          // Grass-side inner skirt -> inner top bevel -> outer top edge -> outer skirt down into concrete/base
-          const x0 = cx - outX * 0.06, z0 = cz - outZ * 0.06;
-          const x1 = cx - outX * 0.02, z1 = cz - outZ * 0.02;
-          const x2 = cx + outX * (CURB_WIDTH - CURB_BEVEL), z2 = cz + outZ * (CURB_WIDTH - CURB_BEVEL);
-          const x3 = cx + outX * CURB_WIDTH, z3 = cz + outZ * CURB_WIDTH;
-          const gIn = ground(x0, z0);
-          const gMid = ground(cx, cz);
-          const gOut = baseGround(x3, z3);
-          const topY = Math.max(gMid, gOut) + CURB_TOP_LIFT;
-          return [
-            x0, gIn + CURB_BOT_LIFT, z0,
-            x1, topY, z1,
-            x2, topY, z2,
-            x3, gOut + CURB_BOT_LIFT, z3,
-          ];
-        };
+        let prevCross = sampleCross(sx, sz, startVX, startVZ);
+        // Closed 4-vertex start end-cap when the preceding edge is not curbed (outward normal along -t)
+        if (!hasPrev) {
+          pushTri(buf,
+            prevCross[0], prevCross[1], prevCross[2],
+            prevCross[9], prevCross[10], prevCross[11],
+            prevCross[6], prevCross[7], prevCross[8],
+            faceRGB);
+          pushTri(buf,
+            prevCross[0], prevCross[1], prevCross[2],
+            prevCross[6], prevCross[7], prevCross[8],
+            prevCross[3], prevCross[4], prevCross[5],
+            faceRGB);
+        }
 
-        let prev = sample(0);
         for (let k = 1; k <= steps; k++) {
-          const cur = sample(k / steps);
+          const f = k / steps;
+          const vx = k === steps ? endVX : outX;
+          const vz = k === steps ? endVZ : outZ;
+          const cur = sampleCross(sx + dx * f, sz + dz * f, vx, vz);
           // Inner grass-facing cheek (p0 -> p1)
-          pushTri(buf, prev[0], prev[1], prev[2], cur[3], cur[4], cur[5], cur[0], cur[1], cur[2], faceRGB);
-          pushTri(buf, prev[0], prev[1], prev[2], prev[3], prev[4], prev[5], cur[3], cur[4], cur[5], faceRGB);
+          pushTri(buf, prevCross[0], prevCross[1], prevCross[2], cur[3], cur[4], cur[5], cur[0], cur[1], cur[2], faceRGB);
+          pushTri(buf, prevCross[0], prevCross[1], prevCross[2], prevCross[3], prevCross[4], prevCross[5], cur[3], cur[4], cur[5], faceRGB);
           // Flat top concrete cap (p1 -> p2)
-          pushTri(buf, prev[3], prev[4], prev[5], cur[6], cur[7], cur[8], cur[3], cur[4], cur[5], topRGB);
-          pushTri(buf, prev[3], prev[4], prev[5], prev[6], prev[7], prev[8], cur[6], cur[7], cur[8], topRGB);
+          pushTri(buf, prevCross[3], prevCross[4], prevCross[5], cur[6], cur[7], cur[8], cur[3], cur[4], cur[5], topRGB);
+          pushTri(buf, prevCross[3], prevCross[4], prevCross[5], prevCross[6], prevCross[7], prevCross[8], cur[6], cur[7], cur[8], topRGB);
           // Outer sidewalk-facing beveled face (p2 -> p3)
-          pushTri(buf, prev[6], prev[7], prev[8], cur[9], cur[10], cur[11], cur[6], cur[7], cur[8], faceRGB);
-          pushTri(buf, prev[6], prev[7], prev[8], prev[9], prev[10], prev[11], cur[9], cur[10], cur[11], faceRGB);
-          prev = cur;
+          pushTri(buf, prevCross[6], prevCross[7], prevCross[8], cur[9], cur[10], cur[11], cur[6], cur[7], cur[8], faceRGB);
+          pushTri(buf, prevCross[6], prevCross[7], prevCross[8], prevCross[9], prevCross[10], prevCross[11], cur[9], cur[10], cur[11], faceRGB);
+          prevCross = cur;
+        }
+
+        // Closed 4-vertex end end-cap when the following edge is not curbed (outward normal along +t)
+        if (!hasNext) {
+          pushTri(buf,
+            prevCross[0], prevCross[1], prevCross[2],
+            prevCross[6], prevCross[7], prevCross[8],
+            prevCross[9], prevCross[10], prevCross[11],
+            faceRGB);
+          pushTri(buf,
+            prevCross[0], prevCross[1], prevCross[2],
+            prevCross[3], prevCross[4], prevCross[5],
+            prevCross[6], prevCross[7], prevCross[8],
+            faceRGB);
         }
       }
     }

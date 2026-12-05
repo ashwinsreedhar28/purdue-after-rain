@@ -113,12 +113,16 @@ function classifyArea(type, ring, box, area, engineeringTerraces) {
       perim += Math.hypot(bx - ax, bz - az);
     }
     if ((2 * area) / (perim || 1) < 7.5) return null;
-    // Keep Fountain, Bell Tower immediate apron, Clapping Circle, and VOSS Solar System Model lawn undisturbed.
+    // Keep Fountain, Bell Tower immediate apron, Clapping Circle, VOSS Solar System Model lawn,
+    // and areas with active roads/walkways or dedicated hillside earthworks (#838, #1105, #318 McCormick Woods) undisturbed.
     const nearBell = Math.hypot(cx + 22.7, cz - 146) < 26;
     const nearFountain = Math.hypot(cx - 0.8, cz + 4.7) < 28;
     const nearClapping = Math.hypot(cx - CLAPPING_CIRCLE.x, cz - CLAPPING_CIRCLE.z) < 28;
     const nearVoss = cx > -795 && cx < -685 && cz > 730 && cz < 805;
-    if (nearBell || nearFountain || nearClapping || nearVoss) return null;
+    const skipStewartPmuArea = type === 'grass' && cx > 140 && cx < 218 && cz > 460 && cz < 495; // area #838 (overlaps stewartPmuHillLift & walkways)
+    const skipNorthQuadArea = type === 'grass' && cx > -120 && cx < -70 && cz > -405 && cz < -315; // area #1105 (traversed by active walkways/roads)
+    const skipMcCormickWoods = type === 'wood' && cx < -1240 && cz < -710 && area > 50000; // area #318 (McCormick Woods roads/trails)
+    if (nearBell || nearFountain || nearClapping || nearVoss || skipStewartPmuArea || skipNorthQuadArea || skipMcCormickWoods) return null;
     // Stronger hills near Horticulture / Slayter / Chauncey / Wabash bluffs, gentler crowns on central malls.
     const centralCampus = cx > -220 && cx < 260 && cz > -140 && cz < 440;
     const bluffOrNorth = cx > 420 || cz < -260 || cz > 640 || cx < -520;
@@ -186,6 +190,8 @@ function evaluateLift(x, z, entry) {
   }
 
   if (kind === 'campus-hill') {
+    // Suppress campus-hill lift inside stewartPmuHillLift zone so hills never double-stack.
+    if (x >= 120 && x <= 176 && z >= 448 && z <= 492) return 0;
     const edgeSpan = Math.min(18, Math.max(5.5, Math.min(box[2] - box[0], box[3] - box[1]) * 0.28));
     const envelope = smooth(0.35, edgeSpan, dEdge);
     // Keep historic brick monument plazas (John Purdue Fountain/Gravesite, Loeb Fountain, Memorial Mall East) flush and unclipped.

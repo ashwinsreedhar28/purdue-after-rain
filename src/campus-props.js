@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { isStewartPmuCourtyardZone } from './landmarks/stewart-pmu-courtyard.js';
+import { isCentennialPlanter } from './landmarks/centennial-mall.js';
 
 const steel='#32383a', darkIron='#24292b', brushed='#586163';
 const poleDark='#2d3336', poleMid='#42494d', poleCap='#646d72';
@@ -146,10 +147,10 @@ function addParkedVeo({box,cylinder},ox,oz,ry,lean=.08){
 function rack(){
   return model(api=>{
     const {box,rail,rod}=api;
-    // Twin flush anchor rails with sunk foot plates
+    // Twin flush anchor rails with deep-grounded foot plates (-0.14m skirt for off-pavement slopes)
     for(const z of [-.27,.27]){
       box(1.76,.035,.065,0,.018,z,darkIron);
-      for(const x of [-.82,.82])box(.07,.10,.09,x,-.03,z,darkIron);
+      for(const x of [-.82,.82])box(.07,.24,.09,x,-.10,z,darkIron);
       box(.045,.042,.072,-.86,.02,z,goldMuted);
       box(.045,.042,.072,.86,.02,z,goldMuted);
     }
@@ -221,8 +222,8 @@ function planterWall(){
 // Authentic Purdue post-top vertical caged pedestrian lantern (~4.45m tall, frosted amber-gold lantern at x=0, y=3.98)
 function lamp(){
   return model(({box,cylinder})=>{
-    // Octagonal chamfered concrete foundation plinth flush on sidewalk
-    cylinder(.178,.215,.18,0,.07,0,'#9a968b',8,false);
+    // Octagonal chamfered concrete foundation plinth extended -0.22m downward so off-pavement poles never float
+    cylinder(.178,.215,.40,0,-.04,0,'#9a968b',8,false);
     // Matte-black cast-iron bell-flared pedestal base with stepped rings & white pole-ID tag
     cylinder(.168,.182,.09,0,.20,0,'#181c1f',8,false);
     cylinder(.178,.178,.042,0,.26,0,'#23282c',8,false);
@@ -250,7 +251,7 @@ function lamp(){
 // Tall Modern Roadway Cobra-Head / Davit Streetlight (~8.6m tall, luminaire head at x=+2.15, y=8.55)
 function roadStreetLight(){
   return model(({box,cylinder,rod})=>{
-    box(.44,.34,.44,0,.06,0,darkIron);
+    box(.44,.58,.44,0,-.06,0,darkIron);
     cylinder(.135,.18,.65,0,.55,0,poleDark,6,true);
     cylinder(.065,.128,7.25,0,4.48,0,poleMid,6,true);
     cylinder(.082,.084,.09,0,7.65,0,goldMuted,6,true);
@@ -446,6 +447,7 @@ function inCoreCampus(x,z){
 }
 
 export function buildProps(scene,world){
+  const baseGround=world.baseGround||world.ground;
   function instance(geometry,surface,locations,offset=0){
     const mesh=new T.InstancedMesh(geometry,surface,locations.length);
     for(let i=0;i<locations.length;i++){
@@ -479,7 +481,7 @@ export function buildProps(scene,world){
   }
 
   const walkTypes=new Set(['footway','path','pedestrian','steps','cycleway']);
-  const driveCells=new Map(), cycleCells=new Map(), walkCells=new Map();
+  const driveCells=new Map(), cycleCells=new Map(), walkCells=new Map(), stepCells=new Map();
   function indexSegment(map,ax,az,bx,bz,hw){
     const len=Math.hypot(bx-ax,bz-az);
     if(len<.2)return;
@@ -490,15 +492,51 @@ export function buildProps(scene,world){
       if(!map.has(key))map.set(key,[]);
       map.get(key).push(seg);
     }
+    const ek=Math.floor(bx/20)+','+Math.floor(bz/20);
+    if(!map.has(ek))map.set(ek,[]);
+    if(map.get(ek)[map.get(ek).length-1]!==seg)map.get(ek).push(seg);
+  }
+  // Match world.js widened pedestrian malls & heavy-traffic urban sidewalk widths identically
+  function effectiveRoadWidth(type,name,rawWidth,points){
+    if(!points||points.length<2)return rawWidth;
+    const closed=points.length>=4&&Math.hypot(points[0][0]-points[points.length-1][0],points[0][1]-points[points.length-1][1])<.8;
+    let width=rawWidth;
+    const midPt=points[points.length>>1];
+    if(type==='pedestrian'){
+      if(closed)width=Math.max(width,6.0);
+      else if(/3rd street/i.test(name||''))width=Math.max(width,5.6);
+      else if(midPt[0]>-20&&midPt[0]<28&&midPt[1]>50&&midPt[1]<305)width=Math.max(width,8.4);
+    }else if(type==='footway'&&!closed&&name!=='Stadium Mall'){
+      const spanEst=Math.hypot(points[points.length-1][0]-points[0][0],points[points.length-1][1]-points[0][1]);
+      if(spanEst>=4){
+        if(midPt[0]>280&&midPt[0]<595&&midPt[1]>355&&midPt[1]<565)width=Math.max(width,3.6);
+        else if(midPt[0]>270&&midPt[0]<315&&midPt[1]>-260&&midPt[1]<760)width=Math.max(width,3.3);
+        else if((midPt[0]>-10&&midPt[0]<280&&midPt[1]>455&&midPt[1]<535)||(midPt[0]>-690&&midPt[0]<-150&&midPt[1]>85&&midPt[1]<185)||(midPt[0]>-60&&midPt[0]<190&&midPt[1]>-135&&midPt[1]<140))width=Math.max(width,3.1);
+      }
+    }
+    return width;
   }
   for(const [type,name,width,points] of world.roads){
     if(type==='corridor'||/tunnel/i.test(name))continue;
+    const effW=effectiveRoadWidth(type,name,width,points);
     for(let i=1;i<points.length;i++){
       const [ax,az]=points[i-1],[bx,bz]=points[i];
-      if(type==='cycleway')indexSegment(cycleCells,ax,az,bx,bz,width*.5);
-      else if(type==='footway'||type==='path'||type==='steps')indexSegment(walkCells,ax,az,bx,bz,width*.5);
-      else if(!walkTypes.has(type))indexSegment(driveCells,ax,az,bx,bz,width*.5);
+      if(type==='cycleway')indexSegment(cycleCells,ax,az,bx,bz,effW*.5);
+      else if(type==='steps'){
+        indexSegment(walkCells,ax,az,bx,bz,effW*.5);
+        indexSegment(stepCells,ax,az,bx,bz,effW*.5);
+      }else if(type==='footway'||type==='path'||type==='pedestrian')indexSegment(walkCells,ax,az,bx,bz,effW*.5);
+      else if(!walkTypes.has(type))indexSegment(driveCells,ax,az,bx,bz,effW*.5);
     }
+  }
+  function isRestrictedTerrainOrFixture(x,z,cmPad=.55){
+    if(isCentennialPlanter(x,z,cmPad))return true;
+    // Wetherill Chemistry north retaining walls & terrace boxes
+    if(x>=21.5&&x<=53.6&&z>=263.5&&z<=273.0)return true;
+    if(x>=65.6&&x<=96.3&&z>=263.5&&z<=273.0)return true;
+    // Reject raised Engineering Mall grass terraces & earthwork mounds
+    if(world.ground(x,z)-baseGround(x,z)>.22)return true;
+    return false;
   }
   function nearestSeg(map,x,z){
     const cx=Math.floor(x/20),cz=Math.floor(z/20);
@@ -522,6 +560,7 @@ export function buildProps(scene,world){
   function clearSpot(x,z,walkPad=.55,cyclePad=.95,drivePad=.90){
     if(world.buildingAt(x,z))return false;
     if(isStewartPmuCourtyardZone(x,z))return false;
+    if(isRestrictedTerrainOrFixture(x,z,.55))return false;
     if(Math.hypot(x+10,z-20)<9.5)return false;           // Spawn plaza clear
     if(Math.hypot(x-.8,z+4.7)<13.0)return false;          // Engineering Fountain basin clear
     if(Math.hypot(x+22.7,z-145.9)<5.4)return false;       // Bell Tower archway base clear
@@ -529,6 +568,7 @@ export function buildProps(scene,world){
     if(marginOf(driveCells,x,z)<drivePad)return false;
     if(marginOf(cycleCells,x,z)<cyclePad)return false;
     if(marginOf(walkCells,x,z)<walkPad)return false;
+    if(marginOf(stepCells,x,z)<1.6)return false;
     return true;
   }
 
@@ -546,9 +586,11 @@ export function buildProps(scene,world){
     for(const [lx,lz] of planterSamples){
       const px=x+lx*c+lz*s,pz=z-lx*s+lz*c;
       if(world.buildingAt(px,pz))return false;
+      if(isRestrictedTerrainOrFixture(px,pz,.55))return false;
       if(marginOf(driveCells,px,pz)<.55)return false;
       if(marginOf(cycleCells,px,pz)<.45)return false;
       if(marginOf(walkCells,px,pz)<.20)return false;
+      if(marginOf(stepCells,px,pz)<1.6)return false;
     }
     return true;
   }
@@ -556,16 +598,16 @@ export function buildProps(scene,world){
   const placements=[[],[],[],[]], planters=[], veoCorrals=[], occupied=new Set(), planterCells=new Set();
   const caps=[145,115,155,130];
 
-  // Curated 3-bike turquoise Veo docking corrals at major Purdue campus hubs (all z <= 540 so 0 calls at 210 W Wood St)
+  // Curated 3-bike turquoise Veo docking corrals at major Purdue campus hubs (all on paved plazas/sidewalks, z <= 540 so 0 calls at 210 W Wood St)
   const heroVeoHubs=[
-    [-16.5,24.0,.2],[14.0,18.0,-.3],[-28.5,126.0,0],[12.5,148.0,Math.PI/2], // Engineering Mall & Bell Tower
-    [98.0,264.0,0],[138.0,210.0,.4],[206.0,182.0,0],[146.0,152.0,Math.PI/2], // WALC, Potter, Dudley/Lambertus
+    [-29.5,49.0,.68],[23.0,33.0,-.3],[-39.5,122.0,0],[12.5,148.0,Math.PI/2], // Hovde Breezeway, Engineering Mall & Bell Tower
+    [98.0,258.0,0],[138.0,210.0,.4],[206.0,182.0,0],[148.0,148.0,Math.PI/2], // WALC, Potter, Dudley/Lambertus (clear of steps)
     [62.0,276.0,0],[-58.0,320.0,Math.PI/2],[-102.0,362.0,Math.PI/2],[66.0,382.0,0], // Wetherill, Memorial Mall, Univ Hall, Stewart
-    [170.0,320.0,.2],[274.0,310.0,Math.PI/2],[78.0,444.0,0],[246.0,492.0,0], // PMU, Grant St, Hicks, State St
+    [170.0,320.0,.2],[274.0,310.0,Math.PI/2],[78.0,452.0,0],[261.0,493.0,0], // PMU, Grant St, Hicks promenade, State St
     [-118.0,38.0,.3],[-176.0,72.0,Math.PI/2],[-249.0,96.0,Math.PI/2],[-136.0,-78.0,0], // Chaney-Hale, Armory, Lawson, Pharmacy
     [-176.0,-268.0,0],[34.0,-98.0,0],[212.0,32.0,-.6],[258.0,-72.0,-.6], // Armstrong, Physics, MSEE, Wang/NW
-    [-468.0,148.0,0],[-565.0,148.0,0],[-658.0,148.0,0],[-718.0,36.0,Math.PI/2], // 3rd St Mall, Krach, CoRec
-    [-778.0,152.0,0],[-628.0,268.0,0],[-518.0,248.0,0],[-395.0,-326.0,0], // Shreve/Earhart, Windsor, Cary Quad
+    [-468.0,148.0,0],[-565.0,148.0,0],[-665.0,147.0,0],[-718.0,36.0,Math.PI/2], // 3rd St Mall, Krach, CoRec
+    [-778.0,152.0,0],[-631.0,271.0,0],[-504.0,261.0,0],[-395.0,-333.0,0], // Shreve/Earhart, Windsor, Cary Quad
     [-542.0,-212.0,0],[-445.0,-395.0,0],[-275.0,-465.0,.4],[395.0,522.0,0], // Tarkington/Wiley, Ford, Mackey, Chauncey State St
   ];
   for(const [x,z,angle] of heroVeoHubs){
@@ -606,8 +648,9 @@ export function buildProps(scene,world){
 
   // Two-pass walkway furnishing: prioritize core Purdue malls/plazas first so iconic spaces are richly furnished
   for(const coreOnly of [true,false]){
-    for(const [type,,width,points] of world.roads){
+    for(const [type,name,width,points] of world.roads){
       if(!['footway','path','pedestrian','living_street'].includes(type))continue;
+      const effW=effectiveRoadWidth(type,name,width,points);
       for(let index=1;index<points.length;index++){
         const [ax,az]=points[index-1],[bx,bz]=points[index],dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz);
         if(len<10)continue;
@@ -617,7 +660,7 @@ export function buildProps(scene,world){
         const step=coreOnly?16:22;
         for(let length=5+hash(ax,az,73)*8;length<len-4;length+=step){
           const sign=hash(ax+length,az,2)>.52?1:-1;
-          const off=(width*.5+1.18)*sign;
+          const off=(effW*.5+1.18)*sign;
           const x=ax+(dx*length-dz*off)/len,z=az+(dz*length+dx*off)/len;
           const id=Math.round(x/8)+','+Math.round(z/8);
           if(occupied.has(id)||!clearSpot(x,z))continue;
@@ -645,14 +688,14 @@ export function buildProps(scene,world){
   }
 
   // Pre-bake flat typed transform buffers for distance-streamed campus street furniture (cuts 75k-110k off-range tris!)
-  function bakeFurnitureStream(geometry,surface,locations,name,castShadow=true,receiveShadow=false){
+  function bakeFurnitureStream(geometry,surface,locations,name,castShadow=true,receiveShadow=false,groundFn=world.ground,yOff=.30){
     const n=locations.length;
     const xs=new Float32Array(n), zs=new Float32Array(n), mats=new Float32Array(n*16);
     transform.scale.set(1,1,1);
     for(let i=0;i<n;i++){
       const [x,z,angle]=locations[i];
       xs[i]=x; zs[i]=z;
-      transform.position.set(x,world.ground(x,z)+.30,z);
+      transform.position.set(x,groundFn(x,z)+yOff,z);
       transform.rotation.set(0,angle,0);
       transform.updateMatrix();
       transform.matrix.toArray(mats,i*16);
@@ -673,7 +716,7 @@ export function buildProps(scene,world){
   if(planters.length){
     propStreams.push(bakeFurnitureStream(planterWall(),material,planters,'Limestone campus planters',true,true));
   }
-  const veoStream=veoCorrals.length?bakeFurnitureStream(veoCorral(),material,veoCorrals,'Campus Veo docking corrals',false,false):null;
+  const veoStream=veoCorrals.length?bakeFurnitureStream(veoCorral(),material,veoCorrals,'Campus Veo docking corrals',false,false,baseGround,.286):null;
 
   // Blocked areas (sports pitches, water, fountains, terraces & pits) for poles
   const blockedAreas=(world.areas||[]).filter(([k])=>k==='pitch'||k==='water').map(([,ring])=>{
@@ -704,7 +747,8 @@ export function buildProps(scene,world){
 
   function poleClear(x,z,drivePad=.55){
     if(world.buildingAt(x,z)||inBlockedArea(x,z)||nearEntrance(x,z,2.8))return false;
-    return marginOf(driveCells,x,z)>=drivePad&&marginOf(cycleCells,x,z)>=.55&&marginOf(walkCells,x,z)>=.25;
+    if(isRestrictedTerrainOrFixture(x,z,.55))return false;
+    return marginOf(driveCells,x,z)>=drivePad&&marginOf(cycleCells,x,z)>=.55&&marginOf(walkCells,x,z)>=.25&&marginOf(stepCells,x,z)>=1.6;
   }
 
   const allPoleGrid=new Map();
@@ -735,9 +779,21 @@ export function buildProps(scene,world){
   }
 
   // 1. Existing OSM & curated lamps -> pedestrian ornamental lampposts (curb-nudged & facing nearest path/road)
+  const cmGapOffsets=[
+    [0,1.8],[0,-1.8],[0,2.5],[0,-2.5],[0,3.2],[0,-3.2],
+    [1.8,0],[-1.8,0],[2.5,0],[-2.5,0],[3.2,0],[-3.2,0],
+    [1.8,1.8],[1.8,-1.8],[-1.8,1.8],[-1.8,-1.8],
+    [2.4,2.0],[2.4,-2.0],[-2.4,2.0],[-2.4,-2.0],
+  ];
   for(const [lx,lz] of world.lamps){
     let x=lx,z=lz,ok=poleClear(x,z);
     const dN=nearestSeg(driveCells,x,z), cN=nearestSeg(cycleCells,x,z), wN=nearestSeg(walkCells,x,z);
+    if(!ok&&isCentennialPlanter(x,z,.45)){
+      for(const [ox,oz] of cmGapOffsets){
+        const cx=x+ox,cz=z+oz;
+        if(!isCentennialPlanter(cx,cz,.55)&&poleClear(cx,cz)){x=cx;z=cz;ok=true;break;}
+      }
+    }
     if(!ok){
       const checks=[
         {...dN,need:.72},
@@ -800,6 +856,7 @@ export function buildProps(scene,world){
   for(const [type,name,width,pts] of world.roads){
     if(!['footway','pedestrian','cycleway','living_street'].includes(type))continue;
     if(/tunnel/i.test(name))continue;
+    const effW=effectiveRoadWidth(type,name,width,pts);
     let accum=0;
     for(let i=1;i<pts.length;i++){
       const [ax,az]=pts[i-1],[bx,bz]=pts[i];
@@ -816,7 +873,7 @@ export function buildProps(scene,world){
       for(;d<len-2;d+=step){
         const px=ax+dx*d/len, pz=az+dz*d/len;
         const side=hash(px,pz,31)>.5?1:-1;
-        const off=width*.5+(type==='cycleway'?.95:.72);
+        const off=effW*.5+(type==='cycleway'?.95:.72);
         if(!registerPole(pedLamps,px+nx*off*side,pz+nz*off*side,px,pz,minDist)){
           registerPole(pedLamps,px-nx*off*side,pz-nz*off*side,px,pz,minDist);
         }

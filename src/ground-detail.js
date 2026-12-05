@@ -49,7 +49,7 @@ function buildLandcoverTexture(landcover,halfRes=false){
     return texture;
   }
   const rgba=new Uint8Array(lw*lh*4);
-  // Crisp center-weighted 3x3 smoothing kernel [1,2,1; 2,8,2; 1,2,1]/20 across concrete (R), asphalt (G), campus paver (B).
+  // Crisp center-weighted 3x3 cross kernel [0,1,0; 1,12,1; 0,1,0]/16 across concrete (R), asphalt (G), campus paver (B).
   for(let y=0;y<lh;y++){
     const r0=(y>0?y-1:0)*lw;
     const r1=y*lw;
@@ -58,13 +58,14 @@ function buildLandcoverTexture(landcover,halfRes=false){
     for(let x=0;x<lw;x++){
       const x0=x>0?x-1:0;
       const x1=x<lw-1?x+1:lw-1;
+      const c=landcoverLut[src[r1+x]];
       const sum=
-        (landcoverLut[src[r0+x0]]+(landcoverLut[src[r0+x]]<<1)+landcoverLut[src[r0+x1]])+
-        ((landcoverLut[src[r1+x0]]<<1)+(landcoverLut[src[r1+x]]<<3)+(landcoverLut[src[r1+x1]]<<1))+
-        (landcoverLut[src[r2+x0]]+(landcoverLut[src[r2+x]]<<1)+landcoverLut[src[r2+x1]]);
-      rgba[dst]=Math.round(((sum&255)*255)/20);
-      rgba[dst+1]=Math.round((((sum>>8)&255)*255)/20);
-      rgba[dst+2]=Math.round((((sum>>16)&255)*255)/20);
+        landcoverLut[src[r0+x]]+
+        landcoverLut[src[r1+x0]]+(c<<3)+(c<<2)+landcoverLut[src[r1+x1]]+
+        landcoverLut[src[r2+x]];
+      rgba[dst]=Math.round(((sum&255)*255)/16);
+      rgba[dst+1]=Math.round((((sum>>8)&255)*255)/16);
+      rgba[dst+2]=Math.round((((sum>>16)&255)*255)/16);
       rgba[dst+3]=255;
       dst+=4;
     }
@@ -137,7 +138,7 @@ export function groundDetail(materials,side,snow,features,evening){
         float coat=0., puddle=0., tone=1., groundAO=1., groundLight=0., asphaltMask=0., concreteMask=0., paverMask=0., curbEdge=0.;
         vec2 xz=floorPosition.xz;
         vec2 fwXZ=fwidth(xz);
-        float hasPathUV=step(.05,vPathUV.z);
+        float hasPathUV=step(.01,vPathUV.z);
         float halfW=max(vPathUV.z,.5);
         float crossNorm=vPathUV.y;
         float crossM=crossNorm*halfW;
@@ -162,9 +163,14 @@ export function groundDetail(materials,side,snow,features,evening){
             if(sId>=-.5&&inBounds){
               vec3 lc=texture2D(groundSurface,st).rgb;
               float lcSum=lc.r+lc.g+lc.b;
-              float pavedAmt=smoothstep(.38,.54,lcSum);
+              float pavedAmt=smoothstep(.44,.58,lcSum);
               if(pavedAmt>.005){
                 vec3 w=lc/max(lcSum,.0001);
+                float cpShare=w.r+w.b;
+                if(cpShare>.35){
+                  w.g*=1.-smoothstep(.35,.70,cpShare)*.85;
+                  w/=max(w.r+w.g+w.b,.0001);
+                }
                 // 1 (R): Brushed Light-Gray Concrete Aprons & Urban Plazas
                 vec2 slab=xz/1.75;
                 vec2 se=abs(fract(slab)-.5);
@@ -326,6 +332,19 @@ export function groundDetail(materials,side,snow,features,evening){
           puddle=(1.-water)*relief.g*max(paving,concreteMask*.42)*(1.-snowCover);
         }else{
           tone=mix(1.,surfaceDetail(turfTile,xz/4.),grass*.65);
+          if(sId>3.5&&sId<4.5){
+            asphaltMask=.92;
+            floorColor=mix(floorColor,vec3(.078,.085,.094),.78);
+            if(hasPathUV>.5){
+              float fwX=max(fwidth(crossM),.015);
+              float edgeStripe=1.-smoothstep(.038,.038+fwX,abs(edgeDist-.14));
+              float dashCycle=fract(vPathUV.x/4.2);
+              float dashMask=step(.0,dashCycle)*(1.-smoothstep(.44,.47,dashCycle))*step(1.12,halfW);
+              float centerLine=(1.-smoothstep(.042,.042+fwX,abs(crossM)))*dashMask;
+              floorColor=mix(floorColor,vec3(.68,.67,.63),edgeStripe*.85);
+              floorColor=mix(floorColor,vec3(.64,.44,.08),centerLine*.88);
+            }
+          }
           if(groundReady>.5){
             vec2 st=(xz-groundBounds.xy)*groundBounds.zw;
             if(all(greaterThanEqual(st,vec2(0.)))&&all(lessThanEqual(st,vec2(1.)))){
@@ -333,9 +352,14 @@ export function groundDetail(materials,side,snow,features,evening){
               if(sId>=-.5&&sId<.5){
                 vec3 lc=texture2D(groundSurface,st).rgb;
                 float lcSum=lc.r+lc.g+lc.b;
-                float pavedAmt=smoothstep(.26,.66,lcSum);
+                float pavedAmt=smoothstep(.44,.58,lcSum);
                 if(pavedAmt>.005){
                   vec3 w=lc/max(lcSum,.0001);
+                  float cpShare=w.r+w.b;
+                  if(cpShare>.35){
+                    w.g*=1.-smoothstep(.35,.70,cpShare)*.85;
+                    w/=max(w.r+w.g+w.b,.0001);
+                  }
                   vec3 pavedCol=vec3(.316,.321,.308)*w.r+vec3(.092,.099,.112)*w.g+vec3(.292,.272,.247)*w.b;
                   floorColor=mix(floorColor,pavedCol,pavedAmt);
                   concreteMask=pavedAmt*w.r;
@@ -457,8 +481,9 @@ export function groundFeatures(){
     if(shadeTex){shadeTex.dispose();shadeTex=null;}
   }
 
-  function bake(bounds,roads,areas,buildings,trees,ground,maxSize=4096,lampLights=null,landcover=null){
+  function bake(bounds,roads,areas,buildings,trees,ground,maxSize=4096,lampLights=null,landcover=null,baseGroundFn=null){
     disposeBaked();
+    const puddleGround=baseGroundFn||ground;
     const touch=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches;
     surfaceTex=buildLandcoverTexture(landcover,touch);
     const [w,n,e,s]=bounds, sx=e-w, sz=s-n;
@@ -505,7 +530,7 @@ export function groundFeatures(){
         const puddleStep=touch?12.5:6.8;
         for(let step=3.5;step<d;step+=puddleStep){
           const x=ax+dx*step/d,z=az+dz*step/d;
-          const y=ground(x,z), rim=[ground(x-3,z),ground(x+3,z),ground(x,z-3),ground(x,z+3)];
+          const y=puddleGround(x,z), rim=[puddleGround(x-3,z),puddleGround(x+3,z),puddleGround(x,z-3),puddleGround(x,z+3)];
           if(Math.max(...rim)-Math.min(...rim)>.24||rim.reduce((a,b)=>a+b,0)/4-y<.011||hash(x,z)>.68)continue;
           const radius=Math.min(width*.38,1.35+hash(z,x)*1.45);
           const pool=shade.createRadialGradient(x,z,radius*.26,x,z,radius);

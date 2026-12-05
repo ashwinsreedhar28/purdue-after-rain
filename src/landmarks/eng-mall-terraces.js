@@ -141,10 +141,38 @@ export function createEngineeringMallTerraces(areas, baseGround, inRing) {
     const cHedge = '#324d2c';
     const cBloom = '#cd4a72';
 
-    function pushBox(len, h, thick, x, y, z, theta, color) {
+    function pushBox(len, h, thick, x, y, z, theta, color, slopeY = 0) {
       if (len <= 0.02 || h <= 0.02 || thick <= 0.02) return;
-      const g = unitBox.clone().scale(len, h, thick).rotateY(theta).translate(x, y, z);
+      const g = unitBox.clone().scale(len, h, thick);
+      if (Math.abs(slopeY) > 0.0005) {
+        const pos = g.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          pos.setY(i, pos.getY(i) + pos.getX(i) * slopeY);
+        }
+        g.computeVertexNormals();
+      }
+      g.rotateY(theta).translate(x, y, z);
       parts.push(paint(g, color));
+    }
+
+    function pushSlopedSpan(ax, az, bx, bz, gA, gB, nx, nz, theta, padLen, minH, lift, embed, thick, offN, color, capPad, capH, capThick, capOffN, capLift, capColor) {
+      const dx = bx - ax, dz = bz - az, spanLen = Math.hypot(dx, dz);
+      const mx = (ax + bx) * 0.5, mz = (az + bz) * 0.5;
+      const avgG = (gA + gB) * 0.5;
+      const gM = spanLen > 8 ? baseGround(mx, mz) : avgG;
+      if (spanLen > 12 && Math.abs(gM - avgG) > 0.08) {
+        pushSlopedSpan(ax, az, mx, mz, gA, gM, nx, nz, theta, padLen * 0.6, minH, lift, embed, thick, offN, color, capPad * 0.6, capH, capThick, capOffN, capLift, capColor);
+        pushSlopedSpan(mx, mz, bx, bz, gM, gB, nx, nz, theta, padLen * 0.6, minH, lift, embed, thick, offN, color, capPad * 0.6, capH, capThick, capOffN, capLift, capColor);
+        return;
+      }
+      const slope = spanLen > 8 ? (gB - gA) / spanLen : 0;
+      const topY = avgG + 0.29 + lift;
+      const dip = Math.max(0, avgG - gM);
+      const wallH = Math.max(minH, (spanLen > 8 ? (0.29 + lift + embed + dip) : (topY - (Math.min(gA, gB) - embed))));
+      pushBox(spanLen + padLen, wallH, thick, mx + nx * offN, topY - wallH * 0.5, mz + nz * offN, theta, color, slope);
+      if (capColor) {
+        pushBox(spanLen + capPad, capH, capThick, mx + nx * capOffN, topY + capLift, mz + nz * capOffN, theta, capColor, slope);
+      }
     }
 
     // Carved Indiana-limestone square pier with overhanging cap, ribbed pineapple finial & authentic
@@ -222,10 +250,7 @@ export function createEngineeringMallTerraces(areas, baseGround, inRing) {
 
         if (kind === 'outer') {
           // Classic Engineering Mall Indiana-limestone retaining & seat wall with overhanging bullnose coping
-          const topY = avgG + 0.29 + 0.55;
-          const wallH = Math.max(0.62, topY - (baseY - 0.12));
-          pushBox(len + 0.22, wallH, 0.38, mx + nx * 0.16, topY - wallH * 0.5, mz + nz * 0.16, theta, cWall);
-          pushBox(len + 0.30, 0.11, 0.48, mx + nx * 0.15, topY + 0.03, mz + nz * 0.15, theta, cCoping);
+          pushSlopedSpan(ax, az, bx, bz, gA, gB, nx, nz, theta, 0.22, 0.62, 0.55, 0.12, 0.38, 0.16, cWall, 0.30, 0.11, 0.48, 0.15, 0.03, cCoping);
 
           // Place carved pineapple-finial piers ONLY at sharp radial walkway corners facing the Fountain ring
           const prev = ring[(i - 1 + n) % n];
@@ -234,7 +259,7 @@ export function createEngineeringMallTerraces(areas, baseGround, inRing) {
           const dot = (pdx * dx + pdz * dz) / (plen * len);
           const rA = Math.hypot(ax - FOUNTAIN_X, az - FOUNTAIN_Z);
           if (rA > 32.0 && rA < 39.5 && dot < 0.65) {
-            tryAddPier(ax + nx * 0.14, az + nz * 0.14, topY, theta);
+            tryAddPier(ax + nx * 0.14, az + nz * 0.14, gA + 0.29 + 0.55, theta);
           }
           continue;
         }
@@ -245,27 +270,27 @@ export function createEngineeringMallTerraces(areas, baseGround, inRing) {
         const rB = Math.hypot(bx - FOUNTAIN_X, bz - FOUNTAIN_Z);
         const isFountainArc = rA < 42 && rB < 42;
         const wallLift = isDiagonalEdge ? 0.84 : isFountainArc ? 0.78 : 0.74;
-        const topY = avgG + 0.29 + wallLift;
-        const wallH = Math.max(0.84, topY - (baseY - 0.16));
 
         // Cast-in-place architectural concrete/limestone retaining wall + overhanging bullnose seat coping
-        pushBox(len + 0.24, wallH, 0.44, mx + nx * 0.20, topY - wallH * 0.5, mz + nz * 0.20, theta, cWallMound);
-        pushBox(len + 0.34, 0.125, 0.56, mx + nx * 0.19, topY + 0.035, mz + nz * 0.19, theta, cCoping);
+        // (pitched/sheared along terrain slope when len > 8m so opposite ends never sink or poke)
+        pushSlopedSpan(ax, az, bx, bz, gA, gB, nx, nz, theta, 0.24, 0.84, wallLift, 0.16, 0.44, 0.20, cWallMound, 0.34, 0.125, 0.56, 0.19, 0.035, cCoping);
 
         // Rhythmic vertical concrete pilasters along the long Fountain-to-MSEE diagonal promenade walls
         if (isDiagonalEdge) {
           for (const frac of [0.25, 0.5, 0.75]) {
             const px = ax + dx * frac + nx * 0.14;
             const pz = az + dz * frac + nz * 0.14;
-            pushBox(0.46, wallH + 0.08, 0.56, px, topY - wallH * 0.5 + 0.03, pz, theta, cPier);
+            const pTopY = baseGround(px, pz) + 0.29 + wallLift;
+            const pH = Math.max(0.84, 0.29 + wallLift + 0.16);
+            pushBox(0.46, pH + 0.08, 0.56, px, pTopY - pH * 0.5 + 0.03, pz, theta, cPier);
           }
           // Iconic square pineapple-finial piers at BOTH ends of the diagonal promenade
-          tryAddPier(ax + nx * 0.18, az + nz * 0.18, topY, theta);
-          tryAddPier(bx + nx * 0.18, bz + nz * 0.18, topY, theta);
+          tryAddPier(ax + nx * 0.18, az + nz * 0.18, gA + 0.29 + wallLift, theta);
+          tryAddPier(bx + nx * 0.18, bz + nz * 0.18, gB + 0.29 + wallLift, theta);
         } else if (isFountainArc) {
           // Outer corners where Fountain-ring arc meets the north & south cross walkways
-          if (rA > 36.5) tryAddPier(ax + nx * 0.18, az + nz * 0.18, topY, theta);
-          if (rB > 36.5) tryAddPier(bx + nx * 0.18, bz + nz * 0.18, topY, theta);
+          if (rA > 36.5) tryAddPier(ax + nx * 0.18, az + nz * 0.18, gA + 0.29 + wallLift, theta);
+          if (rB > 36.5) tryAddPier(bx + nx * 0.18, bz + nz * 0.18, gB + 0.29 + wallLift, theta);
         }
       }
     }

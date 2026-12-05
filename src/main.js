@@ -268,7 +268,7 @@ async function boot(){
   const lazyStewartPmuHill=lazy.register({name:'stewartPmuHill',x:155,z:415,radius:310,build:s=>buildStewartPmuHill(s,world,finishMaterial)});
   const lazyStewartPmuCourtyard=lazy.register({name:'stewartPmuCourtyard',x:155,z:405,radius:310,build:s=>buildStewartPmuCourtyard(s,world,finishMaterial)});
   const lazyPmuEntrance=lazy.register({name:'pmuEntrance',x:220,z:412,radius:310,build:s=>buildPmuEntrance(s,world,finishMaterial)});
-  const lazyCentennialMall=lazy.register({name:'centennialMall',x:140,z:375,radius:310,build:s=>buildCentennialMall(s,world,finishMaterial)});
+  const lazyCentennialMall=lazy.register({name:'centennialMall',x:3,z:175,radius:310,build:s=>buildCentennialMall(s,world,finishMaterial)});
   const lazyPotterPlaza=lazy.register({name:'potterPlaza',x:145,z:170,radius:320,build:s=>buildPotterPlaza(s,world,finishMaterial)});
   const lazyGrissomPotterPlaza=lazy.register({name:'grissomPotterPlaza',x:224,z:185,radius:360,build:s=>buildGrissomPotterPlaza(s,world,finishMaterial)});
   const lazyChaunceyPodiums=lazy.register({name:'chaunceyPodiums',x:590,z:620,radius:360,build:s=>buildChaunceyPodiums(s,world,finishMaterial)});

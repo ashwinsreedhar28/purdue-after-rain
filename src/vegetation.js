@@ -984,17 +984,80 @@ export function vegetation(scene,world,library){
     scene.add(mesh);
     hedges.push({...chunk,mesh});
   }
+  // Dedicated grass-blade clearance index using world.js exact widened widths + >=0.75m padding (leaves bushes untouched).
+  const grassRoadGrid=new Map();
+  const grassClosedPedPolys=[];
+  function grassEffWidth(type,name,rawWidth,line){
+    if(!line||line.length<2)return rawWidth;
+    const closed=line.length>=4&&Math.hypot(line[0][0]-line[line.length-1][0],line[0][1]-line[line.length-1][1])<.8;
+    let width=rawWidth;
+    const mid=line[line.length>>1];
+    if(type==='pedestrian'){
+      if(closed)width=Math.max(width,6.0);
+      else if(/3rd street/i.test(name||''))width=Math.max(width,5.6);
+      else if(mid[0]>-20&&mid[0]<28&&mid[1]>50&&mid[1]<305)width=Math.max(width,8.4);
+    }else if(type==='footway'&&!closed&&name!=='Stadium Mall'){
+      const span=Math.hypot(line[line.length-1][0]-line[0][0],line[line.length-1][1]-line[0][1]);
+      if(span>=4){
+        if(mid[0]>280&&mid[0]<595&&mid[1]>355&&mid[1]<565)width=Math.max(width,3.6);
+        else if(mid[0]>270&&mid[0]<315&&mid[1]>-260&&mid[1]<760)width=Math.max(width,3.3);
+        else if((mid[0]>-10&&mid[0]<280&&mid[1]>455&&mid[1]<535)||(mid[0]>-690&&mid[0]<-150&&mid[1]>85&&mid[1]<185)||(mid[0]>-60&&mid[0]<190&&mid[1]>-135&&mid[1]<140))width=Math.max(width,3.1);
+      }
+    }
+    return width;
+  }
+  for(const [type,name,rawWidth,line] of world.roads){
+    if(type==='corridor'||/tunnel/i.test(name||'')||!line||line.length<2)continue;
+    const closed=type==='pedestrian'&&line.length>=4&&Math.hypot(line[0][0]-line[line.length-1][0],line[0][1]-line[line.length-1][1])<.8;
+    if(closed){
+      let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;
+      for(const [px,pz] of line){if(px<x0)x0=px;if(px>x1)x1=px;if(pz<z0)z0=pz;if(pz>z1)z1=pz;}
+      grassClosedPedPolys.push({box:[x0,z0,x1,z1],ring:line});
+    }
+    const width=grassEffWidth(type,name,rawWidth,line);
+    const pad=width*.5+.78;
+    for(let i=1;i<line.length;i++){
+      const [ax,az]=line[i-1],[bx,bz]=line[i],len=Math.hypot(bx-ax,bz-az);
+      if(len<.2)continue;
+      const seg=[ax,az,bx,bz,pad];
+      for(let d=0;d<=len;d+=10)collect(grassRoadGrid,ax+(bx-ax)*d/len,az+(bz-az)*d/len,18,seg);
+      collect(grassRoadGrid,bx,bz,18,seg);
+    }
+  }
+  function onGrassRoadOrPlaza(x,z){
+    for(let i=0;i<grassClosedPedPolys.length;i++){
+      const p=grassClosedPedPolys[i];
+      if(x>=p.box[0]-.8&&x<=p.box[2]+.8&&z>=p.box[1]-.8&&z<=p.box[3]+.8&&inRing(x,z,p.ring))return true;
+    }
+    const cx=Math.floor(x/18),cz=Math.floor(z/18);
+    for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){
+      const bucket=grassRoadGrid.get((cx+dx)+','+(cz+dz));
+      if(!bucket)continue;
+      for(const [ax,az,bx,bz,pad] of bucket.list){
+        const vx=bx-ax,vz=bz-az,l2=vx*vx+vz*vz||1;
+        const t=T.MathUtils.clamp(((x-ax)*vx+(z-az)*vz)/l2,0,1);
+        if(Math.hypot(x-(ax+vx*t),z-(az+vz*t))<pad)return true;
+      }
+    }
+    return false;
+  }
+  function nearPavedLandcover(x,z){
+    const fn=world.isPavedLandcover;
+    if(!fn)return false;
+    return fn(x,z)||fn(x+.75,z)||fn(x-.75,z)||fn(x,z+.75)||fn(x,z-.75);
+  }
   const grassSpots=new Map();
-  for(const [type,name,width,line] of world.roads){
+  for(const [type,name,rawWidth,line] of world.roads){
     if(!['footway','path','pedestrian'].includes(type))continue;
     if(/tunnel/i.test(name||''))continue;
+    const width=grassEffWidth(type,name,rawWidth,line);
     for(let i=1;i<line.length;i++){
       const [x,z]=line[i-1],[ex,ez]=line[i],dx=ex-x,dz=ez-z,length=Math.hypot(dx,dz);
       if(length<.2)continue;
       for(let distance=2;distance<length;distance+=3.4){
-        const sign=hash(x+distance,z,44)>.5?1:-1, off=sign*(width*.5+.68);
+        const sign=hash(x+distance,z,44)>.5?1:-1, off=sign*(width*.5+.95);
         const px=x+(dx*distance-dz*off)/length,pz=z+(dz*distance+dx*off)/length;
-        if(!world.buildingAt(px,pz)&&!onRoad(px,pz)&&!onPlazaOrHardscape(px,pz)&&!world.isPavedLandcover?.(px,pz))collect(grassSpots,px,pz,140,[px,pz]);
+        if(!world.buildingAt(px,pz)&&!onGrassRoadOrPlaza(px,pz)&&!onPlazaOrHardscape(px,pz)&&!inExcludedBushArea(px,pz)&&!inExtraBushExclusion(px,pz)&&!nearPavedLandcover(px,pz))collect(grassSpots,px,pz,140,[px,pz]);
       }
     }
   }

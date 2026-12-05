@@ -288,7 +288,7 @@ function panelColorFor(style, cx, cz) {
   }
 }
 
-// Push a single terrain-following quad span (2 triangles!) into chunked panel buffer arrays
+// Push a single terrain-following quad span (2 triangles!) with a 0.06m downward skirt into chunked panel buffer arrays
 function pushPanelSpan(chunk, ax, ay, az, bx, by, bz, h, u0, u1, style, colorHex) {
   const dx = bx - ax, dz = bz - az;
   const len = Math.hypot(dx, dz) || 1;
@@ -296,13 +296,15 @@ function pushPanelSpan(chunk, ax, ay, az, bx, by, bz, h, u0, u1, style, colorHex
   const rgb = new T.Color(colorHex);
   const r = rgb.r, g = rgb.g, b = rgb.b;
   const p = chunk.pos, n = chunk.norm, uv = chunk.uv, col = chunk.col, meta = chunk.meta;
+  const skirt = style === 11 ? 0 : 0.06;
+  const v0 = skirt > 0 ? -skirt / Math.max(h, 0.5) : 0;
 
   // 2 triangles: (a0, b0, b1), (a0, b1, a1)
   p.push(
-    ax, ay, az,
-    bx, by, bz,
+    ax, ay - skirt, az,
+    bx, by - skirt, bz,
     bx, by + h, bz,
-    ax, ay, az,
+    ax, ay - skirt, az,
     bx, by + h, bz,
     ax, ay + h, az
   );
@@ -312,10 +314,10 @@ function pushPanelSpan(chunk, ax, ay, az, bx, by, bz, h, u0, u1, style, colorHex
     meta.push(style, h);
   }
   uv.push(
-    u0, 0,
-    u1, 0,
+    u0, v0,
+    u1, v0,
     u1, 1,
-    u0, 0,
+    u0, v0,
     u1, 1,
     u0, 1
   );
@@ -337,19 +339,72 @@ function pushPost(list, x, yBase, z, w, h, d, colorHex, yaw = 0) {
   list.push(nonIdx);
 }
 
-// Push a grounded terrain-following solid masonry wall span (brick or concrete retaining wall)
-function pushSolidWallSpan(list, ax, ay, az, bx, by, bz, h, thickness, bodyColor, capColor) {
+// Sheared 8-vertex trapezoidal prism (12 tris, +0 draw calls) following exact sloped (ax, ay, az) -> (bx, by, bz) elevations
+function pushSlopedWallBox(list, ax, ay0, ay1, az, bx, by0, by1, bz, thickness, colorHex, extend = 0.04) {
   const dx = bx - ax, dz = bz - az;
   const len = Math.hypot(dx, dz);
+  if (len < 0.05) return;
+  const tx = dx / len, tz = dz / len;
+  const extT = extend / len;
+  const eax = ax - dx * extT, eaz = az - dz * extT;
+  const ebx = bx + dx * extT, ebz = bz + dz * extT;
+  const eay0 = ay0 - (by0 - ay0) * extT, eby0 = by0 + (by0 - ay0) * extT;
+  const eay1 = ay1 - (by1 - ay1) * extT, eby1 = by1 + (by1 - ay1) * extT;
+  const ht = thickness * 0.5;
+  const rx = tz * ht, rz = -tx * ht;
+
+  const b0 = [eax - rx, eay0, eaz - rz];
+  const b1 = [eax + rx, eay0, eaz + rz];
+  const b2 = [ebx + rx, eby0, ebz + rz];
+  const b3 = [ebx - rx, eby0, ebz - rz];
+  const t0 = [eax - rx, eay1, eaz - rz];
+  const t1 = [eax + rx, eay1, eaz + rz];
+  const t2 = [ebx + rx, eby1, ebz + rz];
+  const t3 = [ebx - rx, eby1, ebz - rz];
+
+  const pos = [];
+  const norm = [];
+  const quad = (p0, p1, p2, p3) => {
+    const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2];
+    const vx = p2[0] - p0[0], vy = p2[1] - p0[1], vz = p2[2] - p0[2];
+    let nx = uy * vz - uz * vy;
+    let ny = uz * vx - ux * vz;
+    let nz = ux * vy - uy * vx;
+    const nl = Math.hypot(nx, ny, nz) || 1;
+    nx /= nl; ny /= nl; nz /= nl;
+    pos.push(
+      p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], p2[0], p2[1], p2[2],
+      p0[0], p0[1], p0[2], p2[0], p2[1], p2[2], p3[0], p3[1], p3[2]
+    );
+    for (let i = 0; i < 6; i++) norm.push(nx, ny, nz);
+  };
+  // Top (+Y), Bottom (-Y), Front (+Z at B), Back (-Z at A), Right (+X), Left (-X)
+  quad(t0, t3, t2, t1);
+  quad(b0, b1, b2, b3);
+  quad(b3, b2, t2, t3);
+  quad(b1, b0, t0, t1);
+  quad(b2, b1, t1, t2);
+  quad(b0, b3, t3, t0);
+
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new T.Float32BufferAttribute(norm, 3));
+  const rgb = new T.Color(colorHex);
+  const count = pos.length / 3;
+  const colors = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) rgb.toArray(colors, i * 3);
+  geo.setAttribute('color', new T.BufferAttribute(colors, 3));
+  list.push(geo);
+}
+
+// Push a grounded sloped terrain-following solid masonry wall span (brick or concrete retaining wall)
+function pushSolidWallSpan(list, ax, ay, az, bx, by, bz, h, thickness, bodyColor, capColor) {
+  const len = Math.hypot(bx - ax, bz - az);
   if (len < 0.2) return;
-  const yaw = Math.atan2(-dz, dx);
-  const mx = (ax + bx) * 0.5, mz = (az + bz) * 0.5;
-  const yLow = Math.min(ay, by) - 0.22;
-  const yTop = (ay + by) * 0.5 + h;
-  const wallH = Math.max(0.4, yTop - yLow);
-  pushPost(list, mx, yLow, mz, len + 0.08, wallH, thickness, bodyColor, yaw);
+  const sink = 0.24;
+  pushSlopedWallBox(list, ax, ay - sink, ay + h, az, bx, by - sink, by + h, bz, thickness, bodyColor, 0.04);
   if (capColor) {
-    pushPost(list, mx, yTop - 0.02, mz, len + 0.16, 0.11, thickness + 0.10, capColor, yaw);
+    pushSlopedWallBox(list, ax, ay + h - 0.02, ay + h + 0.09, az, bx, by + h - 0.02, by + h + 0.09, bz, thickness + 0.10, capColor, 0.08);
   }
 }
 
@@ -519,11 +574,94 @@ function generateResidentialYardFences(world) {
 }
 
 export function buildFences(scene, world) {
+  const baseGround = world.baseGround || world.ground;
   const panelMat = createFencePanelMaterial();
   const solidMat = new T.MeshLambertMaterial({ vertexColors: true });
 
   const panelChunks = new Map();
   const solidChunks = new Map();
+
+  // Surgical walkway-trim index for the 6 OSM fence records known to cross active sidewalks/pedestrian malls:
+  // #3 (off-campus cycleway/pedestrian), #32/#33 (Rankin/CoRec), #63 (Northwestern Ave footway), #144/#145 (Memorial Mall road#3357).
+  const TRIM_WALK_RECORDS = new Set([3, 32, 33, 63, 144, 145]);
+  const walkSegGrid = new Map();
+  const closedWalkPolys = [];
+  const walkTypes = new Set(['footway', 'pedestrian', 'cycleway', 'steps', 'path']);
+  for (const [type, name, width, pts] of (world.roads || [])) {
+    if (!walkTypes.has(type) || !pts || pts.length < 2) continue;
+    if (/tunnel/i.test(name || '')) continue;
+    const closed = type === 'pedestrian' && pts.length >= 4 &&
+      Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < 0.8;
+    if (closed) {
+      let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+      for (const [px, pz] of pts) {
+        if (px < x0) x0 = px; if (px > x1) x1 = px;
+        if (pz < z0) z0 = pz; if (pz > z1) z1 = pz;
+      }
+      closedWalkPolys.push({ ring: pts, box: [x0, z0, x1, z1] });
+    }
+    const hw = Math.max(width || 2.1, closed ? 2.0 : (width || 2.1)) * 0.5;
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, az] = pts[i - 1], [bx, bz] = pts[i];
+      const seg = { ax, az, bx, bz, hw };
+      const pad = hw + 2.0;
+      const gx0 = Math.floor((Math.min(ax, bx) - pad) / 40);
+      const gx1 = Math.floor((Math.max(ax, bx) + pad) / 40);
+      const gz0 = Math.floor((Math.min(az, bz) - pad) / 40);
+      const gz1 = Math.floor((Math.max(az, bz) + pad) / 40);
+      for (let gx = gx0; gx <= gx1; gx++) {
+        for (let gz = gz0; gz <= gz1; gz++) addToMap(walkSegGrid, `${gx},${gz}`, seg);
+      }
+    }
+  }
+  function ptInRing(x, z, ring) {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, zi] = ring[i], [xj, zj] = ring[j];
+      if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / ((zj - zi) || 1e-9) + xi) inside = !inside;
+    }
+    return inside;
+  }
+  function segIntersects(ax, az, bx, bz, cx, cz, dx, dz) {
+    const rx = bx - ax, rz = bz - az, sx = dx - cx, sz = dz - cz;
+    const denom = rx * sz - rz * sx;
+    if (Math.abs(denom) < 1e-8) return false;
+    const u = ((cx - ax) * rz - (cz - az) * rx) / denom;
+    const t = ((cx - ax) * sz - (cz - az) * sx) / denom;
+    return t >= 0 && t <= 1 && u >= 0 && u <= 1;
+  }
+  function pointOnWalk(px, pz) {
+    for (let i = 0; i < closedWalkPolys.length; i++) {
+      const p = closedWalkPolys[i];
+      if (px >= p.box[0] - 0.5 && px <= p.box[2] + 0.5 && pz >= p.box[1] - 0.5 && pz <= p.box[3] + 0.5) {
+        if (ptInRing(px, pz, p.ring)) return true;
+      }
+    }
+    const list = walkSegGrid.get(`${Math.floor(px / 40)},${Math.floor(pz / 40)}`);
+    if (list) {
+      for (let i = 0; i < list.length; i++) {
+        const s = list[i];
+        const dx = s.bx - s.ax, dz = s.bz - s.az, l2 = dx * dx + dz * dz || 1;
+        const t = Math.max(0, Math.min(1, ((px - s.ax) * dx + (pz - s.az) * dz) / l2));
+        if (Math.hypot(px - (s.ax + t * dx), pz - (s.az + t * dz)) < s.hw + 0.35) return true;
+      }
+    }
+    return false;
+  }
+  function spanCrossesWalk(ax, az, bx, bz) {
+    const mx = (ax + bx) * 0.5, mz = (az + bz) * 0.5;
+    if (pointOnWalk(mx, mz) || pointOnWalk(ax + (bx - ax) * 0.25, az + (bz - az) * 0.25) || pointOnWalk(ax + (bx - ax) * 0.75, az + (bz - az) * 0.75)) {
+      return true;
+    }
+    const list = walkSegGrid.get(`${Math.floor(mx / 40)},${Math.floor(mz / 40)}`);
+    if (list) {
+      for (let i = 0; i < list.length; i++) {
+        const s = list[i];
+        if (segIntersects(ax, az, bx, bz, s.ax, s.az, s.bx, s.bz)) return true;
+      }
+    }
+    return false;
+  }
 
   function getPanelChunk(key) {
     let c = panelChunks.get(key);
@@ -534,7 +672,7 @@ export function buildFences(scene, world) {
     return c;
   }
 
-  function addPolyline(style, height, ptsMeters, isDecimetres) {
+  function addPolyline(style, height, ptsMeters, isDecimetres, trimWalkways = false) {
     if (!ptsMeters || ptsMeters.length < 2) return;
     const pts = isDecimetres ? ptsMeters.map(([x, z]) => [x / 10, z / 10]) : ptsMeters;
     const isSolidWall = style === 9 || style === 10 || style === 13;
@@ -545,6 +683,10 @@ export function buildFences(scene, world) {
       : style === 7 ? '#e4dfd4'
       : style === 11 || style === 12 ? '#1c2026'
       : '#262b31';
+    // Use baseGround for Hicks Pit rim guardrails/walls AND Chauncey stained-glass art railings so they sit flush on +0.286 sidewalks and never plunge into the Hicks Pit.
+    const gAt = (x, z) => ((x >= 16 && x <= 148 && z >= 432 && z <= 490) || style === 11)
+      ? baseGround(x, z) + 0.285
+      : world.ground(x, z) + 0.27;
 
     let runU = 0;
     for (let i = 1; i < pts.length; i++) {
@@ -553,15 +695,21 @@ export function buildFences(scene, world) {
       if (segLen < 0.25) continue;
       const yaw = Math.atan2(-(z1 - z0), x1 - x0);
 
-      // Subdivide long segments into <= 6m terrain-hugging spans so fences follow Purdue hills cleanly
-      const subSteps = Math.max(1, Math.ceil(segLen / 6.0));
+      // Curvature-adaptive span subdivision: 3.5m on hills & walkway-trimmed fences, 7.0m on flat ground
+      const gMid = gAt((x0 + x1) * 0.5, (z0 + z1) * 0.5);
+      const sag = Math.abs(gMid - (gAt(x0, z0) + gAt(x1, z1)) * 0.5);
+      const subSteps = Math.max(1, Math.ceil(segLen / (trimWalkways || sag > 0.02 ? 3.5 : 7.0)));
       for (let s = 0; s < subSteps; s++) {
         const t0 = s / subSteps, t1 = (s + 1) / subSteps;
         const ax = x0 + (x1 - x0) * t0, az = z0 + (z1 - z0) * t0;
         const bx = x0 + (x1 - x0) * t1, bz = z0 + (z1 - z0) * t1;
         const spanLen = segLen / subSteps;
-        const ay = world.ground(ax, az) + 0.27;
-        const by = world.ground(bx, bz) + 0.27;
+        if (trimWalkways && spanCrossesWalk(ax, az, bx, bz)) {
+          runU += spanLen;
+          continue;
+        }
+        const ay = gAt(ax, az);
+        const by = gAt(bx, bz);
         const key = cellKey((ax + bx) * 0.5, (az + bz) * 0.5);
 
         if (isSolidWall) {
@@ -589,9 +737,10 @@ export function buildFences(scene, world) {
           if (i > 1 && k === 0) continue;
           const t = k / pierCount;
           const px = x0 + (x1 - x0) * t, pz = z0 + (z1 - z0) * t;
+          if (trimWalkways && pointOnWalk(px, pz)) continue;
           const key = cellKey(px, pz);
           const list = solidChunks.get(key) || (solidChunks.set(key, []), solidChunks.get(key));
-          pushBrickPier(list, px, world.ground(px, pz) + 0.27, pz, height, yaw);
+          pushBrickPier(list, px, gAt(px, pz), pz, height, yaw);
         }
       } else if (style === 11) {
         // Chauncey State St art railing: 0.082m black square posts every ~2.15m with flat caps & bolted square base plates
@@ -602,7 +751,7 @@ export function buildFences(scene, world) {
           const px = x0 + (x1 - x0) * t, pz = z0 + (z1 - z0) * t;
           const key = cellKey(px, pz);
           const list = solidChunks.get(key) || (solidChunks.set(key, []), solidChunks.get(key));
-          const py = world.ground(px, pz) + 0.27;
+          const py = gAt(px, pz);
           pushPost(list, px, py - 0.04, pz, 0.082, height + 0.06, 0.082, '#1c2026', yaw);
           pushPost(list, px, py + height + 0.02, pz, 0.106, 0.022, 0.106, '#232830', yaw);
           pushPost(list, px, py, pz, 0.19, 0.024, 0.19, '#1f2329', yaw);
@@ -623,7 +772,7 @@ export function buildFences(scene, world) {
             }
             if (inX !== 0 || inZ !== 0) {
               const sx = mx + inX * 0.54, sz = mz + inZ * 0.54;
-              const sy = world.ground(sx, sz) + 0.27;
+              const sy = gAt(sx, sz);
               pushPost(list, sx, sy, sz, 0.072, 0.48, 0.072, '#1b1f25', yaw);
               pushPost(list, sx, sy + 0.48, sz, 0.44, 0.036, 0.44, '#242931', yaw);
             }
@@ -632,9 +781,10 @@ export function buildFences(scene, world) {
       } else if (style === 9) {
         for (const t of (i === 1 ? [0, 1] : [1])) {
           const px = x0 + (x1 - x0) * t, pz = z0 + (z1 - z0) * t;
+          if (trimWalkways && pointOnWalk(px, pz)) continue;
           const key = cellKey(px, pz);
           const list = solidChunks.get(key) || (solidChunks.set(key, []), solidChunks.get(key));
-          const py = world.ground(px, pz) + 0.27;
+          const py = gAt(px, pz);
           pushPost(list, px, py - 0.20, pz, 0.50, height + 0.26, 0.50, '#7c4539', yaw);
           pushPost(list, px, py + height + 0.06, pz, 0.58, 0.11, 0.58, '#d5ccb9', yaw);
         }
@@ -645,9 +795,10 @@ export function buildFences(scene, world) {
           if (i === pts.length - 1) endTs.push(1);
           for (const t of endTs) {
             const px = x0 + (x1 - x0) * t, pz = z0 + (z1 - z0) * t;
+            if (trimWalkways && pointOnWalk(px, pz)) continue;
             const key = cellKey(px, pz);
             const list = solidChunks.get(key) || (solidChunks.set(key, []), solidChunks.get(key));
-            pushStonePier(list, px, world.ground(px, pz) + 0.27, pz, height, yaw);
+            pushStonePier(list, px, gAt(px, pz), pz, height, yaw);
           }
         }
       } else if (style !== 10) {
@@ -658,9 +809,10 @@ export function buildFences(scene, world) {
           if (i > 1 && k === 0) continue;
           const t = k / count;
           const px = x0 + (x1 - x0) * t, pz = z0 + (z1 - z0) * t;
+          if (trimWalkways && pointOnWalk(px, pz)) continue;
           const key = cellKey(px, pz);
           const list = solidChunks.get(key) || (solidChunks.set(key, []), solidChunks.get(key));
-          const py = world.ground(px, pz) + 0.27;
+          const py = gAt(px, pz);
           const isEnd = k === 0 || k === count;
           const w = isEnd ? postW * 1.25 : postW;
           pushPost(list, px, py - 0.16, pz, w, height + 0.20, w, postColor, yaw);
@@ -670,14 +822,15 @@ export function buildFences(scene, world) {
   }
 
   // 1. Add all 89 verified OSM barrier ways + 19 curated Purdue campus fences
-  for (const [style, heightDm, pts] of FENCE_RECORDS) {
-    addPolyline(style, heightDm / 10, pts, true);
+  for (let recIdx = 0; recIdx < FENCE_RECORDS.length; recIdx++) {
+    const [style, heightDm, pts] = FENCE_RECORDS[recIdx];
+    addPolyline(style, heightDm / 10, pts, true, TRIM_WALK_RECORDS.has(recIdx));
   }
 
   // 2. Add collision-checked West Lafayette residential cedar backyard privacy fences
   const yardFences = generateResidentialYardFences(world);
   for (const [style, heightDm, pts] of yardFences) {
-    addPolyline(style, heightDm / 10, pts, false);
+    addPolyline(style, heightDm / 10, pts, false, false);
   }
 
   // Finalize chunked meshes (at most 2 draw calls per populated 220m cell!)
@@ -699,7 +852,13 @@ export function buildFences(scene, world) {
     mesh.updateMatrix();
     scene.add(mesh);
     const [cx, cz] = key.split(',').map(Number);
-    chunks.push({ mesh, x: (cx + 0.5) * CELL_SIZE, z: (cz + 0.5) * CELL_SIZE });
+    const bs = geo.boundingSphere;
+    chunks.push({
+      mesh,
+      x: bs ? bs.center.x : (cx + 0.5) * CELL_SIZE,
+      z: bs ? bs.center.z : (cz + 0.5) * CELL_SIZE,
+      r: bs ? bs.radius : 110,
+    });
   }
 
   for (const [key, list] of solidChunks.entries()) {
@@ -716,7 +875,13 @@ export function buildFences(scene, world) {
     mesh.updateMatrix();
     scene.add(mesh);
     const [cx, cz] = key.split(',').map(Number);
-    chunks.push({ mesh, x: (cx + 0.5) * CELL_SIZE, z: (cz + 0.5) * CELL_SIZE });
+    const bs = merged.boundingSphere;
+    chunks.push({
+      mesh,
+      x: bs ? bs.center.x : (cx + 0.5) * CELL_SIZE,
+      z: bs ? bs.center.z : (cz + 0.5) * CELL_SIZE,
+      r: bs ? bs.radius : 110,
+    });
   }
 
   let lastX = Infinity, lastZ = Infinity, lastTier = -1;
@@ -724,13 +889,13 @@ export function buildFences(scene, world) {
     const { x, z } = camera.position;
     if (tier === lastTier && Math.abs(x - lastX) + Math.abs(z - lastZ) < 12) return;
     lastX = x; lastZ = z; lastTier = tier;
-    // Tight distance culling keeps Low/Medium well within strict draw-call & 720k triangle caps
-    const dist = tier === 0 ? 175 : tier === 1 ? 245 : 460;
-    const distSq = dist * dist;
+    // Bounding-radius-aware distance culling eliminates 19m chunk-corner pop-in while staying within draw-call & 720k triangle caps
+    const maxDist = tier === 0 ? 120 : tier === 1 ? 185 : 390;
     for (let i = 0; i < chunks.length; i++) {
       const c = chunks[i];
       const dx = c.x - x, dz = c.z - z;
-      c.mesh.visible = dx * dx + dz * dz < distSq;
+      const lim = maxDist + c.r;
+      c.mesh.visible = dx * dx + dz * dz < lim * lim;
     }
   };
 }
