@@ -8,22 +8,12 @@ const KRANNERT_ID = 117396623;
 const CARY_SOUTH_ID = 75498144;
 const WINDSOR_ID = 128488698;
 
-function smoothstep01(edge0, edge1, x) {
-  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
-  return t * t * (3 - 2 * t);
-}
-
-// Smooth terrain lift for Cary Quadrangle South & its elevated W Stadium Ave front sidewalk:
-// keeps W Stadium Ave roadway untouched (z >= -329.5), rises +0.88m across the 5.5m grassy
-// front embankment up to the sidewalk & Cary South forecourt (z = -335..-392), and tapers
-// smoothly into the already-elevated inner quad (z = -392..-412) and side streets.
-export function caryQuadLift(x, z) {
-  if (x < -450 || x > -256 || z < -412 || z > -329.2) return 0;
-  const wx = smoothstep01(-450, -441, x) * (1 - smoothstep01(-265, -256, x));
-  if (wx <= 0) return 0;
-  const riseSouth = 1 - smoothstep01(-335.0, -329.5, z);
-  const fadeNorth = smoothstep01(-412.0, -392.0, z);
-  return 0.88 * wx * riseSouth * fadeNorth;
+// Real Indiana LiDAR terrain (`baseGround`) already slopes smoothly from W Stadium Ave up to
+// Cary Quadrangle South and the inner quad. Keep this offset at 0 so `world.ground()` stays
+// flush with rendered sidewalks, grass polygons, lawn curbs, and grass tufts (preventing
+// tall extruded curb walls and floating props/players).
+export function caryQuadLift() {
+  return 0;
 }
 
 export const campusLifeIds = [
@@ -1724,40 +1714,6 @@ function buildCarySouth(scene, b, material, world) {
     }
   }
 
-  // Freestanding limestone terrace staircase (for W Stadium Ave embankment & courtyard transitions)
-  function addTerraceSteps(wx, wz, nx, nz, width, steps, run, rise) {
-    const face = wallFrame(m, wx - b.x, wz - b.z, nx, nz);
-    const ux = nz, uz = -nx;
-    const gTop = gLocal(wx, wz);
-    const gBot = gLocal(wx + nx * (steps * run + 0.3), wz + nz * (steps * run + 0.3));
-    const topY = Math.max(gTop + 0.06, gBot + rise);
-    const drop = Math.max(0.28, topY - gBot);
-    const gMin = Math.min(gTop, gBot);
-    for (let s = 0; s < steps; s++) {
-      const sy = topY - ((s + 0.5) / steps) * drop;
-      const sh = Math.max(0.32, sy - (gMin - 0.65));
-      face.box(width, sh, run + 0.04, 0, sy - sh * 0.5, (s + 0.5) * run, P.stoneLight, 3);
-    }
-    for (const side of [-1, 1]) {
-      const cu = side * (width * 0.5 + 0.22);
-      const cwH = Math.max(0.55, topY + 0.24 - (gMin - 0.60));
-      face.box(0.34, cwH, steps * run + 0.28, cu, (gMin - 0.60) + cwH * 0.5, steps * run * 0.5, P.stoneMid, 3);
-      // Handrail along embankment stairs
-      const railU = side * (width * 0.5 - 0.06);
-      face.box(0.055, 0.88, 0.055, railU, topY + 0.44, 0.08, P.bronzeDark, 0);
-      face.box(0.055, 0.88, 0.055, railU, gBot + 0.44, steps * run - 0.08, P.bronzeDark, 0);
-      const rg = new T.BoxGeometry(0.055, 0.05, Math.hypot(steps * run, drop));
-      rg.rotateX(Math.atan2(drop, steps * run));
-      rg.rotateY(face.angle);
-      rg.translate(
-        (wx - b.x) + railU * ux + (steps * run * 0.5) * nx,
-        (topY + gBot) * 0.5 + 0.86,
-        (wz - b.z) + railU * uz + (steps * run * 0.5) * nz
-      );
-      m.add(rg, P.bronzeDark, 0);
-    }
-  }
-
   // Main Tudor red-brown brick wings + heavy Bedford Indiana limestone base plinth
   m.footprint(wallTop - 1.95, P.caryBrick, 1, 1.95);
   m.footprint(1.95 - base, P.stoneMid, 3, base);
@@ -1889,60 +1845,41 @@ function buildCarySouth(scene, b, material, world) {
     }
   });
 
-  // --- CARY QUADRANGLE ELEVATED W STADIUM AVE RETAINING TERRACE, STAIRS & ADA RAMPS ---
-  // 1) Central forecourt limestone retaining wall & embankment steps along W Stadium Ave
-  const retainZ = -335.4;
-  for (const [rx, rw] of [[-363.2, 8.2], [-342.4, 8.2]]) {
-    const gy = gLocal(rx, retainZ);
-    m.box(rw, 1.35, 0.52, rx - b.x, gy - 0.45, retainZ - b.z, P.stoneMid, 3);
-    m.box(rw + 0.16, 0.16, 0.64, rx - b.x, gy + 0.24, retainZ - b.z, P.stoneLight, 3);
-  }
-  // Wide central courtyard embankment steps descending toward W Stadium Ave
-  addTerraceSteps(-352.8, -335.2, 0, 1, 7.6, 5, 0.42, 0.86);
-  // West & East wing W Stadium Ave embankment stairways (exact OSM steps ways!)
-  addTerraceSteps(-398.1, -341.0, 0, 1, 3.2, 5, 0.42, 0.82);
-  addTerraceSteps(-309.8, -339.1, 0, 1, 3.2, 5, 0.42, 0.82);
-
-  // 2) Cary South (75498144) — central gatehouse grand stairs, wing portals, stairs & ADA ramps
-  // Central gatehouse South (forecourt) & North (inner quad) grand limestone steps
-  addCaryEntrance(-352.65, -374.1, 0, 1, { width: 5.0, rise: 0.92, steps: 5, padD: 1.85, portal: false });
-  addCaryEntrance(-352.65, -390.0, 0, -1, { width: 5.0, rise: 0.92, steps: 5, padD: 1.85, portal: false });
-  // Flanking central courtyard wing stairs (exact OSM steps at x=-362.3 & -343.7, south & north)
-  addCaryEntrance(-362.3, -371.1, 0, 1, { width: 3.0, rise: 0.92, steps: 5, padD: 1.45, portal: true });
-  addCaryEntrance(-343.7, -370.7, 0, 1, { width: 3.0, rise: 0.92, steps: 5, padD: 1.45, portal: true });
-  addCaryEntrance(-362.0, -391.2, 0, -1, { width: 3.0, rise: 0.88, steps: 5, padD: 1.45, portal: true });
-  addCaryEntrance(-343.7, -390.8, 0, -1, { width: 3.0, rise: 0.88, steps: 5, padD: 1.45, portal: true });
+  // --- CARY QUADRANGLE TUDOR LIMESTONE ENTRANCE STOOPS, STAIRS & ADA RAMPS ---
+  // Only placed flush against real OSM building walls (dist <= 0.05m); freestanding courtyard
+  // steps ways are intentionally excluded so no detached portals or walls block walkways.
+  // 1) Cary South (75498144) — central gatehouse stoops & wall-mounted wing portals
+  addCaryEntrance(-352.65, -374.1, 0, 1, { width: 5.0, rise: 0.42, steps: 3, padD: 1.55, portal: false });
+  addCaryEntrance(-352.65, -389.9, 0, -1, { width: 5.0, rise: 0.42, steps: 3, padD: 1.55, portal: false });
   // West & East South Wing main W Stadium Ave portals (exact OSM entrances!) with stairs + ADA ramps
-  addCaryEntrance(-398.0, -347.5, -0.02, 1.0, { width: 3.4, rise: 1.02, steps: 6, padD: 1.75, portal: true, rampSide: -1, rampLen: 8.4 });
-  addCaryEntrance(-309.5, -345.1, -0.03, 1.0, { width: 3.4, rise: 1.02, steps: 6, padD: 1.75, portal: true, rampSide: 1, rampLen: 8.4 });
-  // Cary South East/West end & inner-quad entrances
-  addCaryEntrance(-438.5, -354.9, -1.0, -0.02, { width: 2.8, rise: 0.95, steps: 5, padD: 1.5, portal: true });
-  addCaryEntrance(-430.3, -361.3, 0.02, -1.0, { width: 2.8, rise: 0.92, steps: 5, padD: 1.5, portal: true, rampSide: 1, rampLen: 7.2 });
-  addCaryEntrance(-268.9, -351.2, 1.0, 0.02, { width: 2.8, rise: 0.95, steps: 5, padD: 1.5, portal: true });
-  addCaryEntrance(-402.7, -389.0, 0, -1, { width: 2.8, rise: 0.88, steps: 5, padD: 1.45, portal: true });
-  addCaryEntrance(-302.8, -387.2, 0, -1, { width: 2.8, rise: 0.88, steps: 5, padD: 1.45, portal: true });
+  addCaryEntrance(-398.0, -347.5, -0.02, 1.0, { width: 3.4, rise: 0.62, steps: 4, padD: 1.65, portal: true, rampSide: -1, rampLen: 7.4 });
+  addCaryEntrance(-309.5, -345.1, -0.03, 1.0, { width: 3.4, rise: 0.62, steps: 4, padD: 1.65, portal: true, rampSide: 1, rampLen: 7.4 });
+  // Cary South East/West end & inner-courtyard wall entrances
+  addCaryEntrance(-438.5, -354.9, -1.0, -0.02, { width: 2.8, rise: 0.58, steps: 4, padD: 1.45, portal: true });
+  addCaryEntrance(-430.3, -361.3, 0.02, -1.0, { width: 2.8, rise: 0.58, steps: 4, padD: 1.45, portal: true, rampSide: 1, rampLen: 6.8 });
+  addCaryEntrance(-268.9, -351.2, 1.0, 0.02, { width: 2.8, rise: 0.58, steps: 4, padD: 1.45, portal: true });
 
-  // 3) Cary East (75498145), West (75498147), Northeast (75498142) & Northwest (75498148)
-  //    Elevated Tudor limestone staircases, cheek walls, handrails & ADA ramps at every OSM entrance!
+  // 2) Cary East (75498145), West (75498147), Northeast (75498142) & Northwest (75498148)
+  //    Tudor limestone portals, staircases, cheek walls, handrails & ADA ramps at every OSM entrance!
   // Cary East (75498145)
-  addCaryEntrance(-268.8, -376.8, 0, 1, { width: 2.8, rise: 0.92, steps: 5, padD: 1.45, portal: true });
-  addCaryEntrance(-275.9, -407.4, -1, 0, { width: 3.2, rise: 0.96, steps: 5, padD: 1.60, portal: true, rampSide: 1, rampLen: 7.8 });
-  addCaryEntrance(-262.6, -417.5, 1, 0, { width: 3.4, rise: 1.02, steps: 6, padD: 1.65, portal: true });
-  addCaryEntrance(-269.5, -458.6, 0, -1, { width: 2.8, rise: 0.92, steps: 5, padD: 1.45, portal: true });
+  addCaryEntrance(-268.8, -376.8, 0, 1, { width: 2.8, rise: 0.56, steps: 4, padD: 1.40, portal: true });
+  addCaryEntrance(-275.9, -407.4, -1, 0, { width: 3.2, rise: 0.60, steps: 4, padD: 1.55, portal: true, rampSide: 1, rampLen: 7.0 });
+  addCaryEntrance(-262.6, -417.5, 1, 0, { width: 3.4, rise: 0.62, steps: 4, padD: 1.60, portal: true });
+  addCaryEntrance(-269.5, -458.6, 0, -1, { width: 2.8, rise: 0.56, steps: 4, padD: 1.40, portal: true });
   // Cary West (75498147)
-  addCaryEntrance(-431.4, -430.2, 1, 0, { width: 3.2, rise: 0.96, steps: 5, padD: 1.60, portal: true, rampSide: -1, rampLen: 7.8 });
-  addCaryEntrance(-444.9, -421.5, -1, 0, { width: 3.4, rise: 1.02, steps: 6, padD: 1.65, portal: true });
-  addCaryEntrance(-438.4, -463.5, 0, -1, { width: 2.8, rise: 0.92, steps: 5, padD: 1.45, portal: true });
+  addCaryEntrance(-431.4, -430.2, 1, 0, { width: 3.2, rise: 0.60, steps: 4, padD: 1.55, portal: true, rampSide: -1, rampLen: 7.0 });
+  addCaryEntrance(-444.9, -421.5, -1, 0, { width: 3.4, rise: 0.62, steps: 4, padD: 1.60, portal: true });
+  addCaryEntrance(-438.4, -463.5, 0, -1, { width: 2.8, rise: 0.56, steps: 4, padD: 1.40, portal: true });
   // Cary Northeast (75498142)
-  addCaryEntrance(-327.9, -448.6, -0.03, 1.0, { width: 3.2, rise: 0.96, steps: 5, padD: 1.60, portal: true, rampSide: -1, rampLen: 7.0 });
-  addCaryEntrance(-288.2, -447.6, -0.03, 1.0, { width: 2.8, rise: 0.92, steps: 5, padD: 1.45, portal: true });
-  addCaryEntrance(-317.0, -461.6, 0.03, -1.0, { width: 3.4, rise: 1.02, steps: 6, padD: 1.65, portal: true });
-  addCaryEntrance(-348.6, -455.8, -1.0, -0.03, { width: 2.8, rise: 0.92, steps: 5, padD: 1.40, portal: true });
+  addCaryEntrance(-327.9, -448.6, -0.03, 1.0, { width: 3.2, rise: 0.60, steps: 4, padD: 1.55, portal: true, rampSide: -1, rampLen: 6.6 });
+  addCaryEntrance(-288.2, -447.6, -0.03, 1.0, { width: 2.8, rise: 0.56, steps: 4, padD: 1.40, portal: true });
+  addCaryEntrance(-317.0, -461.6, 0.03, -1.0, { width: 3.4, rise: 0.62, steps: 4, padD: 1.60, portal: true });
+  addCaryEntrance(-348.6, -455.8, -1.0, -0.03, { width: 2.8, rise: 0.56, steps: 4, padD: 1.35, portal: true });
   // Cary Northwest (75498148)
-  addCaryEntrance(-380.0, -449.9, -0.02, 1.0, { width: 3.2, rise: 0.96, steps: 5, padD: 1.60, portal: true, rampSide: -1, rampLen: 7.6 });
-  addCaryEntrance(-422.1, -450.9, -0.02, 1.0, { width: 2.8, rise: 0.92, steps: 5, padD: 1.45, portal: true });
-  addCaryEntrance(-390.9, -463.6, 0.02, -1.0, { width: 3.4, rise: 1.02, steps: 6, padD: 1.65, portal: true });
-  addCaryEntrance(-358.4, -456.0, 1.0, 0.02, { width: 2.8, rise: 0.92, steps: 5, padD: 1.40, portal: true });
+  addCaryEntrance(-380.0, -449.9, -0.02, 1.0, { width: 3.2, rise: 0.60, steps: 4, padD: 1.55, portal: true, rampSide: -1, rampLen: 7.0 });
+  addCaryEntrance(-422.1, -450.9, -0.02, 1.0, { width: 2.8, rise: 0.56, steps: 4, padD: 1.40, portal: true });
+  addCaryEntrance(-390.9, -463.6, 0.02, -1.0, { width: 3.4, rise: 0.62, steps: 4, padD: 1.60, portal: true });
+  addCaryEntrance(-358.4, -456.0, 1.0, 0.02, { width: 2.8, rise: 0.56, steps: 4, padD: 1.35, portal: true });
 
   // Tall Tudor brick chimneys with stepped limestone caps across the courtyard wings
   const chimneys = [

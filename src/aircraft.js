@@ -5,6 +5,53 @@ const PLANE_COUNT = 6;
 const LIGHTS_PER_PLANE = 6;
 const TOTAL_LIGHTS = PLANE_COUNT * LIGHTS_PER_PLANE;
 
+// Airfield elevation & exact OSM runway geometry for Purdue University Airport (KLAF).
+const AIRPORT_Y = -4.0;
+const MIN_SAFE_Y = AIRPORT_Y + 0.55; // -3.45 m hard safety floor across all trajectories
+
+// Runway 05/23: NE threshold (RWY 23) -> SW threshold (RWY 05), length ~1265 m.
+const RWY23_TH_X = -1167.2;
+const RWY23_TH_Z = 1430.2;
+const RWY05_TH_X = -2129.9;
+const RWY05_TH_Z = 2250.4;
+const RWY23_LEN = Math.hypot(RWY05_TH_X - RWY23_TH_X, RWY05_TH_Z - RWY23_TH_Z);
+const RWY23_DIR_X = (RWY05_TH_X - RWY23_TH_X) / RWY23_LEN; // -0.76120
+const RWY23_DIR_Z = (RWY05_TH_Z - RWY23_TH_Z) / RWY23_LEN; // +0.64852
+
+// Runway 10/28: E threshold (RWY 28) -> W threshold (RWY 10), length ~2090 m.
+const RWY28_TH_X = -1134.4;
+const RWY28_TH_Z = 1940.6;
+const RWY10_TH_X = -3198.3;
+const RWY10_TH_Z = 1610.8;
+const RWY28_LEN = Math.hypot(RWY10_TH_X - RWY28_TH_X, RWY10_TH_Z - RWY28_TH_Z);
+const RWY28_DIR_X = (RWY10_TH_X - RWY28_TH_X) / RWY28_LEN; // -0.98747
+const RWY28_DIR_Z = (RWY10_TH_Z - RWY28_TH_Z) / RWY28_LEN; // -0.15779
+
+const RUNWAYS = {
+  rwy23: {
+    name: '23',
+    heading: 'SW',
+    thX: RWY23_TH_X,
+    thZ: RWY23_TH_Z,
+    dirX: RWY23_DIR_X,
+    dirZ: RWY23_DIR_Z,
+    rightX: -RWY23_DIR_Z,
+    rightZ: RWY23_DIR_X,
+    length: RWY23_LEN,
+  },
+  rwy28: {
+    name: '28',
+    heading: 'WNW',
+    thX: RWY28_TH_X,
+    thZ: RWY28_TH_Z,
+    dirX: RWY28_DIR_X,
+    dirZ: RWY28_DIR_Z,
+    rightX: -RWY28_DIR_Z,
+    rightZ: RWY28_DIR_X,
+    length: RWY28_LEN,
+  },
+};
+
 // Exact bearing from Purdue Engineering Fountain (40.4286°N, 86.9138°W)
 // toward Purdue University Airport (KLAF, 40.4123°N, 86.9369°W, Runway 23/28):
 // dX ≈ -1957 m (West), dZ ≈ +1812 m (South) => unit SW vector (-0.734, +0.679).
@@ -15,6 +62,18 @@ const KLAF_DIR_Z = 0.6795;
 // Perpendicular to SW track pointing NW (right/starboard of a SW-bound plane).
 const KLAF_RIGHT_X = -KLAF_DIR_Z;
 const KLAF_RIGHT_Z = KLAF_DIR_X;
+
+function smoothstep(edge0, edge1, x) {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+function dSmoothstep(edge0, edge1, x) {
+  if (x <= edge0 || x >= edge1) return 0;
+  const inv = 1 / (edge1 - edge0);
+  const t = (x - edge0) * inv;
+  return 6 * t * (1 - t) * inv;
+}
 
 // Hoisted scratch objects for zero per-frame JS allocations.
 const worldUp = new T.Vector3(0, 1, 0);
@@ -30,60 +89,76 @@ const tmpLightWorld = new T.Vector3();
 const tmpColor = new T.Color();
 const hiddenMat = new T.Matrix4().makeTranslation(0, -900, 0).scale(new T.Vector3(0.001, 0.001, 0.001));
 
-// 6 staggered general-aviation approach corridors heading SW across Purdue campus to KLAF.
-// Phases are chosen so 1–2 planes are already visibly gliding SW over central campus at t = 0,
-// and a new plane crosses overhead every ~8–10 seconds.
+// 6 staggered general-aviation aircraft serving Purdue campus & KLAF:
+// - FLEET[0], FLEET[1]: Real Runway 23 final approach (~3.5° glideslope over Bell Tower / Discovery Park),
+//   threshold flare, ~380 m touch-and-go roll along Runway 23, and SW climbout.
+// - FLEET[4]: Real Runway 28 final approach, threshold flare, ~400 m touch-and-go roll, and WNW climbout.
+// - FLEET[2], FLEET[3], FLEET[5]: Staggered SW campus cruise patterns keeping central campus sky lively.
+// Phases are tuned so 2 planes are visibly gliding over central campus at t = 0 while 2 planes are
+// actively flaring/touching down on Runway 23 & Runway 28 at KLAF.
 const FLEET = [
-  // 0: Purdue Aviation Piper PA-28 Archer — right over Centennial Mall / Bell Tower at t = 0
+  // 0: Purdue Aviation Piper PA-28 Archer — Runway 23 final approach (over Bell Tower / Centennial Mall at t = 0)
   {
     type: 'archer',
     stripe: '#cfb991',
     trim: '#1b1d22',
     scale: 1.18,
-    lat: 28,
-    altBase: 102,
-    slope: 0.044,
-    speed: 41.5,
-    span: 1920,
-    phase: 0.455,
-    swayAmp: 16,
+    runway: RUNWAYS.rwy23,
+    sStart: -2700,
+    sEnd: 2200,
+    sFlareStart: -160,
+    sTD: 100,
+    rollLen: 380,
+    climbTrans: 220,
+    glideSlope: 0.061,   // ~3.5° glideslope
+    climbSlope: 0.115,   // ~6.6° climbout
+    wheelHeight: 1.08,   // tire bottom at -1.08 * scale -> rolls flush on AIRPORT_Y = -4.0 m
+    speed: 39.0,
+    phase: 0.203,
+    swayAmp: 8,
     swayFreq: 0.0022,
     swayPhase: 0.4,
     rollBias: 0.0,
     strobeOffset: 0.0,
     minTier: 0,
   },
-  // 1: Cessna 172 Skyhawk (Crimson/Charcoal) — descending over West Campus / CoRec toward KLAF
+  // 1: Cessna 172 Skyhawk (Crimson/Charcoal) — Runway 23 final approach (short final to RWY 23 at t = 0)
   {
     type: 'cessna',
     stripe: '#b8292f',
     trim: '#232830',
     scale: 1.18,
-    lat: -125,
-    altBase: 96,
-    slope: 0.046,
-    speed: 38.0,
-    span: 1960,
-    phase: 0.625,
-    swayAmp: 22,
-    swayFreq: 0.0025,
+    runway: RUNWAYS.rwy23,
+    sStart: -2700,
+    sEnd: 2200,
+    sFlareStart: -160,
+    sTD: 95,
+    rollLen: 380,
+    climbTrans: 220,
+    glideSlope: 0.060,   // ~3.4° glideslope
+    climbSlope: 0.110,   // ~6.3° climbout
+    wheelHeight: 1.10,   // tire bottom at -1.10 * scale -> rolls flush on AIRPORT_Y = -4.0 m
+    speed: 36.5,
+    phase: 0.510,
+    swayAmp: 9,
+    swayFreq: 0.0024,
     swayPhase: 1.9,
-    rollBias: 0.015,
+    rollBias: 0.012,
     strobeOffset: 0.37,
     minTier: 0,
   },
-  // 2: Cessna 172 Skyhawk (Royal Navy/Silver) — inbound from NE over Chauncey / Mackey
+  // 2: Cessna 172 Skyhawk (Royal Navy/Silver) — campus pattern inbound from NE over Chauncey / Mackey
   {
     type: 'cessna',
     stripe: '#1f4d86',
     trim: '#9aa7b8',
     scale: 1.16,
-    lat: 165,
+    lat: 155,
     altBase: 118,
-    slope: 0.042,
+    slope: 0.022,
     speed: 39.5,
-    span: 2040,
-    phase: 0.285,
+    span: 2160,
+    phase: 0.305,
     swayAmp: 18,
     swayFreq: 0.0021,
     swayPhase: 3.1,
@@ -91,56 +166,62 @@ const FLEET = [
     strobeOffset: 0.71,
     minTier: 1,
   },
-  // 3: Purdue Aviation Piper PA-44 Seminole Twin (Gold/Black T-tail) — over Stadium Mall / Armory
+  // 3: Purdue Aviation Piper PA-44 Seminole Twin (Gold/Black T-tail) — right over Engineering Mall at t = 0
   {
     type: 'seminole',
     stripe: '#cfb991',
     trim: '#1a1c20',
     scale: 1.20,
-    lat: -185,
-    altBase: 112,
-    slope: 0.045,
-    speed: 47.0,
-    span: 2080,
-    phase: 0.385,
-    swayAmp: 24,
-    swayFreq: 0.0024,
+    lat: -35,
+    altBase: 104,
+    slope: 0.020,
+    speed: 46.0,
+    span: 2160,
+    phase: 0.465,
+    swayAmp: 20,
+    swayFreq: 0.0023,
     swayPhase: 4.5,
     rollBias: 0.01,
     strobeOffset: 0.19,
     minTier: 0,
   },
-  // 4: Purdue Aviation Piper PA-28 Archer (Black/Gold) — descending over Discovery Park toward KLAF
+  // 4: Purdue Aviation Piper PA-28 Archer (Black/Gold) — Runway 28 approach & touch-and-go at KLAF
   {
     type: 'archer',
     stripe: '#1d2026',
     trim: '#d2b470',
     scale: 1.18,
-    lat: 115,
-    altBase: 92,
-    slope: 0.045,
-    speed: 42.5,
-    span: 1940,
-    phase: 0.785,
-    swayAmp: 14,
+    runway: RUNWAYS.rwy28,
+    sStart: -1900,
+    sEnd: 2700,
+    sFlareStart: -165,
+    sTD: 115,
+    rollLen: 400,
+    climbTrans: 220,
+    glideSlope: 0.061,   // ~3.5° glideslope
+    climbSlope: 0.112,   // ~6.4° climbout
+    wheelHeight: 1.08,   // rolls flush on AIRPORT_Y = -4.0 m
+    speed: 38.5,
+    phase: 0.435,
+    swayAmp: 7,
     swayFreq: 0.0023,
     swayPhase: 2.7,
     rollBias: -0.01,
     strobeOffset: 0.56,
     minTier: 1,
   },
-  // 5: Classic Cessna 172 Skyhawk (Forest Green/Gold) — high NE inbound over Wabash Bluff
+  // 5: Classic Cessna 172 Skyhawk (Forest Green/Gold) — high NE campus pattern over Wabash Bluff
   {
     type: 'cessna',
     stripe: '#235a3a',
     trim: '#c8ab68',
     scale: 1.16,
-    lat: -48,
+    lat: -160,
     altBase: 132,
-    slope: 0.041,
-    speed: 37.0,
-    span: 2060,
-    phase: 0.125,
+    slope: 0.020,
+    speed: 37.5,
+    span: 2240,
+    phase: 0.160,
     swayAmp: 20,
     swayFreq: 0.0020,
     swayPhase: 5.2,
@@ -690,55 +771,14 @@ export function buildAircraft(scene, world) {
   const baseGroundY = world?.ground ? world.ground(0, 0) : 0;
   const activeFlags = new Uint8Array(PLANE_COUNT);
   const planePositions = Array.from({ length: PLANE_COUNT }, () => new T.Vector3());
+  const planePhases = Array.from({ length: PLANE_COUNT }, () => 'cruise');
 
-  function evalPlane(i, runtime, tier) {
-    const cfg = FLEET[i];
-    if (tier < cfg.minTier) {
-      activeFlags[i] = 0;
-      planeMats[i].copy(hiddenMat);
-      planePositions[i].set(0, -900, 0);
-      return;
-    }
-    activeFlags[i] = 1;
-
-    const cycle = cfg.span / cfg.speed;
-    const u = ((runtime / cycle + cfg.phase) % 1 + 1) % 1;
-    // s runs from -span/2 (NE inbound) through 0 (over campus) to +span/2 (SW toward KLAF)
-    const s = (u - 0.5) * cfg.span;
-
-    // Gentle S-curve approach alignment + subtle convergence toward KLAF SW
-    const converge = 1 - u * 0.34;
-    const latBase = cfg.lat * converge;
-    const sway = Math.sin(s * cfg.swayFreq + cfg.swayPhase) * cfg.swayAmp;
-    const dSwayDs = Math.cos(s * cfg.swayFreq + cfg.swayPhase) * cfg.swayAmp * cfg.swayFreq;
-    const dLatDs = (-cfg.lat * 0.34) / cfg.span + dSwayDs;
-    const lat = latBase + sway;
-
-    const x = KLAF_DIR_X * s + KLAF_RIGHT_X * lat;
-    const z = KLAF_DIR_Z * s + KLAF_RIGHT_Z * lat;
-
-    // Steady ~2.5°–3.2° approach glideslope descending SW toward KLAF + subtle thermal bob
-    const bob = Math.sin(runtime * 0.55 + cfg.swayPhase) * 0.55;
-    const y = baseGroundY + Math.max(54, cfg.altBase - s * cfg.slope) + bob;
-
-    // Exact velocity tangent for nose-first alignment toward SW
-    const vx = KLAF_DIR_X + KLAF_RIGHT_X * dLatDs;
-    const vz = KLAF_DIR_Z + KLAF_RIGHT_Z * dLatDs;
-    const vy = -cfg.slope * 0.85; // slightly nose-higher than glide path (approach AoA)
-    tmpFwd.set(vx, vy, vz).normalize();
-
+  function applyAircraftTransform(i, x, y, z, bank) {
     // Right-handed aircraft basis: local -Z = forward, +X = starboard (right), +Y = dorsal (up)
     tmpBack.copy(tmpFwd).negate();
     tmpRight.crossVectors(tmpFwd, worldUp).normalize();
     tmpUp.crossVectors(tmpRight, tmpFwd).normalize();
 
-    // Realistic gentle banking proportional to lateral curve + subtle air-pocket wing rock
-    const turnCurv = -Math.sin(s * cfg.swayFreq + cfg.swayPhase) * cfg.swayAmp * cfg.swayFreq * cfg.swayFreq;
-    const bank = T.MathUtils.clamp(
-      -turnCurv * 680 + Math.sin(runtime * 0.48 + cfg.swayPhase * 1.7) * 0.045 + cfg.rollBias,
-      -0.22,
-      0.22,
-    );
     if (Math.abs(bank) > 0.0005) {
       const cb = Math.cos(bank), sb = Math.sin(bank);
       const rx = tmpRight.x, ry = tmpRight.y, rz = tmpRight.z;
@@ -752,6 +792,139 @@ export function buildAircraft(scene, world) {
     tmpBasis.makeBasis(tmpRight, tmpUp, tmpBack);
     tmpBasis.setPosition(tmpPos);
     planeMats[i].copy(tmpBasis);
+  }
+
+  function evalRunwayPlane(i, cfg, runtime) {
+    const rwy = cfg.runway;
+    const span = cfg.sEnd - cfg.sStart;
+    const cycle = span / cfg.speed;
+    const u = ((runtime / cycle + cfg.phase) % 1 + 1) % 1;
+    // s = 0 is the runway landing threshold; s < 0 is final approach, s > 0 is along runway & climbout
+    const s = cfg.sStart + u * span;
+
+    const sFlareStart = cfg.sFlareStart;
+    const sTD = cfg.sTD;
+    const flareLen = sTD - sFlareStart;
+    const sLiftOff = sTD + cfg.rollLen;
+    const climbTrans = cfg.climbTrans;
+    const rollY = Math.max(MIN_SAFE_Y, AIRPORT_Y + cfg.wheelHeight * cfg.scale);
+
+    // Smooth C1-continuous glideslope -> flare -> touch-and-go roll -> rotation -> climbout
+    let h = 0;
+    let pitch = 0;
+    if (s < sFlareStart) {
+      h = 0.5 * cfg.glideSlope * flareLen + cfg.glideSlope * (sFlareStart - s);
+      pitch = -cfg.glideSlope * 0.45; // nose slightly higher than flight path (approach AoA)
+      planePhases[i] = 'approach';
+    } else if (s < sTD) {
+      const t = (sTD - s) / flareLen;
+      h = 0.5 * cfg.glideSlope * flareLen * t * t;
+      const f = smoothstep(sFlareStart, sTD, s);
+      pitch = T.MathUtils.lerp(-cfg.glideSlope * 0.45, 0.075, f); // smooth nose-up landing flare
+      planePhases[i] = 'flare';
+    } else if (s <= sLiftOff) {
+      h = 0;
+      const settle = 1 - smoothstep(sTD, sTD + 45, s);
+      const rotate = smoothstep(sLiftOff - 55, sLiftOff, s);
+      pitch = 0.075 * settle + 0.135 * rotate; // settle nosewheel -> level roll -> rotate
+      planePhases[i] = 'roll';
+    } else if (s < sLiftOff + climbTrans) {
+      const c = (s - sLiftOff) / climbTrans;
+      h = 0.5 * cfg.climbSlope * climbTrans * c * c;
+      pitch = T.MathUtils.lerp(0.135, cfg.climbSlope + 0.028, smoothstep(0, 1, c));
+      planePhases[i] = 'climbout';
+    } else {
+      h = 0.5 * cfg.climbSlope * climbTrans + cfg.climbSlope * (s - sLiftOff - climbTrans);
+      pitch = cfg.climbSlope + 0.028;
+      planePhases[i] = 'climbout';
+    }
+
+    // Lock strictly to runway centerline (0 m lateral error, wings level) on short final, flare, roll & liftoff.
+    const approachAir = 1 - smoothstep(-650, -280, s);
+    const dApproachAirDs = -dSmoothstep(-650, -280, s);
+    const climbAir = smoothstep(sLiftOff + 260, sLiftOff + 650, s);
+    const dClimbAirDs = dSmoothstep(sLiftOff + 260, sLiftOff + 650, s);
+    const airMask = approachAir + climbAir;
+    const dAirMaskDs = dApproachAirDs + dClimbAirDs;
+
+    const rawSway = Math.sin(s * cfg.swayFreq + cfg.swayPhase) * cfg.swayAmp;
+    const dRawSwayDs = Math.cos(s * cfg.swayFreq + cfg.swayPhase) * cfg.swayAmp * cfg.swayFreq;
+    const lat = rawSway * airMask;
+    const dLatDs = dRawSwayDs * airMask + rawSway * dAirMaskDs;
+
+    const x = rwy.thX + rwy.dirX * s + rwy.rightX * lat;
+    const z = rwy.thZ + rwy.dirZ * s + rwy.rightZ * lat;
+    const bob = Math.sin(runtime * 0.55 + cfg.swayPhase) * 0.45 * airMask;
+    const y = Math.max(MIN_SAFE_Y, rollY + h + bob);
+
+    const hx = rwy.dirX + rwy.rightX * dLatDs;
+    const hz = rwy.dirZ + rwy.rightZ * dLatDs;
+    const hLen = Math.hypot(hx, hz) || 1;
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
+    tmpFwd.set((hx / hLen) * cp, sp, (hz / hLen) * cp).normalize();
+
+    const turnCurv = -rawSway * cfg.swayFreq * cfg.swayFreq;
+    const bank = T.MathUtils.clamp(
+      (-turnCurv * 620 + Math.sin(runtime * 0.48 + cfg.swayPhase * 1.7) * 0.04 + cfg.rollBias) * airMask,
+      -0.18,
+      0.18,
+    );
+
+    applyAircraftTransform(i, x, y, z, bank);
+  }
+
+  function evalPlane(i, runtime, tier) {
+    const cfg = FLEET[i];
+    if (tier < cfg.minTier) {
+      activeFlags[i] = 0;
+      planePhases[i] = 'inactive';
+      planeMats[i].copy(hiddenMat);
+      planePositions[i].set(0, -900, 0);
+      return;
+    }
+    activeFlags[i] = 1;
+
+    if (cfg.runway) {
+      evalRunwayPlane(i, cfg, runtime);
+      return;
+    }
+
+    planePhases[i] = 'cruise';
+    const cycle = cfg.span / cfg.speed;
+    const u = ((runtime / cycle + cfg.phase) % 1 + 1) % 1;
+    // s runs from -span/2 (NE inbound) through 0 (over campus) to +span/2 (SW toward KLAF)
+    const s = (u - 0.5) * cfg.span;
+
+    // Gentle S-curve campus cruise corridor + subtle convergence SW
+    const converge = 1 - u * 0.28;
+    const latBase = cfg.lat * converge;
+    const sway = Math.sin(s * cfg.swayFreq + cfg.swayPhase) * cfg.swayAmp;
+    const dSwayDs = Math.cos(s * cfg.swayFreq + cfg.swayPhase) * cfg.swayAmp * cfg.swayFreq;
+    const dLatDs = (-cfg.lat * 0.28) / cfg.span + dSwayDs;
+    const lat = latBase + sway;
+
+    const x = KLAF_DIR_X * s + KLAF_RIGHT_X * lat;
+    const z = KLAF_DIR_Z * s + KLAF_RIGHT_Z * lat;
+
+    // Smooth high cruise over campus with gentle thermal bob (always well clear of campus & airport)
+    const bob = Math.sin(runtime * 0.55 + cfg.swayPhase) * 0.55;
+    const y = Math.max(MIN_SAFE_Y, baseGroundY + Math.max(72, cfg.altBase - s * cfg.slope) + bob);
+
+    // Exact velocity tangent for nose-first alignment toward SW
+    const vx = KLAF_DIR_X + KLAF_RIGHT_X * dLatDs;
+    const vz = KLAF_DIR_Z + KLAF_RIGHT_Z * dLatDs;
+    const vy = -cfg.slope * 0.75;
+    tmpFwd.set(vx, vy, vz).normalize();
+
+    // Realistic gentle banking proportional to lateral curve + subtle air-pocket wing rock
+    const turnCurv = -Math.sin(s * cfg.swayFreq + cfg.swayPhase) * cfg.swayAmp * cfg.swayFreq * cfg.swayFreq;
+    const bank = T.MathUtils.clamp(
+      -turnCurv * 680 + Math.sin(runtime * 0.48 + cfg.swayPhase * 1.7) * 0.045 + cfg.rollBias,
+      -0.22,
+      0.22,
+    );
+
+    applyAircraftTransform(i, x, y, z, bank);
   }
 
   function update(dt, runtime, cameraPos, evening = 0, weather = null, tier = 1, indoors = false) {
@@ -830,8 +1003,10 @@ export function buildAircraft(scene, world) {
       x: +planePositions[i].x.toFixed(1),
       y: +planePositions[i].y.toFixed(1),
       z: +planePositions[i].z.toFixed(1),
-      heading: 'SW',
+      heading: cfg.runway ? cfg.runway.heading : 'SW',
       destination: 'KLAF',
+      runway: cfg.runway ? cfg.runway.name : null,
+      phase: planePhases[i],
     }));
   }
 

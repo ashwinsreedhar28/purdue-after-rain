@@ -1028,7 +1028,622 @@ function buildArmstrong(scene, b, material, world) {
 
 // ============================================================================
 // 2. LAWSON COMPUTER SCIENCE BUILDING (159752222, LWSN) — h = 17.6m
+//    + Sculpted Third St / University St Embankment, Limestone Seat-Wall & Curbs
 // ============================================================================
+const lwsnSmooth = (a, b, x) => {
+  const t = T.MathUtils.clamp((x - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+
+// Piecewise-linear centerline of Lawson's south concrete walk (road#1319, rendered halfW = 1.55m)
+const LWSN_SOUTH_WALK = [
+  [-297.4, 142.8],
+  [-289.3, 140.4],
+  [-282.0, 139.4],
+  [-265.3, 140.1],
+  [-251.5, 141.0],
+];
+
+function lawsonWalk1319Z(x) {
+  if (x <= LWSN_SOUTH_WALK[0][0]) return LWSN_SOUTH_WALK[0][1];
+  for (let i = 1; i < LWSN_SOUTH_WALK.length; i++) {
+    const [x0, z0] = LWSN_SOUTH_WALK[i - 1];
+    const [x1, z1] = LWSN_SOUTH_WALK[i];
+    if (x <= x1) return z0 + ((x - x0) / (x1 - x0)) * (z1 - z0);
+  }
+  return LWSN_SOUTH_WALK[LWSN_SOUTH_WALK.length - 1][1];
+}
+
+// North edge of Third Street Mall pedestrian promenade (road#1414, halfW = 2.80m)
+function lawsonThirdMallNorthZ(x) {
+  if (x >= -254.6) return 145.20;
+  return 148.0 - 1.9 * ((-254.6 - x) / 84.9) - 2.80;
+}
+
+// South facade z-envelope of Lawson (e16..e20) extending west to -296
+function lawsonSouthWallZ(x) {
+  if (x >= -267.7) return 131.4;
+  if (x >= -277.6) return 130.2 + ((x - -267.7) / (-277.6 - -267.7)) * 1.1;
+  if (x >= -282.4) return 131.3 + ((x - -277.6) / (-282.4 - -277.6)) * -1.1;
+  return 130.2;
+}
+
+// South boundary of Lawson's north embankment (hugs road#1319 north edge & road#1453 NW edge)
+function lawsonEmbankmentSouthZ(x) {
+  const walkN = lawsonWalk1319Z(x) - 1.56;
+  if (x <= -265.0) return walkN;
+  // Angles NE parallel to road#1453 (-265.3,140.1)->(-258.6,136.2)->(-254.0,132.8)
+  const diag = 138.54 - ((x - -265.0) / 5.4) * 4.25;
+  return Math.min(walkN, diag);
+}
+
+// Centerline z of the architectural Indiana limestone retaining / seat-wall along Lawson's south embankment
+function lawsonSeatWallZ(x) {
+  return lawsonEmbankmentSouthZ(x) - 0.84;
+}
+
+// Walkable elevation lift integrated into world.ground(x, z) for Lawson's median island,
+// south sloped embankment behind the limestone seat-wall, and east University St parkway.
+export function lawsonEmbankmentLift(x, z) {
+  if (x < -297.5 || x > -248.4 || z < 49.0 || z > 145.5) return 0;
+
+  // 1. Third Street Median Turf Island (between road#1319 south edge & 3rd St Mall north edge, clear of East Gateway PURDUE mural)
+  if (x >= -295.6 && x <= -258.9) {
+    const zN = lawsonWalk1319Z(x) + 1.58;
+    const zS = lawsonThirdMallNorthZ(x) - 0.04;
+    if (z >= zN && z <= zS && zS - zN > 0.35) {
+      const v = (z - zN) / (zS - zN);
+      const endFade = lwsnSmooth(-295.6, -291.5, x) * lwsnSmooth(-258.9, -260.4, x);
+      return 0.11 * Math.sin(v * Math.PI) * endFade;
+    }
+  }
+
+  // 2. Lawson South Embankment (between road#1319 / road#1453 north curb & Lawson south wall)
+  if (x >= -296.0 && x <= -259.6 && z >= 129.8 && z <= 141.6) {
+    const zNorth = lawsonSouthWallZ(x) - 0.25;
+    const zSouth = lawsonEmbankmentSouthZ(x);
+    if (z >= zNorth && z <= zSouth && zSouth - zNorth > 0.6) {
+      const zWall = lawsonSeatWallZ(x);
+      const westFade = lwsnSmooth(-295.8, -287.6, x);
+      const eastFade = lwsnSmooth(-259.6, -261.2, x);
+      const endEnv = westFade * eastFade;
+      if (z > zWall) {
+        // Lower 0.84m reveal strip between sidewalk curb and limestone seat-wall
+        const uLow = lwsnSmooth(zSouth, zWall + 0.22, z);
+        return 0.04 * uLow * endEnv;
+      }
+      // Raised embankment behind limestone seat-wall rising smoothly up to Lawson's limestone plinth
+      const uSlope = lwsnSmooth(zWall, zNorth + 0.6, z);
+      const wallStep = lwsnSmooth(zWall + 0.18, zWall - 0.28, z);
+      const baseTerrace = 0.44 + 0.32 * uSlope;
+      // Gentle level soil bench around the 3 mature embankment trees
+      let treeFlat = 0;
+      for (const [tx, tz] of [[-284.2, 135.4], [-276.2, 135.0], [-268.3, 135.4]]) {
+        const d = Math.hypot(x - tx, z - tz);
+        if (d < 1.8) treeFlat = Math.max(treeFlat, 1 - lwsnSmooth(0.75, 1.8, d));
+      }
+      const lift = T.MathUtils.lerp(baseTerrace, 0.50, treeFlat * 0.45);
+      return lift * wallStep * endEnv;
+    }
+  }
+
+  // 3. East N University St parkway strip & building foundation bed
+  if (z >= 49.5 && z <= 133.5) {
+    if (x >= -251.1 && x <= -248.8) {
+      const v = (x - -251.1) / (-248.8 - -251.1);
+      const zFade = lwsnSmooth(49.5, 51.5, z) * lwsnSmooth(133.5, 131.5, z);
+      return 0.06 * Math.sin(v * Math.PI) * zFade;
+    }
+    if (x >= -256.6 && x <= -254.55 && z >= 50.0 && z <= 88.2) {
+      const u = lwsnSmooth(-254.55, -256.2, x);
+      const zFade = lwsnSmooth(50.0, 52.0, z) * lwsnSmooth(88.2, 86.2, z);
+      return 0.18 * u * zFade;
+    }
+  }
+
+  return 0;
+}
+
+function buildLawsonGrounds(m, b, world) {
+  const baseGround = (wx, wz) => (world ? world.ground(wx, wz) - lawsonEmbankmentLift(wx, wz) : b.y);
+  const relY = (wx, wz, off = 0) => baseGround(wx, wz) + off - b.y;
+
+  // Helper: emits a crisp beveled 3D ribbon (curb or limestone retaining wall) along an open or closed polyline
+  function addBeveledRibbon(pts, opts) {
+    const {
+      width = 0.22,
+      bevel = 0.04,
+      topOff = 0.32,
+      botOff = -0.14,
+      closed = false,
+      topColor = '#ccc6ba',
+      faceColor = '#a7a196',
+      finish = 4,
+      capWidth = 0,
+      capThick = 0,
+      capColor = '#dfd9cc',
+      capFinish = 3,
+      perPtTopOff = null,
+    } = opts;
+
+    const n = pts.length;
+    if (n < 2) return;
+    const count = closed ? n : n - 1;
+    const half = width * 0.5;
+    const inner = Math.max(0.01, half - bevel);
+
+    // Precompute mitered normals at each vertex (clamped so tight corners never spike)
+    const segNorms = [];
+    for (let i = 0; i < count; i++) {
+      const [ax, az] = pts[i];
+      const [bx, bz] = pts[(i + 1) % n];
+      const len = Math.hypot(bx - ax, bz - az) || 1;
+      segNorms.push([-(bz - az) / len, (bx - ax) / len]);
+    }
+    const vertNorms = [];
+    for (let i = 0; i < n; i++) {
+      if (closed) {
+        const n0 = segNorms[(i - 1 + count) % count];
+        const n1 = segNorms[i];
+        const nx = n0[0] + n1[0], nz = n0[1] + n1[1];
+        const l = Math.hypot(nx, nz) || 1;
+        const scale = Math.min(1.35, 1 / Math.max(0.72, n0[0] * (nx / l) + n0[1] * (nz / l)));
+        vertNorms.push([(nx / l) * scale, (nz / l) * scale]);
+      } else if (i === 0) {
+        vertNorms.push(segNorms[0]);
+      } else if (i === n - 1) {
+        vertNorms.push(segNorms[count - 1]);
+      } else {
+        const n0 = segNorms[i - 1];
+        const n1 = segNorms[i];
+        const nx = n0[0] + n1[0], nz = n0[1] + n1[1];
+        const l = Math.hypot(nx, nz) || 1;
+        const scale = Math.min(1.35, 1 / Math.max(0.72, n0[0] * (nx / l) + n0[1] * (nz / l)));
+        vertNorms.push([(nx / l) * scale, (nz / l) * scale]);
+      }
+    }
+
+    const topPos = [];
+    const facePos = [];
+    const capPos = [];
+    // Emit quad with verified outward/upward normal direction (refDir = [rx, ry, rz])
+    const pushQ = (arr, a, b0, c, d, rx, ry, rz) => {
+      const e1x = b0[0] - a[0], e1y = b0[1] - a[1], e1z = b0[2] - a[2];
+      const e2x = c[0] - a[0], e2y = c[1] - a[1], e2z = c[2] - a[2];
+      const nx = e1y * e2z - e1z * e2y;
+      const ny = e1z * e2x - e1x * e2z;
+      const nz = e1x * e2y - e1y * e2x;
+      if (nx * rx + ny * ry + nz * rz >= 0) {
+        arr.push(
+          a[0], a[1], a[2], b0[0], b0[1], b0[2], c[0], c[1], c[2],
+          a[0], a[1], a[2], c[0], c[1], c[2], d[0], d[1], d[2],
+        );
+      } else {
+        arr.push(
+          a[0], a[1], a[2], c[0], c[1], c[2], b0[0], b0[1], b0[2],
+          a[0], a[1], a[2], d[0], d[1], d[2], c[0], c[1], c[2],
+        );
+      }
+    };
+
+    for (let i = 0; i < count; i++) {
+      const i1 = (i + 1) % n;
+      const [ax, az] = pts[i];
+      const [bx, bz] = pts[i1];
+      const [nax, naz] = vertNorms[i];
+      const [nbx, nbz] = vertNorms[i1];
+      const [snx, snz] = segNorms[i];
+      const tx = bx - ax, tz = bz - az;
+      const tOffA = perPtTopOff ? perPtTopOff(i, ax, az) : topOff;
+      const tOffB = perPtTopOff ? perPtTopOff(i1, bx, bz) : topOff;
+
+      const pt = (wx, wz, off) => [wx - b.x, relY(wx, wz, off), wz - b.z];
+      const aLBot = pt(ax - nax * half, az - naz * half, botOff);
+      const aLTop = pt(ax - nax * half, az - naz * half, tOffA - bevel);
+      const aLIn = pt(ax - nax * inner, az - naz * inner, tOffA);
+      const aRIn = pt(ax + nax * inner, az + naz * inner, tOffA);
+      const aRTop = pt(ax + nax * half, az + naz * half, tOffA - bevel);
+      const aRBot = pt(ax + nax * half, az + naz * half, botOff);
+
+      const bLBot = pt(bx - nbx * half, bz - nbz * half, botOff);
+      const bLTop = pt(bx - nbx * half, bz - nbz * half, tOffB - bevel);
+      const bLIn = pt(bx - nbx * inner, bz - nbz * inner, tOffB);
+      const bRIn = pt(bx + nbx * inner, bz + nbz * inner, tOffB);
+      const bRTop = pt(bx + nbx * half, bz + nbz * half, tOffB - bevel);
+      const bRBot = pt(bx + nbx * half, bz + nbz * half, botOff);
+
+      // Guaranteed outward-facing side walls & upward-facing top/bevels
+      pushQ(facePos, aLBot, bLBot, bLTop, aLTop, -snx, 0, -snz);
+      pushQ(topPos, aLTop, bLTop, bLIn, aLIn, -snx * 0.5, 1, -snz * 0.5);
+      pushQ(topPos, aLIn, bLIn, bRIn, aRIn, 0, 1, 0);
+      pushQ(topPos, aRIn, bRIn, bRTop, aRTop, snx * 0.5, 1, snz * 0.5);
+      pushQ(facePos, aRTop, bRTop, bRBot, aRBot, snx, 0, snz);
+
+      if (!closed && i === 0) pushQ(facePos, aRBot, aLBot, aLIn, aRIn, -tx, 0, -tz);
+      if (!closed && i === count - 1) pushQ(facePos, bLBot, bRBot, bRIn, bLIn, tx, 0, tz);
+
+      // Optional overhanging limestone coping cap slab (for architectural seat-walls)
+      if (capWidth > 0 && capThick > 0) {
+        const ch = capWidth * 0.5;
+        const cBotA = tOffA - 0.01;
+        const cTopA = tOffA + capThick;
+        const cBotB = tOffB - 0.01;
+        const cTopB = tOffB + capThick;
+        const caLB = pt(ax - nax * ch, az - naz * ch, cBotA);
+        const caLT = pt(ax - nax * ch, az - naz * ch, cTopA);
+        const caRT = pt(ax + nax * ch, az + naz * ch, cTopA);
+        const caRB = pt(ax + nax * ch, az + naz * ch, cBotA);
+        const cbLB = pt(bx - nbx * ch, bz - nbz * ch, cBotB);
+        const cbLT = pt(bx - nbx * ch, bz - nbz * ch, cTopB);
+        const cbRT = pt(bx + nbx * ch, bz + nbz * ch, cTopB);
+        const cbRB = pt(bx + nbx * ch, bz + nbz * ch, cBotB);
+        pushQ(capPos, caLB, cbLB, cbLT, caLT, -snx, 0, -snz);
+        pushQ(capPos, caLT, cbLT, cbRT, caRT, 0, 1, 0);
+        pushQ(capPos, caRT, cbRT, cbRB, caRB, snx, 0, snz);
+        pushQ(capPos, caRB, cbRB, cbLB, caLB, 0, -1, 0);
+        if (!closed && i === 0) pushQ(capPos, caRB, caLB, caLT, caRT, -tx, 0, -tz);
+        if (!closed && i === count - 1) pushQ(capPos, cbLB, cbRB, cbRT, cbLT, tx, 0, tz);
+      }
+    }
+
+    const emit = (arr, color, fin) => {
+      if (!arr.length) return;
+      const g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute(arr, 3));
+      g.computeVertexNormals();
+      m.add(g, color, fin);
+    };
+    emit(facePos, faceColor, finish);
+    emit(topPos, topColor, finish);
+    emit(capPos, capColor, capFinish);
+  }
+
+  // Helper: emits a flush concrete slab polygon (with anchored perimeter skirt) into Lawson's landmark mesh
+  function addConcreteSlab(ring, topOff = 0.281, botOff = -0.14, color = '#949894') {
+    const pts2 = ring.map(([wx, wz]) => new T.Vector2(wx - b.x, -(wz - b.z)));
+    const shape = new T.Shape(pts2);
+    const flat = new T.ShapeGeometry(shape).rotateX(-Math.PI / 2).toNonIndexed();
+    const pos = flat.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const wx = b.x + pos.getX(i);
+      const wz = b.z + pos.getZ(i);
+      pos.setY(i, relY(wx, wz, topOff));
+    }
+    flat.computeVertexNormals();
+    m.add(flat, color, 4);
+
+    // Perimeter vertical skirt down into terrain so zero gaps ever appear on slopes
+    const skirt = [];
+    for (let i = 0; i < ring.length; i++) {
+      const [ax, az] = ring[i];
+      const [bx, bz] = ring[(i + 1) % ring.length];
+      const aT = [ax - b.x, relY(ax, az, topOff), az - b.z];
+      const bT = [bx - b.x, relY(bx, bz, topOff), bz - b.z];
+      const aB = [ax - b.x, relY(ax, az, botOff), az - b.z];
+      const bB = [bx - b.x, relY(bx, bz, botOff), bz - b.z];
+      skirt.push(
+        aB[0], aB[1], aB[2], bB[0], bB[1], bB[2], bT[0], bT[1], bT[2],
+        aB[0], aB[1], aB[2], bT[0], bT[1], bT[2], aT[0], aT[1], aT[2],
+      );
+    }
+    const sg = new T.BufferGeometry();
+    sg.setAttribute('position', new T.Float32BufferAttribute(skirt, 3));
+    sg.computeVertexNormals();
+    m.add(sg, '#81847f', 4);
+  }
+
+  // Collector for smooth vertex-shaded sculpted green turf patches (merged into 1 single draw call)
+  const grassParts = [];
+  const cShade = new T.Color('#475c3e');
+  const cMid = new T.Color('#5a7249');
+  const cSun = new T.Color('#6c8455');
+  const cTmp = new T.Color();
+
+  function addGrassGrid(segU, segV, sampleFn) {
+    const cols = segU + 1, rows = segV + 1;
+    const gridPts = new Array(rows * cols);
+    const gridCol = new Array(rows * cols);
+    for (let j = 0; j < rows; j++) {
+      const v = j / segV;
+      for (let i = 0; i < cols; i++) {
+        const u = i / segU;
+        const [wx, wz, lift, shadeBias = 0] = sampleFn(u, v);
+        const ly = relY(wx, wz, 0.282 + lift);
+        gridPts[j * cols + i] = [wx - b.x, ly, wz - b.z];
+        const ripple = 0.08 * Math.sin(wx * 0.29 + wz * 0.23) + 0.05 * Math.cos(wx * 0.55 - wz * 0.41);
+        const tone = T.MathUtils.clamp(0.28 + lift * 0.62 + shadeBias + ripple, 0, 1);
+        cTmp.copy(cShade).lerp(cMid, Math.min(1, tone * 1.45)).lerp(cSun, Math.max(0, (tone - 0.5) * 1.35));
+        gridCol[j * cols + i] = [cTmp.r, cTmp.g, cTmp.b];
+      }
+    }
+    const pos = [];
+    const col = [];
+    const pushV = idx => {
+      const p = gridPts[idx], c = gridCol[idx];
+      pos.push(p[0], p[1], p[2]);
+      col.push(c[0], c[1], c[2]);
+    };
+    for (let j = 0; j < segV; j++) {
+      for (let i = 0; i < segU; i++) {
+        const a = j * cols + i;
+        const b0 = a + 1;
+        const c = a + cols;
+        const d = c + 1;
+        // Choose winding so face normal points strictly UP (+Y)
+        const pA = gridPts[a], pB = gridPts[b0], pC = gridPts[c];
+        const ny = (pB[2] - pA[2]) * (pC[0] - pA[0]) - (pB[0] - pA[0]) * (pC[2] - pA[2]);
+        if (ny >= 0) {
+          pushV(a); pushV(b0); pushV(c);
+          pushV(b0); pushV(d); pushV(c);
+        } else {
+          pushV(a); pushV(c); pushV(b0);
+          pushV(b0); pushV(c); pushV(d);
+        }
+      }
+    }
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+    geo.computeVertexNormals();
+    grassParts.push(geo);
+  }
+
+  // --------------------------------------------------------------------------
+  // ZONE 1: Third Street Median Turf Island (clear of East Gateway PURDUE mural)
+  //         + Curbed Plaza Tree Pit for the corner tree (-257.8, 142.0)
+  // --------------------------------------------------------------------------
+  {
+    const xs = [-295.4, -293.0, -289.3, -282.0, -274.0, -265.3, -260.4, -259.2];
+    const topEdge = [];
+    const botEdge = [];
+    for (const x of xs) {
+      topEdge.push([x, lawsonWalk1319Z(x) + 1.57]);
+      botEdge.push([x, lawsonThirdMallNorthZ(x) - 0.04]);
+    }
+    const eastN = topEdge[topEdge.length - 1];
+    const eastS = botEdge[botEdge.length - 1];
+    const eastMidZ = (eastN[1] + eastS[1]) * 0.5;
+    const westN = topEdge[0];
+    const westS = botEdge[0];
+    const westMidZ = (westN[1] + westS[1]) * 0.5;
+    const medianLoop = [
+      ...topEdge,
+      [-258.9, eastMidZ - 0.45],
+      [-258.9, eastMidZ + 0.45],
+      ...[...botEdge].reverse(),
+      [-295.85, westMidZ],
+    ];
+    addBeveledRibbon(medianLoop, {
+      width: 0.22,
+      bevel: 0.04,
+      topOff: 0.324,
+      botOff: -0.14,
+      closed: true,
+      topColor: '#d0cac0',
+      faceColor: '#a6a095',
+      finish: 4,
+    });
+    addGrassGrid(20, 5, (u, v) => {
+      const x = T.MathUtils.lerp(-295.3, -259.0, u);
+      const zN = lawsonWalk1319Z(x) + 1.60;
+      const zS = lawsonThirdMallNorthZ(x) - 0.08;
+      const z = T.MathUtils.lerp(zN, zS, v);
+      const endFade = lwsnSmooth(-295.3, -291.5, x) * lwsnSmooth(-259.0, -260.4, x);
+      const lift = 0.01 + 0.105 * Math.sin(v * Math.PI) * endFade;
+      return [x, z, lift, 0.06];
+    });
+    // Crisp flush concrete apron + stone-curbed tree pit framing the SE corner tree (-257.8, 142.0) beside the PURDUE mural
+    addConcreteSlab(
+      [[-259.1, 140.4], [-252.8, 140.8], [-252.8, 145.6], [-259.1, 145.2]],
+      0.281,
+      -0.14,
+      '#929692'
+    );
+    const tx = -257.8, tz = 142.0;
+    const yPit = relY(tx, tz, 0.282);
+    addBeveledRibbon(
+      [[tx - 1.05, tz - 1.05], [tx + 1.05, tz - 1.05], [tx + 1.05, tz + 1.05], [tx - 1.05, tz + 1.05]],
+      { width: 0.16, bevel: 0.03, topOff: 0.33, botOff: -0.12, closed: true, topColor: '#d0cac0', faceColor: '#a6a095', finish: 4 }
+    );
+    m.box(1.94, 0.14, 1.94, tx - b.x, yPit - 0.04, tz - b.z, '#47372a', 0);
+  }
+
+  // --------------------------------------------------------------------------
+  // ZONE 2: Lawson South Embankment, Limestone Retaining Seat-Wall & Curbing
+  // --------------------------------------------------------------------------
+  {
+    // 2a. Continuous beveled concrete sidewalk curb along north edge of road#1319 -> angled NW edge of road#1453 into e15
+    const southCurbPts = [
+      [-296.6, lawsonWalk1319Z(-296.6) - 1.56],
+      [-293.0, lawsonWalk1319Z(-293.0) - 1.56],
+      [-289.3, lawsonWalk1319Z(-289.3) - 1.56],
+      [-282.0, lawsonWalk1319Z(-282.0) - 1.56],
+      [-273.5, lawsonWalk1319Z(-273.5) - 1.56],
+      [-265.0, lawsonWalk1319Z(-265.0) - 1.56],
+      [-262.4, 136.45],
+      [-260.0, 134.55],
+      [-259.1, 132.45],
+    ];
+    addBeveledRibbon(southCurbPts, {
+      width: 0.22,
+      bevel: 0.04,
+      topOff: 0.324,
+      botOff: -0.14,
+      closed: false,
+      topColor: '#cec8bc',
+      faceColor: '#a59f94',
+      finish: 4,
+    });
+
+    // 2b. Architectural Indiana limestone retaining / seat-wall (tapers smoothly on west wing into natural grade)
+    const seatPts = [
+      [-288.4, 132.0], // West return wing-wall tucked into rising hill beside SW corner
+      [-288.4, lawsonSeatWallZ(-288.4)],
+      [-282.0, lawsonSeatWallZ(-282.0)],
+      [-274.0, lawsonSeatWallZ(-274.0)],
+      [-265.0, lawsonSeatWallZ(-265.0)],
+      [-262.6, 135.75],
+      [-260.4, 133.90],
+      [-259.7, 132.15], // Ties cleanly into e15's SW stepped concrete planter cheek!
+    ];
+    addBeveledRibbon(seatPts, {
+      width: 0.44,
+      bevel: 0.03,
+      topOff: 0.72,
+      botOff: -0.16,
+      closed: false,
+      topColor: '#c3baaa',
+      faceColor: '#b0a695',
+      finish: 3,
+      capWidth: 0.56,
+      capThick: 0.09,
+      capColor: '#ded7c9',
+      capFinish: 3,
+      perPtTopOff: idx => (idx === 0 ? 0.54 : 0.72),
+    });
+
+    // 2c. Lower manicured turf reveal strip (0.84m between sidewalk curb & limestone seat-wall)
+    addGrassGrid(20, 3, (u, v) => {
+      const x = T.MathUtils.lerp(-295.6, -260.2, u);
+      const zS = lawsonEmbankmentSouthZ(x) - 0.05;
+      const zW = lawsonSeatWallZ(x) + 0.16;
+      const z = T.MathUtils.lerp(zS, zW, v);
+      const endEnv = lwsnSmooth(-295.6, -289.5, x) * lwsnSmooth(-260.2, -261.2, x);
+      const lift = 0.015 + 0.035 * v * endEnv;
+      return [x, z, lift, -0.02];
+    });
+
+    // 2d. Upper sculpted sloped grassy embankment rising smoothly from behind the seat-wall up to Lawson's limestone plinth!
+    addGrassGrid(28, 8, (u, v) => {
+      const x = T.MathUtils.lerp(-295.6, -260.0, u);
+      const zWall = lawsonSeatWallZ(x) - 0.12;
+      // Tuck north edge smoothly behind Lawson's solid plinth (z = 129.8) so recessed bay e17 never creases the slope
+      const zNorth = 129.8;
+      const z = T.MathUtils.lerp(zWall, zNorth, v);
+      const westFade = lwsnSmooth(-295.6, -287.6, x);
+      const eastFade = lwsnSmooth(-260.0, -261.2, x);
+      const endEnv = westFade * eastFade;
+      // Behind the limestone wall (x > -288.4) hold flush near top of wall (0.44m) rising smoothly to 0.76m against Lawson plinth
+      const baseTerrace = 0.43 + 0.33 * lwsnSmooth(0.0, 0.92, v);
+      let treeFlat = 0;
+      for (const [tx, tz] of [[-284.2, 135.4], [-276.2, 135.0], [-268.3, 135.4]]) {
+        const d = Math.hypot(x - tx, z - tz);
+        if (d < 1.8) treeFlat = Math.max(treeFlat, 1 - lwsnSmooth(0.75, 1.8, d));
+      }
+      const lift = T.MathUtils.lerp(baseTerrace, 0.49, treeFlat * 0.45) * endEnv + 0.02 * (1 - endEnv);
+      return [x, z, lift, 0.10 * v];
+    });
+
+    // 2e. Clean architectural limestone-edged cedar-mulch tree wells around the 4 south Lawson trees
+    for (const [tx, tz, liftY] of [
+      [-284.2, 135.4, 0.52],
+      [-276.2, 135.0, 0.54],
+      [-268.3, 135.4, 0.51],
+      [-292.0, 134.8, 0.24],
+    ]) {
+      const yWell = relY(tx, tz, 0.28 + liftY);
+      // Low beveled stone edging ring + recessed dark cedar mulch bed
+      m.add(
+        new T.CylinderGeometry(1.12, 1.18, 0.30, 12).translate(tx - b.x, yWell - 0.06, tz - b.z),
+        '#b8afa0',
+        3
+      );
+      m.add(
+        new T.CylinderGeometry(0.98, 1.00, 0.28, 12).translate(tx - b.x, yWell - 0.03, tz - b.z),
+        '#47372a',
+        0
+      );
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // ZONE 3: SE Main Staircase Concrete Entry Plaza Apron (eliminates raw corner wedge)
+  // --------------------------------------------------------------------------
+  {
+    const sePlazaRing = [
+      [-265.2, 139.8],
+      [-259.6, 135.1],
+      [-258.5, 131.6],
+      [-254.2, 125.0],
+      [-251.5, 126.2],
+      [-251.6, 140.8],
+    ];
+    addConcreteSlab(sePlazaRing, 0.281, -0.14, '#929692');
+  }
+
+  // --------------------------------------------------------------------------
+  // ZONE 4: East N University St Parkway Strip, Foundation Bed & Concrete Curbing
+  // --------------------------------------------------------------------------
+  {
+    // 4a. East parkway strip between road#1441 east edge and N University St west curb (z = 50..133)
+    const parkwayLoop = [
+      [-251.15, 50.2],
+      [-248.95, 50.2],
+      [-248.90, 92.0],
+      [-248.85, 132.8],
+      [-250.35, 133.2],
+      [-250.05, 118.8],
+      [-251.60, 110.0],
+      [-250.25, 97.5],
+      [-251.35, 86.0],
+      [-251.25, 50.2],
+    ];
+    addBeveledRibbon(parkwayLoop, {
+      width: 0.18,
+      bevel: 0.035,
+      topOff: 0.320,
+      botOff: -0.14,
+      closed: true,
+      topColor: '#cec8bc',
+      faceColor: '#a6a095',
+      finish: 4,
+    });
+    const eastWalkEdgeX = z => {
+      if (z < 85) return -251.25;
+      if (z < 98) return T.MathUtils.lerp(-251.25, -250.25, (z - 85) / 13);
+      if (z < 110) return T.MathUtils.lerp(-250.25, -251.55, (z - 98) / 12);
+      if (z < 120) return T.MathUtils.lerp(-251.55, -250.05, (z - 110) / 10);
+      return T.MathUtils.lerp(-250.05, -250.35, (z - 120) / 13);
+    };
+    addGrassGrid(4, 18, (u, v) => {
+      const z = T.MathUtils.lerp(50.6, 132.5, v);
+      const xW = eastWalkEdgeX(z) + 0.08;
+      const xE = -248.95;
+      const x = T.MathUtils.lerp(xW, xE, u);
+      const zFade = lwsnSmooth(50.6, 52.5, z) * lwsnSmooth(132.5, 130.5, z);
+      return [x, z, 0.015 + 0.055 * Math.sin(u * Math.PI) * zFade, 0.04];
+    });
+
+    // 4b. East foundation curb & gently sloped landscaped bed along Lawson's north-east brick flank (e5, z = 50..87.5)
+    addBeveledRibbon(
+      [
+        [-256.35, 50.2],
+        [-254.65, 50.2],
+        [-254.65, 87.6],
+        [-256.35, 87.6],
+      ],
+      {
+        width: 0.18,
+        bevel: 0.035,
+        topOff: 0.322,
+        botOff: -0.14,
+        closed: false,
+        topColor: '#cec8bc',
+        faceColor: '#a6a095',
+        finish: 4,
+      }
+    );
+    addGrassGrid(4, 12, (u, v) => {
+      const z = T.MathUtils.lerp(50.5, 87.3, v);
+      const x = T.MathUtils.lerp(-254.72, -256.45, u);
+      const zFade = lwsnSmooth(50.5, 52.0, z) * lwsnSmooth(87.3, 85.8, z);
+      return [x, z, 0.02 + 0.18 * u * zFade, 0.05 * u];
+    });
+  }
+
+  return grassParts;
+}
+
 function buildLawson(scene, b, material, world) {
   const m = landmarkBuilder(scene, b, material);
   const baseDrop = -1.15;
@@ -1036,6 +1651,7 @@ function buildLawson(scene, b, material, world) {
   const brickTop = 11.95;
   const metalTop = 15.45;
   const groundAt = (wx, wz) => (world ? world.ground(wx, wz) + 0.28 : b.y) - b.y;
+  const lawsonGrassParts = buildLawsonGrounds(m, b, world);
 
   // Indiana limestone plinth + warm Purdue red brick lower/mid stories + brushed slate-silver metal upper crown
   m.footprint(plinthH - baseDrop, P.limestoneShade, 3, baseDrop);
@@ -1328,6 +1944,22 @@ function buildLawson(scene, b, material, world) {
   });
 
   const model = m.finish(b.name);
+  if (lawsonGrassParts.length) {
+    const grassGeo = mergeGeometries(lawsonGrassParts, false);
+    for (let i = 0; i < lawsonGrassParts.length; i++) lawsonGrassParts[i].dispose();
+    if (grassGeo) {
+      const grassMat = new T.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.94,
+        metalness: 0.0,
+      });
+      const grassMesh = new T.Mesh(grassGeo, grassMat);
+      grassMesh.name = 'Lawson Hall embankments';
+      grassMesh.receiveShadow = true;
+      grassMesh.castShadow = false;
+      model.add(grassMesh);
+    }
+  }
   freezeGroup(model);
   createSignMesh(
     scene,

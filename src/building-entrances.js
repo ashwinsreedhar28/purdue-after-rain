@@ -162,7 +162,8 @@ export function addBuildingEntrances({
     const span = Math.max(bBox[2] - bBox[0], bBox[3] - bBox[1]);
     const height = wallTop - b.y;
     if (height < 3.0 || span < 5.5 || ring.length < 3) continue;
-    if (bespokeCanopySkipIds.has(id)) continue;
+    // Cary East/West/NE/NW get bespoke Tudor limestone portals & stairs in campus-life-icons.js
+    if (bespokeCanopySkipIds.has(id) || id === 75498145 || id === 75498147 || id === 75498142 || id === 75498148) continue;
     // Greek chapters (type 8) get bespoke porticos in greek-coop.js; retail/commercial handled by storefronts.js
     if (style.type === 8 || type === 'retail' || type === 'commercial') continue;
 

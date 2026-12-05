@@ -59,6 +59,8 @@ const WHEEL_POSITIONS = [
   { x: 1.04, y: 0.46, z: -2.92, r: 0.46, scaleY: 1.05, scaleX: 1.25 },
 ];
 const STEAM_COUNT = 14;
+const EMBER_COUNT = 18;
+const _emberColor = new T.Color();
 
 // Zero-allocation scratch objects
 const _dummy = new T.Object3D();
@@ -369,10 +371,14 @@ function buildLocomotiveModel() {
       cyl(0.022, 0.022, 0.16, 6, sx * 0.96, 2.08, rz, brass);
     }
   }
-  // Rear tender bumper, step plate, gold border & ruby taillights
+  // Rear tender bumper, step plate, gold border, twin boost exhaust pipes & ruby taillights
   box(2.08, 0.06, 0.04, 0, 2.00, -4.15, brightGold);
   box(2.08, 0.05, 0.04, 0, 0.88, -4.15, gold);
   box(1.96, 0.14, 0.30, 0, 0.56, -4.24, charcoal);
+  for (const sx of [-0.58, 0.58]) {
+    cyl(0.16, 0.13, 0.44, 10, sx, 0.60, -4.24, jetDark, Math.PI / 2);
+    cyl(0.175, 0.175, 0.06, 10, sx, 0.60, -4.44, brightGold, Math.PI / 2);
+  }
   for (const sx of [-0.74, 0.74]) {
     box(0.28, 0.14, 0.06, sx, 0.96, -4.16, '#ff352c', 0, 0, 0, lampParts);
     box(0.14, 0.10, 0.06, sx * 1.18, 1.88, -4.16, '#ff4838', 0, 0, 0, lampParts);
@@ -506,7 +512,53 @@ function buildLocomotiveModel() {
   beamMesh.visible = false;
   root.add(beamMesh);
 
-  return { root, wheelMesh, lampMat, beamMesh, beamMat };
+  // --- 10. TWIN REAR AFTERBURNER FLAME JETS (1 additive draw call, hidden unless boosting -> +0 idle draw calls) ---
+  const flamePivot = new T.Group();
+  flamePivot.position.set(0, 0.60, -4.44);
+  flamePivot.visible = false;
+  const flameParts = [];
+  const flameLayers = [
+    // [baseRadius, length, baseColor, tipColor]
+    [0.24, 2.65, '#ff4808', '#a80c00'], // Outer blazing crimson-orange plume
+    [0.16, 1.90, '#ffae1a', '#ff5a08'], // Mid golden-amber flame cone
+    [0.095, 1.15, '#fffbe0', '#ffd448'], // Inner white-hot plasma core
+  ];
+  const cBase = new T.Color(), cTip = new T.Color(), cMix = new T.Color();
+  for (const sx of [-0.58, 0.58]) {
+    for (const [rad, len, colA, colB] of flameLayers) {
+      // Cone pointing backward along -Z from z=0 to z=-len
+      const cone = new T.ConeGeometry(rad, len, 10, 1, true);
+      cone.rotateX(-Math.PI / 2);
+      cone.translate(sx, 0, -len * 0.5);
+      const nonIdx = prepPlain(cone);
+      const pos = nonIdx.attributes.position;
+      const col = new Float32Array(pos.count * 3);
+      cBase.set(colA);
+      cTip.set(colB);
+      for (let i = 0; i < pos.count; i++) {
+        const u = T.MathUtils.clamp(-pos.getZ(i) / len, 0, 1);
+        const fade = Math.pow(1 - u, 0.65);
+        cMix.copy(cBase).lerp(cTip, u).multiplyScalar(fade);
+        cMix.toArray(col, i * 3);
+      }
+      nonIdx.setAttribute('color', new T.BufferAttribute(col, 3));
+      flameParts.push(nonIdx);
+    }
+  }
+  const flameMat = new T.MeshBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.92,
+    blending: T.AdditiveBlending,
+    depthWrite: false,
+    side: T.DoubleSide,
+  });
+  const flameMesh = new T.Mesh(mergeAndDispose(flameParts), flameMat);
+  flameMesh.frustumCulled = false;
+  flamePivot.add(flameMesh);
+  root.add(flamePivot);
+
+  return { root, wheelMesh, lampMat, beamMesh, beamMat, flamePivot, flameMat };
 }
 
 // --- ZERO-createOscillator() PRE-BAKED WEBAUDIO HORN & BRASS WHISTLE ENGINE ---
@@ -516,6 +568,7 @@ function createSpecialHornAudio() {
   let ctx = null;
   let hornBuffer = null;
   let whistleBuffer = null;
+  let boostBuffer = null;
   const activeSources = new Set();
 
   function bakeFreightHorn(audioCtx) {
@@ -642,6 +695,37 @@ function createSpecialHornAudio() {
     return buf;
   }
 
+  function bakeBoostRoar(audioCtx) {
+    const sr = audioCtx.sampleRate;
+    const dur = 1.65;
+    const len = Math.floor(sr * dur);
+    const buf = audioCtx.createBuffer(1, len, sr);
+    const data = buf.getChannelData(0);
+
+    let seed = 424242;
+    const noise = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed / 1073741823.5) - 1;
+    };
+
+    let lp1 = 0, lp2 = 0;
+    for (let i = 0; i < len; i++) {
+      const t = i / sr;
+      const atk = Math.min(1, t / 0.075);
+      const rel = Math.min(1, (dur - t) / 0.42);
+      const env = atk * rel;
+      const n = noise();
+      // Deep firebox rumble + roaring jet-afterburner whoosh
+      lp1 += (n - lp1) * 0.085;
+      lp2 += (n - lp2) * 0.24;
+      const crackle = Math.abs(n) > 0.93 ? n * 0.42 : 0;
+      const thump = Math.sin(2 * Math.PI * (52 + t * 18) * t) * 0.32 * Math.exp(-t * 1.4);
+      const roar = lp1 * 2.2 + lp2 * 0.72 + crackle + thump;
+      data[i] = Math.tanh(roar * 1.15) * env * 0.62;
+    }
+    return buf;
+  }
+
   function unlock() {
     if (typeof window === 'undefined') return;
     const Ctor = window.AudioContext || window.webkitAudioContext;
@@ -651,11 +735,33 @@ function createSpecialHornAudio() {
         ctx = new Ctor();
         hornBuffer = bakeFreightHorn(ctx);
         whistleBuffer = bakeBrassWhistle(ctx);
+        boostBuffer = bakeBoostRoar(ctx);
       }
       if (ctx.state === 'suspended') ctx.resume().catch(() => {});
     } catch {
       // Visual locomotive & steam puffs still work cleanly if audio is unavailable.
     }
+  }
+
+  function playBoost() {
+    if (!ctx || ctx.state !== 'running' || !boostBuffer) return;
+    const src = ctx.createBufferSource();
+    src.buffer = boostBuffer;
+    src.playbackRate.value = 0.96 + Math.random() * 0.09;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 1450;
+    filter.Q.value = 0.7;
+    const gain = ctx.createGain();
+    gain.gain.value = 0.22;
+    src.connect(filter).connect(gain).connect(ctx.destination);
+    const entry = { src, filter, gain, panner: null };
+    activeSources.add(entry);
+    src.onended = () => {
+      try { src.disconnect(); filter.disconnect(); gain.disconnect(); } catch {}
+      activeSources.delete(entry);
+    };
+    src.start(ctx.currentTime);
   }
 
   function play(distance, pan, useWhistle = false) {
@@ -720,7 +826,7 @@ function createSpecialHornAudio() {
     activeSources.clear();
   }
 
-  return { unlock, play, silence };
+  return { unlock, play, playBoost, silence };
 }
 
 export function buildBoilermakerSpecial(scene, world, traffic) {
@@ -729,7 +835,7 @@ export function buildBoilermakerSpecial(scene, world, traffic) {
   const stops = path.map(edge => traffic.ruleFor(...edge.b, edge.dx, edge.dz));
   const total = path.length ? path[path.length - 1].startS + path[path.length - 1].length : 0;
 
-  const { root, wheelMesh, lampMat, beamMesh, beamMat } = buildLocomotiveModel();
+  const { root, wheelMesh, lampMat, beamMesh, beamMat, flamePivot, flameMat } = buildLocomotiveModel();
   scene.add(root);
 
   // World-space animated white steam puffs (1 InstancedMesh draw call, 0 allocs)
@@ -747,6 +853,47 @@ export function buildBoilermakerSpecial(scene, world, traffic) {
   for (let i = 0; i < STEAM_COUNT; i++) steamMesh.setMatrixAt(i, _hiddenMat);
   steamMesh.instanceMatrix.needsUpdate = true;
   scene.add(steamMesh);
+
+  // World-space trailing afterburner fireballs & sparks (1 InstancedMesh, hidden unless active -> +0 idle draw calls)
+  const emberGeo = new T.IcosahedronGeometry(0.24, 0);
+  const emberMat = new T.MeshBasicMaterial({
+    color: '#ffffff',
+    transparent: true,
+    opacity: 0.90,
+    blending: T.AdditiveBlending,
+    depthWrite: false,
+  });
+  const emberMesh = new T.InstancedMesh(emberGeo, emberMat, EMBER_COUNT);
+  emberMesh.frustumCulled = false;
+  emberMesh.visible = false;
+  emberMesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  for (let i = 0; i < EMBER_COUNT; i++) {
+    emberMesh.setMatrixAt(i, _hiddenMat);
+    emberMesh.setColorAt(i, _emberColor.set('#ff9922'));
+  }
+  emberMesh.instanceMatrix.needsUpdate = true;
+  if (emberMesh.instanceColor) emberMesh.instanceColor.needsUpdate = true;
+  scene.add(emberMesh);
+
+  const embers = Array.from({ length: EMBER_COUNT }, () => ({
+    age: 99,
+    life: 0.55,
+    x: 0,
+    y: -500,
+    z: 0,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    baseScale: 1.0,
+    spark: false,
+  }));
+  let nextEmber = 0;
+  let emberTimer = 0;
+  let boostHeld = false;
+  let boostPulse = 0;
+  let boostInput = false;
+  let boostIntensity = 0;
+  let boostRoarCooldown = 0;
 
   const puffs = Array.from({ length: STEAM_COUNT }, () => ({
     age: 99,
@@ -907,9 +1054,49 @@ export function buildBoilermakerSpecial(scene, world, traffic) {
     return true;
   }
 
+  function spawnEmber(px, py, pz, vx, vy, vz, life, baseScale, spark = false) {
+    const e = embers[nextEmber];
+    nextEmber = (nextEmber + 1) % EMBER_COUNT;
+    e.age = 0;
+    e.life = life;
+    e.x = px;
+    e.y = py;
+    e.z = pz;
+    e.vx = vx;
+    e.vy = vy;
+    e.vz = vz;
+    e.baseScale = baseScale;
+    e.spark = spark;
+  }
+
+  function triggerBoost(duration = 2.4, soundEnabled = true) {
+    if (!playerDriven) return false;
+    const wasOff = boostPulse <= 0.05 && !boostHeld && !boostInput;
+    boostPulse = Math.max(boostPulse, duration);
+    if (soundEnabled && (wasOff || boostRoarCooldown <= 0)) {
+      hornAudio.playBoost();
+      boostRoarCooldown = 1.15;
+    }
+    return true;
+  }
+
+  function setBoostHeld(active, soundEnabled = true) {
+    const next = Boolean(active) && playerDriven;
+    if (next && !boostHeld && soundEnabled && boostRoarCooldown <= 0) {
+      hornAudio.playBoost();
+      boostRoarCooldown = 1.15;
+    }
+    boostHeld = next;
+  }
+
   function exitDrive() {
     if (!playerDriven) return;
     playerDriven = false;
+    boostHeld = false;
+    boostPulse = 0;
+    boostInput = false;
+    boostIntensity = 0;
+    flamePivot.visible = false;
     speed = Math.min(Math.abs(speed), 3);
     snapToLoop();
   }
@@ -962,13 +1149,22 @@ export function buildBoilermakerSpecial(scene, world, traffic) {
     return enterDrive();
   }
 
-  function driveStep(dt, forward, strafe, brake, boost, blockedFn, bounds) {
+  function driveStep(dt, forward, strafe, brake, boost, blockedFn, bounds, soundEnabled = true) {
     if (!playerDriven) return;
     const stepDt = Math.min(Math.max(Number.isFinite(dt) ? dt : 0, 0), 0.08);
     prevSpeed = speed;
-    const maxFwd = boost ? 16.2 : 12.2;
-    const goal = brake ? 0 : (forward >= 0 ? forward * maxFwd : forward * 5.2);
-    const rate = brake ? 9.5 : (Math.abs(goal) > Math.abs(speed) ? 4.4 : 3.2);
+    const wasBoosting = boostInput || boostHeld || boostPulse > 0;
+    boostInput = Boolean(boost);
+    if (boostPulse > 0) boostPulse = Math.max(0, boostPulse - stepDt);
+    const boostActive = !brake && (boostInput || boostHeld || boostPulse > 0);
+    if (boostActive && !wasBoosting && soundEnabled && boostRoarCooldown <= 0) {
+      hornAudio.playBoost();
+      boostRoarCooldown = 1.15;
+    }
+    const maxFwd = boostActive ? 24.5 : 12.2;
+    const effForward = boostActive && forward === 0 ? 1 : forward;
+    const goal = brake ? 0 : (effForward >= 0 ? effForward * maxFwd : effForward * 5.2);
+    const rate = brake ? 9.5 : (boostActive ? 7.2 : (Math.abs(goal) > Math.abs(speed) ? 4.4 : 3.2));
     speed = T.MathUtils.lerp(speed, goal, Math.min(1, stepDt * rate));
     if (brake && Math.abs(speed) < 0.15) speed = 0;
 
@@ -1154,10 +1350,109 @@ export function buildBoilermakerSpecial(scene, world, traffic) {
     const visible = playerDriven || (!indoors && d2 < cullRangeSq(tier));
     root.visible = visible;
     steamMesh.visible = visible;
+    if (!visible) {
+      flamePivot.visible = false;
+      emberMesh.visible = false;
+      return;
+    }
 
-    if (!visible) return;
+    // 4. Visual transforms, spinning wheels, dusk/night headlamp glow, afterburner flames & rising steam puffs
+    if (boostRoarCooldown > 0) boostRoarCooldown = Math.max(0, boostRoarCooldown - stepDt);
+    const boostTarget = playerDriven && (boostInput || boostHeld || boostPulse > 0) ? 1 : 0;
+    boostIntensity += (boostTarget - boostIntensity) * Math.min(1, stepDt * (boostTarget > boostIntensity ? 14 : 8));
+    if (boostIntensity < 0.01) boostIntensity = 0;
 
-    // 4. Visual transforms, spinning wheels, dusk/night headlamp glow & rising steam puffs
+    if (boostIntensity > 0.02) {
+      flamePivot.visible = true;
+      const flick1 = Math.sin(seconds * 58) * 0.16 + Math.sin(seconds * 97 + 1.3) * 0.10;
+      const flick2 = Math.cos(seconds * 73) * 0.09;
+      const speedKick = Math.min(0.45, Math.max(0, speed) * 0.02);
+      flamePivot.scale.set(
+        (0.75 + boostIntensity * 0.40 + flick2),
+        (0.75 + boostIntensity * 0.40 - flick2),
+        (0.45 + boostIntensity * (0.95 + speedKick) + flick1),
+      );
+      flameMat.opacity = T.MathUtils.clamp(0.45 + boostIntensity * 0.52, 0, 0.96);
+
+      emberTimer -= stepDt;
+      if (emberTimer <= 0) {
+        emberTimer = 0.038;
+        const rightX = cosH, rightZ = -sinH;
+        const exhaustSpeed = Math.max(8.5, Math.abs(speed) * 0.35 + 10.5);
+        for (const sx of [-0.58, 0.58]) {
+          const jitter = Math.sin(seconds * 41 + sx * 9 + nextEmber) * 0.65;
+          spawnEmber(
+            x - sinH * 4.55 + rightX * sx,
+            y + 0.62,
+            z - cosH * 4.55 + rightZ * sx,
+            -sinH * exhaustSpeed + rightX * jitter,
+            0.9 + Math.abs(jitter) * 1.6,
+            -cosH * exhaustSpeed + rightZ * jitter,
+            0.42 + (nextEmber % 3) * 0.09,
+            0.95 + boostIntensity * 0.55,
+            false,
+          );
+        }
+        // Occasional golden furnace spark shooting out the diamond smokestack!
+        if ((nextEmber & 3) === 0) {
+          spawnEmber(
+            x + sinH * 2.82,
+            y + 3.45,
+            z + cosH * 2.82,
+            -sinH * 2.8 + rightX * Math.sin(seconds * 29) * 1.1,
+            4.8,
+            -cosH * 2.8 + rightZ * Math.cos(seconds * 29) * 1.1,
+            0.55,
+            0.58,
+            true,
+          );
+        }
+      }
+    } else {
+      flamePivot.visible = false;
+    }
+
+    let anyEmber = false;
+    for (let i = 0; i < EMBER_COUNT; i++) {
+      const e = embers[i];
+      if (e.age < e.life) {
+        e.age += stepDt;
+        const u = e.age / e.life;
+        if (u < 1) {
+          anyEmber = true;
+          e.x += e.vx * stepDt;
+          e.y += e.vy * stepDt;
+          e.z += e.vz * stepDt;
+          e.vx *= Math.max(0.2, 1 - stepDt * 2.4);
+          e.vz *= Math.max(0.2, 1 - stepDt * 2.4);
+          e.vy += (e.spark ? -4.2 : 1.8) * stepDt;
+          const sc = e.baseScale * (e.spark ? (1 - u * 0.85) : (0.75 + u * 1.25) * (1 - u * u));
+          if (sc > 0.03) {
+            _dummy.position.set(e.x, e.y, e.z);
+            _dummy.rotation.set(u * 4.2 + i, u * 3.1, i * 1.3);
+            _dummy.scale.setScalar(sc);
+            _dummy.updateMatrix();
+            emberMesh.setMatrixAt(i, _dummy.matrix);
+            if (u < 0.25) _emberColor.setRGB(1.0, 0.94, 0.62);
+            else if (u < 0.60) _emberColor.setRGB(1.0, 0.56 - (u - 0.25) * 0.8, 0.08);
+            else _emberColor.setRGB(0.85 * (1 - (u - 0.60) * 1.8), 0.14 * (1 - u), 0.02);
+            emberMesh.setColorAt(i, _emberColor);
+          } else {
+            emberMesh.setMatrixAt(i, _hiddenMat);
+          }
+        } else {
+          emberMesh.setMatrixAt(i, _hiddenMat);
+        }
+      } else {
+        emberMesh.setMatrixAt(i, _hiddenMat);
+      }
+    }
+    emberMesh.visible = anyEmber;
+    if (anyEmber) {
+      emberMesh.instanceMatrix.needsUpdate = true;
+      if (emberMesh.instanceColor) emberMesh.instanceColor.needsUpdate = true;
+    }
+
     root.position.set(x, y, z);
     root.rotation.set(pitch, heading, roll, 'YXZ');
 
@@ -1239,7 +1534,11 @@ export function buildBoilermakerSpecial(scene, world, traffic) {
     summonNear,
     driveStep,
     driving: () => playerDriven,
-    cabPose: () => ({ x, y, z, heading, pitch, speed }),
-    pose: () => ({ x, y, z, heading, speed, playerDriven, honkCount, honking: honkBurstRemaining > 0, loopLength: Math.round(total) }),
+    triggerBoost,
+    setBoostHeld,
+    boosting: () => boostIntensity > 0.05,
+    boostLevel: () => boostIntensity,
+    cabPose: () => ({ x, y, z, heading, pitch, speed, boosting: boostIntensity > 0.05 }),
+    pose: () => ({ x, y, z, heading, speed, playerDriven, boosting: boostIntensity > 0.05, honkCount, honking: honkBurstRemaining > 0, loopLength: Math.round(total) }),
   };
 }

@@ -598,6 +598,23 @@ export function campusMap(world, landmarks, shops, guide, actions) {
     mc.translate(half, half);
     mc.rotate(-yaw);
     mc.drawImage(baseCanvas, -x * scale, -z * scale, baseCanvas.width * scale, baseCanvas.height * scale);
+    // KLAF Purdue University Airport Runways (10/28 & 05/23) drawn smoothly when SW of campus
+    if (player.x < -800 && player.z > 850) {
+      mc.save();
+      mc.lineCap = 'butt';
+      for (const [ax, az, bx, bz, rw] of [
+        [-3198.3, 1610.8, -1134.4, 1940.6, 45.72],
+        [-2129.9, 2250.4, -1167.2, 1430.2, 30.48],
+      ]) {
+        const p0 = project(ax, az), x0 = p0[0], y0 = p0[1];
+        const p1 = project(bx, bz), x1 = p1[0], y1 = p1[1];
+        mc.beginPath(); mc.moveTo(x0, y0); mc.lineTo(x1, y1);
+        mc.strokeStyle = '#3d454c'; mc.lineWidth = Math.max(4, rw * sx * scale); mc.stroke();
+        mc.setLineDash([5, 5]); mc.strokeStyle = 'rgba(244, 240, 226, 0.72)'; mc.lineWidth = 1.2; mc.stroke();
+        mc.setLineDash([]);
+      }
+      mc.restore();
+    }
     routeLine(mc, activeLine, project, 3.2);
 
     // Landmark pins

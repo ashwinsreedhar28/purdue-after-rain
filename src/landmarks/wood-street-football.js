@@ -90,7 +90,7 @@ const HARRYS_MURAL_SLOTS = {
   },
   Bobby: {
     x: 396.98, z: 537.10, turn: 0.14,
-    complaint: 'Lost five bucks betting against Mark and Kirby at West Wood, now I’m waiting in line at Harry’s.',
+    complaint: 'Lost five bucks betting against Mark and Kirby at West Wood — down to the last quarter of this fifth in the Harry’s line.',
     reply: 'Say what’s up to the rest of the West Wood crew right ahead of me under the mural!',
   },
 };
@@ -121,7 +121,7 @@ const CREW = [
     name: 'Abhiram',
     x: 512.0, z: 688.8,
     jacket: '#2d435c', skin: '#5d3826', style: 0,
-    major: { name: 'Computer Science' },
+    major: { name: 'Computer Engineering' },
     complaint: 'If one more pass lands on top of a parked Honda Civic we are running laps.',
     reply: 'We got plenty of open asphalt out here — press F to hop in!',
     throwLines: ['Coming your way!', 'Hit the stride!', 'Catch this!'],
@@ -141,7 +141,7 @@ const CREW = [
     name: 'Samarth',
     x: 522.6, z: 685.2,
     jacket: '#7c3c47', skin: '#966243', style: 0,
-    major: { name: 'Data Science' },
+    major: { name: 'Computer Engineering' },
     complaint: 'Tracking completion percentage in this parking lot is a full-time job.',
     reply: 'Your catch streak starts now — press F to jump in!',
     throwLines: ['Right on the numbers!', 'Incoming!', 'Look alive!'],
@@ -171,7 +171,7 @@ const CREW = [
     name: 'Shiv',
     x: 523.4, z: 699.8,
     jacket: '#9b523c', skin: '#855539', style: 3,
-    major: { name: 'Industrial Engineering' },
+    major: { name: 'Computer Engineering' },
     complaint: 'Two-hand touch rules apply if anyone steps over the curb into Chauncey.',
     reply: 'Hop in with F — I am always open on the corner route.',
     throwLines: ['Corner route!', 'Here you go!', 'Catch!'],
@@ -181,7 +181,7 @@ const CREW = [
     name: 'Ryan',
     x: 517.8, z: 701.6,
     jacket: '#cfb991', skin: '#e2be9f', style: 0,
-    major: { name: 'Mechanical Engineering' },
+    major: { name: 'Accounting and Finance' },
     complaint: 'Gave Kirby my spot on Mark’s die team and now they’re up 10-1 — guess I’m sticking to spirals.',
     reply: 'Press F to jump into the football circle — way safer than facing Mark and Kirby over there!',
     throwLines: ['All yours!', 'High arc!', 'Got you!'],
@@ -220,7 +220,7 @@ const DIE_CREW = [
     x: 503.85, z: 691.45,
     jacket: '#cfc5b2', skin: '#e2be9f', style: 4,
     role: 'player', team: 0, side: -1,
-    major: { name: 'Aeronautical Engineering' },
+    major: { name: 'Aerospace Engineering' },
     complaint: 'Aero major calculating exact drag and spin — me and Mark are cruising 10-1 on this table.',
     reply: 'Zero drops on our end all afternoon. Literally unfair when Mark and I team up.',
   },
@@ -229,7 +229,7 @@ const DIE_CREW = [
     x: 504.95, z: 691.45,
     jacket: '#2a2e34', skin: '#ddb696', style: 3,
     role: 'player', team: 0, side: 1,
-    major: { name: 'Finance' },
+    major: { name: 'Computer Science' },
     complaint: 'Up 10-1 with Kirby right now — honestly thinking about calling the mercy rule before we break a sweat.',
     reply: 'Back-to-back plunks off the Old Gold P. Tell Colin and Karthik to grab the next rack!',
   },
@@ -238,7 +238,7 @@ const DIE_CREW = [
     x: 503.85, z: 695.55,
     jacket: '#2c415c', skin: '#e5c3a6', style: 4,
     role: 'player', team: 1, side: -1,
-    major: { name: 'Computer Engineering' },
+    major: { name: 'Accounting and Finance' },
     complaint: 'Down 10-1 to Mark and Kirby... I swear every single toss they throw clips the cup rim.',
     reply: 'We are NOT getting blown out 11-1 out here — just need ten straight points, easy.',
   },
@@ -247,7 +247,7 @@ const DIE_CREW = [
     x: 504.95, z: 695.55,
     jacket: '#335443', skin: '#8d5b3e', style: 0,
     role: 'player', team: 1, side: 1,
-    major: { name: 'Computer Science' },
+    major: { name: 'Biomedical Engineering' },
     complaint: 'Mark and Kirby are up 10-1 and haven’t missed a single one-handed catch on defense.',
     reply: 'Look at the chalk score on the table — pure pain. Somebody please ice Kirby’s tossing hand.',
   },
@@ -256,7 +256,7 @@ const DIE_CREW = [
     x: 502.85, z: 693.50,
     jacket: '#723640', skin: '#dfb899', style: 2,
     role: 'spectator', team: -1, side: -1,
-    major: { name: 'Industrial Engineering' },
+    major: { name: 'Aerospace Engineering' },
     complaint: 'Official scorekeeper and height ref: Mark & Kirby 10, Colin & Karthik 1. Absolute clinic.',
     reply: 'I keep checking for low tosses to help Colin out, but Mark and Kirby clear the roof every time!',
   },
@@ -888,6 +888,274 @@ function angleDiff(a, b) {
   return d;
 }
 
+function paintGeoColor(geo, hex) {
+  const g = geo.index ? geo.toNonIndexed() : geo.clone();
+  const c = new T.Color(hex);
+  const count = g.getAttribute('position').count;
+  const arr = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    arr[i * 3] = c.r;
+    arr[i * 3 + 1] = c.g;
+    arr[i * 3 + 2] = c.b;
+  }
+  g.setAttribute('color', new T.BufferAttribute(arr, 3));
+  for (const k of Object.keys(g.attributes)) {
+    if (k !== 'position' && k !== 'normal' && k !== 'color') g.deleteAttribute(k);
+  }
+  return g;
+}
+
+function makeJackDanielsLabelTexture() {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  // Iconic matte-black Jack Daniel's Old No. 7 square label
+  ctx.fillStyle = '#111214';
+  ctx.fillRect(0, 0, 128, 128);
+  // Crisp double white ornamental border
+  ctx.strokeStyle = '#f2ede2';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(6, 6, 116, 116);
+  ctx.lineWidth = 1.2;
+  ctx.strokeRect(11, 11, 106, 106);
+  // Corner filigree dots
+  ctx.fillStyle = '#f2ede2';
+  for (const [cx, cy] of [[15, 15], [113, 15], [15, 113], [113, 113]]) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#f7f3ea';
+  ctx.font = '700 18px Georgia, serif';
+  ctx.fillText('JACK', 64, 30);
+  ctx.font = '700 16px Georgia, serif';
+  ctx.fillText('DANIEL’S', 64, 49);
+  // Signature Old No. 7 cartouche badge
+  ctx.strokeStyle = '#e8dfc8';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.ellipse(64, 73, 28, 13, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.font = '700 13px Georgia, serif';
+  ctx.fillText('Old No.7', 64, 73.5);
+  ctx.font = '700 10px system-ui, sans-serif';
+  ctx.fillStyle = '#ddd4c2';
+  ctx.fillText('TENNESSEE', 64, 96);
+  ctx.font = '600 9px system-ui, sans-serif';
+  ctx.fillText('WHISKEY · 750ML', 64, 108);
+  const tex = new T.CanvasTexture(canvas);
+  tex.colorSpace = T.SRGBColorSpace;
+  tex.generateMipmaps = false;
+  tex.minFilter = T.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function buildBobbyHarrysNightKit(root, bobby) {
+  if (!bobby) {
+    return { setVisible() {}, update() {}, dispose() {} };
+  }
+  const leftShoulder = bobby.shoulders?.[0];
+  const rightShoulder = bobby.shoulders?.[1];
+  const disposables = [];
+
+  // 1) Left hand: Quarter-full fifth (750mL) of Jack Daniel's Tennessee Whiskey
+  const bottleRig = new T.Group();
+  bottleRig.name = 'Bobby Jack Daniels Fifth';
+  // Gripped naturally around the bottle neck in Bobby's left hand (0, -0.47, 0.01)
+  bottleRig.position.set(0.012, -0.472, 0.032);
+  bottleRig.rotation.set(0.36, 0.22, 0.08);
+  bottleRig.visible = false;
+  if (leftShoulder) leftShoulder.add(bottleRig);
+
+  // Opaque bottle details merged into 1 draw call: black screw cap, black/gold neck seal,
+  // and quarter-full rich amber whiskey (~25% fill at bottom of the 0.180m square body) + meniscus cap.
+  const opaqueParts = [
+    // Fluted black plastic cap + gold neck foil ring
+    paintGeoColor(new T.CylinderGeometry(0.0175, 0.0175, 0.022, 8).translate(0, 0.068, 0), '#141518'),
+    paintGeoColor(new T.CylinderGeometry(0.0172, 0.0178, 0.026, 8).translate(0, 0.044, 0), '#1a1b20'),
+    paintGeoColor(new T.CylinderGeometry(0.0176, 0.0176, 0.004, 8).translate(0, 0.030, 0), '#d4b56a'),
+    // Quarter-full amber-mahogany Tennessee whiskey inside bottom 25% of square bottle (height 0.045m of 0.180m)
+    paintGeoColor(new T.BoxGeometry(0.070, 0.045, 0.070).translate(0, -0.193, 0), '#8f3f0c'),
+    // Brighter golden-amber meniscus rim at the 1/4-full waterline so the liquid level pops clearly
+    paintGeoColor(new T.BoxGeometry(0.071, 0.005, 0.071).translate(0, -0.169, 0), '#d48224'),
+  ];
+  const bottleOpaqueGeo = mergeGeometries(opaqueParts, false);
+  for (const g of opaqueParts) g.dispose();
+  const bottleOpaqueMat = new T.MeshLambertMaterial({ vertexColors: true });
+  const bottleOpaqueMesh = new T.Mesh(bottleOpaqueGeo, bottleOpaqueMat);
+  bottleOpaqueMesh.raycast = () => {};
+  bottleRig.add(bottleOpaqueMesh);
+  disposables.push(bottleOpaqueGeo, bottleOpaqueMat);
+
+  // Clear transparent glass fifth shell (square body + tapered 4-sided Jack Daniel's shoulder + neck + thick glass base)
+  const glassParts = [
+    paintGeoColor(new T.BoxGeometry(0.080, 0.180, 0.080).translate(0, -0.132, 0), '#dce6ea'),
+    paintGeoColor(new T.BoxGeometry(0.080, 0.012, 0.080).translate(0, -0.222, 0), '#c5d2d8'),
+    paintGeoColor(new T.CylinderGeometry(0.018, 0.0566, 0.046, 4).rotateY(Math.PI * 0.25).translate(0, -0.019, 0), '#dce6ea'),
+    paintGeoColor(new T.CylinderGeometry(0.0158, 0.0172, 0.044, 8).translate(0, 0.024, 0), '#dce6ea'),
+  ];
+  const glassGeo = mergeGeometries(glassParts, false);
+  for (const g of glassParts) g.dispose();
+  const glassMat = new T.MeshLambertMaterial({
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.34,
+    depthWrite: false,
+  });
+  const glassMesh = new T.Mesh(glassGeo, glassMat);
+  glassMesh.renderOrder = 2;
+  glassMesh.raycast = () => {};
+  bottleRig.add(glassMesh);
+  disposables.push(glassGeo, glassMat);
+
+  // Wrap-around black-and-white Jack Daniel's label band positioned cleanly above the 1/4-full amber waterline
+  const labelTex = makeJackDanielsLabelTexture();
+  const labelGeo = new T.BoxGeometry(0.0825, 0.074, 0.0825).translate(0, -0.114, 0);
+  const labelSideMat = new T.MeshLambertMaterial({ map: labelTex, color: '#ffffff' });
+  const labelCapMat = new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+  const labelMesh = new T.Mesh(labelGeo, [
+    labelSideMat, labelSideMat, labelCapMat, labelCapMat, labelSideMat, labelSideMat,
+  ]);
+  labelMesh.raycast = () => {};
+  bottleRig.add(labelMesh);
+  disposables.push(labelGeo, labelSideMat, labelCapMat);
+  if (labelTex) disposables.push(labelTex);
+
+  // 2) Right hand: Lit cigarette (tan filter + crisp white paper + charcoal ash + glowing pulsing ember)
+  const cigRig = new T.Group();
+  cigRig.name = 'Bobby Harrys Night Cigarette';
+  cigRig.position.set(-0.012, -0.472, 0.024);
+  cigRig.rotation.set(1.62, 0.18, 0.10);
+  cigRig.visible = false;
+  if (rightShoulder) rightShoulder.add(cigRig);
+
+  const cigParts = [
+    paintGeoColor(new T.CylinderGeometry(0.0085, 0.0085, 0.028, 6).rotateX(Math.PI * 0.5).translate(0, 0, 0.004), '#cfa066'),
+    paintGeoColor(new T.CylinderGeometry(0.0082, 0.0082, 0.072, 6).rotateX(Math.PI * 0.5).translate(0, 0, 0.054), '#f2efe7'),
+    paintGeoColor(new T.CylinderGeometry(0.0084, 0.0080, 0.014, 6).rotateX(Math.PI * 0.5).translate(0, 0, 0.097), '#52575c'),
+  ];
+  const cigGeo = mergeGeometries(cigParts, false);
+  for (const g of cigParts) g.dispose();
+  const cigMat = new T.MeshLambertMaterial({ vertexColors: true });
+  const cigMesh = new T.Mesh(cigGeo, cigMat);
+  cigMesh.raycast = () => {};
+  const emberGeo = new T.IcosahedronGeometry(0.0105, 0);
+  const emberMat = new T.MeshBasicMaterial({ color: '#d85424' });
+  const emberMesh = new T.Mesh(emberGeo, emberMat);
+  emberMesh.position.set(0, 0, 0.108);
+  emberMesh.raycast = () => {};
+  cigRig.add(cigMesh, emberMesh);
+  disposables.push(cigGeo, cigMat, emberGeo, emberMat);
+
+  // 3) Rising cigarette smoke wisps & exhaled plumes (1 InstancedMesh, 7 instances, strictly night-only)
+  const smokeGeo = new T.IcosahedronGeometry(1, 1);
+  const smokeMat = new T.MeshBasicMaterial({
+    color: '#d8dfe4',
+    transparent: true,
+    opacity: 0.25,
+    depthWrite: false,
+  });
+  const smokeMesh = new T.InstancedMesh(smokeGeo, smokeMat, 7);
+  smokeMesh.frustumCulled = false;
+  smokeMesh.visible = false;
+  smokeMesh.raycast = () => {};
+  smokeMesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  root.add(smokeMesh);
+  disposables.push(smokeGeo, smokeMat);
+
+  const dummy = new T.Object3D();
+  const tipPos = new T.Vector3();
+  const emberIdle = new T.Color('#b8441e');
+  const emberGlow = new T.Color('#ff9d3b');
+  const period = 8.4;
+
+  function setVisible(on) {
+    bottleRig.visible = on;
+    cigRig.visible = on;
+    smokeMesh.visible = on;
+  }
+
+  function applyPose(runtime, nearPlayer) {
+    const cycle = (runtime + 1.8) % period;
+    const lift =
+      T.MathUtils.smoothstep(cycle, 0.65, 1.40) *
+      (1 - T.MathUtils.smoothstep(cycle, 2.25, 3.05));
+    const drag =
+      T.MathUtils.smoothstep(cycle, 1.25, 1.65) *
+      (1 - T.MathUtils.smoothstep(cycle, 2.05, 2.45));
+    // Left arm casually holds the quarter-full Jack fifth out at waist/hip height with gentle sway
+    const leftX = (nearPlayer ? -0.58 : -0.44) + Math.sin(runtime * 0.92) * 0.08;
+    const leftZ = -0.10 + Math.sin(runtime * 0.65) * 0.04;
+    // Right arm raises cigarette to mouth for drags, rests comfortably between puffs
+    const rightX = T.MathUtils.lerp(-0.62 + Math.sin(runtime * 0.78) * 0.06, -2.02, lift);
+    const rightZ = T.MathUtils.lerp(-0.08, -0.42, lift);
+    bobby.avatar.gesture(leftX, rightX, leftZ, rightZ);
+    emberMat.color.lerpColors(emberIdle, emberGlow, drag);
+    emberMesh.scale.setScalar(0.95 + drag * 0.44);
+    return cycle;
+  }
+
+  function updateSmoke(runtime, cycle) {
+    emberMesh.getWorldPosition(tipPos);
+    const dirX = Math.sin(bobby.yaw);
+    const dirZ = Math.cos(bobby.yaw);
+    let inst = 0;
+    // 4 continuous thin curling wisps rising from the glowing cigarette tip
+    for (let p = 0; p < 4; p++) {
+      const age = (runtime * 0.36 + p * 0.25) % 1;
+      const driftX = Math.sin(runtime * 1.25 + p * 2.1) * (0.04 + age * 0.14) + age * 0.24;
+      const driftZ = Math.cos(runtime * 1.05 + p * 1.7) * (0.04 + age * 0.11) + age * 0.14;
+      const fade = Math.sin(age * Math.PI);
+      const r = (0.022 + age * 0.095) * (0.45 + 0.55 * fade);
+      dummy.position.set(tipPos.x + driftX, tipPos.y + 0.03 + age * 0.92, tipPos.z + driftZ);
+      dummy.rotation.set(age * 1.2, runtime * 0.4 + p, 0);
+      dummy.scale.set(r, r * 1.25, r);
+      dummy.updateMatrix();
+      smokeMesh.setMatrixAt(inst++, dummy.matrix);
+    }
+    // 3 exhaled smoke plume wisps drifting out from Bobby's mouth right after a drag (cycle 2.55..5.6)
+    for (let p = 0; p < 3; p++) {
+      const exTime = cycle - (2.55 + p * 0.28);
+      const exAge = exTime / 2.6;
+      if (exAge > 0 && exAge < 1) {
+        const fade = Math.sin(exAge * Math.PI);
+        const mouthY = bobby.position.y + 1.56;
+        const forward = 0.22 + exAge * 0.72;
+        const r = (0.045 + exAge * 0.16) * (0.35 + 0.65 * fade);
+        dummy.position.set(
+          bobby.position.x + dirX * forward + Math.sin(runtime * 1.1 + p) * exAge * 0.18,
+          mouthY + exAge * 0.56,
+          bobby.position.z + dirZ * forward + Math.cos(runtime * 0.9 + p) * exAge * 0.16
+        );
+        dummy.rotation.set(exAge * 0.8, runtime * 0.3 + p, 0);
+        dummy.scale.set(r, r * 0.92, r);
+        dummy.updateMatrix();
+        smokeMesh.setMatrixAt(inst++, dummy.matrix);
+      } else {
+        dummy.position.set(0, -999, 0);
+        dummy.scale.setScalar(0.0001);
+        dummy.updateMatrix();
+        smokeMesh.setMatrixAt(inst++, dummy.matrix);
+      }
+    }
+    smokeMesh.instanceMatrix.needsUpdate = true;
+  }
+
+  function dispose() {
+    if (leftShoulder) leftShoulder.remove(bottleRig);
+    if (rightShoulder) rightShoulder.remove(cigRig);
+    root.remove(smokeMesh);
+    for (const d of disposables) d.dispose();
+  }
+
+  return { setVisible, applyPose, updateSmoke, dispose };
+}
+
 export function buildWoodStreetFootball(scene, world) {
   const root = new T.Group();
   root.name = 'West Wood Football Crew';
@@ -978,6 +1246,8 @@ export function buildWoodStreetFootball(scene, world) {
   const members = CREW.map((spec, idx) => buildMember(spec, idx, lotX, lotZ));
   const dieMembers = DIE_CREW.map((spec, idx) => buildMember(spec, members.length + idx, dieTable.cx, dieTable.cz));
   const allMembers = [...members, ...dieMembers];
+  const bobbyMember = dieMembers.find(m => m.spec.name === 'Bobby') || null;
+  const bobbyNightKit = buildBobbyHarrysNightKit(root, bobbyMember);
 
   // Shared GPU-instanced arms, hands, and legs for all 16 football + beer-die crew members (3 draw calls total!)
   // Swap boundingSphere cleanly between West Wood lot (day) and Harry's Pierce St mural (night 19:30–03:30)
@@ -1670,6 +1940,7 @@ export function buildWoodStreetFootball(scene, world) {
     armInst.visible = crewVisible;
     handInst.visible = crewVisible;
     legInst.visible = crewVisible;
+    bobbyNightKit.setVisible(isNight && crewVisible);
 
     if (isNight) {
       if (joined) leave(playerPos, active ? notice : null, active ? 'Night fell — the West Wood crew headed to Harry’s!' : null);
@@ -1726,15 +1997,20 @@ export function buildWoodStreetFootball(scene, world) {
 
         m.avatar.pose(0, false, false, 0, 0, runtime + m.wavePhase);
         // Natural conversational hand gestures while waiting in line under the mural
-        const talkWave = Math.sin(runtime * 1.85 + m.wavePhase * 1.7);
-        if (nearPlayer) {
-          const greet = -1.35 + Math.sin(runtime * 6.5 + i) * 0.18;
-          m.avatar.gesture(-0.22, greet, -0.10, 0.24);
-        } else if (talkWave > 0.35) {
-          const gLift = -0.58 - (talkWave - 0.35) * 0.42;
-          m.avatar.gesture(-0.26, gLift, -0.10, 0.16);
+        let bobbySmokeCycle = -1;
+        if (m === bobbyMember) {
+          bobbySmokeCycle = bobbyNightKit.applyPose(runtime, nearPlayer);
         } else {
-          m.avatar.gesture(-0.18, -0.22, -0.06, 0.08);
+          const talkWave = Math.sin(runtime * 1.85 + m.wavePhase * 1.7);
+          if (nearPlayer) {
+            const greet = -1.35 + Math.sin(runtime * 6.5 + i) * 0.18;
+            m.avatar.gesture(-0.22, greet, -0.10, 0.24);
+          } else if (talkWave > 0.35) {
+            const gLift = -0.58 - (talkWave - 0.35) * 0.42;
+            m.avatar.gesture(-0.26, gLift, -0.10, 0.16);
+          } else {
+            m.avatar.gesture(-0.18, -0.22, -0.06, 0.08);
+          }
         }
 
         m.badge.visible = showBadges;
@@ -1746,6 +2022,9 @@ export function buildWoodStreetFootball(scene, world) {
         }
 
         m.avatar.model.updateMatrixWorld(true);
+        if (m === bobbyMember && bobbySmokeCycle >= 0) {
+          bobbyNightKit.updateSmoke(runtime, bobbySmokeCycle);
+        }
         for (let s = 0; s < 2; s++) {
           if (m.shoulders[s]) {
             armInst.setMatrixAt(i * 2 + s, m.shoulders[s].matrixWorld);
@@ -2382,6 +2661,7 @@ export function buildWoodStreetFootball(scene, world) {
   }
 
   function dispose() {
+    bobbyNightKit.dispose();
     football.dispose();
     dieTable.dispose();
     crewMat.dispose();

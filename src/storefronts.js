@@ -139,6 +139,7 @@ const interiorGroups=[
   {title:'WALC',point:[16.1,144],normal:[-1,0],names:['Au Bon Pain']},
   {title:'CARY QUADRANGLE',point:[-294,-334],normal:[0,1],names:["Famous Frank's @ Cary Knight Spot"]},
   {title:'HARRISON HALL',point:[-1060.4,400],normal:[1,0],names:['Shen Ye @ Harrison Grill']},
+  {title:'LAWSON HALL',point:[-257.2,131.0],normal:[0.72,0.69],names:['Lawson On-The-Go!']},
 ];
 function indoorGroup(shop){
   return shop.name==='Starbucks'&&shop.branch==='Memorial Union'?interiorGroups[0]:

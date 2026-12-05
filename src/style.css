@@ -460,6 +460,8 @@ body.riding #brake-hint{display:inline}
 
 #world-tools{position:absolute;left:28px;bottom:86px;display:flex;gap:5px;pointer-events:auto;font-size:.78rem}
 #world-tools button{padding:.4rem .55rem;min-height:36px}
+#special-boost{border-color:#ff8636;background:linear-gradient(135deg,rgba(78,24,10,.92),rgba(138,52,14,.92));color:#ffe6b0;font-weight:700}
+#special-boost.boosting{border-color:#ffd452;background:linear-gradient(135deg,#c93408,#ff7d18);color:#fff9e6;box-shadow:0 0 14px rgba(255,120,24,.75)}
 #world-message{position:absolute;left:50%;top:62%;transform:translateX(-50%);max-width:85%;padding:5px 9px;border:1px solid var(--edge);border-radius:5px;background:var(--panel);text-align:center;font-size:.84rem}
 #world-message:empty{display:none}
 #health-status{position:absolute;left:28px;top:240px;padding:.40rem .55rem;background:var(--panel);border:1px solid var(--edge);border-radius:5px;font-size:.72rem}

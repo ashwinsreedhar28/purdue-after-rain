@@ -6,12 +6,14 @@ export const ELLIOTT_ID = 74151922;
 export const HOVDE_ID = 75498146;
 export const UNIVERSITY_HALL_ID = 158307901;
 export const ARMORY_ID = 117147171;
+export const CL50_ID = 309492283;
 
 export const centralCoreIds = [
   ELLIOTT_ID,
   HOVDE_ID,
   UNIVERSITY_HALL_ID,
   ARMORY_ID,
+  CL50_ID,
 ];
 
 export const centralCoreHeights = {
@@ -19,6 +21,7 @@ export const centralCoreHeights = {
   [HOVDE_ID]: 19.2,
   [UNIVERSITY_HALL_ID]: 19.0,
   [ARMORY_ID]: 21.5,
+  [CL50_ID]: 12.6,
 };
 
 // Ready entries for src/main.js `landmarks` array:
@@ -64,6 +67,16 @@ export const centralCoreLandmarks = [
     '812 Third St.',
     [-209.9, 118.5],
     [-209.9, 109.2],
+  ],
+  [
+    'Class of 1950 Lecture Hall (CL50)',
+    'Class of 1950 Lecture Hall (CL50)',
+    -106.6,
+    249.2,
+    [-106.3, 276.5, 0.08],
+    '480 Oval Dr.',
+    [-106.3, 271.0],
+    [-106.6, 260.0],
   ],
 ];
 
@@ -1790,33 +1803,36 @@ function buildArmory(scene, b, material, world = null) {
     overhang: 0.22,
   });
 
-  // 5. PURDUE MILITARY / "FREEDOM" MEMORIAL GATEWAY (SE lawn fronting curved 3rd St promenade,
-  //    verified >=4.04m..8.91m clear of every road, sidewalk, tree & building in data/world.json.gz)
+  // 5. PURDUE MILITARY / "FREEDOM SQUARE" MEMORIAL GATEWAY (SW diagonal walkway from
+  //    3rd St & N University St intersection by Lawson Hall into OSM "Freedom Square" plaza
+  //    centered at (-224.20, 126.05), facing SW at -45 deg toward the intersection).
   //    Merged strictly into Armory's existing finish & sign batches (+0 extra draw calls!)
   {
-    const gwU = 16.5;
-    const gwV = 64.2;
-    const gwAng = 0.42; // facing SE (+sin, +cos) parallel to curved Armory SE promenade sidewalk
+    // SW threshold of OSM Freedom Square (-227.23, 129.03) in Armory local (u, v)
+    const gwU = -17.83;
+    const gwV = 64.29;
+    const gwAng = -Math.PI * 0.25 - yaw; // facing SW (-0.707, +0.707) straight toward 3rd & University / Lawson
     const tu = Math.cos(gwAng);
     const tv = -Math.sin(gwAng);
     const nu = Math.sin(gwAng);
     const nv = Math.cos(gwAng);
     const gwUV = (sRight, sOut) => [gwU + sRight * tu + sOut * nu, gwV + sRight * tv + sOut * nv];
     const pipeCol = '#1e2228';
+    const plazaY = 0.28; // matches OSM Freedom Square pedestrian paver slab (+0.281)
 
-    // Subtle paved limestone/granite memorial threshold apron between the twin piers & flagpole
-    const [apU, apV] = gwUV(0, -1.9);
-    const apG = groundAt(apU, apV);
-    f.box(5.0, 0.42, 6.2, apU, apG - 0.16, apV, PAL.granite, 3, gwAng);
-    f.box(5.24, 0.08, 6.44, apU, apG + 0.02, apV, PAL.limestonePlinth, 3, gwAng);
+    // Subtle limestone/granite memorial curb ring centered on the Freedom Square plaza around the flagpole
+    const [fpU, fpV] = gwUV(0, -4.20);
+    const fpG = groundAt(fpU, fpV);
+    f.box(2.70, 0.05, 2.70, fpU, fpG + plazaY + 0.015, fpV, PAL.limestonePlinth, 3, gwAng);
+    f.box(2.42, 0.04, 2.42, fpU, fpG + plazaY + 0.032, fpV, PAL.granite, 3, gwAng);
 
-    // Twin square red-brick & Indiana-limestone gate piers (1.15m x 2.05m x 1.15m shaft)
+    // Twin square red-brick & Indiana-limestone gate piers straddling the diagonal walkway (4.16m clear opening)
     for (const side of [-1, 1]) {
       const sPier = side * 2.80;
       const [pu, pv] = gwUV(sPier, 0);
-      const pg = groundAt(pu, pv);
+      const pg = groundAt(pu, pv) + plazaY;
 
-      // Stepped chamfered Indiana limestone base plinth (grounded -0.50m into lawn -> zero floating)
+      // Stepped chamfered Indiana limestone base plinth (extends -0.78m below plaza top -> zero floating)
       f.box(1.44, 0.74, 1.44, pu, pg - 0.13, pv, PAL.limestonePlinth, 3, gwAng);
       f.box(1.28, 0.14, 1.28, pu, pg + 0.31, pv, PAL.limestoneLight, 3, gwAng);
 
@@ -1831,20 +1847,20 @@ function buildArmory(scene, b, material, world = null) {
       f.box(1.36, 0.14, 1.36, pu, shaftTop + 0.07, pv, PAL.limestoneLight, 3, gwAng);
       f.box(1.18, 0.07, 1.18, pu, shaftTop + 0.175, pv, PAL.limestone, 3, gwAng);
 
-      // Carved limestone "FREEDOM" inset nameplate on upper SE face + engraved sign in existing sign batch
+      // Carved limestone "FREEDOM" (left/NW) and "SQUARE" (right/SE) inset nameplates facing SW toward Lawson/3rd St
       const [npU, npV] = gwUV(sPier, 0.57);
       const npY = shaftBot + 1.72;
       f.box(0.98, 0.32, 0.09, npU, npY, npV, PAL.limestoneLight, 3, gwAng);
       const [npSignU, npSignV] = gwUV(sPier, 0.625);
       signs.push({
         geometry: f.signPlane(0.92, 0.24, npSignU, npY, npSignV, gwAng),
-        text: 'F R E E D O M',
+        text: side < 0 ? 'F R E E D O M' : 'S Q U A R E',
         font: '700 62px Georgia, "Times New Roman", serif',
         color: '#463e32',
         engrave: true,
       });
 
-      // Warm bronze dedication plaque below the FREEDOM nameplate (3D bronze frame + burnished plate + header strip)
+      // Warm bronze dedication plaque below the nameplate (3D bronze frame + burnished plate + header strip)
       const [plU, plV] = gwUV(sPier, 0.575);
       const plY = shaftBot + 0.88;
       f.box(0.62, 0.46, 0.06, plU, plY, plV, PAL.bronze, 0, gwAng);
@@ -1864,15 +1880,15 @@ function buildArmory(scene, b, material, world = null) {
         color: '#d8ba72',
       });
 
-      // Flanking black 3-rail pipe fence section tying cleanly into each brick pier (4.9m wing)
+      // Flanking black 3-rail pipe fence section tying cleanly into each brick pier (3.16m wing, clear of 3rd & Univ sidewalks)
       const fInner = side * 3.34;
-      const fOuter = side * 8.24;
+      const fOuter = side * 6.50;
       const fLen = Math.abs(fOuter - fInner);
       const fMid = (fInner + fOuter) * 0.5;
       const [fmU, fmV] = gwUV(fMid, 0);
       const [foU, foV] = gwUV(fOuter, 0);
-      const fgIn = pg;
-      const fgOut = groundAt(foU, foV);
+      const fgIn = groundAt(pu, pv) + 0.16;
+      const fgOut = groundAt(foU, foV) + 0.16;
       const fgMid = (fgIn + fgOut) * 0.5;
       const railSlope = Math.atan2(fgOut - fgIn, fLen) * side;
 
@@ -1889,22 +1905,21 @@ function buildArmory(scene, b, material, world = null) {
         );
       }
       // Intermediate & terminal vertical black steel pipe posts with domed caps
-      for (const sPost of [side * 5.80, fOuter]) {
+      for (const sPost of [side * 4.92, fOuter]) {
         const [spU, spV] = gwUV(sPost, 0);
-        const spG = groundAt(spU, spV);
+        const spG = groundAt(spU, spV) + 0.16;
         f.cyl(0.034, 0.034, 1.38, 8, spU, spG + 0.39, spV, pipeCol, 0);
         f.cyl(0.022, 0.038, 0.04, 8, spU, spG + 1.09, spV, '#2b313a', 0);
       }
     }
 
-    // Tall tapered white/silver illuminated American flagpole on stepped limestone plinth behind piers
-    const [fpU, fpV] = gwUV(0, -4.60);
-    const fpG = groundAt(fpU, fpV);
-    // Stepped Indiana limestone plinth (grounded -0.50m into lawn)
-    f.box(1.90, 0.74, 1.90, fpU, fpG - 0.13, fpV, PAL.limestonePlinth, 3, gwAng);
-    f.box(1.38, 0.22, 1.38, fpU, fpG + 0.35, fpV, PAL.limestone, 3, gwAng);
-    f.box(0.92, 0.22, 0.92, fpU, fpG + 0.57, fpV, PAL.limestoneLight, 3, gwAng);
-    const plinthCapY = fpG + 0.68;
+    // Tall tapered white/silver illuminated American flagpole on stepped limestone plinth at center of Freedom Square
+    const fpBase = fpG + plazaY;
+    // Stepped Indiana limestone plinth (extends -0.50m below plaza top -> zero floating)
+    f.box(1.90, 0.74, 1.90, fpU, fpBase - 0.13, fpV, PAL.limestonePlinth, 3, gwAng);
+    f.box(1.38, 0.22, 1.38, fpU, fpBase + 0.35, fpV, PAL.limestone, 3, gwAng);
+    f.box(0.92, 0.22, 0.92, fpU, fpBase + 0.57, fpV, PAL.limestoneLight, 3, gwAng);
+    const plinthCapY = fpBase + 0.68;
 
     // Brushed aluminum/silver base collar + tall tapered white/silver flagpole shaft (12.6m)
     const poleH = 12.6;
@@ -1970,7 +1985,7 @@ function buildArmory(scene, b, material, world = null) {
       const la = gwAng + (li / 3) * Math.PI * 2;
       const lu = fpU + Math.cos(la) * 1.12;
       const lv = fpV + Math.sin(la) * 1.12;
-      const lg = groundAt(lu, lv);
+      const lg = groundAt(lu, lv) + plazaY;
       f.cyl(0.085, 0.105, 0.24, 8, lu, lg + 0.10, lv, PAL.bronze, 0);
       f.cyl(0.072, 0.072, 0.04, 8, lu, lg + 0.23, lv, PAL.glassWarmB, 5);
     }
@@ -1979,6 +1994,411 @@ function buildArmory(scene, b, material, world = null) {
   }
 
   const model = builder.finish('Purdue Armory (AR)');
+  attachSignBatch(model, signs);
+  return freezeModel(model);
+}
+
+// ===========================================================================
+// 5. CLASS OF 1950 LECTURE HALL (CL50) — id 309492283
+//    1990 Scholer Corp postmodern Purdue brick-and-limestone lecture hall:
+//    - Sweeping curved south bow facing Oval Drive & Memorial Mall
+//    - Open-air ground-floor colonnade supported by 9 massive brick columns
+//      with stepped Indiana limestone plinths, collar bands, and capitals
+//      (plus 3 matching arcade columns returning along both East & West wings
+//       and the historic Class of 1950 Time Capsule plaque on the SW column)
+//    - Deeply recessed shaded walkway with coffered concrete soffit ceiling,
+//      warm recessed downlights, and bronze-framed glass lobby doors
+//    - Continuous Indiana limestone belt course / frieze with architectural
+//      CLASS OF 1950 LECTURE HALL lettering over the south arc
+//    - Expansive sweeping second-floor multi-pane window wall overlooking
+//      Memorial Mall, upper brick parapet, deep corbeled limestone cornice,
+//      and stepped acoustic auditorium roof & mechanical penthouse
+// ===========================================================================
+function buildCl50(scene, bldg, finishMaterial, world) {
+  const cx = -106.6;
+  const cz = 249.15;
+  const baseY = world ? world.ground(cx, cz) : bldg.y;
+
+  const builder = landmarkBuilder(scene, { x: cx, y: baseY, z: cz, ring: bldg.ring }, finishMaterial);
+  const f = makeFrame(builder, 0);
+  const signs = [];
+
+  const brick = PAL.brickHovde;
+  const brickDark = PAL.brickHovdeDark;
+  const brickWarm = PAL.brickElliott;
+  const concreteWalk = '#98948a';
+  const soffitLight = '#b7b0a2';
+
+  // Exact curved south bow matching OSM ring (u in [-21.4, +21.6], apex v=+18.85 at u=0)
+  const uMin = -21.4;
+  const uMax = 21.6;
+  const uHalf = (uMax - uMin) * 0.5;
+  const uMid = (uMin + uMax) * 0.5;
+  const vNorth = -18.85;
+  const vArcSide = 13.45;
+  const vArcApex = 18.85;
+  const arcDepth = vArcApex - vArcSide; // 5.40m bow projection
+
+  function arcV(u, inset = 0) {
+    const t = Math.max(-1, Math.min(1, (u - uMid) / uHalf));
+    return vArcApex - arcDepth * t * t - inset;
+  }
+
+  function arcSlope(u) {
+    const t = (u - uMid) / uHalf;
+    return (-2 * arcDepth * t) / uHalf; // dv/du
+  }
+
+  // Build an extruded closed polygon prism in local (u, v) from yBot to yBot + h
+  function addPrism(pts, yBot, h, color, finish = 1) {
+    const shape = new T.Shape(pts.map(([u, v]) => new T.Vector2(u, -v)));
+    const geo = new T.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false })
+      .rotateX(-Math.PI / 2)
+      .translate(0, yBot, 0);
+    builder.add(geo, color, finish);
+  }
+
+  function buildArcRing(u0, u1, vBack, insetOuter, segs = 12) {
+    const pts = [
+      [u0, vBack],
+      [u1, vBack],
+    ];
+    for (let i = segs; i >= 0; i--) {
+      const u = u0 + ((u1 - u0) * i) / segs;
+      pts.push([u, arcV(u, insetOuter)]);
+    }
+    return pts;
+  }
+
+  // Reusable heavy Purdue structural brick column with limestone plinth, collar & capital
+  function addBrickColumn(u, v, colYaw, colH = 4.38, width = 1.18, isTimeCapsule = false) {
+    // Stepped Indiana limestone plinth base
+    f.box(width + 0.30, 0.56, width + 0.30, u, 0.24, v, PAL.limestonePlinth, 3, colYaw);
+    f.box(width + 0.18, 0.16, width + 0.18, u, 0.60, v, PAL.limestoneLight, 3, colYaw);
+    // Heavy Purdue red-brick structural shaft
+    const shaftBot = 0.68;
+    const shaftTop = colH - 0.52;
+    const shaftH = shaftTop - shaftBot;
+    f.box(width, shaftH, width, u, shaftBot + shaftH * 0.5, v, brick, 1, colYaw);
+    // Subtle recessed vertical brick corner reveals / pilasters on front & back faces
+    f.box(width * 0.54, shaftH - 0.14, width + 0.08, u, shaftBot + shaftH * 0.5, v, brickWarm, 1, colYaw);
+    f.box(width + 0.08, shaftH - 0.14, width * 0.54, u, shaftBot + shaftH * 0.5, v, brickWarm, 1, colYaw);
+    // Mid-upper limestone astragal / collar band
+    f.box(width + 0.14, 0.16, width + 0.14, u, shaftTop - 0.24, v, PAL.limestone, 3, colYaw);
+    // Flared limestone capital & abacus supporting cantilevered 2nd floor
+    f.box(width + 0.22, 0.22, width + 0.22, u, colH - 0.36, v, PAL.limestone, 3, colYaw);
+    f.box(width + 0.34, 0.24, width + 0.34, u, colH - 0.13, v, PAL.limestoneLight, 3, colYaw);
+
+    // Historic Class of 1950 Time Capsule bronze plaque embedded on the SW corner column
+    if (isTimeCapsule) {
+      const pYaw = colYaw - 0.38;
+      const nx = Math.sin(pYaw);
+      const nz = Math.cos(pYaw);
+      const rOff = width * 0.5 + 0.08;
+      f.box(0.68, 0.50, 0.08, u + nx * rOff, 1.65, v + nz * rOff, PAL.limestoneLight, 3, pYaw);
+      f.box(0.56, 0.38, 0.09, u + nx * (rOff + 0.02), 1.65, v + nz * (rOff + 0.02), PAL.bronze, 0, pYaw);
+      f.plane(0.46, 0.28, u + nx * (rOff + 0.075), 1.65, v + nz * (rOff + 0.075), pYaw, '#c9a65b', 0);
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // 1. Grounded Arcade Concrete Floor Slab & North Auditorium Drum Base
+  // -------------------------------------------------------------------------
+  const outerRing12 = buildArcRing(uMin, uMax, vNorth, 0, 12);
+  addPrism(outerRing12, -0.45, 0.62, concreteWalk, 4);
+
+  // Recessed ground-floor core (set back 3.7m behind the curved south colonnade &
+  // 2.6m behind the east/west southern arcade returns) — creates genuine deep open colonnade!
+  const vArcadeReturnNorth = 0.8; // solid auditorium drum runs from v=-18.85 to v=+0.8
+  // 1A) North solid auditorium block (ground floor through full height)
+  const northDrumPts = [
+    [-21.2, vNorth],
+    [20.6, vNorth],
+    [20.6, -9.4],
+    [21.6, -9.4],
+    [21.6, vArcadeReturnNorth],
+    [-21.4, vArcadeReturnNorth],
+    [-21.4, -8.5],
+    [-21.2, -8.5],
+  ];
+  addPrism(northDrumPts, -0.35, 1.05, PAL.limestonePlinth, 3);
+  addPrism(northDrumPts, 0.70, 3.72, brick, 1);
+
+  // 1B) Recessed ground-floor curved lobby & lecture hall entry wall (y = 0.15 .. 4.42)
+  const innerLobbyRing = buildArcRing(uMin + 2.75, uMax - 2.75, vArcadeReturnNorth - 0.5, 3.75, 12);
+  addPrism(innerLobbyRing, 0.15, 0.60, PAL.limestonePlinth, 3);
+  addPrism(innerLobbyRing, 0.75, 3.67, brickDark, 1);
+
+  // -------------------------------------------------------------------------
+  // 2. Massive Structural Brick Columns (South Curved Arcade + E/W Returns)
+  // -------------------------------------------------------------------------
+  const colCount = 9; // 8 generous arched/beam bays across the 43m sweeping south facade
+  const colPts = [];
+  for (let i = 0; i < colCount; i++) {
+    const frac = i / (colCount - 1);
+    const u = uMin + 0.55 + (uMax - uMin - 1.10) * frac;
+    const v = arcV(u, 0.58);
+    const slope = arcSlope(u);
+    const colYaw = Math.atan2(-slope, 1); // outward normal facing south-ish along curve
+    colPts.push({ u, v, yaw: colYaw });
+    addBrickColumn(u, v, colYaw, 4.40, 1.22, i === 0);
+  }
+
+  // East & West colonnade return columns (3 bays returning north on both flanks)
+  for (const side of [-1, 1]) {
+    const cu = side < 0 ? uMin + 0.62 : uMax - 0.62;
+    for (const cv of [9.6, 5.6, 1.8]) {
+      addBrickColumn(cu, cv, side < 0 ? -Math.PI * 0.5 : Math.PI * 0.5, 4.40, 1.16, false);
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // 3. Recessed Curved Lobby Entrances, Glazing & Coffered Soffit Ceiling
+  // -------------------------------------------------------------------------
+  for (let i = 0; i < colCount - 1; i++) {
+    const a = colPts[i];
+    const b = colPts[i + 1];
+    const mu = (a.u + b.u) * 0.5;
+    const mvOuter = (a.v + b.v) * 0.5;
+    const du = b.u - a.u;
+    const dv = b.v - a.v;
+    const segLen = Math.hypot(du, dv);
+    const segYaw = Math.atan2(-dv, du); // outward facing yaw along south curve
+    const nx = Math.sin(segYaw);
+    const nz = Math.cos(segYaw);
+
+    // Coffered arcade ceiling beam & warm recessed soffit downlight between columns
+    f.box(segLen + 0.35, 0.24, 0.88, mu, 4.34, mvOuter, PAL.limestone, 3, segYaw);
+    // Radial ceiling beam tying each column back to the recessed lobby wall
+    f.box(0.54, 0.22, 3.65, a.u - Math.sin(a.yaw) * 1.8, 4.30, a.v - Math.cos(a.yaw) * 1.8, soffitLight, 4, a.yaw);
+    // Warm recessed soffit downlight centered under every colonnade bay
+    const lu = mu - nx * 1.75;
+    const lv = mvOuter - nz * 1.75;
+    f.box(0.68, 0.08, 0.68, lu, 4.34, lv, PAL.mullion, 0, segYaw);
+    const dlGeo = new T.PlaneGeometry(0.52, 0.52).rotateX(Math.PI * 0.5).translate(lu, 4.29, lv);
+    builder.add(dlGeo, PAL.glassWarmB, 5);
+
+    // Recessed ground-floor lobby wall glazing & bronze double-door vestibules
+    // Anchor directly to exact inner curved lobby wall surface (arcV(mu, 3.75)) so zero brick ever clips glass!
+    const vInnerExact = arcV(mu, 3.75);
+    const wu = mu + nx * 0.14;
+    const wv = vInnerExact + nz * 0.14;
+    const isDoorBay = i === 1 || i === 3 || i === 4 || i === 6;
+    const bayW = Math.max(2.6, segLen - 1.15);
+    if (isDoorBay) {
+      // Recessed dark bronze entry vestibule with twin glass doors + push bars + illuminated transom
+      f.box(bayW + 0.20, 3.72, 0.28, wu, 2.02, wv, PAL.bronze, 0, segYaw);
+      f.plane(bayW - 0.12, 3.50, wu + nx * 0.155, 2.00, wv + nz * 0.155, segYaw, PAL.glassWarmA, 5);
+      // Center vertical mullion + horizontal transom bar + brushed aluminum door push bars
+      f.plane(0.10, 3.50, wu + nx * 0.175, 2.00, wv + nz * 0.175, segYaw, PAL.mullion, 0);
+      f.plane(bayW, 0.14, wu + nx * 0.175, 2.55, wv + nz * 0.175, segYaw, PAL.mullion, 0);
+      for (const side of [-1, 1]) {
+        const tx = Math.cos(segYaw);
+        const tz = -Math.sin(segYaw);
+        const off = side * (bayW * 0.24);
+        f.box(bayW * 0.36, 0.07, 0.08, wu + tx * off + nx * 0.19, 1.18, wv + tz * off + nz * 0.19, '#d4d0c8', 0, segYaw);
+      }
+    } else {
+      // Wide ground-floor lobby curtain window overlooking the shaded colonnade
+      f.win(wu + nx * 0.06, 2.38, wv + nz * 0.06, bayW, 2.60, segYaw, 500 + i * 7, {
+        warmBias: 2,
+        mullionCols: 2,
+        mullionRows: 1,
+        sill: true,
+        lintel: true,
+      });
+    }
+  }
+  // Radial beam on final SE column
+  const lastCol = colPts[colPts.length - 1];
+  f.box(0.54, 0.22, 3.65, lastCol.u - Math.sin(lastCol.yaw) * 1.8, 4.30, lastCol.v - Math.cos(lastCol.yaw) * 1.8, soffitLight, 4, lastCol.yaw);
+
+  // Solid underside arcade soffit slab sealing the cantilevered 2nd floor overhang
+  addPrism(outerRing12, 4.32, 0.22, soffitLight, 4);
+
+  // -------------------------------------------------------------------------
+  // 4. Continuous Indiana Limestone Belt Course / Frieze (y = 4.42 .. 5.22)
+  // -------------------------------------------------------------------------
+  const beltRing = buildArcRing(uMin - 0.16, uMax + 0.16, vNorth - 0.10, -0.18, 12);
+  addPrism(beltRing, 4.44, 0.78, PAL.limestone, 3);
+  const beltCapRing = buildArcRing(uMin - 0.24, uMax + 0.24, vNorth - 0.14, -0.26, 12);
+  addPrism(beltCapRing, 5.14, 0.14, PAL.limestoneLight, 3);
+
+  // Iconic architectural lettering mounted on a flush carved limestone frieze tablet over center bays
+  f.box(8.15, 0.70, 0.24, 0.2, 4.82, vArcApex + 0.14, PAL.limestoneLight, 3);
+  const signGeo = f.signPlane(7.85, 0.56, 0.2, 4.82, vArcApex + 0.28, 0);
+  signs.push({
+    geometry: signGeo,
+    text: 'CLASS OF 1950 LECTURE HALL',
+    bg: '#cfc5b1',
+    color: '#2c2721',
+    engrave: true,
+    font: '700 44px Georgia, "Times New Roman", serif',
+  });
+
+  // -------------------------------------------------------------------------
+  // 5. Second-Floor Cantilevered Core & Signature Expansive Window Wall (5.28 .. 9.55)
+  // -------------------------------------------------------------------------
+  // Main 2nd-floor brick core (inset 0.22m along the curved bow so expansive curtain-wall
+  // window bays & proud brick piers create crisp 3D architectural relief!)
+  const upperCoreRing = buildArcRing(uMin, uMax, vNorth, 0.22, 12);
+  addPrism(upperCoreRing, 5.28, 4.25, brick, 1);
+
+  // Sweeping curved 2nd-floor window wall across all 8 south bays + proud brick piers above columns
+  for (let i = 0; i < colCount; i++) {
+    const c = colPts[i];
+    const pierV = arcV(c.u, 0.18);
+    // Tall 2nd-floor brick pier aligned cleanly over each ground-floor brick column
+    f.box(1.12, 4.35, 0.72, c.u, 7.42, pierV, brickWarm, 1, c.yaw);
+    // Limestone base block & upper capital band on each 2nd-floor pier
+    f.box(1.24, 0.20, 0.82, c.u, 5.40, pierV + 0.02, PAL.limestoneLight, 3, c.yaw);
+    f.box(1.24, 0.20, 0.82, c.u, 9.48, pierV + 0.02, PAL.limestoneLight, 3, c.yaw);
+  }
+
+  for (let i = 0; i < colCount - 1; i++) {
+    const a = colPts[i];
+    const b = colPts[i + 1];
+    const mu = (a.u + b.u) * 0.5;
+    const du = b.u - a.u;
+    const dv = b.v - a.v;
+    const segLen = Math.hypot(du, dv);
+    const segYaw = Math.atan2(-dv, du);
+    const nx = Math.sin(segYaw);
+    const nz = Math.cos(segYaw);
+    const winW = Math.max(2.9, segLen - 1.18);
+    // Anchor directly onto the exact outer 2nd-floor brick curve (arcV(mu, 0.22)) + proud offset
+    const vOuterExact = arcV(mu, 0.22);
+    const wu = mu + nx * 0.16;
+    const wv = vOuterExact + nz * 0.16;
+    const isCenterLounge = i >= 2 && i <= 5;
+    f.win(wu, 7.42, wv, winW, 3.62, segYaw, 700 + i * 11, {
+      warmBias: isCenterLounge ? 2 : 3,
+      mullionCols: 3,
+      mullionRows: 1,
+      sill: true,
+      lintel: true,
+      frameColor: PAL.bronze,
+      trimColor: PAL.limestoneLight,
+    });
+    // Crisp dark bronze horizontal transom spandrel bar accentuating CL50's signature 2-tier window rhythm
+    f.box(winW + 0.14, 0.14, 0.16, wu + nx * 0.06, 7.82, wv + nz * 0.06, PAL.bronze, 0, segYaw);
+  }
+
+  // East & West 2nd-floor wrap-around window walls + North auditorium brick pilasters & exits
+  for (const side of [-1, 1]) {
+    const wallU = side < 0 ? uMin : uMax;
+    const faceYaw = side < 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
+    const out = side;
+
+    // 3 large 2nd-floor wrap-around window bays above the E/W arcade returns
+    for (let j = 0; j < 3; j++) {
+      const wv = 11.4 - j * 3.9;
+      f.win(wallU + out * 0.05, 7.42, wv, 2.85, 3.55, faceYaw, 820 + side * 17 + j * 9, {
+        warmBias: 3,
+        mullionCols: 2,
+        mullionRows: 1,
+        frameColor: PAL.bronze,
+      });
+      // Vertical brick pier separating each wrap-around window bay
+      f.box(0.42, 4.30, 0.96, wallU + out * 0.12, 7.42, wv - 1.95, brickWarm, 1);
+    }
+
+    // Recessed ground-floor side arcade entry door & window behind E/W return columns
+    const innerSideU = wallU - out * 2.75;
+    f.box(0.24, 3.45, 2.8, innerSideU, 1.90, 7.6, PAL.bronze, 0);
+    f.plane(2.45, 3.20, innerSideU + out * 0.14, 1.90, 7.6, faceYaw, PAL.glassWarmA, 5);
+    f.win(innerSideU + out * 0.04, 2.35, 3.7, 2.6, 2.45, faceYaw, 860 + side * 5, {
+      warmBias: 2,
+      mullionCols: 2,
+      mullionRows: 1,
+    });
+
+    // North auditorium drum brick buttress pilasters & upper corridor clerestory windows
+    for (let pv = -1.5; pv >= -16.5; pv -= 4.8) {
+      f.box(0.46, 10.1, 0.92, wallU + out * 0.14, 5.55, pv, brickWarm, 1);
+      if (pv > -15.5) {
+        f.win(wallU + out * 0.05, 7.65, pv - 2.4, 2.6, 2.25, faceYaw, 910 + Math.round(pv * 3) + side * 7, {
+          warmBias: 4,
+          mullionCols: 2,
+          mullionRows: 1,
+          frameColor: PAL.bronze,
+        });
+      }
+    }
+    // Modest dark-bronze & glass auditorium side exit vestibule canopy at v = -6.3
+    f.box(0.26, 2.95, 2.65, wallU + out * 0.04, 1.62, -6.3, PAL.bronze, 0);
+    f.plane(2.35, 2.70, wallU + out * 0.19, 1.62, -6.3, faceYaw, PAL.glassCoolA, 6);
+    f.box(1.55, 0.18, 3.35, wallU + out * 0.78, 3.22, -6.3, PAL.bronze, 0);
+  }
+
+  // -------------------------------------------------------------------------
+  // 6. Upper Brick Parapet, Deep Corbeled Limestone Cornice & Stepped Auditorium Roof
+  // -------------------------------------------------------------------------
+  // Upper brick attic band (y = 9.53 .. 10.62)
+  const atticRing = buildArcRing(uMin - 0.04, uMax + 0.04, vNorth, -0.04, 12);
+  addPrism(atticRing, 9.53, 1.09, brick, 1);
+
+  // Corbeled Indiana limestone cornice overhang & dark bronze coping (y = 10.62 .. 11.18)
+  const corniceRingA = buildArcRing(uMin - 0.22, uMax + 0.22, vNorth - 0.12, -0.24, 12);
+  addPrism(corniceRingA, 10.62, 0.24, PAL.limestone, 3);
+  const corniceRingB = buildArcRing(uMin - 0.36, uMax + 0.36, vNorth - 0.18, -0.38, 12);
+  addPrism(corniceRingB, 10.86, 0.22, PAL.limestoneLight, 3);
+  const copingRing = buildArcRing(uMin - 0.38, uMax + 0.38, vNorth - 0.20, -0.40, 12);
+  addPrism(copingRing, 11.08, 0.12, PAL.bronze, 2);
+
+  // Dark membrane flat roof deck recessed cleanly behind parapet
+  const roofDeckRing = buildArcRing(uMin + 0.55, uMax - 0.55, vNorth + 0.55, 0.55, 12);
+  addPrism(roofDeckRing, 10.85, 0.18, PAL.slateDark, 2);
+
+  // Stepped acoustic auditorium upper volume & mechanical penthouse (real CL50 massing!)
+  const auditRoofRing = buildArcRing(uMin + 4.4, uMax - 4.4, vNorth + 2.2, 4.8, 10);
+  addPrism(auditRoofRing, 11.00, 1.48, brickDark, 1);
+  const auditCapRing = buildArcRing(uMin + 4.2, uMax - 4.2, vNorth + 2.0, 4.6, 10);
+  addPrism(auditCapRing, 12.48, 0.18, PAL.limestone, 3);
+  // Recessed dark-bronze louvered HVAC screen centered on the auditorium roof
+  f.box(16.0, 0.95, 9.5, 0, 13.05, -2.2, PAL.slateMid, 2);
+  f.box(16.3, 0.12, 9.8, 0, 13.56, -2.2, PAL.bronze, 0);
+
+  // -------------------------------------------------------------------------
+  // 7. Grounded South Plaza Limestone Planters & Purdue Monument Sign
+  // -------------------------------------------------------------------------
+  // Low Purdue brick-and-limestone accent planters flanking SW & SE arcade corners (clear of walkways!)
+  for (const side of [-1, 1]) {
+    const pu = side < 0 ? -19.2 : 19.4;
+    const pv = 16.0;
+    const pyaw = side < 0 ? -0.36 : 0.36;
+    f.box(3.4, 0.52, 1.45, pu, 0.26, pv, brick, 1, pyaw);
+    f.box(3.6, 0.12, 1.65, pu, 0.56, pv, PAL.limestoneLight, 3, pyaw);
+    f.box(3.1, 0.18, 1.15, pu, 0.62, pv, '#46583c', 0, pyaw);
+  }
+
+  // Grounded dark-bronze & limestone Purdue monument sign on SE forecourt facing Oval Drive
+  const smU = 13.4;
+  const smV = 18.55;
+  const smYaw = 0.26;
+  f.box(2.75, 0.34, 0.62, smU, 0.17, smV, PAL.limestonePlinth, 3, smYaw);
+  f.box(2.45, 1.25, 0.36, smU, 0.96, smV, PAL.bronze, 0, smYaw);
+  f.box(2.60, 0.12, 0.48, smU, 1.64, smV, PAL.limestoneLight, 3, smYaw);
+  const monFront = f.signPlane(2.26, 0.88, smU + Math.sin(smYaw) * 0.20, 1.00, smV + Math.cos(smYaw) * 0.20, smYaw);
+  const monBack = f.signPlane(2.26, 0.88, smU - Math.sin(smYaw) * 0.20, 1.00, smV - Math.cos(smYaw) * 0.20, smYaw + Math.PI);
+  signs.push({
+    geometry: monFront,
+    text: 'CLASS OF 1950 LECTURE HALL · CL50',
+    bg: '#1c1b19',
+    border: '#cfb991',
+    color: '#f2e4c4',
+    font: '700 38px Georgia, "Times New Roman", serif',
+  });
+  signs.push({
+    geometry: monBack,
+    text: 'CLASS OF 1950 LECTURE HALL · CL50',
+    bg: '#1c1b19',
+    border: '#cfb991',
+    color: '#f2e4c4',
+    font: '700 38px Georgia, "Times New Roman", serif',
+  });
+
+  const model = builder.finish('Class of 1950 Lecture Hall (CL50)');
   attachSignBatch(model, signs);
   return freezeModel(model);
 }
@@ -2004,6 +2424,9 @@ export function buildCentralCore(scene, world, finishMaterial) {
 
   const armory = byId.get(ARMORY_ID);
   if (armory) built.push(buildArmory(scene, armory, finishMaterial, world));
+
+  const cl50 = byId.get(CL50_ID);
+  if (cl50) built.push(buildCl50(scene, cl50, finishMaterial, world));
 
   return built;
 }
