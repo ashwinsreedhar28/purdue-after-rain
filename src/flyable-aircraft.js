@@ -107,9 +107,9 @@ const FLIGHT_PERF = {
     accel: 12.8,     // crisp takeoff acceleration
     rollRate: 1.65,
     maxBank: 0.92,   // ~53° bank
-    pitchRate: 1.05,
+    pitchRate: 1.18,
     maxPitchUp: 0.48,
-    maxPitchDown: -0.44,
+    maxPitchDown: -0.52,
     turnFactor: 1.12,
     wheelHeight: 1.06,
     cockpitOffset: [0, 0.56, -0.78],
@@ -122,9 +122,9 @@ const FLIGHT_PERF = {
     accel: 15.6,     // twin-engine punch!
     rollRate: 1.50,
     maxBank: 0.88,
-    pitchRate: 0.98,
+    pitchRate: 1.12,
     maxPitchUp: 0.46,
-    maxPitchDown: -0.42,
+    maxPitchDown: -0.50,
     turnFactor: 1.04,
     wheelHeight: 1.08,
     cockpitOffset: [0, 0.58, -0.92],
@@ -137,9 +137,9 @@ const FLIGHT_PERF = {
     accel: 11.8,
     rollRate: 1.75,
     maxBank: 0.95,
-    pitchRate: 1.12,
+    pitchRate: 1.24,
     maxPitchUp: 0.50,
-    maxPitchDown: -0.45,
+    maxPitchDown: -0.54,
     turnFactor: 1.18,
     wheelHeight: 1.08,
     cockpitOffset: [0, 0.54, -0.72],
@@ -913,12 +913,15 @@ export function buildFlyableAircraft(scene, world, opts = {}) {
       touchdownTimer: 0,
       phase: 'PARKED',
       boundaryWarnUntil: 0,
+      runawayTimer: 0,
+      runawayScale: 1,
     };
   });
 
   let activeIdx = -1; // -1 = on foot; 0..planeCount-1 = flying that plane
   let lastRuntime = 0;
   let runwayCycleIdx = -1;
+  const tmpPlaneScale = new T.Vector3(1, 1, 1);
 
   function runwayThresholds() {
     const list = [];
@@ -941,7 +944,8 @@ export function buildFlyableAircraft(scene, world, opts = {}) {
     tmpEuler.set(p.pitch, p.heading + Math.PI, -p.bank, 'YXZ');
     tmpQuat.setFromEuler(tmpEuler);
     tmpPos.set(p.x, p.y, p.z);
-    planeMats[i].compose(tmpPos, tmpQuat, tmpScale);
+    tmpPlaneScale.setScalar(p.runawayScale ?? 1);
+    planeMats[i].compose(tmpPos, tmpQuat, tmpPlaneScale);
   }
 
   function resetPlaneToParking(i) {
@@ -957,6 +961,8 @@ export function buildFlyableAircraft(scene, world, opts = {}) {
     p.vy = 0;
     p.airborne = false;
     p.touchdownTimer = 0;
+    p.runawayTimer = 0;
+    p.runawayScale = 1;
     p.phase = 'PARKED';
     syncPlaneMatrix(i);
   }
@@ -1027,6 +1033,7 @@ export function buildFlyableAircraft(scene, world, opts = {}) {
     let bestD = maxDist;
     for (let i = 0; i < planes.length; i++) {
       const p = planes[i];
+      if (p.runawayTimer > 0) continue;
       const d = Math.hypot(pos.x - p.x, pos.z - p.z);
       if (d < bestD) {
         bestD = d;
@@ -1040,6 +1047,8 @@ export function buildFlyableAircraft(scene, world, opts = {}) {
     const i = T.MathUtils.clamp(index, 0, planeCount - 1);
     activeIdx = i;
     const p = planes[i];
+    p.runawayTimer = 0;
+    p.runawayScale = 1;
     if (onRunway) {
       alignOnRunway(i, runway);
     } else {
@@ -1090,6 +1099,41 @@ export function buildFlyableAircraft(scene, world, opts = {}) {
       planeName: p.cfg.name,
       tail: p.cfg.tail,
     };
+  }
+
+  function bailOut() {
+    if (activeIdx < 0) return null;
+    const i = activeIdx;
+    const p = planes[i];
+    const agl = p.y - surfaceY(p.x, p.z);
+    if (!p.airborne || agl < 4.5) {
+      const groundExit = exitFlight();
+      return groundExit ? { ...groundExit, bailed: false } : null;
+    }
+    const horizSpeed = Math.max(p.speed, p.perf.vCruise * 0.88) * Math.cos(p.pitch);
+    const jump = {
+      bailed: true,
+      x: p.x,
+      y: p.y - 1.35,
+      z: p.z,
+      heading: p.heading,
+      speed: p.speed,
+      vx: Math.sin(p.heading) * horizSpeed,
+      vy: p.vy,
+      vz: Math.cos(p.heading) * horizSpeed,
+      agl,
+      tail: p.cfg.tail,
+      shortName: p.cfg.shortName,
+    };
+    activeIdx = -1;
+    audio.silence();
+    // Empty plane continues flying straight in the same direction for ~5.8s before smoothly shrinking/vanishing into the sky
+    p.runawayTimer = 5.8;
+    p.runawayScale = 1.0;
+    p.pitch = T.MathUtils.clamp(p.pitch, -0.02, 0.12);
+    p.speed = Math.max(p.speed, p.perf.vCruise * 0.88);
+    p.phase = 'RUNAWAY';
+    return jump;
   }
 
   function toggleLandingLight() {
@@ -1198,14 +1242,21 @@ export function buildFlyableAircraft(scene, world, opts = {}) {
       const speedTurnScale = T.MathUtils.clamp(p.speed / perf.vCruise, 0.45, 1.35);
       p.heading -= Math.sin(p.bank) * perf.turnFactor * speedTurnScale * cdt;
 
-      // Pitch control (pull back = climb, push forward = dive; gentle auto-trim when hands-off)
+      // Pitch control (climb / descend; responsive nose-down and natural descent when throttle is cut)
       const pitchInput = pitchUp - pitchDown;
       if (Math.abs(pitchInput) > 0.02) {
-        p.pitch = T.MathUtils.clamp(p.pitch + pitchInput * perf.pitchRate * cdt, perf.maxPitchDown, perf.maxPitchUp);
+        const rate = pitchInput < 0 ? perf.pitchRate * 1.28 : perf.pitchRate;
+        p.pitch = T.MathUtils.clamp(p.pitch + pitchInput * rate * cdt, perf.maxPitchDown, perf.maxPitchUp);
+      } else if (throttleDown > 0.05 && p.throttle <= 0.25) {
+        // Holding S at low/idle throttle smoothly lowers the nose into a controlled descent
+        const descentTarget = -0.24;
+        p.pitch += (descentTarget - p.pitch) * Math.min(1, cdt * 2.2);
       } else {
-        // Subtle nose trim toward slight climb at full power or gentle glideslope at idle
-        const trimPitch = (p.throttle - 0.58) * 0.14 - Math.abs(Math.sin(p.bank)) * 0.04;
-        p.pitch += (trimPitch - p.pitch) * Math.min(1, cdt * 1.4);
+        // Level cruise at high power (no runaway auto-climb) and gentle glideslope when power is pulled back
+        const trimPitch = p.throttle >= 0.65
+          ? (p.throttle - 0.85) * 0.04 - Math.abs(Math.sin(p.bank)) * 0.03
+          : (p.throttle - 0.65) * 0.22 - Math.abs(Math.sin(p.bank)) * 0.04;
+        p.pitch += (trimPitch - p.pitch) * Math.min(1, cdt * 1.6);
       }
 
       // Airspeed energy balance (thrust vs drag vs climb/dive gravity exchange)
@@ -1274,9 +1325,9 @@ export function buildFlyableAircraft(scene, world, opts = {}) {
       const newGearY = surfaceY(p.x, p.z) + perf.wheelHeight * p.cfg.scale;
       if (p.y <= newGearY) {
         const sinkRate = -p.vy;
-        const levelEnough = Math.abs(p.bank) < 0.45 && p.pitch > -0.34;
+        const levelEnough = Math.abs(p.bank) < 0.58 && p.pitch > -0.46;
         const onFlat = isOnRunwayOrApron(p.x, p.z) || !blockedFn?.(p.x, p.z, newGearY + 0.5);
-        if (sinkRate < 11.5 && levelEnough && onFlat) {
+        if (sinkRate < 16.5 && levelEnough && onFlat) {
           // Smooth touchdown!
           p.y = newGearY;
           p.vy = 0;
@@ -1388,8 +1439,8 @@ export function buildFlyableAircraft(scene, world, opts = {}) {
     if (!c) return '';
     const hdg = String(c.headingDeg).padStart(3, '0');
     const hint = !c.airborne
-      ? (c.airspeedKt >= 42 ? 'Pull Up [Space] to Takeoff!' : 'Throttle [W/Shift] · Steer [A/D] · Rwy [R]')
-      : 'Climb [Space] · Dive [↑] · Bank [A/D] · POV [F]';
+      ? (c.airspeedKt >= 42 ? 'Pull Up [Space/↑] to Takeoff!' : 'Throttle [W/Shift] · Steer [A/D] · Rwy [R]')
+      : 'Up [Space/↑] · Down [↓/Q/Ctrl] · Power [W/S] · Bank [A/D] · POV [F] · Jump [E]';
     return `${c.tail} ${c.shortName} · ${c.airspeedKt} kt · ${c.altitudeFt} ft · HDG ${hdg}° · THR ${c.throttlePct}% · ${hint}`;
   }
 
@@ -1403,8 +1454,10 @@ export function buildFlyableAircraft(scene, world, opts = {}) {
 
     // Distance-cull entire fleet when player is NOT flying and camera is far from airport
     // (guarantees 0 draw calls at 210 W Wood Street, PMU, and Engineering Fountain!)
+    let hasRunaway = false;
+    for (let i = 0; i < planes.length; i++) if (planes[i].runawayTimer > 0) { hasRunaway = true; break; }
     const cullDist = tier === 0 ? 240 : tier === 1 ? 340 : 480;
-    let visible = activeIdx >= 0;
+    let visible = activeIdx >= 0 || hasRunaway;
     if (!visible && cameraPos) {
       const lim2 = cullDist * cullDist;
       for (let i = 0; i < planes.length; i++) {
@@ -1427,8 +1480,17 @@ export function buildFlyableAircraft(scene, world, opts = {}) {
       if (i === activeIdx) {
         const rpm = 14 + p.throttle * 52 + (p.speed / p.perf.vMax) * 18;
         p.propAngle += dt * rpm;
-      } else {
-        // Idle parked props stay still
+      } else if (p.runawayTimer > 0) {
+        const cdt = Math.min(Math.max(dt, 0), 0.05);
+        p.runawayTimer -= cdt;
+        const hs = p.speed * Math.cos(p.pitch);
+        p.x += Math.sin(p.heading) * hs * cdt;
+        p.z += Math.cos(p.heading) * hs * cdt;
+        p.y += p.speed * Math.sin(p.pitch) * cdt;
+        p.bank *= Math.exp(-cdt * 2.5);
+        p.propAngle += cdt * 46;
+        p.runawayScale = p.runawayTimer < 1.6 ? Math.max(0.001, Math.pow(Math.max(0, p.runawayTimer) / 1.6, 1.6)) : 1.0;
+        if (p.runawayTimer <= 0) resetPlaneToParking(i);
       }
       syncPlaneMatrix(i);
     }
@@ -1443,7 +1505,7 @@ export function buildFlyableAircraft(scene, world, opts = {}) {
       propMesh.setMatrixAt(s, tmpPropWorld);
     }
     propMesh.instanceMatrix.needsUpdate = true;
-    propMat.opacity = activeIdx >= 0 ? 0.44 : 0.72;
+    propMat.opacity = (activeIdx >= 0 || hasRunaway) ? 0.44 : 0.72;
 
     // Update FAA navigation / strobe / beacon / landing lights
     const weatherBoost = weather && weather.kind !== 'clear' ? weather.strength * 0.35 : 0;
@@ -1452,7 +1514,7 @@ export function buildFlyableAircraft(scene, world, opts = {}) {
       const ls = lightSpecs[l];
       const pi = ls.planeIdx;
       const p = planes[pi];
-      const isFlying = pi === activeIdx;
+      const isFlying = pi === activeIdx || p.runawayTimer > 0;
       tmpLightWorld.copy(ls.offset).applyMatrix4(planeMats[pi]);
       lightPositions[l * 3] = tmpLightWorld.x;
       lightPositions[l * 3 + 1] = tmpLightWorld.y;
@@ -1470,6 +1532,7 @@ export function buildFlyableAircraft(scene, world, opts = {}) {
         } else {
           glow = 0.28 + nightBoost * 0.82;
         }
+        glow *= (p.runawayScale ?? 1);
       } else {
         // Subtle parked nav glint at night so planes are easy to spot on the ramp
         glow = (ls.kind === 'red' || ls.kind === 'green') ? nightBoost * 0.28 : 0;
@@ -1537,6 +1600,7 @@ export function buildFlyableAircraft(scene, world, opts = {}) {
     enterFlight,
     enterNearest,
     exitFlight,
+    bailOut,
     alignOnRunway,
     toggleLandingLight,
     setAirportSpec,

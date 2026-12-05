@@ -93,6 +93,7 @@ import { addEverFootprint, buildEver, everLandmark } from './landmarks/ever.js';
 import { buildParkingLots } from './parking-lots.js';
 import { buildAircraft } from './aircraft.js';
 import { buildFlyableAircraft } from './flyable-aircraft.js';
+import { buildParachute } from './parachute.js';
 import { AIRPORT_BOUNDS, airportLandmarks, buildAirport, isInAirportZone } from './landmarks/airport.js';
 import { buildAirportBuildings } from './landmarks/airport-buildings.js';
 import { buildBoilermakerSpecial } from './boilermaker-special.js';
@@ -346,7 +347,8 @@ async function boot(){
   const sky=atmosphere(scene,renderer,materials.tier), updatePrecipitation=precipitation(scene);
   const aircraft=buildAircraft(scene,world);
   const flyable=buildFlyableAircraft(scene,world);
-  let flightCockpitPov=false;
+  const parachute=buildParachute(scene,world);
+  let flightCockpitPov=false, flightLookYaw=0, flightLookPitch=0;
   const scooter=scooterModel();scooter.visible=false;scene.add(scooter);
   let playerProfile=loadProfile();
   const avatar=customPerson(playerProfile);
@@ -497,7 +499,7 @@ async function boot(){
       if(distance<18&&!reducedMotion)leapRumble=Math.max(leapRumble,T.MathUtils.clamp((18-distance)/18,0.18,0.85));
     },
     caught(){
-      closeConversations();resetEmotes();dismount();clear();
+      closeConversations();resetEmotes();dismount();parachute.cancel();parachute.silence();clear();
       paint.clearOwn();
       if(online.enabled){
         queuedCleanup=true;sendPaintCleanup();
@@ -708,7 +710,7 @@ async function boot(){
     if(ampmResult.open)ampmResult.close();
     ampmArrest=null;declinedAmpmOffer=false;ampmPrompt.hidden=true;
     pete.reset(true);sound.silence();impact=escapeUntil=yellUntil=leapRumble=0;peteYell.textContent='';
-    dismount();if(special.driving())special.exitDrive();if(flyable.flying()){flyable.exitFlight();flightCockpitPov=false;camera.up.set(0,1,0);}pondInteract.reset();slayterSled()?.reset();bus=null;anchor=null;face=null;fountainRun.onFastTravel(worldNotice,guide);guide.clear();velocity.set(0,0,0);
+    dismount();if(special.driving())special.exitDrive();if(flyable.flying()){flyable.exitFlight();flightCockpitPov=false;flightLookYaw=0;flightLookPitch=0;camera.up.set(0,1,0);}parachute.cancel();parachute.silence();pondInteract.reset();slayterSled()?.reset();bus=null;anchor=null;face=null;fountainRun.onFastTravel(worldNotice,guide);guide.clear();velocity.set(0,0,0);
     const direct=p===spawn;
     const candidate=exterior(p);
     const [x,z]=candidate||[spawn.x,spawn.z];
@@ -735,7 +737,7 @@ async function boot(){
   }
   function start(join=false){
     if(playing)return;
-    playing=true;if(soundSetting.checked){sound.unlock();special.unlockAudio();flyable.unlockAudio();bigDrum.unlockAudio();campusMusic.unlock();fountainRun.unlockAudio();}document.body.classList.add('playing');
+    playing=true;if(soundSetting.checked){sound.unlock();special.unlockAudio();flyable.unlockAudio();parachute.unlockAudio();bigDrum.unlockAudio();campusMusic.unlock();fountainRun.unlockAudio();}document.body.classList.add('playing');
     $('#title').hidden=true;$('#hud').hidden=false;chatButton.hidden=false;photoButton.hidden=false;passportButton.hidden=false;avatar.model.visible=!firstPerson;
     travel(spawn);
     if(join){onlineSetting.checked=true;online.setEnabled(true);}
@@ -859,25 +861,40 @@ async function boot(){
     if(!playing||isCaught()||ampmArrest!==null||policeChase)return false;
     if(indoors)setIndoors(null);
     if(special.driving())exitSpecialDrive();
-    dismount();pondInteract.reset();slayterSled()?.reset();bus=null;anchor=null;resetEmotes();
+    dismount();parachute.cancel();parachute.silence();pondInteract.reset();slayterSled()?.reset();bus=null;anchor=null;resetEmotes();
     const pose=flyable.enterFlight(index,opts);
     if(!pose)return false;
     fountainRun.onFastTravel(worldNotice,guide);guide.clear();
     lazy.updateProximity(pose.x,pose.z,{maxBuilds:12});
     lastCullX=Infinity;
-    flightCockpitPov=false;
+    flightCockpitPov=false;flightLookYaw=0;flightLookPitch=0;
     camera.up.set(0,1,0);
     position.set(pose.x,pose.y,pose.z);
     velocity.set(0,0,0);
     avatar.model.visible=false;snapCamera=true;nextHud=0;
     if(soundSetting.checked)flyable.unlockAudio();
-    worldNotice(pose.tail+' '+pose.shortName+' ready! W/Shift throttle · Space pull up · A/D steer · R KLAF runways · F cockpit · E exit');
+    worldNotice(pose.tail+' '+pose.shortName+' ready! W/S throttle · Space/↑ climb · ↓/Q/Ctrl descend · A/D steer · Drag look · R runways · F cockpit · E jump/exit');
     return true;
   }
   function exitFlyable(){
     if(!flyable.flying())return;
+    const curPose=flyable.cockpitPose();
+    if(curPose&&curPose.airborne&&curPose.altitudeFt>=15){
+      const jumpData=flyable.bailOut();
+      if(jumpData?.bailed){
+        flightCockpitPov=false;flightLookYaw=0;flightLookPitch=0;
+        camera.up.set(0,1,0);
+        position.set(jumpData.x,jumpData.y,jumpData.z);
+        velocity.set(jumpData.vx*.4,0,jumpData.vz*.4);
+        yaw=Math.PI-jumpData.heading;pitch=-.18;
+        grounded=false;avatar.model.visible=!firstPerson;snapCamera=true;nextHud=0;
+        parachute.deploy(jumpData,soundSetting.checked);
+        worldNotice('🪂 Jumped from '+jumpData.tail+'! WASD steer · Space slow/flare · Shift dive fast!');
+        return;
+      }
+    }
     const drop=flyable.exitFlight();
-    flightCockpitPov=false;
+    flightCockpitPov=false;flightLookYaw=0;flightLookPitch=0;
     camera.up.set(0,1,0);
     if(drop){
       lazy.updateProximity(drop.x,drop.z,{maxBuilds:12});
@@ -1092,7 +1109,7 @@ async function boot(){
     yaw=Math.atan2(targetX-x,z-targetZ);pitch=-.02;
     avatar.model.rotation.y=Math.PI-yaw;
     grounded=true;focus=room===phi?'Phi Delta Theta':'AM:PM General Store';nextHud=0;
-    if(enter){pete.reset(true);sound.silence();special.silence();flyable.silence();bigDrum.silence();campusMusic.silence();fountainRun.silenceAudio();}
+    if(enter){pete.reset(true);sound.silence();special.silence();flyable.silence();parachute.cancel();parachute.silence();bigDrum.silence();campusMusic.silence();fountainRun.silenceAudio();}
   }
   phiDoor.addEventListener('click',useDoor);
   function useStoreDoor(){
@@ -1438,12 +1455,12 @@ async function boot(){
     if(event.code==='KeyO'&&!event.repeat){event.preventDefault();photoMode.toggle(yaw);return;}
     if(event.code==='KeyL'&&story?.active&&!event.repeat){event.preventDefault();story.show();return;}
     if(event.code==='KeyT'&&!story?.active&&!event.repeat){event.preventDefault();open(chatDialog);return;}
-    if(event.code==='KeyC'&&!event.repeat){talk();return;}
+    if(event.code==='KeyC'&&!event.repeat&&!flyable.flying()&&!parachute.active()){talk();return;}
     if(event.code==='KeyK'&&!event.repeat){meetSquirrel();return;}
     if(event.code==='KeyP'&&!event.repeat){openPaint();return;}
     if(event.code==='KeyB'&&!event.repeat){if(special.driving()){if(soundSetting.checked)special.unlockAudio();special.triggerBoost(2.4,soundSetting.checked);nextHud=0;}else ignite();return;}
     if(event.code==='KeyI'&&!event.repeat){if(nearDoor(store))useStoreDoor();else useDoor();return;}
-    if(event.code==='KeyZ'&&!event.repeat)emote(crouchFlag);
+    if(event.code==='KeyZ'&&!event.repeat&&!flyable.flying()&&!parachute.active())emote(crouchFlag);
     if(event.code==='KeyJ'&&!event.repeat)emote(punchFlag);
     if(event.code==='KeyV'&&!event.repeat)emote(waveFlag);
     if(event.code==='Space'&&event.target.closest?.('#emote-menu'))return;
@@ -1452,14 +1469,26 @@ async function boot(){
     if(event.code==='Space'&&!event.repeat){if(canUseFootball()&&woodStreetFootball.dieStatus(position).active&&woodStreetFootball.dieStatus(position).canAct){runDieAction();return;}jump=true;}
     if(event.code==='Escape'&&flyable.flying()){event.preventDefault();exitFlyable();return;}
     if(event.code==='KeyE'&&!event.repeat){if(indoors)openCheckout();else if(flyable.flying())exitFlyable();else if(special.driving())exitSpecialDrive();else if(!bus&&!riding&&flyable.nearestParked(position))enterFlyable(flyable.nearestParked(position).index);else if(!bus&&!riding&&special.nearPlayer(position)<=11.5)enterSpecialDrive(false);else if(!bus&&!closestBus()&&!anchor&&!isCaught()&&campusRealProps.nearbyInfoKiosk(position))open(dialogMap);else if(!bus&&!closestBus()&&!anchor&&!isCaught()&&(pondInteract.active()||(!riding&&pondInteract.findNearestSeat(position))))togglePondSit();else if(!bus&&!closestBus()&&canHitBigDrum())hitBigDrum();else ride();}
-    if(event.code==='KeyF'&&!event.repeat){if(flyable.flying()){flightCockpitPov=!flightCockpitPov;snapCamera=true;worldNotice(flightCockpitPov?'Cockpit POV':'Chase Camera');}else if(bus?.leg===2&&bus.wait===0)joinParty();else if(canUseFootball()&&(woodStreetFootball.status(position).near||woodStreetFootball.status(position).joined))toggleFootball();else toggleFirstPerson();}
-    if(event.code==='KeyR'&&!event.repeat){if(flyable.flying()){const r=flyable.alignOnRunway(flyable.activeIndex(),'next');if(r){lazy.updateProximity(r.x,r.z,{maxBuilds:12});lastCullX=Infinity;snapCamera=true;worldNotice('Lined up on KLAF '+r.runwayName+' · W/Shift throttle · Space to rotate!');}}else toggleScooter();}
+    if(event.code==='KeyF'&&!event.repeat){if(flyable.flying()){flightCockpitPov=!flightCockpitPov;flightLookYaw=0;flightLookPitch=0;snapCamera=true;worldNotice(flightCockpitPov?'Cockpit POV':'Chase Camera');}else if(bus?.leg===2&&bus.wait===0)joinParty();else if(canUseFootball()&&(woodStreetFootball.status(position).near||woodStreetFootball.status(position).joined))toggleFootball();else toggleFirstPerson();}
+    if(event.code==='KeyR'&&!event.repeat){if(flyable.flying()){const r=flyable.alignOnRunway(flyable.activeIndex(),'next');if(r){flightLookYaw=0;flightLookPitch=0;lazy.updateProximity(r.x,r.z,{maxBuilds:12});lastCullX=Infinity;snapCamera=true;worldNotice('Lined up on KLAF '+r.runwayName+' · W/Shift throttle · Space to rotate!');}}else toggleScooter();}
     if(event.code==='KeyX'&&!event.repeat){if(canUseFootball()&&woodStreetFootball.dieStatus(position).active){runDieAction();}else if(!throwFootball())throwSnowball();}
     if(event.code==='KeyG'&&!event.repeat){if(canUseFootball()&&woodStreetFootball.dieStatus(position).active)leaveDieGame();else if(!ampmPrompt.hidden)acceptAmpmOffer();else if(slayterSled()?.active()||slayterSled()?.canSled(position,weather,world.snowCover.value))toggleSlayterSled();else if(pondInteract.canDiveFrom(position))diveInPond();else if(canUseFootball()&&woodStreetFootball.dieStatus(position).near)openDieDialog();else acceptAmpmOffer();}
     if(event.code==='KeyH'&&!event.repeat){if(flyable.flying()){const on=flyable.toggleLandingLight();worldNotice(on?'Landing light ON':'Landing light OFF');}else if(special.driving())special.honk(position,yaw,soundSetting.checked);else if(!ampmPrompt.hidden)declineAmpmOffer();else if(canHitBigDrum())hitBigDrum();else declineAmpmOffer();}
   });
   addEventListener('keyup',event=>pressed.delete(event.code));
-  function turn(dx,dy){yaw+=dx*.003;pitch=T.MathUtils.clamp(pitch-dy*.0028,-.72,.72);}
+  function turn(dx,dy){
+    if(flyable.flying()){
+      flightLookYaw+=dx*.0036;
+      if(flightCockpitPov){
+        flightLookYaw=T.MathUtils.clamp(flightLookYaw,-2.15,2.15);
+        flightLookPitch=T.MathUtils.clamp(flightLookPitch-dy*.003,-.58,.75);
+      }else{
+        flightLookPitch=T.MathUtils.clamp(flightLookPitch-dy*.003,-.82,.52);
+      }
+      return;
+    }
+    yaw+=dx*.003;pitch=T.MathUtils.clamp(pitch-dy*.0028,-.72,.72);
+  }
   canvas.addEventListener('pointerdown',e=>{
     if(!playing||isCaught()||ampmArrest!==null||e.button!==0||document.pointerLockElement===canvas)return;
     canvas.setPointerCapture(e.pointerId);
@@ -1625,7 +1654,7 @@ async function boot(){
     return Math.hypot(x-ax,z-az)<=Math.hypot(x-bx,z-bz)?[ax,az]:[bx,bz];
   }
   function boundaryProximity(x,z){
-    return flyable.flying()?0:T.MathUtils.clamp(1-boundaryDistance(x,z)/45,0,1);
+    return (flyable.flying()||parachute.active())?0:T.MathUtils.clamp(1-boundaryDistance(x,z)/45,0,1);
   }
   function cushionBoundary(dt,vx,vz){
     const pad=20;
@@ -1722,8 +1751,8 @@ async function boot(){
         throttleUp:(pressed.has('KeyW')||pressed.has('ShiftLeft')||pressed.has('ShiftRight'))?1:0,
         throttleDown:pressed.has('KeyS')?1:0,
         turn:(pressed.has('KeyD')||pressed.has('ArrowRight')?1:0)-(pressed.has('KeyA')||pressed.has('ArrowLeft')?1:0)+stick.x,
-        pitchUp:(pressed.has('Space')||pressed.has('ArrowDown'))?1:0,
-        pitchDown:(pressed.has('ArrowUp')||pressed.has('KeyZ'))?1:0,
+        pitchUp:(pressed.has('Space')||pressed.has('ArrowUp')||stick.z<-.18)?1:0,
+        pitchDown:(pressed.has('ArrowDown')||pressed.has('KeyQ')||pressed.has('KeyC')||pressed.has('KeyZ')||pressed.has('ControlLeft')||pressed.has('ControlRight')||stick.z>.18)?1:0,
         brake:pressed.has('KeyS')&&!curPose?.airborne,
         soundEnabled:soundSetting.checked,
       },world.bounds,blocked,worldNotice);
@@ -1735,6 +1764,27 @@ async function boot(){
         if(c.speed>2)focus=null;
       }
       avatar.model.visible=false;
+      return;
+    }
+    if(parachute.active()){
+      jump=false;
+      avatar.model.visible=!firstPerson;
+      const forward=Number(pressed.has('KeyW')||pressed.has('ArrowUp'))-Number(pressed.has('KeyS')||pressed.has('ArrowDown'))-stick.z;
+      const strafe=Number(pressed.has('KeyD')||pressed.has('ArrowRight'))-Number(pressed.has('KeyA')||pressed.has('ArrowLeft'))+stick.x;
+      const still=parachute.step(dt,{
+        forward,strafe,
+        slow:pressed.has('Space')||pressed.has('ArrowDown'),
+        fast:pressed.has('ShiftLeft')||pressed.has('ShiftRight')||pressed.has('KeyZ')||pressed.has('ArrowUp'),
+        soundEnabled:soundSetting.checked,
+      },{
+        position,velocity,avatar,blocked,clampPlayable,
+        fountainFloorAt:(x,z)=>fountainRun.floorAt(x,z),
+        worldNotice,
+      });
+      sprinting=parachute.isDiving();
+      grounded=!still;
+      if(!still){nextHud=0;snapCamera=true;}
+      else{focus=null;}
       return;
     }
     avatar.model.visible=!firstPerson;
@@ -1930,18 +1980,46 @@ async function boot(){
         const c=flyable.cockpitPose();
         if(c){
           if(flightCockpitPov){
+            const cy=Math.cos(flightLookYaw), sy=Math.sin(flightLookYaw);
+            const cp=Math.cos(flightLookPitch), sp=Math.sin(flightLookPitch);
+            const lx=cp*(cy*c.fwdX+sy*c.rightX)+sp*c.upX;
+            const ly=cp*(cy*c.fwdY+sy*c.rightY)+sp*c.upY;
+            const lz=cp*(cy*c.fwdZ+sy*c.rightZ)+sp*c.upZ;
             camera.position.set(c.eyeX,c.eyeY,c.eyeZ);
             camera.up.set(c.upX,c.upY,c.upZ);
-            camera.lookAt(c.eyeX+c.fwdX*80,c.eyeY+c.fwdY*80,c.eyeZ+c.fwdZ*80);
+            camera.lookAt(c.eyeX+lx*80,c.eyeY+ly*80,c.eyeZ+lz*80);
             snapCamera=true;
           }else{
             camera.up.set(0,1,0);
-            aim.set(c.chaseX,c.chaseY,c.chaseZ);
-            temp.set(c.lookX,c.lookY,c.lookZ);
+            const dist=c.airborne?16.5:13.5;
+            const orbitH=c.heading-flightLookYaw;
+            const elev=T.MathUtils.clamp(.28-flightLookPitch,-.22,1.10);
+            const ce=Math.cos(elev), se=Math.sin(elev);
+            const ox=Math.sin(orbitH), oz=Math.cos(orbitH);
+            aim.set(c.x-ox*dist*ce,Math.max(world.ground(c.x-ox*dist*ce,c.z-oz*dist*ce)+1.8,c.y+dist*se-c.pitch*2.5),c.z-oz*dist*ce);
+            const ahead=14*Math.max(0,Math.cos(flightLookYaw));
+            temp.set(c.x+c.fwdX*ahead,c.y+1.0+c.fwdY*ahead*.4,c.z+c.fwdZ*ahead);
             if(snapCamera||dt<=0||reducedMotion){smoothCam.copy(aim);smoothLook.copy(temp);snapCamera=false;}
-            else{smoothCam.lerp(aim,1-Math.exp(-dt*7.5));smoothLook.lerp(temp,1-Math.exp(-dt*12));}
+            else{smoothCam.lerp(aim,1-Math.exp(-dt*10));smoothLook.lerp(temp,1-Math.exp(-dt*14));}
             camera.position.copy(smoothCam);camera.lookAt(smoothLook);
           }
+        }
+        return;
+      }
+      if(parachute.active()){
+        rope.visible=false;
+        camera.up.set(0,1,0);
+        if(firstPerson){
+          camera.position.set(position.x,position.y+1.56,position.z);
+          camera.lookAt(position.x+look.x*18,position.y+1.56+Math.sin(pitch)*18,position.z+look.z*18);
+          snapCamera=true;
+        }else{
+          const dist=9.6, h=4.1;
+          aim.set(position.x-look.x*dist,Math.max(world.ground(position.x-look.x*dist,position.z-look.z*dist)+1.2,position.y+h-pitch*4.5),position.z-look.z*dist);
+          temp.set(position.x+look.x*8,position.y+2.2+pitch*6,position.z+look.z*8);
+          if(snapCamera||dt<=0||reducedMotion){smoothCam.copy(aim);smoothLook.copy(temp);snapCamera=false;}
+          else{smoothCam.lerp(aim,1-Math.exp(-dt*9));smoothLook.lerp(temp,1-Math.exp(-dt*13));}
+          camera.position.copy(smoothCam);camera.lookAt(smoothLook);
         }
         return;
       }
@@ -2017,7 +2095,7 @@ async function boot(){
     passport.notePlace(placeName,{clock,playing});
     $('#weather').textContent=clockText(clock);
     if(settings.open)timeReadout.textContent=clockText(clock)+(clockPreview!==null?' · Locked':liveWeather.enabled?' · Live WL':' · Auto');
-    const edgeText=!bus&&!special.driving()&&!flyable.flying()&&boundaryDistance(position.x,position.z)<16?'Campus boundary · Head back toward West Lafayette':'';
+    const edgeText=!bus&&!special.driving()&&!flyable.flying()&&!parachute.active()&&boundaryDistance(position.x,position.z)<16?'Campus boundary · Head back toward West Lafayette':'';
     if(boundaryNotice.textContent!==edgeText)boundaryNotice.textContent=edgeText;
     $('#conditions').textContent=(!weatherOverride&&liveWeather.conditionText())||(weather.kind==='snow'?'Snow':weather.kind==='rain'?'Rain':'Overcast');
     const snowReady=!indoors&&snowing()&&!bus&&!isCaught()&&!policeChase&&ampmArrest===null;
@@ -2075,9 +2153,12 @@ async function boot(){
       specialBoostButton.hidden=!special.driving();
       specialBoostButton.classList.toggle('boosting',special.driving()&&special.boosting());
     }
-    const nearPlane=!indoors&&!bus&&!riding&&!special.driving()&&!isCaught()&&ampmArrest===null?flyable.nearestParked(position):null;
+    const nearPlane=!indoors&&!bus&&!riding&&!special.driving()&&!parachute.active()&&!isCaught()&&ampmArrest===null?flyable.nearestParked(position):null;
     flyPlaneButton.hidden=!(flyable.flying()||nearPlane);
-    if(!flyPlaneButton.hidden)flyPlaneButton.firstChild.textContent=flyable.flying()?'Exit Aircraft ':'Fly '+nearPlane.plane.tail+' '+nearPlane.plane.shortName+' ';
+    if(!flyPlaneButton.hidden){
+      const airJump=flyable.flying()&&flyable.cockpitPose()?.airborne&&flyable.cockpitPose()?.altitudeFt>=15;
+      flyPlaneButton.firstChild.textContent=airJump?'🪂 Jump & Parachute ':flyable.flying()?'Exit Aircraft ':'Fly '+nearPlane.plane.tail+' '+nearPlane.plane.shortName+' ';
+    }
     if(drumHitButton){
       const nearDrum=canHitBigDrum();
       drumHitButton.hidden=!nearDrum;
@@ -2098,7 +2179,7 @@ async function boot(){
     const fountainText=fountainRun.statusText();
     if(fountainRun.debugState?.().bestSeconds)passport.earn('fountain-run');
     const spPose=special.driving()?special.cabPose():null;
-    const flyText=flyable.flying()?flyable.hudText():'';
+    const flyText=flyable.flying()?flyable.hudText():parachute.active()?parachute.hudText():'';
     $('#activity').textContent=flyText?flyText:spPose?'Boilermaker Special · '+Math.round(Math.abs(spPose.speed)*3.6)+' km/h'+(spPose.boosting?' · 🔥 BOOST!':' · Shift/B Boost')+' · H Horn · E Exit':anchor?'Web attached':bus?'Campus Loop · '+transit.destinations[(bus.leg+1)%transit.destinations.length]:riding?'Scooter · '+Math.round(Math.abs(driveSpeed)*3.6)+' km/h':die.active?`West Wood Beer Die · You & ${die.teammateName} ${die.youScore}–${die.oppScore} Mark & Kirby`:fb.joined?'West Wood Catch · '+(fb.hasBall?(fb.targetName?'Aim: '+fb.targetName+' · Press X':'Hold ball · Press X'):'Open for pass')+(fb.streak?' · Streak '+fb.streak:''):sledText||pondText||fountainText;
     const party=bus?.leg===2&&bus.wait===0;
     $('#bus-party').hidden=!party||busParty>0;
@@ -2133,7 +2214,7 @@ async function boot(){
     setIndoors(null);
     neighborhood.ampm.resetChase();policeChase=false;
     closeConversations();resetEmotes();emoteMenu.open=false;
-    dismount();pondInteract.reset();slayterSled()?.reset();bus=null;anchor=null;face=null;
+    dismount();parachute.cancel();parachute.silence();pondInteract.reset();slayterSled()?.reset();bus=null;anchor=null;face=null;
     fountainRun.onFastTravel(worldNotice,guide);guide.clear();
     velocity.set(0,0,0);
     // Warp straight outside Elliott Hall of Music (commencement!) with Pete charging out at you
@@ -2243,6 +2324,7 @@ async function boot(){
     updatePrecipitation(indoors?{kind:'clear',strength:0}:weather,camera,runtime,1-world.evening.value,tier);
     aircraft.update(dt,runtime,camera.position,evening,weather,tier,indoors);
     flyable.update(dt,runtime,camera.position,evening,weather,tier,indoors,soundSetting.checked);
+    parachute.update(dt,runtime,camera.position,weather,soundSetting.checked);
     renderer.render(scene,camera);
     if(playing&&runtime>nextHud){nextHud=runtime+.16;hud();}
   }
@@ -2422,6 +2504,11 @@ async function boot(){
         align:rwy=>flyable.alignOnRunway(flyable.activeIndex(),rwy),
         fleet:()=>flyable.fleetInfo(),
         pose:()=>flyable.cockpitPose(),
+      },
+      parachute:{
+        active:()=>parachute.active(),
+        state:()=>parachute.state(),
+        bail:()=>exitFlyable(),
       },
       emotes:()=>({local:(crouching?crouchFlag:0)|currentGesture(),remote:online.peerEmotes()}),
       squirrels:()=>({total:squirrels.spots.length,found:squirrels.found}),
