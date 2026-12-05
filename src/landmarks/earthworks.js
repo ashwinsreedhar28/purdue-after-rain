@@ -98,9 +98,9 @@ function classifyArea(type, ring, box, area, engineeringTerraces) {
     return { kind: 'academy-berm', maxLift: 1.25, maxEdge: 3.4 };
   }
 
-  // 3. Slayter Hill main amphitheater lawn bowl
+  // 3. Slayter Hill main amphitheater lawn bowl (buffed steep Purdue sledding & concert amphitheater)
   if (type === 'grass' && minX < -720 && maxX > -845 && minZ < -350 && maxZ > -460 && area > 2500) {
-    return { kind: 'slayter-bowl', maxLift: 3.6, maxEdge: 5.5 };
+    return { kind: 'slayter-bowl', maxLift: 6.8, maxEdge: 7.5 };
   }
 
   // 4. Campus-wide natural rolling hills & lawn crowns (mapped turf/wood/meadow islands between paths only;
@@ -172,11 +172,17 @@ function evaluateLift(x, z, entry) {
   }
 
   if (kind === 'slayter-bowl') {
-    // Natural amphitheater bowl rising northward from Slayter stage (-354) up to crest (-435).
-    const northSlope = smooth(-358, -432, z) * (1 - smooth(-436, -450, z) * 0.25);
-    const bowlCurve = 0.78 + 0.22 * Math.cos(((x + 781) / 55) * Math.PI * 0.5);
-    const edgeFade = smooth(0.4, 11.5, dEdge);
-    return maxLift * northSlope * bowlCurve * edgeFade;
+    // Sweeping Purdue Slayter Hill amphitheater bowl aligned to the true NW-SE stage axis
+    // from stage front (-750.15, -372.70) rising steeply NW toward the crest (f ~ 80m).
+    const dx = x + 750.15, dz = z + 372.70;
+    const f = dx * (-0.5471) + dz * (-0.8371);
+    const u = dx * 0.8371 + dz * (-0.5471);
+    const hillRise = smooth(13.0, 74.0, f) * (1 - smooth(86.0, 102.0, f) * 0.22);
+    // Gentle concave amphitheater cradle (slightly higher wings cupping the stage sightlines)
+    const uNorm = T.MathUtils.clamp(Math.abs(u) / 42.0, 0, 1);
+    const bowlCradle = 0.86 + 0.14 * (uNorm * uNorm);
+    const edgeFade = smooth(0.4, 11.0, dEdge);
+    return maxLift * hillRise * bowlCradle * edgeFade;
   }
 
   if (kind === 'campus-hill') {

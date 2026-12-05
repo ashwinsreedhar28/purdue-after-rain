@@ -678,10 +678,10 @@ export function vegetation(scene,world,library){
     const {x,z}=camera.position,tier=library.tier.value,snowy=world.snowCover.value>.35?1:0;
     if(tier===lastTier&&snowy===lastSnow&&Math.abs(x-lastX)+Math.abs(z-lastZ)<8)return;
     lastX=x;lastZ=z;lastTier=tier;lastSnow=snowy;
-    const nearDist=tier===2?96:76;
-    const farDist=tier===2?460:tier===1?380:340;
-    const hedgeDist=tier===2?150:125;
-    const grassDist=tier===2?72:64;
+    const nearDist=tier===2?86:68;
+    const farDist=tier===2?440:tier===1?365:340;
+    const hedgeDist=tier===2?135:115;
+    const grassDist=tier===2?68:60;
     for(const chunk of cameraChunks){
       const distance=Math.hypot(x-chunk.x,z-chunk.z);
       const detailed=tier>0&&distance<nearDist;
