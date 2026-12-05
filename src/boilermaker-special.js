@@ -868,10 +868,151 @@ export function buildBoilermakerSpecial(scene, world, traffic) {
     return 310 * 310;
   }
 
+  let playerDriven = false;
+  let lastPlayerYawDelta = 0;
+
+  function snapToLoop() {
+    if (!path.length) return;
+    let bestSeg = 0, bestOff = 0, bestD2 = Infinity;
+    for (let i = 0; i < path.length; i++) {
+      const s = path[i];
+      const t = T.MathUtils.clamp(((x - s.a[0]) * s.dx + (z - s.a[1]) * s.dz) / s.length, 0, 1);
+      const cx = s.a[0] + s.dx * (t * s.length);
+      const cz = s.a[1] + s.dz * (t * s.length);
+      const d2 = (x - cx) * (x - cx) + (z - cz) * (z - cz);
+      if (d2 < bestD2) {
+        bestD2 = d2;
+        bestSeg = i;
+        bestOff = t * s.length;
+      }
+    }
+    segIndex = bestSeg;
+    offset = bestOff;
+    held = -1;
+    wait = 0;
+  }
+
+  function nearPlayer(player, maxDist = 11.5) {
+    if (!player || !path.length) return Infinity;
+    const d = Math.hypot(x - player.x, z - player.z);
+    return d <= maxDist ? d : Infinity;
+  }
+
+  function enterDrive() {
+    if (!path.length) return false;
+    playerDriven = true;
+    speed = Math.min(speed, 4);
+    root.visible = true;
+    steamMesh.visible = true;
+    return true;
+  }
+
+  function exitDrive() {
+    if (!playerDriven) return;
+    playerDriven = false;
+    speed = Math.min(Math.abs(speed), 3);
+    snapToLoop();
+  }
+
+  function summonNear(px, pz, headingHint = 0) {
+    if (!path.length) return false;
+    const clearAt = (cx, cz) => {
+      const gy = world.ground(cx, cz) + 0.3;
+      return !world.buildingAt(cx, cz, gy) && !world.buildingAt(cx + 2.2, cz, gy) && !world.buildingAt(cx - 2.2, cz, gy) && !world.buildingAt(cx, cz + 2.2, gy) && !world.buildingAt(cx, cz - 2.2, gy);
+    };
+    let placed = false;
+    const fwdX = Math.sin(headingHint), fwdZ = -Math.cos(headingHint);
+    const candidates = [
+      [px + fwdX * 4, pz + fwdZ * 4],
+      [px, pz],
+    ];
+    for (const r of [6, 11, 17, 24]) {
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        candidates.push([px + Math.sin(a) * r, pz + Math.cos(a) * r]);
+      }
+    }
+    for (const [cx, cz] of candidates) {
+      if (clearAt(cx, cz)) {
+        x = cx;
+        z = cz;
+        y = world.ground(x, z) + 0.30;
+        heading = Math.PI - headingHint;
+        placed = true;
+        break;
+      }
+    }
+    if (!placed) {
+      // Fallback: nearest clear segment on the campus parade loop
+      let bestSeg = 0, bestD2 = Infinity;
+      for (let i = 0; i < path.length; i++) {
+        const s = path[i];
+        const d2 = (px - s.a[0]) ** 2 + (pz - s.a[1]) ** 2;
+        if (d2 < bestD2) { bestD2 = d2; bestSeg = i; }
+      }
+      const s = path[bestSeg];
+      x = s.a[0];
+      z = s.a[1];
+      y = world.ground(x, z) + 0.30;
+      heading = Math.atan2(s.dx, s.dz);
+    }
+    speed = 0;
+    pitch = 0;
+    roll = 0;
+    return enterDrive();
+  }
+
+  function driveStep(dt, forward, strafe, brake, boost, blockedFn, bounds) {
+    if (!playerDriven) return;
+    const stepDt = Math.min(Math.max(Number.isFinite(dt) ? dt : 0, 0), 0.08);
+    prevSpeed = speed;
+    const maxFwd = boost ? 16.2 : 12.2;
+    const goal = brake ? 0 : (forward >= 0 ? forward * maxFwd : forward * 5.2);
+    const rate = brake ? 9.5 : (Math.abs(goal) > Math.abs(speed) ? 4.4 : 3.2);
+    speed = T.MathUtils.lerp(speed, goal, Math.min(1, stepDt * rate));
+    if (brake && Math.abs(speed) < 0.15) speed = 0;
+
+    // Realistic locomotive steering: turns smoothly while rolling, gentle pivot at low speed
+    const turnScale = Math.abs(speed) > 0.6 ? Math.min(1.55, 0.72 + Math.abs(speed) * 0.07) : 0.45;
+    const dirSign = speed < -0.35 ? -1 : 1;
+    lastPlayerYawDelta = -T.MathUtils.clamp(strafe, -1, 1) * turnScale * stepDt * dirSign;
+    heading += lastPlayerYawDelta;
+
+    const sinH = Math.sin(heading), cosH = Math.cos(heading);
+    const nx = bounds ? T.MathUtils.clamp(x + sinH * speed * stepDt, bounds[0] + 6, bounds[2] - 6) : x + sinH * speed * stepDt;
+    const nz = bounds ? T.MathUtils.clamp(z + cosH * speed * stepDt, bounds[1] + 6, bounds[3] - 6) : z + cosH * speed * stepDt;
+    const ny = world.ground(nx, nz) + 0.30;
+
+    // Check front/rear locomotive corners against buildings
+    const noseX = nx + sinH * 2.5, noseZ = nz + cosH * 2.5;
+    const tailX = nx - sinH * 2.6, tailZ = nz - cosH * 2.6;
+    const hit = blockedFn
+      ? (blockedFn(nx, nz, ny + 0.5) || blockedFn(noseX, noseZ, ny + 0.5) || blockedFn(tailX, tailZ, ny + 0.5))
+      : (world.buildingAt(nx, nz, ny + 0.5) || world.buildingAt(noseX, noseZ, ny + 0.5) || world.buildingAt(tailX, tailZ, ny + 0.5));
+    if (hit || Math.abs(ny - y) > 1.6) {
+      speed *= -0.18;
+    } else {
+      x = nx;
+      z = nz;
+      y = ny;
+    }
+
+    const yFront = world.ground(x + sinH * 3.2, z + cosH * 3.2);
+    const yRear = world.ground(x - sinH * 3.2, z - cosH * 3.2);
+    const accel = stepDt > 1e-4 ? (speed - prevSpeed) / stepDt : 0;
+    const targetPitch = T.MathUtils.clamp(-Math.atan2(yFront - yRear, 6.4) - accel * 0.0055, -0.20, 0.20);
+    const yawRate = stepDt > 1e-4 ? lastPlayerYawDelta / stepDt : 0;
+    const targetRoll = T.MathUtils.clamp(-yawRate * speed * 0.006, -0.055, 0.055);
+    pitch += (targetPitch - pitch) * Math.min(1, stepDt * 8.0);
+    roll += (targetRoll - roll) * Math.min(1, stepDt * 7.0);
+  }
+
   function update(dt, seconds, player, cameraYaw = 0, evening = 0.5, tier = 1, indoors = false, soundEnabled = true) {
     if (!path.length) return;
     const stepDt = Math.min(Math.max(Number.isFinite(dt) ? dt : 0, 0), 0.1);
 
+    let sinH = Math.sin(heading), cosH = Math.cos(heading);
+    if (!playerDriven) {
     // 1. Advance along the Campus + Chauncey loop with proper traffic_signals & stop sign physics
     let edge = path[segIndex];
     const rule = stops[segIndex];
@@ -966,7 +1107,7 @@ export function buildBoilermakerSpecial(scene, world, traffic) {
     heading += yawDelta;
 
     // Terrain grade pitch + subtle suspension dive/squat & cornering body roll
-    const sinH = Math.sin(heading), cosH = Math.cos(heading);
+    sinH = Math.sin(heading); cosH = Math.cos(heading);
     const yFront = world.ground(x + sinH * 3.2, z + cosH * 3.2);
     const yRear = world.ground(x - sinH * 3.2, z - cosH * 3.2);
     const accel = stepDt > 1e-4 ? (speed - prevSpeed) / stepDt : 0;
@@ -1004,12 +1145,13 @@ export function buildBoilermakerSpecial(scene, world, traffic) {
     if (shouldHonk) {
       triggerHonk(player, cameraYaw, soundEnabled, indoors);
     }
+    } // end !playerDriven
 
     // 3. Distance culling (keeps PMU High peak completely untouched when across campus)
     const px = player ? player.x : 0;
     const pz = player ? player.z : 0;
     const d2 = (x - px) * (x - px) + (z - pz) * (z - pz);
-    const visible = !indoors && d2 < cullRangeSq(tier);
+    const visible = playerDriven || (!indoors && d2 < cullRangeSq(tier));
     root.visible = visible;
     steamMesh.visible = visible;
 
@@ -1030,7 +1172,7 @@ export function buildBoilermakerSpecial(scene, world, traffic) {
 
     // Gentle rhythmic smokestack chug puffs while rolling
     chugTimer -= stepDt;
-    if (chugTimer <= 0 && speed > 1.0) {
+    if (chugTimer <= 0 && Math.abs(speed) > 1.0) {
       chugTimer = 0.34;
       spawnPuff(
         x + sinH * 2.82, y + 3.42, z + cosH * 2.82,
@@ -1091,6 +1233,13 @@ export function buildBoilermakerSpecial(scene, world, traffic) {
     unlockAudio: hornAudio.unlock,
     silence: hornAudio.silence,
     honk: (player, cameraYaw = 0, soundEnabled = true) => triggerHonk(player, cameraYaw, soundEnabled, false),
-    pose: () => ({ x, y, z, heading, speed, honkCount, honking: honkBurstRemaining > 0, loopLength: Math.round(total) }),
+    nearPlayer,
+    enterDrive,
+    exitDrive,
+    summonNear,
+    driveStep,
+    driving: () => playerDriven,
+    cabPose: () => ({ x, y, z, heading, pitch, speed }),
+    pose: () => ({ x, y, z, heading, speed, playerDriven, honkCount, honking: honkBurstRemaining > 0, loopLength: Math.round(total) }),
   };
 }

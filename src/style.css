@@ -413,15 +413,15 @@ body.riding #brake-hint{display:inline}
 #destinations::-webkit-scrollbar-thumb,#chat-log::-webkit-scrollbar-thumb{background:rgba(255,248,234,.22);border-radius:999px}
 
 @media(max-width:620px){
-  header{padding-inline:12px}
+  header{padding:max(10px,env(safe-area-inset-top)) 12px 6px;gap:6px;flex-wrap:wrap}
   .wordmark{font-size:.66rem;letter-spacing:.06em}
-  .wordmark small{display:none}
-  .toolbar{gap:4px}
-  .toolbar button{font-size:.74rem;padding:6px 7px}
-  #boundary-notice{top:122px;font-size:.74rem;padding:5px 11px;max-width:calc(100% - 24px);white-space:normal;text-align:center}
-  .location{left:12px;top:72px;padding:7px 11px;min-width:0}
-  #minimap{right:12px;top:72px;width:90px;height:90px}
-  #nav-guide{top:172px;right:12px;max-width:196px}
+  .wordmark small,body.playing .wordmark>div{display:none}
+  .toolbar{gap:4px;flex-wrap:wrap;justify-content:flex-end;flex:1 1 auto;min-width:0}
+  .toolbar button{font-size:.70rem;padding:5px 7px;white-space:nowrap}
+  #boundary-notice{top:132px;font-size:.74rem;padding:5px 11px;max-width:calc(100% - 24px);white-space:normal;text-align:center}
+  .location{left:12px;top:84px;padding:7px 11px;min-width:0}
+  #minimap{right:12px;top:84px;width:90px;height:90px}
+  #nav-guide{top:182px;right:12px;max-width:196px}
   #pete-alert{top:125px;left:12px;transform:none;max-width:calc(100% - 115px);font-size:.76rem;padding:5px 11px}
   #emote-menu{left:12px}
   footer{padding-inline:12px;font-size:.64rem}
@@ -587,4 +587,40 @@ body.inside #minimap,body.inside #touch-web,body.inside #touch-bus,body.inside #
   .char-fields{overflow:visible;padding-right:0;padding-bottom:8px}
   .char-tabs button{font-size:.74rem;padding:.4rem .25rem}
   .char-footer{position:sticky;bottom:0;background:var(--panel-strong);padding:10px 0 2px;margin-top:4px}
+}
+body.photo-mode #hud,body.photo-mode header,body.photo-mode footer{opacity:0;pointer-events:none;transition:opacity .18s ease}
+#photo-overlay{position:fixed;inset:0;pointer-events:none;z-index:26;display:flex;align-items:flex-end;justify-content:center;padding:16px}
+#photo-flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none}
+.photo-bar{pointer-events:auto;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;max-width:960px;padding:10px 14px;border-radius:12px;background:rgba(16,20,27,.86);border:1px solid rgba(207,185,145,.34);backdrop-filter:blur(10px);color:#eef1f6;font-size:.8rem}
+.photo-badge{font-size:.68rem;font-weight:700;letter-spacing:.12em;color:#cfb991;padding:3px 7px;border:1px solid rgba(207,185,145,.42);border-radius:6px}
+#photo-status{color:#c2cad6;font-size:.76rem}
+.photo-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-left:auto}
+.photo-fov-wrap{display:inline-flex;align-items:center;gap:6px;font-size:.74rem;color:#c9d0dc}
+.photo-fov-wrap input{width:76px;accent-color:#cfb991}
+#photo-frame[aria-pressed="true"]{border-color:#cfb991;color:#f3deb0}
+#landmark-card{position:fixed;left:16px;top:152px;max-width:300px;padding:10px 12px;border-radius:10px;background:rgba(17,21,28,.86);border:1px solid rgba(207,185,145,.32);backdrop-filter:blur(8px);color:#eef1f6;z-index:9;pointer-events:auto;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.landmark-card-head{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+#landmark-card-title{font-size:.84rem;color:#f4e2bc}
+#landmark-card-year{font-size:.7rem;font-weight:600;color:#cfb991;padding:1px 6px;border-radius:999px;background:rgba(207,185,145,.14)}
+#landmark-card-close{margin-left:auto;background:none;border:0;color:#9da7b6;cursor:pointer;font-size:1rem;line-height:1;padding:0 3px}
+#landmark-card-body{margin:0;font-size:.75rem;line-height:1.38;color:#d2d8e2}
+#passport-toast{position:fixed;top:64px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:9px 14px;border-radius:10px;background:rgba(18,22,29,.92);border:1px solid rgba(207,185,145,.55);color:#f5ebd4;z-index:20;box-shadow:0 10px 28px rgba(0,0,0,.45)}
+#passport-toast small{display:block;font-size:.66rem;text-transform:uppercase;letter-spacing:.09em;color:#cfb991}
+#passport-toast strong{font-size:.86rem}
+#passport-dialog{width:min(660px,94vw);max-height:86vh;padding:18px 20px}
+.passport-count{font-size:.82rem;color:#cfb991;margin:2px 0 6px}
+#passport-progress{width:100%;height:7px;margin-bottom:12px;accent-color:#cfb991}
+.passport-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;max-height:46vh;overflow-y:auto}
+.passport-stamp{display:flex;align-items:flex-start;gap:9px;padding:8px 10px;border-radius:9px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09);opacity:.66}
+.passport-stamp.earned{opacity:1;border-color:rgba(207,185,145,.52);background:rgba(207,185,145,.1)}
+.stamp-icon{font-size:1.15rem;line-height:1.1}
+.passport-stamp strong{display:block;font-size:.8rem;color:#f3f5f8}
+.passport-stamp small{display:block;font-size:.71rem;color:#aeb7c5;line-height:1.28}
+.passport-stamp.earned small{color:#e6ce99}
+.passport-subhead{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:#9da7b6;margin:12px 0 4px}
+.passport-places{margin:0 0 12px;font-size:.76rem;color:#cdd4df;line-height:1.4}
+.passport-footer{display:flex;justify-content:flex-end}
+@media(max-width:740px){
+  #landmark-card{top:auto;bottom:148px;left:10px;right:10px;max-width:none}
+  .photo-bar{width:100%;font-size:.74rem}
 }

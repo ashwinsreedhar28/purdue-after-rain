@@ -6,7 +6,7 @@
 <script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script></head>
 <body>
 <canvas id="scene" aria-label="Three-dimensional campus"></canvas>
-<header><div class="wordmark"><span class="mark" aria-hidden="true">P</span><div>PURDUE AFTER RAIN<small>WEST LAFAYETTE, INDIANA</small></div></div><div class="toolbar"><button id="time-quick" type="button" title="Cycle time of day (Day · Sunset · Night · Auto)">☀ Day</button><button id="character-button" type="button" title="Customize your Boilermaker">Avatar</button><!-- story-dev --><button id="story-button" hidden>Journal <kbd>L</kbd></button><!-- /story-dev --><button id="chat-button" type="button" hidden>Chat <kbd>T</kbd></button><button id="map-button">Map <kbd>M</kbd></button><button id="settings-button">Settings</button></div></header>
+<header><div class="wordmark"><span class="mark" aria-hidden="true">P</span><div>PURDUE AFTER RAIN<small>WEST LAFAYETTE, INDIANA</small></div></div><div class="toolbar"><button id="time-quick" type="button" title="Cycle time of day (Day · Sunset · Night · Auto)">☀ Day</button><button id="photo-button" type="button" hidden title="Freeze-frame Photo Mode (O)">Photo <kbd>O</kbd></button><button id="passport-button" type="button" hidden title="Campus Passport &amp; Purdue milestones">Passport</button><button id="character-button" type="button" title="Customize your Boilermaker">Avatar</button><!-- story-dev --><button id="story-button" hidden>Journal <kbd>L</kbd></button><!-- /story-dev --><button id="chat-button" type="button" hidden>Chat <kbd>T</kbd></button><button id="map-button">Map <kbd>M</kbd></button><button id="settings-button">Settings</button></div></header>
 <main id="title">
 <div class="tag"><span></span> CAMPUS EXPLORER</div>
 <h1>Purdue<br><em>After Rain</em></h1>
@@ -36,12 +36,15 @@
   <button id="phi-door" type="button" hidden>Enter Phi Delta Theta <kbd>I</kbd></button>
   <button id="football-join" type="button" hidden>Join football catch <kbd>F</kbd></button>
   <button id="football-throw" type="button" hidden>Throw football <kbd>X</kbd></button>
+  <button id="special-drive" type="button" hidden>Drive Boilermaker Special <kbd>E</kbd></button>
 </div>
+<aside id="landmark-card" aria-live="polite" hidden><div class="landmark-card-head"><strong id="landmark-card-title"></strong><span id="landmark-card-year"></span><button id="landmark-card-close" type="button" aria-label="Dismiss landmark card">×</button></div><p id="landmark-card-body"></p></aside>
+<div id="passport-toast" role="status" aria-live="polite" hidden></div>
 <div id="police-alert" role="status" hidden></div>
 <div id="world-message" role="status"></div>
 <div id="health-status" hidden><span>Health</span><progress id="health-meter" max="100" value="100" aria-label="Player health"></progress></div>
 <button id="student-talk" type="button" hidden>Talk to <span id="student-name"></span> <kbd>C</kbd></button>
-<div id="controls"><span><kbd>W A S D</kbd> Move</span><span><kbd>CLICK / DRAG</kbd> Look</span><span><kbd>SHIFT</kbd> Run</span><span><kbd>SPACE</kbd> <span id="jump-hint">Jump</span><span id="brake-hint">Brake</span></span><span id="web-hint"><kbd>HOLD Q</kbd> Web</span><span><kbd>E</kbd> Bus</span><span><kbd>R</kbd> Scooter</span><span id="throw-hint" hidden><kbd>X</kbd> Throw snowball</span></div>
+<div id="controls"><span><kbd>W A S D</kbd> Move</span><span><kbd>CLICK / DRAG</kbd> Look</span><span><kbd>SHIFT</kbd> Run</span><span><kbd>SPACE</kbd> <span id="jump-hint">Jump</span><span id="brake-hint">Brake</span></span><span id="web-hint"><kbd>HOLD Q</kbd> Web</span><span><kbd>E</kbd> Bus / Train</span><span><kbd>R</kbd> Scooter</span><span><kbd>F</kbd> POV</span><span><kbd>O</kbd> Photo</span><span id="throw-hint" hidden><kbd>X</kbd> Throw snowball</span></div>
 <details id="emote-menu">
   <summary>Emotes</summary>
   <div>
@@ -52,6 +55,31 @@
 </details>
 <div id="touch"><div id="stick"><i></i></div><div class="touch-actions"><button id="touch-bus">Bus</button><button id="touch-jump">Jump</button><button id="touch-web">Hold web</button><button id="touch-scooter">Scooter</button><button id="touch-throw" hidden>Snowball</button></div></div>
 </section>
+<div id="photo-overlay" hidden aria-label="Photo Mode controls">
+  <div id="photo-flash" aria-hidden="true"></div>
+  <div class="photo-bar">
+    <span class="photo-badge">PHOTO MODE</span>
+    <span id="photo-status" role="status">Drag to orbit · Scroll zoom · WASD/QE move · Space snap</span>
+    <div class="photo-actions">
+      <label class="photo-fov-wrap">FOV <span id="photo-fov-val">52°</span><input id="photo-fov" type="range" min="30" max="82" step="1" value="52"></label>
+      <button id="photo-frame" type="button" aria-pressed="true">Purdue Frame</button>
+      <button id="photo-reset" type="button">Reset</button>
+      <button id="photo-snap" class="primary" type="button">Snap PNG <kbd>Space</kbd></button>
+      <button id="photo-exit" type="button">Exit <kbd>O</kbd></button>
+    </div>
+  </div>
+</div>
+<dialog id="passport-dialog" aria-labelledby="passport-heading">
+  <div class="dialog-head"><h2 id="passport-heading">Campus Passport</h2><button data-close type="button">Close</button></div>
+  <div id="passport-count" class="passport-count"></div>
+  <progress id="passport-progress" max="12" value="0" aria-label="Passport stamp progress"></progress>
+  <ul id="passport-grid" class="passport-grid"></ul>
+  <div class="passport-subhead">Discovered Landmarks</div>
+  <p id="passport-places" class="passport-places"></p>
+  <div class="passport-footer">
+    <button id="passport-summon-special" class="primary" type="button">Drive Boilermaker Special</button>
+  </div>
+</dialog>
 <dialog id="settings"><div class="dialog-head"><h2>Settings</h2><button data-close>Close</button></div>
 <label>Visual quality<select id="quality"><option>Auto</option><option>Low</option><option>Medium</option><option>High</option></select></label>
 <label>Campus time <span id="time-readout">12:30 · Auto</span><input id="time" type="range" min="0" max="23.99" step=".05" value="12"></label>
@@ -62,6 +90,9 @@
   <button type="button" data-time="22.5">Night</button>
 </div>
 <button id="time-resume" hidden>Resume running clock</button>
+<label>Live West Lafayette weather &amp; time<input id="live-weather-toggle" type="checkbox"></label>
+<label>First-person view (F)<input id="first-person-toggle" type="checkbox"></label>
+<button id="settings-summon-special" type="button">Drive Boilermaker Special</button>
 <label>Jacket<select id="jacket"><option value="#d4b782">Old Gold</option><option value="#8a5963">Plum</option><option value="#79949d">Slate</option></select></label>
 <button id="settings-character" type="button">Customize character (name, look, outfits…)</button>
 <label>Your major<select id="settings-major"></select></label>

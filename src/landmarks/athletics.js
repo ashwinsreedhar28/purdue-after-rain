@@ -11,6 +11,15 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 export const ROSS_ADE_BOWL_ID = 8706157;
 export const ROSS_ADE_PAVILION_ID = 1193765873;
 export const ROSS_ADE_SOUTH_ID = 1122575972;
+export const ROSS_ADE_CONCOURSE_IDS = [
+  1095763307, // NW concourse pavilion (west)
+  1095763308, // NW concourse pavilion (north)
+  1095763311, // NE concourse & ramp pavilion
+  1095763312, // East north concourse pavilion (Gate B/C)
+  1095763313, // East center gate pavilion
+  1095763314, // East south concourse pavilion (Gate C/D)
+  1095763315, // SE entry & concourse pavilion
+];
 export const FOOTBALL_COMPLEX_ID = 128488700;
 export const LAMBERT_ID = 128488701;
 export const BREES_ID = 128488702;
@@ -19,6 +28,7 @@ export const athleticsIds = [
   ROSS_ADE_BOWL_ID,
   ROSS_ADE_PAVILION_ID,
   ROSS_ADE_SOUTH_ID,
+  ...ROSS_ADE_CONCOURSE_IDS,
   FOOTBALL_COMPLEX_ID,
   LAMBERT_ID,
   BREES_ID,
@@ -487,26 +497,70 @@ function buildRossAde(scene, world, material, glowMaterials) {
     lbox(1.9, wallH + 0.6, 2.1, pe, ps, wallBot + wallH * 0.5 + 0.2, P.brickDeep, 1, -(a0 - Math.PI * 1.5));
   }
 
-  // Exterior straight East & West brick concourse facade walls + colonnade piers + south return walls
+  // Exterior straight West & East concourse facades + south return walls
   for (const side of [-1, 1]) {
     const eWall = side < 0 ? -77.6 : 76.2;
     const [gwx, gwz] = worldXZ(eWall, sideMid);
     const wallBot = Math.min(-0.5, world.ground(gwx, gwz) - fieldY - 2.0);
     const wallTop = 22.8;
     const wallH = wallTop - wallBot;
-    lbox(2.8, wallH, sideLen + 4.0, eWall, sideMid, wallBot + wallH * 0.5, P.brick, 1);
-    lbox(3.3, 0.78, sideLen + 4.8, eWall, sideMid, wallTop + 0.35, P.limestone, 3);
-    lbox(3.1, 0.55, sideLen + 4.4, eWall, sideMid, 12.2, P.stoneTrim, 3);
-    // Upper rim gold banner & dark steel railing
-    lbox(0.55, 1.15, sideLen + 2.0, eWall - side * 1.1, sideMid, wallTop + 1.25, P.steel, 0);
-    // Rhythmic exterior brick piers & lit concourse bays
-    for (let s = -46; s <= 54; s += 10) {
-      lbox(1.5, wallH + 0.4, 1.8, eWall + side * 1.3, s, wallBot + wallH * 0.5, P.brickDeep, 1);
-      if (s < 50) {
-        lbox(0.28, 3.6, 6.2, eWall + side * 1.48, s + 5, 16.5, s % 20 === 0 ? P.glassWarm : P.glassCool, s % 20 === 0 ? 5 : 6);
-        lbox(0.35, 3.2, 6.2, eWall + side * 1.48, s + 5, 6.8, P.glassDark, 6);
+
+    if (side < 0) {
+      // West side: solid collegiate brick facade behind the West Pavilion & Shively Club
+      lbox(2.8, wallH, sideLen + 4.0, eWall, sideMid, wallBot + wallH * 0.5, P.brick, 1);
+      lbox(3.3, 0.78, sideLen + 4.8, eWall, sideMid, wallTop + 0.35, P.limestone, 3);
+      lbox(3.1, 0.55, sideLen + 4.4, eWall, sideMid, 12.2, P.stoneTrim, 3);
+      lbox(0.55, 1.15, sideLen + 2.0, eWall - side * 1.1, sideMid, wallTop + 1.25, P.steel, 0);
+      for (let s = -46; s <= 54; s += 10) {
+        lbox(1.5, wallH + 0.4, 1.8, eWall + side * 1.3, s, wallBot + wallH * 0.5, P.brickDeep, 1);
+        if (s < 50) {
+          lbox(0.28, 3.6, 6.2, eWall + side * 1.48, s + 5, 16.5, s % 20 === 0 ? P.glassWarm : P.glassCool, s % 20 === 0 ? 5 : 6);
+          lbox(0.35, 3.2, 6.2, eWall + side * 1.48, s + 5, 6.8, P.glassDark, 6);
+        }
+      }
+    } else {
+      // East side (John R. Wooden Dr): authentic lower brick/limestone concourse arcade
+      // topped by open exposed precast-concrete structural columns, raker beams & upper deck!
+      const arcadeTop = 11.4;
+      const arcadeH = arcadeTop - wallBot;
+      // Lower brick concourse base wall + heavy Indiana limestone springline belt course
+      lbox(2.4, arcadeH, sideLen + 4.0, eWall - 0.3, sideMid, wallBot + arcadeH * 0.5, P.brick, 1);
+      lbox(3.1, 0.72, sideLen + 4.8, eWall - 0.1, sideMid, arcadeTop + 0.25, P.limestone, 3);
+      // Recessed dark steel-framed upper-deck shadow backing (set inward behind exposed concrete bents)
+      lbox(1.2, wallTop - arcadeTop, sideLen + 2.0, eWall - 1.9, sideMid, (wallTop + arcadeTop) * 0.5, P.concreteDark, 4);
+      // Exposed precast architectural concrete horizontal concourse spandrels & top rim
+      lbox(2.6, 1.05, sideLen + 4.2, eWall + 0.1, sideMid, 16.2, P.concrete, 4);
+      lbox(2.9, 1.15, sideLen + 4.6, eWall + 0.2, sideMid, wallTop - 0.15, P.concrete, 4);
+      lbox(3.2, 0.48, sideLen + 4.8, eWall + 0.2, sideMid, wallTop + 0.55, P.limestone, 3);
+      // Purdue Old Gold & charcoal upper east stadium fascia band + safety rail
+      lbox(0.38, 0.72, sideLen + 3.0, eWall + 1.55, sideMid, wallTop - 0.15, P.black, 0);
+      lbox(0.42, 0.22, sideLen + 3.0, eWall + 1.58, sideMid, wallTop + 0.28, P.gold, 3);
+      lbox(0.48, 1.15, sideLen + 2.6, eWall - 0.7, sideMid, wallTop + 1.30, P.steel, 0);
+      // Rhythmic exposed precast concrete structural bents, brick lower piers & arched concourse portals
+      for (let s = -46; s <= 54; s += 9.8) {
+        // Lower brick pier with limestone capital
+        lbox(1.75, arcadeH + 0.4, 2.0, eWall + 1.15, s, wallBot + arcadeH * 0.5, P.brickDeep, 1);
+        lbox(2.05, 0.42, 2.35, eWall + 1.2, s, arcadeTop + 0.18, P.limestone, 3);
+        // Upper exposed precast concrete structural column rising from concourse to top rim
+        lbox(1.65, wallTop - arcadeTop + 0.5, 1.35, eWall + 0.95, s, (wallTop + arcadeTop) * 0.5, P.concrete, 4);
+        // Sloped diagonal concrete raker strut tying column into upper stands
+        const gRake = new T.BoxGeometry(5.2, 0.92, 0.85);
+        gRake.rotateZ(0.44);
+        gRake.rotateY(fieldYaw);
+        const [rwx, rwy, rwz] = pt(eWall - 1.4, s, 18.2);
+        gRake.translate(rwx, rwy, rwz);
+        m.add(gRake, P.concrete, 4);
+        if (s < 48) {
+          // Recessed dark-framed concourse entry bay & Purdue gold accent transom
+          lbox(0.45, 4.4, 5.8, eWall + 1.12, s + 4.9, arcadeTop - 3.0, P.black, 0);
+          lbox(0.58, 0.36, 6.2, eWall + 1.18, s + 4.9, arcadeTop - 0.65, P.limestone, 3);
+          // Open upper concourse warm-lit gallery band between structural bents
+          lbox(0.32, 2.2, 7.6, eWall - 1.15, s + 4.9, 13.4, P.glassWarm, 5);
+          lbox(0.32, 2.4, 7.6, eWall - 1.15, s + 4.9, 18.8, P.glassCool, 6);
+        }
       }
     }
+
     // South bowl end-cap brick wall connecting inner edge to outer facade (closes hollow side profile)
     const capCenter = side < 0 ? -55.4 : 54.0;
     lbox(43.0, 12.5, 2.2, capCenter, sSouth + 1.2, 5.5, P.brick, 1);
@@ -518,6 +572,180 @@ function buildRossAde(scene, world, material, glowMaterials) {
     const [cwx, cwy, cwz] = pt(capCenter, sSouth + 1.2, 12.6);
     gCap.translate(cwx, cwy, cwz);
     m.add(gCap, P.limestone, 3);
+  }
+
+  // --- A2. EAST & NW PERIMETER STADIUM CONCOURSE PAVILIONS (1095763307..1095763315) ---
+  // Replaces 7 generic procedural office boxes with authentic 1-to-2-story Purdue red-brick,
+  // Indiana-limestone, white-TPO-roof concession/restroom/gate pavilions + SE entry stairs!
+  for (const pavId of ROSS_ADE_CONCOURSE_IDS) {
+    const pb = world.buildings.find((item) => item.id === pavId);
+    if (!pb || !Array.isArray(pb.ring) || pb.ring.length < 3) continue;
+    const baseY = pb.y - 1.6;
+    const isCenterGate = pavId === 1095763313;
+    const pavH = isCenterGate ? 5.8 : pavId === 1095763315 ? 6.6 : 7.4;
+    const topY = pb.y + pavH;
+    // Main red-brick concourse pavilion body + limestone plinth + parapet coping + white TPO roof
+    m.extrude(pb.ring, baseY, (pb.y + 1.25) - baseY, P.limestone, 3);
+    m.extrude(pb.ring, pb.y + 1.25, pavH - 1.65, P.brick, 1);
+    m.extrude(pb.ring, topY - 0.40, 0.48, P.limestone, 3);
+    m.extrude(pb.ring, topY + 0.06, 0.12, '#d8d8d4', 2); // crisp flat white TPO roof
+    // Edge architectural detailing: brick pilasters, dark recessed concourse/concession windows & gold trim
+    const ring = pb.ring;
+    for (let i = 0; i < ring.length; i++) {
+      const [ax, az] = ring[i];
+      const [bx, bz] = ring[(i + 1) % ring.length];
+      const dx = bx - ax, dz = bz - az;
+      const span = Math.hypot(dx, dz);
+      if (span < 5.0) continue;
+      const mx = (ax + bx) * 0.5, mz = (az + bz) * 0.5;
+      let nx = dz / span, nz = -dx / span;
+      // Ensure outward normal points away from pavilion centroid
+      if ((mx - pb.x) * nx + (mz - pb.z) * nz < 0) { nx = -nx; nz = -nz; }
+      const ang = Math.atan2(nx, nz);
+      const ux = nz, uz = -nx;
+      const bays = Math.max(1, Math.floor((span - 2.0) / 5.4));
+      const pitch = (span - 1.6) / bays;
+      // Continuous Old Gold & charcoal concourse frieze band
+      m.box(span - 0.3, 0.42, 0.24, mx + nx * 0.14, topY - 0.72, mz + nz * 0.14, P.black, 0, ang);
+      m.box(span - 0.3, 0.14, 0.28, mx + nx * 0.16, topY - 0.46, mz + nz * 0.16, P.gold, 3, ang);
+      for (let bi = 0; bi <= bays; bi++) {
+        const u = -((bays) * 0.5) * pitch + bi * pitch;
+        const px = mx + ux * u + nx * 0.18, pz = mz + uz * u + nz * 0.18;
+        m.box(0.58, pavH - 0.3, 0.36, px, pb.y + pavH * 0.5, pz, P.brickDeep, 1, ang);
+        if (bi < bays) {
+          const bu = u + pitch * 0.5;
+          const bx2 = mx + ux * bu + nx * 0.12, bz2 = mz + uz * bu + nz * 0.12;
+          // Recessed ticket/concession bay window or steel concourse gate grille
+          m.box(pitch * 0.56, 2.45, 0.22, bx2, pb.y + 2.85, bz2, isCenterGate ? P.black : P.glassDark, isCenterGate ? 0 : 6, ang);
+          m.box(pitch * 0.62, 0.24, 0.30, bx2, pb.y + 4.18, bz2, P.limestone, 3, ang);
+        }
+      }
+    }
+    // Compact rooftop mechanical penthouse unit
+    m.box(4.2, 1.15, 2.8, pb.x, topY + 0.65, pb.z, P.steelLight, 2, fieldYaw);
+  }
+
+  // East-side wrought-iron stadium perimeter security gates spanning the breezeways between pavilions
+  for (const sGate of [-62.0, -16.5, 10.5, 56.5]) {
+    const [gx, gz] = worldXZ(87.2, sGate);
+    const gy = world.ground(gx, gz);
+    m.box(0.32, 3.4, 9.6, gx, gy + 1.7, gz, P.black, 0, fieldYaw);
+    m.box(0.46, 0.22, 9.8, gx, gy + 3.45, gz, P.gold, 3, fieldYaw);
+    for (const ds of [-4.6, 0, 4.6]) {
+      const [px, pz] = worldXZ(87.2, sGate + ds);
+      const py = world.ground(px, pz);
+      m.box(0.95, 4.1, 0.95, px, py + 2.05, pz, P.brickDeep, 1, fieldYaw);
+      m.box(1.12, 0.26, 1.12, px, py + 4.22, pz, P.limestone, 3, fieldYaw);
+    }
+  }
+
+  // Grand SE concrete stadium entry staircase & retaining walls descending to John R. Wooden Dr
+  for (let step = 0; step < 12; step++) {
+    const t = step / 11;
+    const sx = -289.5 + t * 3.4;
+    const sz = -584.5 + t * 23.0;
+    const sy = world.ground(sx, sz);
+    m.box(5.6, 0.45, 2.1, sx, sy + 0.12, sz, P.concrete, 4, 0.14);
+  }
+  for (const sideOff of [-3.0, 3.0]) {
+    const wx = -287.8 + sideOff, wz = -573.0;
+    const wy = world.ground(wx, wz);
+    m.box(0.45, 1.55, 24.0, wx, wy + 0.45, wz, P.limestone, 3, 0.14);
+  }
+
+  // --- A3. MASSIVE 160-FOOT AMERICA250 FLAGPOLE AT SE CORNER OF ROSS-ADE STADIUM ---
+  // Dedicated April 29, 2026: 152-ft (46.3m) tapered aluminum pole atop an 8-ft (2.44m)
+  // elevated landscaped rise (total 160 ft / 48.8m, matching the Purdue Bell Tower!) flying
+  // a giant 30x50-ft (9.14m x 15.24m) American flag overlooking John R. Wooden Dr & the bowl.
+  const [fpX, fpZ] = worldXZ(53.0, 72.5);
+  const fpG = world.ground(fpX, fpZ);
+  // 8-ft (2.44m) terraced circular landscaped grass & Indiana limestone mound
+  m.cyl(6.2, 6.5, 0.95, fpX, fpG + 0.22, fpZ, P.limestone, 3, 20);
+  m.cyl(3.25, 5.95, 2.15, fpX, fpG + 1.38, fpZ, '#4a6b3e', 4, 20); // manicured grassy rise
+  m.cyl(3.35, 3.45, 0.34, fpX, fpG + 2.42, fpZ, P.limestone, 3, 18); // circular stone monument cap
+  // Octagonal Indiana limestone & bronze dedication plinth + 3 ground uplight fixtures
+  m.cyl(1.42, 1.62, 1.05, fpX, fpG + 3.05, fpZ, P.limestone, 3, 8);
+  m.cyl(1.52, 1.52, 0.18, fpX, fpG + 3.62, fpZ, P.bronze, 0, 8);
+  for (let li = 0; li < 3; li++) {
+    const la = (li / 3) * Math.PI * 2 + 0.4;
+    const ux = fpX + Math.cos(la) * 2.45, uz = fpZ + Math.sin(la) * 2.45;
+    m.cyl(0.20, 0.24, 0.42, ux, fpG + 2.75, uz, P.steel, 0, 6);
+    addGlowBox(0.24, 0.08, 0.24, 53.0 + Math.cos(la) * 2.45, 72.5 + Math.sin(la) * 2.45, (fpG - fieldY) + 2.98);
+  }
+  // 152-ft (46.3m) tapered satin-aluminum mast rising from +2.44m rise to +48.8m (160 ft total!)
+  const poleBaseY = fpG + 2.44;
+  const poleH = 46.36;
+  const poleTopY = poleBaseY + poleH;
+  m.cyl(0.20, 0.56, poleH, fpX, poleBaseY + poleH * 0.5, fpZ, '#cfd5dc', 0, 12);
+  // Gold anodized sphere finial & halyard truck crowning the 160-ft mast
+  m.cyl(0.32, 0.24, 0.38, fpX, poleTopY + 0.12, fpZ, P.goldBright, 3, 10);
+  const finialGeo = new T.SphereGeometry(0.58, 12, 10);
+  finialGeo.translate(fpX, poleTopY + 0.78, fpZ);
+  m.add(finialGeo, P.goldBright, 3);
+
+  // Giant 30x50-ft (9.14m x 15.24m) American Flag with crisp 13-stripe + 50-star canvas & 3D breeze ripple
+  if (typeof document !== 'undefined') {
+    const flagCanvas = document.createElement('canvas');
+    flagCanvas.width = 512;
+    flagCanvas.height = 307;
+    const fctx = flagCanvas.getContext('2d');
+    const stripeH = flagCanvas.height / 13;
+    for (let i = 0; i < 13; i++) {
+      fctx.fillStyle = i % 2 === 0 ? '#b22234' : '#f4f4f0';
+      fctx.fillRect(0, i * stripeH, flagCanvas.width, stripeH + 0.8);
+    }
+    const cantonW = flagCanvas.width * 0.40;
+    const cantonH = stripeH * 7;
+    fctx.fillStyle = '#1b3160';
+    fctx.fillRect(0, 0, cantonW, cantonH);
+    fctx.fillStyle = '#f6f6f2';
+    for (let row = 0; row < 9; row++) {
+      const cols = row % 2 === 0 ? 6 : 5;
+      const yStar = ((row + 0.75) / 9.5) * cantonH;
+      for (let col = 0; col < cols; col++) {
+        const xStar = ((col + (row % 2 === 0 ? 0.5 : 1.0)) / 6) * cantonW;
+        fctx.beginPath();
+        fctx.arc(xStar, yStar, 3.2, 0, Math.PI * 2);
+        fctx.fill();
+      }
+    }
+    const flagTex = new T.CanvasTexture(flagCanvas);
+    flagTex.colorSpace = T.SRGBColorSpace;
+    flagTex.anisotropy = 4;
+    const flagMat = new T.MeshStandardMaterial({
+      map: flagTex,
+      emissiveMap: flagTex,
+      emissive: new T.Color('#fff4e0'),
+      emissiveIntensity: 0.06,
+      roughness: 0.72,
+      metalness: 0.02,
+      side: T.DoubleSide,
+    });
+    const flagLen = 15.24; // 50 ft fly
+    const flagH = 9.14;    // 30 ft hoist
+    const flagGeo = new T.PlaneGeometry(flagLen, flagH, 16, 6);
+    // Anchor hoist edge cleanly at x = 0 and sculpt an authentic billowing 3D wind wave
+    const pos = flagGeo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i) + flagLen * 0.5;
+      const y = pos.getY(i);
+      const t = x / flagLen; // 0 at pole hoist -> 1 at trailing fly edge
+      const waveZ = Math.sin(t * Math.PI * 2.6 - y * 0.22) * (0.12 + 0.95 * t * t);
+      const droopY = y - 0.55 * t * t;
+      pos.setXYZ(i, x, droopY, waveZ);
+    }
+    flagGeo.computeVertexNormals();
+    const flagMesh = new T.Mesh(flagGeo, flagMat);
+    flagMesh.name = 'Ross-Ade 160ft America250 Flag';
+    // Fly proudly ESE across John R. Wooden Dr & visible across campus
+    flagMesh.position.set(fpX, poleTopY - flagH * 0.5 - 0.65, fpZ);
+    flagMesh.rotation.y = fieldYaw - 0.35;
+    flagMesh.castShadow = false;
+    flagMesh.receiveShadow = false;
+    flagMesh.matrixAutoUpdate = false;
+    flagMesh.updateMatrix();
+    group.add(flagMesh);
+    glowMaterials.push({ mat: flagMat, day: 0.04, night: 0.42 });
   }
 
   // --- B. WEST PAVILION / SHIVELY CLUB & PRESS BOX TOWER (1193765873) ---
@@ -688,10 +916,10 @@ function buildRossAde(scene, world, material, glowMaterials) {
       ctx.font = '900 112px Georgia, serif';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText('ROSS-ADE', 310, h * 0.40);
+      ctx.fillText('ROSS-ADE', 310, h * 0.40, w - 335);
       ctx.fillStyle = '#cfb991';
       ctx.font = '800 54px "Helvetica Neue", Arial, sans-serif';
-      ctx.fillText('STADIUM  ·  PURDUE FOOTBALL', 314, h * 0.72);
+      ctx.fillText('STADIUM  ·  PURDUE FOOTBALL', 314, h * 0.72, w - 340);
     },
     1024,
     320,

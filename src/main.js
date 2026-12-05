@@ -40,6 +40,8 @@ import { buildStewartPmuHill } from './landmarks/stewart-pmu-hill.js';
 import { buildStewartPmuCourtyard } from './landmarks/stewart-pmu-courtyard.js';
 import { buildPmuEntrance } from './landmarks/pmu-entrance.js';
 import { buildCentennialMall } from './landmarks/centennial-mall.js';
+import { buildPotterPlaza } from './landmarks/potter-plaza.js';
+import { buildGrissomPotterPlaza, gatewayLandmark } from './landmarks/grissom-potter-plaza.js';
 import { buildFences } from './fences.js';
 import { buildChaunceyPodiums, chaunceyPodiumArrivals } from './landmarks/chauncey-podiums.js';
 import { buildHiVine, hiVineLandmark } from './landmarks/hivine.js';
@@ -93,6 +95,9 @@ import { buildRoadMarkings } from './road-markings.js';
 import { createCampusMusic } from './campus-music.js';
 import { createFountainRun } from './fountain-run.js';
 import { isTouchDevice, yieldFrame, compactMobileScene, compactStaticGeometries, createLazyRegistry, measureSceneMemory } from './mobile-profile.js';
+import { createLiveWeather } from './live-weather.js';
+import { createPhotoMode } from './photo-mode.js';
+import { createCampusPassport } from './campus-passport.js';
 
 const $=selector=>document.querySelector(selector);
 const canvas=$('#scene'), play=$('#play'), playOnline=$('#play-online'), progress=$('progress'), status=$('#loading span');
@@ -132,6 +137,7 @@ const landmarks=[
   ['Chaney-Hale Hall of Science','Chaney-Hale Hall of Science (CHAS)',-148.3,11.3,[-106,-12,.12],null,[-113,-9],[-120,-2]],
   ['Forney Hall of Chemical Engineering','Forney Hall of Chemical Engineering (FRNY)',-17.65,-101.6,[-64.1,-68.2,.12],null,[-42,-83],[-40,-84.9]],
   ['Grissom Hall','Grissom Hall',244.3,238.95,[283,235,.14],null,[267,240.3],[266,240.3]],
+  gatewayLandmark,
   ['Physics Building','Physics Building (PHYS)',22.5,-165.1,[85,-183,.10],null,[64,-170],[61,-167]],
   ['Mechanical Engineering Building','Mechanical Engineering (ME)',83,51.4,[-3,61,.11],null,[22,47],[24.3,49.4]],
   ['Brown Family Hall of Electrical Engineering','Max W & Maileen Brown Family Hall of Electrical Engineering (BHEE)',151.7,8.1,[209,63,.1],null,[191,40],[189.3,38.2]],
@@ -250,6 +256,8 @@ async function boot(){
   const lazyStewartPmuCourtyard=lazy.register({name:'stewartPmuCourtyard',x:155,z:405,radius:310,build:s=>buildStewartPmuCourtyard(s,world,finishMaterial)});
   const lazyPmuEntrance=lazy.register({name:'pmuEntrance',x:220,z:412,radius:310,build:s=>buildPmuEntrance(s,world,finishMaterial)});
   const lazyCentennialMall=lazy.register({name:'centennialMall',x:140,z:375,radius:310,build:s=>buildCentennialMall(s,world,finishMaterial)});
+  const lazyPotterPlaza=lazy.register({name:'potterPlaza',x:145,z:170,radius:320,build:s=>buildPotterPlaza(s,world,finishMaterial)});
+  const lazyGrissomPotterPlaza=lazy.register({name:'grissomPotterPlaza',x:224,z:185,radius:360,build:s=>buildGrissomPotterPlaza(s,world,finishMaterial)});
   const lazyChaunceyPodiums=lazy.register({name:'chaunceyPodiums',x:590,z:620,radius:360,build:s=>buildChaunceyPodiums(s,world,finishMaterial)});
   const lazyHiVine=lazy.register({name:'hiVine',x:610,z:480,radius:360,build:s=>buildHiVine(s,world,finishMaterial)});
   const lazyChaunceyBalconies=lazy.register({name:'chaunceyBalconies',x:520,z:610,radius:360,build:s=>buildChaunceyBalconies(s,world,finishMaterial)});
@@ -280,6 +288,8 @@ async function boot(){
   const updateStewartPmuCourtyard=(...a)=>lazyStewartPmuCourtyard.update(...a);
   const updatePmuEntrance=(...a)=>lazyPmuEntrance.update(...a);
   const updateCentennialMall=(...a)=>lazyCentennialMall.update(...a);
+  const updatePotterPlaza=(...a)=>lazyPotterPlaza.update(...a);
+  const updateGrissomPotterPlaza=(...a)=>lazyGrissomPotterPlaza.update(...a);
   const updateChaunceyPodiums=(...a)=>lazyChaunceyPodiums.update(...a);
   const updateHiVine=(...a)=>lazyHiVine.update(...a);
   const updateChaunceyBalconies=(...a)=>lazyChaunceyBalconies.update(...a);
@@ -594,6 +604,8 @@ async function boot(){
     updateStewartPmuCourtyard?.(camera.position,materials.tier.value);
     updatePmuEntrance?.(camera.position,materials.tier.value);
     updateCentennialMall?.(camera.position,materials.tier.value);
+    updatePotterPlaza?.(camera.position,materials.tier.value);
+    updateGrissomPotterPlaza?.(camera.position,materials.tier.value);
     updateFences(camera,materials.tier.value);
     updateChaunceyPodiums(camera.position.x,camera.position.z,true,materials.tier.value);
     updateHiVine(camera.position.x,camera.position.z,true,materials.tier.value);
@@ -618,6 +630,8 @@ async function boot(){
     if(phiEntry.open)phiEntry.close();
     if(shopDialog.open)shopDialog.close();
     if(characterDialog.open)characterStudio.close();
+    if(passportDialog?.open)passportDialog.close();
+    photoMode?.exit();
     talking=null;
   }
   function syncPhiMusic(){
@@ -665,7 +679,7 @@ async function boot(){
     if(ampmResult.open)ampmResult.close();
     ampmArrest=null;declinedAmpmOffer=false;ampmPrompt.hidden=true;
     pete.reset(true);sound.silence();impact=escapeUntil=yellUntil=leapRumble=0;peteYell.textContent='';
-    dismount();bus=null;anchor=null;face=null;fountainRun.onFastTravel(worldNotice,guide);guide.clear();velocity.set(0,0,0);
+    dismount();if(special.driving())special.exitDrive();bus=null;anchor=null;face=null;fountainRun.onFastTravel(worldNotice,guide);guide.clear();velocity.set(0,0,0);
     const direct=p===spawn;
     const candidate=exterior(p);
     const [x,z]=candidate||[spawn.x,spawn.z];
@@ -693,7 +707,7 @@ async function boot(){
   function start(join=false){
     if(playing)return;
     playing=true;if(soundSetting.checked){sound.unlock();special.unlockAudio();campusMusic.unlock();fountainRun.unlockAudio();}document.body.classList.add('playing');
-    $('#title').hidden=true;$('#hud').hidden=false;chatButton.hidden=false;avatar.model.visible=true;
+    $('#title').hidden=true;$('#hud').hidden=false;chatButton.hidden=false;photoButton.hidden=false;passportButton.hidden=false;avatar.model.visible=!firstPerson;
     travel(spawn);
     if(join){onlineSetting.checked=true;online.setEnabled(true);}
   }
@@ -735,6 +749,75 @@ async function boot(){
   const distanceTo=point=>Math.hypot(position.x-point[0],position.z-point[1]);
   const squirrelButton=$('#squirrel-collect'), squirrelScore=$('#squirrel-score');
   const footballJoinButton=$('#football-join'), footballThrowButton=$('#football-throw');
+  const specialDriveButton=$('#special-drive'), photoButton=$('#photo-button'), passportButton=$('#passport-button');
+  const passportDialog=$('#passport-dialog'), liveWeatherToggle=$('#live-weather-toggle'), firstPersonToggle=$('#first-person-toggle');
+  let firstPerson=false;
+  const liveWeather=createLiveWeather({onChange:()=>{nextClimate=-1;nextHud=0;}});
+  liveWeatherToggle.checked=liveWeather.enabled;
+  liveWeatherToggle.addEventListener('change',()=>{
+    liveWeather.setEnabled(liveWeatherToggle.checked);
+    if(liveWeather.enabled){clockPreview=null;weatherOverride=null;}
+    nextClimate=-1;nextHud=0;
+  });
+  function setFirstPerson(next){
+    firstPerson=Boolean(next);
+    firstPersonToggle.checked=firstPerson;
+    if(playing&&!bus&&!special.driving())avatar.model.visible=!firstPerson;
+    snapCamera=true;
+    if(firstPerson&&playing){passport.earn('first-person');worldNotice('First-person view (F to toggle)');}
+    else if(playing)worldNotice('Third-person view');
+    nextHud=0;
+  }
+  function toggleFirstPerson(){
+    if(!playing||isCaught()||ampmArrest!==null)return;
+    setFirstPerson(!firstPerson);
+  }
+  firstPersonToggle.addEventListener('change',()=>setFirstPerson(firstPersonToggle.checked));
+  const photoMode=createPhotoMode({
+    canvas,camera,overlay:$('#photo-overlay'),world,
+    getPlayer:()=>position,
+    getPlaceName:()=>$('#place').textContent||'Purdue Campus',
+    getClockText:()=>clockText(clock)+' · '+($('#conditions').textContent||''),
+    renderNow:()=>{photoMode.applyCamera();renderer.render(scene,camera);},
+    onToggle:active=>{if(active){clear();passport.hideCard();}else snapCamera=true;},
+    onSnap:()=>{passport.earn('photo-snap');},
+  });
+  photoButton.addEventListener('click',()=>{if(playing&&!isCaught()&&ampmArrest===null)photoMode.toggle(yaw);});
+  function enterSpecialDrive(summon=false){
+    if(!playing||indoors||isCaught()||ampmArrest!==null||policeChase)return false;
+    dismount();bus=null;anchor=null;resetEmotes();
+    const ok=summon?special.summonNear(position.x,position.z,yaw):special.enterDrive();
+    if(!ok)return false;
+    fountainRun.onFastTravel(worldNotice,guide);
+    const cab=special.cabPose();
+    position.set(cab.x,cab.y+1.8,cab.z);
+    yaw=Math.PI-cab.heading;pitch=0;velocity.set(0,0,0);
+    avatar.model.visible=false;snapCamera=true;nextHud=0;
+    passport.earn('boilermaker-drive');
+    worldNotice('Driving the Boilermaker Special! H for horn · E to exit');
+    if(soundSetting.checked){special.unlockAudio();special.honk(position,yaw,true);}
+    return true;
+  }
+  function exitSpecialDrive(){
+    if(!special.driving())return;
+    const cab=special.cabPose();
+    special.exitDrive();
+    const sideX=Math.cos(cab.heading)*2.8, sideZ=-Math.sin(cab.heading)*2.8;
+    const ex=blocked(cab.x+sideX,cab.z+sideZ,world.ground(cab.x+sideX,cab.z+sideZ)+.4)?cab.x-sideX:cab.x+sideX;
+    const ez=blocked(cab.x+sideX,cab.z+sideZ,world.ground(cab.x+sideX,cab.z+sideZ)+.4)?cab.z-sideZ:cab.z+sideZ;
+    position.set(ex,world.ground(ex,ez)+.3,ez);
+    velocity.set(0,0,0);grounded=true;avatar.model.visible=!firstPerson;snapCamera=true;nextHud=0;
+    worldNotice('Handed the Boilermaker Special back to the Reamer Club.');
+  }
+  specialDriveButton.addEventListener('click',()=>{if(special.driving())exitSpecialDrive();else enterSpecialDrive(false);});
+  $('#settings-summon-special').addEventListener('click',()=>{settings.close();if(!playing)start();enterSpecialDrive(true);});
+  const passport=createCampusPassport({
+    dialog:passportDialog,
+    toastEl:$('#passport-toast'),
+    cardEl:$('#landmark-card'),
+    onSummonSpecial:()=>{if(!playing)start();enterSpecialDrive(true);},
+  });
+  passportButton.addEventListener('click',()=>{if(playing){passport.render();open(passportDialog);}});
   function canUseFootball(){
     return playing&&!indoors&&!bus&&!riding&&!anchor&&!isCaught()&&!policeChase&&ampmArrest===null&&
       !dialogMap.open&&!settings.open&&!chatDialog.open&&!studentDialog.open&&!paintDialog.open&&!characterDialog.open&&!story?.modal;
@@ -742,7 +825,7 @@ async function boot(){
   function toggleFootball(){
     if(!canUseFootball())return false;
     const acted=woodStreetFootball.toggleJoin(position,worldNotice);
-    if(acted)nextHud=0;
+    if(acted){if(woodStreetFootball.status(position).joined)passport.earn('west-wood');nextHud=0;}
     return acted;
   }
   function throwFootball(){
@@ -760,6 +843,7 @@ async function boot(){
   function meetSquirrel(){
     if(!squirrelNearby()||!squirrels.collect(position))return;
     worldNotice('You met a campus squirrel.');
+    if(squirrels.found>=3)passport.earn('squirrel-hunter');
     nextHud=0;
   }
   squirrelButton.addEventListener('click',meetSquirrel);
@@ -1010,9 +1094,10 @@ async function boot(){
   addEventListener('blur',clear);
   document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==canvas)clear();});
   addEventListener('keydown',event=>{
-    if(story?.modal||dialogMap.open||settings.open||chatDialog.open||studentDialog.open||paintDialog.open||phiEntry.open||shopDialog.open||characterDialog.open||isCaught()||ampmArrest!==null)return;
+    if(story?.modal||dialogMap.open||settings.open||chatDialog.open||studentDialog.open||paintDialog.open||phiEntry.open||shopDialog.open||characterDialog.open||passportDialog.open||photoMode.active||isCaught()||ampmArrest!==null)return;
     if(event.code==='KeyM'){event.preventDefault();open(dialogMap);return;}
     if(!playing)return;
+    if(event.code==='KeyO'&&!event.repeat){event.preventDefault();photoMode.toggle(yaw);return;}
     if(event.code==='KeyL'&&story?.active&&!event.repeat){event.preventDefault();story.show();return;}
     if(event.code==='KeyT'&&!story?.active&&!event.repeat){event.preventDefault();open(chatDialog);return;}
     if(event.code==='KeyC'&&!event.repeat){talk();return;}
@@ -1027,12 +1112,12 @@ async function boot(){
     if(['KeyQ','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.code))event.preventDefault();
     pressed.add(event.code);
     if(event.code==='Space'&&!event.repeat)jump=true;
-    if(event.code==='KeyE'&&!event.repeat){if(indoors)openCheckout();else ride();}
-    if(event.code==='KeyF'&&!event.repeat){if(bus?.leg===2&&bus.wait===0)joinParty();else toggleFootball();}
+    if(event.code==='KeyE'&&!event.repeat){if(indoors)openCheckout();else if(special.driving())exitSpecialDrive();else if(!bus&&!riding&&special.nearPlayer(position)<=11.5)enterSpecialDrive(false);else ride();}
+    if(event.code==='KeyF'&&!event.repeat){if(bus?.leg===2&&bus.wait===0)joinParty();else if(canUseFootball()&&(woodStreetFootball.status(position).near||woodStreetFootball.status(position).joined))toggleFootball();else toggleFirstPerson();}
     if(event.code==='KeyR'&&!event.repeat)toggleScooter();
     if(event.code==='KeyX'&&!event.repeat){if(!throwFootball())throwSnowball();}
     if(event.code==='KeyG'&&!event.repeat)acceptAmpmOffer();
-    if(event.code==='KeyH'&&!event.repeat)declineAmpmOffer();
+    if(event.code==='KeyH'&&!event.repeat){if(special.driving())special.honk(position,yaw,soundSetting.checked);else declineAmpmOffer();}
   });
   addEventListener('keyup',event=>pressed.delete(event.code));
   function turn(dx,dy){yaw+=dx*.003;pitch=T.MathUtils.clamp(pitch-dy*.0028,-.72,.72);}
@@ -1094,7 +1179,7 @@ async function boot(){
       travel(stop);
     }else{
       bus=closestBus();
-      if(bus){dismount();resetEmotes();anchor=null;busParty=0;velocity.set(0,0,0);nextHud=0;}
+      if(bus){dismount();resetEmotes();anchor=null;busParty=0;velocity.set(0,0,0);passport.earn('campus-bus');nextHud=0;}
     }
   }
   function dismount(){
@@ -1176,10 +1261,10 @@ async function boot(){
   }
   function climate(){
     const wall=online.whoseTime();
-    clock=clockPreview??runningClock(wall);
+    clock=clockPreview??(liveWeather.enabled?liveWeather.hour():runningClock(wall));
     if(runtime>=nextClimate){
       nextClimate=runtime+.12;
-      weather=weatherOverride??campusWeather(wall);
+      weather=weatherOverride??liveWeather.weather()??campusWeather(wall);
     }
   }
   const boundMinX=west+6, boundMaxX=east-6, boundMinZ=north+6, boundMaxZ=south-6, boundVel=[0,0];
@@ -1254,7 +1339,21 @@ async function boot(){
       avatar.model.visible=false;
       return;
     }
-    avatar.model.visible=true;
+    if(special.driving()){
+      const forward=Number(pressed.has('KeyW')||pressed.has('ArrowUp'))-Number(pressed.has('KeyS')||pressed.has('ArrowDown'))-stick.z;
+      const strafe=Number(pressed.has('KeyD')||pressed.has('ArrowRight'))-Number(pressed.has('KeyA')||pressed.has('ArrowLeft'))+stick.x;
+      const brake=jump||pressed.has('Space');jump=false;
+      const boost=pressed.has('ShiftLeft')||pressed.has('ShiftRight');
+      special.driveStep(dt,forward,strafe,brake,boost,blocked,world.bounds);
+      const cab=special.cabPose();
+      position.set(cab.x,cab.y+1.8,cab.z);
+      velocity.set(Math.sin(cab.heading)*cab.speed,0,Math.cos(cab.heading)*cab.speed);
+      sprinting=Math.abs(cab.speed)>10;
+      avatar.model.visible=false;
+      if(Math.abs(cab.speed)>1)focus=null;
+      return;
+    }
+    avatar.model.visible=!firstPerson;
     const forward=Number(pressed.has('KeyW')||pressed.has('ArrowUp'))-Number(pressed.has('KeyS')||pressed.has('ArrowDown'))-stick.z;
     const strafe=Number(pressed.has('KeyD')||pressed.has('ArrowRight'))-Number(pressed.has('KeyA')||pressed.has('ArrowLeft'))+stick.x;
     if(riding){scooterPhysics(dt,forward,strafe);return;}
@@ -1268,6 +1367,7 @@ async function boot(){
     if(webHeld&&!anchor&&face){
       resetEmotes();
       anchor=activeAnchor.copy(face);
+      passport.earn('web-swing');
       webAttachAt=runtime;
       ropeLength=position.distanceTo(anchor)*.89;
       velocity.y=Math.max(velocity.y,5);
@@ -1367,6 +1467,7 @@ async function boot(){
   };
   function view(dt){
     if(!import.meta.env?.PROD&&reviewView){camera.position.copy(reviewView.eye);camera.lookAt(reviewView.target);return;}
+    if(photoMode.applyCamera())return;
 
     const baseFov=camera.aspect<.8?71:57;
     const speedSurge=reducedMotion?0:anchor?Math.min(9,velocity.length()*.35):sprinting?5:riding?Math.min(4.5,Math.abs(driveSpeed)*.28):0;
@@ -1399,6 +1500,32 @@ async function boot(){
         camera.position.set(position.x-Math.sin(heading)*12+Math.cos(heading)*4,position.y+6,position.z-Math.cos(heading)*12-Math.sin(heading)*4);
         camera.lookAt(position.x+Math.sin(heading)*6,position.y-.35,position.z+Math.cos(heading)*6);
         snapCamera=true;
+        return;
+      }
+      if(special.driving()){
+        rope.visible=false;
+        const cab=special.cabPose();
+        const sh=Math.sin(cab.heading), ch=Math.cos(cab.heading);
+        if(firstPerson){
+          // Engineer's cab POV looking over the Victorian brass boiler & smokestack
+          camera.position.set(cab.x-sh*0.35,cab.y+2.58,cab.z-ch*0.35);
+          camera.lookAt(cab.x+sh*14,cab.y+2.15+pitch*8,cab.z+ch*14);
+        }else{
+          const dist=11.5, h=4.4;
+          aim.set(cab.x-sh*dist,Math.max(world.ground(cab.x-sh*dist,cab.z-ch*dist)+1.2,cab.y+h-pitch*4),cab.z-ch*dist);
+          temp.set(cab.x+sh*7,cab.y+1.9+pitch*5,cab.z+ch*7);
+          if(snapCamera||dt<=0||reducedMotion){smoothCam.copy(aim);smoothLook.copy(temp);snapCamera=false;}
+          else{smoothCam.lerp(aim,1-Math.exp(-dt*10));smoothLook.lerp(temp,1-Math.exp(-dt*14));}
+          camera.position.copy(smoothCam);camera.lookAt(smoothLook);
+        }
+        return;
+      }
+      if(firstPerson&&ampmArrest===null){
+        const eyeY=position.y+(crouching?1.12:1.56);
+        camera.position.set(position.x,eyeY,position.z);
+        camera.lookAt(position.x+look.x*12,eyeY+Math.sin(pitch)*12,position.z+look.z*12);
+        snapCamera=true;
+        rope.visible=playing&&!!anchor&&!bus;
         return;
       }
       const ampmScene=ampmArrest!==null;
@@ -1458,12 +1585,14 @@ async function boot(){
       const d=Math.hypot(p.x-position.x,p.z-position.z);
       return d<best.d?{p,d}:best;
     },{d:Infinity});
-    $('#place').textContent=focus||(distanceToAmpmGuest(position)<13?'AM:PM General Store':nearest.d<115?nearest.p.name:position.z>420&&position.x>120?'State Street':'West Lafayette');
+    const placeName=focus||(distanceToAmpmGuest(position)<13?'AM:PM General Store':nearest.d<115?nearest.p.name:position.z>420&&position.x>120?'State Street':'West Lafayette');
+    $('#place').textContent=placeName;
+    passport.notePlace(placeName,{clock,playing});
     $('#weather').textContent=clockText(clock);
-    if(settings.open)timeReadout.textContent=clockText(clock)+(clockPreview!==null?' · Locked':' · Auto');
-    const edgeText=!bus&&boundaryDistance(position.x,position.z)<16?'Campus boundary · Head back toward West Lafayette':'';
+    if(settings.open)timeReadout.textContent=clockText(clock)+(clockPreview!==null?' · Locked':liveWeather.enabled?' · Live WL':' · Auto');
+    const edgeText=!bus&&!special.driving()&&boundaryDistance(position.x,position.z)<16?'Campus boundary · Head back toward West Lafayette':'';
     if(boundaryNotice.textContent!==edgeText)boundaryNotice.textContent=edgeText;
-    $('#conditions').textContent=weather.kind==='snow'?'Snow':weather.kind==='rain'?'Rain':'Overcast';
+    $('#conditions').textContent=(!weatherOverride&&liveWeather.conditionText())||(weather.kind==='snow'?'Snow':weather.kind==='rain'?'Rain':'Overcast');
     const snowReady=!indoors&&snowing()&&!bus&&!isCaught()&&!policeChase&&ampmArrest===null;
     if(declinedAmpmOffer&&distanceToAmpmGuest(position)>8)declinedAmpmOffer=false;
     ampmPrompt.hidden=!canAcceptAmpmOffer();
@@ -1496,8 +1625,13 @@ async function boot(){
     if(!footballJoinButton.hidden)footballJoinButton.firstChild.textContent=fb.joined?'Leave football catch ':'Join football catch ';
     footballThrowButton.hidden=!fb.hasBall;
     if(fb.hasBall)footballThrowButton.firstChild.textContent=fb.targetName?'Throw to '+fb.targetName+' ':'Throw football ';
+    const nearSpecial=!indoors&&!bus&&!riding&&!isCaught()&&ampmArrest===null&&special.nearPlayer(position)<=11.5;
+    specialDriveButton.hidden=!(special.driving()||nearSpecial);
+    if(!specialDriveButton.hidden)specialDriveButton.firstChild.textContent=special.driving()?'Exit Boilermaker Special ':'Drive Boilermaker Special ';
     const fountainText=fountainRun.statusText();
-    $('#activity').textContent=anchor?'Web attached':bus?'Campus Loop · '+transit.destinations[(bus.leg+1)%transit.destinations.length]:riding?'Scooter · '+Math.round(Math.abs(driveSpeed)*3.6)+' km/h':fb.joined?'West Wood Catch · '+(fb.hasBall?(fb.targetName?'Aim: '+fb.targetName+' · Press X':'Hold ball · Press X'):'Open for pass')+(fb.streak?' · Streak '+fb.streak:''):fountainText;
+    if(fountainRun.debugState?.().bestSeconds)passport.earn('fountain-run');
+    const spPose=special.driving()?special.cabPose():null;
+    $('#activity').textContent=spPose?'Boilermaker Special · '+Math.round(Math.abs(spPose.speed)*3.6)+' km/h · H Horn · E Exit':anchor?'Web attached':bus?'Campus Loop · '+transit.destinations[(bus.leg+1)%transit.destinations.length]:riding?'Scooter · '+Math.round(Math.abs(driveSpeed)*3.6)+' km/h':fb.joined?'West Wood Catch · '+(fb.hasBall?(fb.targetName?'Aim: '+fb.targetName+' · Press X':'Hold ball · Press X'):'Open for pass')+(fb.streak?' · Streak '+fb.streak:''):fountainText;
     const party=bus?.leg===2&&bus.wait===0;
     $('#bus-party').hidden=!party||busParty>0;
     $('#bus-prompt').textContent=bus?(bus.wait>0?'Stop · '+transit.destinations[bus.arrived]+' · '+(touch?'Tap Bus':'Press E')+' to get off':'Campus Loop · '+(bus.leg===2?(busParty?'You raise a 44-ounce cup with the Levee crew.':'The Levee crew passes around 44-ounce cups.'):'Next stop '+transit.destinations[(bus.leg+1)%transit.destinations.length])):closestBus()?(touch?'Tap Bus':'Press E')+' to board the Campus Loop':'';
@@ -1526,6 +1660,7 @@ async function boot(){
     position.set(spawn.x,world.ground(spawn.x,spawn.z)+.3,spawn.z);
   }
   function triggerBellTowerCurse(){
+    passport.earn('bell-tower');
     bellTowerCurse=true;
     setIndoors(null);
     neighborhood.ampm.resetChase();policeChase=false;
@@ -1592,7 +1727,13 @@ async function boot(){
       drawLecture(renderer,story.lesson);
       return;
     }
-    runtime+=dt;climate();
+    if(photoMode.active){
+      photoMode.step(dt);
+      photoMode.applyCamera();
+      renderer.render(scene,camera);
+      return;
+    }
+    runtime+=dt;climate();passport.step(dt);
     const tier=materials.tier.value, evening=world.evening.value;
     if((import.meta.env?.PROD||!reviewView)&&!dialogMap.open&&!settings.open&&!characterDialog.open){
       transit.update(dt,evening);pedestrians.update(dt,clock,position,talking,tier,weather);vehicles.update(dt,runtime,position,evening,tier);special.update(dt,runtime,position,yaw,evening,tier,indoors,soundSetting.checked);campusMusic.update(dt,clock,position,yaw,indoors,weather,soundSetting.checked);
@@ -1623,7 +1764,7 @@ async function boot(){
     const cx=camera.position.x, cz=camera.position.z;
     if((cullFrame++&3)===0||Math.hypot(cx-lastCullX,cz-lastCullZ)>3||tier!==lastCullTier||indoors!==lastCullIndoors){
       lastCullX=cx;lastCullZ=cz;lastCullTier=tier;lastCullIndoors=indoors;
-      world.updateCulling(camera,tier);updateRoadMarkings(camera,tier);updateAthletics(camera,tier);updateSportsFields(camera,tier);updateGreekCoop(camera,tier);updateGolfCourse(camera,tier);updateRiverfront(camera,tier);updateDiningCourts(camera,tier);updateResidenceHalls(camera,tier);winifredParker.update(cx,cz,!indoors,tier);wangHall.update(cx,cz,!indoors);updateEver(camera,tier);updateChapters(camera,tier);updateUnionTerraces?.(camera.position,tier);updateUnionGateway(camera,tier);updatePmuPorteCochere?.(camera.position,tier);updateHicksPit?.(camera.position,tier);updateStewartPmuHill?.(camera.position,tier);updateStewartPmuCourtyard?.(camera.position,tier);updatePmuEntrance?.(camera.position,tier);updateCentennialMall?.(camera.position,tier);updateFences(camera,tier);updateChaunceyPodiums(cx,cz,!indoors,tier);updateHiVine(cx,cz,!indoors,tier);updateChaunceyBalconies(cx,cz,!indoors,tier);updateCornerEntrances(cx,cz,tier,!indoors);updateChaunceyPatios(cx,cz,tier,!indoors,clock,weather);updateGumballAlley(cx,cz,tier,!indoors,clock);updateUniversityChurch(camera,tier);updateNwChapters(camera,tier,clock);parkingLots.update(camera,tier,evening);updateProps(camera,tier);
+      world.updateCulling(camera,tier);updateRoadMarkings(camera,tier);updateAthletics(camera,tier);updateSportsFields(camera,tier);updateGreekCoop(camera,tier);updateGolfCourse(camera,tier);updateRiverfront(camera,tier);updateDiningCourts(camera,tier);updateResidenceHalls(camera,tier);winifredParker.update(cx,cz,!indoors,tier);wangHall.update(cx,cz,!indoors);updateEver(camera,tier);updateChapters(camera,tier);updateUnionTerraces?.(camera.position,tier);updateUnionGateway(camera,tier);updatePmuPorteCochere?.(camera.position,tier);updateHicksPit?.(camera.position,tier);updateStewartPmuHill?.(camera.position,tier);updateStewartPmuCourtyard?.(camera.position,tier);updatePmuEntrance?.(camera.position,tier);updateCentennialMall?.(camera.position,tier);updatePotterPlaza?.(camera.position,tier);updateGrissomPotterPlaza?.(camera.position,tier);updateFences(camera,tier);updateChaunceyPodiums(cx,cz,!indoors,tier);updateHiVine(cx,cz,!indoors,tier);updateChaunceyBalconies(cx,cz,!indoors,tier);updateCornerEntrances(cx,cz,tier,!indoors);updateChaunceyPatios(cx,cz,tier,!indoors,clock,weather);updateGumballAlley(cx,cz,tier,!indoors,clock);updateUniversityChurch(camera,tier);updateNwChapters(camera,tier,clock);parkingLots.update(camera,tier,evening);updateProps(camera,tier);
     }
     updateVegetation(camera,runtime);updateDiscoveryPark(dt,camera,tier);sky(clock,camera,world,weather,position,runtime,playing&&!indoors?boundaryProximity(position.x,position.z):0);
     world.snowCover.value=weather.kind==='snow'?weather.strength:0;
@@ -1635,7 +1776,7 @@ async function boot(){
   function loop(now){
     if(document.hidden){last=now;requestAnimationFrame(loop);return;}
     const interval=now-last;
-    const idle=!playing||dialogMap.open||settings.open||characterDialog.open;
+    const idle=!playing||dialogMap.open||settings.open||characterDialog.open||passportDialog.open;
     const minStep=idle?66:(quality.value==='Auto'?(touch?30.5:14.5):0);
     if(minStep&&interval<minStep){requestAnimationFrame(loop);return;}
     last=now;
@@ -1825,7 +1966,17 @@ async function boot(){
       goToBus(index=1){const b=transit.buses[index];position.set(b.x+6,world.ground(b.x+6,b.z)+.3,b.z);nextHud=0;},
       buses:()=>transit.buses.map(({x,z,wait,arrived})=>({x,z,wait,stop:transit.destinations[arrived]})),
       boilermakerSpecial:()=>special.pose(),
+      driveSpecial:(summon=true)=>enterSpecialDrive(summon),
+      exitSpecial:exitSpecialDrive,
       honkSpecial:()=>special.honk(position,yaw,soundSetting.checked),
+      photoMode:()=>photoMode.state(),
+      togglePhotoMode:()=>photoMode.toggle(yaw),
+      snapPhoto:()=>photoMode.snap(),
+      firstPerson:()=>firstPerson,
+      setFirstPerson,
+      liveWeather:()=>liveWeather.snapshot(),
+      setLiveWeather:on=>{liveWeatherToggle.checked=Boolean(on);liveWeather.setEnabled(on);nextClimate=-1;nextHud=0;},
+      passport:()=>passport.state(),
       music:()=>campusMusic.state(),
       fountainRun:()=>fountainRun.debugState(),
       character:()=>({...playerProfile}),

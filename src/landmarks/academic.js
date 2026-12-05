@@ -216,9 +216,37 @@ function forney(m,b){
   for(const side of [-1,1])entry.box(.28,1.13,.29,side*2.43,3.1,.38,'#a49b85',3);
 }
 
+function hipRoof(m,x0,x1,z0,z1,eaveY,ridgeY,alongZ,color,ridgeCol){
+  const w=x1-x0, d=z1-z0, cx=(x0+x1)*.5, cz=(z0+z1)*.5;
+  const inset=alongZ?Math.min(w*.5,d*.36):Math.min(d*.5,w*.36);
+  const rx0=alongZ?cx:x0+inset, rx1=alongZ?cx:x1-inset;
+  const rz0=alongZ?z0+inset:cz, rz1=alongZ?z1-inset:cz;
+  const verts=new Float32Array([
+    // South slope
+    x0,eaveY,z1, x1,eaveY,z1, rx1,ridgeY,rz1,
+    x0,eaveY,z1, rx1,ridgeY,rz1, rx0,ridgeY,rz1,
+    // North slope
+    x1,eaveY,z0, x0,eaveY,z0, rx0,ridgeY,rz0,
+    x1,eaveY,z0, rx0,ridgeY,rz0, rx1,ridgeY,rz0,
+    // East slope
+    x1,eaveY,z1, x1,eaveY,z0, rx1,ridgeY,rz0,
+    x1,eaveY,z1, rx1,ridgeY,rz0, rx1,ridgeY,rz1,
+    // West slope
+    x0,eaveY,z0, x0,eaveY,z1, rx0,ridgeY,rz1,
+    x0,eaveY,z0, rx0,ridgeY,rz1, rx0,ridgeY,rz0,
+  ]);
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.BufferAttribute(verts,3));
+  geo.computeVertexNormals();
+  m.add(geo,color,2);
+  // Crisp limestone/zinc ridge cap beam
+  if(alongZ)m.box(.32,.26,Math.max(.5,rz1-rz0+.2),cx,ridgeY+.06,cz,ridgeCol,3);
+  else m.box(Math.max(.5,rx1-rx0+.2),.26,.32,cx,ridgeY+.06,cz,ridgeCol,3);
+}
+
 function grissom(m,b){
   m.footprint(13.03,'#9b6050',1,-.43);
-  m.footprint(.10,'#665c54',2,12.5);
+  m.footprint(.10,'#9e9fa1',2,12.5);
   frontage(m,b,(wall,span)=>{
     for(const [y,h,depth] of [[.45,.60,.21],[1.07,.20,.26],[9.05,.72,.35],[9.68,.24,.50],[12.38,.33,.43]]){
       wall.box(span+.11,h,depth,0,y,depth*.36,limestone,3);
@@ -229,6 +257,14 @@ function grissom(m,b){
       for(const [y,w,h] of [[2.86,1.67,2.42],[6.75,1.77,2.70],[11.02,1.48,1.52]])stoneWindow(wall,x,y,w,h);
     }
   });
+  // Historic 1906 grey-slate hipped cross-wings matching high-res aerials (east wing + south wing)
+  const slate='#62696f', ridgeCap='#bdb8ae';
+  hipRoof(m,244.3-b.x,266.1-b.x,210.2-b.z,270.8-b.z,12.62,17.05,true,slate,ridgeCap);
+  hipRoof(m,226.4-b.x,255.6-b.x,245.9-b.z,270.9-b.z,12.62,17.05,false,slate,ridgeCap);
+  // Rooftop mechanical louvers/skylight penthouses seen on aerial
+  m.box(3.4,1.35,2.6,251.5-b.x,14.8,220.5-b.z,'#8d9194',2);
+  m.box(3.2,1.15,2.4,244.5-b.x,15.6,257.8-b.z,'#9a9e9f',2);
+  // East Grant Street 4-column Ionic entrance portico
   const entry=mappedEntry(m,b,266.0,240.3);
   entry.box(12.7,.36,1.47,0,8.85,.74,limestone,3);
   entry.box(13.2,.57,1.60,0,9.24,.74,limestone,3);
@@ -243,6 +279,22 @@ function grissom(m,b){
   entry.box(3.12,3.41,.32,0,1.97,.15,limestone,3);
   doorway(entry,0,.31,2.32,2.77,.34);
   entry.label('GRISSOM HALL',4.9,.56,0,9.26,1.57);
+  // North entrance facing Lambertus Hall / Central Drive (OSM 253.5, 208.6)
+  const northEntry=mappedEntry(m,b,258.2,207.0);
+  northEntry.box(4.8,3.6,.34,0,2.0,.18,limestone,3);
+  northEntry.box(5.2,.36,.72,0,3.88,.36,limestone,3);
+  doorway(northEntry,0,.32,3.2,2.82,.36);
+  stairs(northEntry,4.4,.42,3);
+  // West courtyard entrance opening directly onto the de Bedout Piazza (x = 244.3, z = 221.5)
+  const piazzaEntry=mappedEntry(m,b,244.3,221.5);
+  piazzaEntry.box(5.4,3.5,.28,0,1.95,.14,limestone,3);
+  piazzaEntry.box(5.8,.32,1.15,0,3.78,.56,'#4b5054',2);
+  doorway(piazzaEntry,0,.28,4.0,2.85,.30);
+  // West wing entrance facing Brown Lab plaza (OSM 222.5, 260.1)
+  const westEntry=mappedEntry(m,b,222.5,260.1);
+  westEntry.box(4.0,3.4,.30,0,1.95,.16,limestone,3);
+  doorway(westEntry,0,.32,2.6,2.75,.34);
+  stairs(westEntry,3.8,.42,3);
 }
 
 const entryDetails=[
