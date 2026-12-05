@@ -236,7 +236,19 @@ try{
       await page.waitForFunction(()=>document.querySelector('#activity').textContent==='Web attached');
       await page.screenshot({path:'labs/desktop-swing.png'});
       await page.keyboard.up('KeyQ');
-      await page.evaluate(()=>{window.campusDebug.goToBus();window.campusDebug.step(2);});
+      const boardableTargetBus=await page.evaluate(()=>{
+        for(let step=0;step<80;step++){
+          const index=campusDebug.buses().findIndex(bus=>bus.stop==='Target'&&bus.wait>2);
+          if(index>=0){
+            campusDebug.goToBus(index);
+            campusDebug.step(2);
+            return true;
+          }
+          campusDebug.advance(8);
+        }
+        return false;
+      });
+      assert.ok(boardableTargetBus,'A Campus Loop bus should stop at Target');
       await page.waitForFunction(()=>document.querySelector('#bus-prompt').textContent.includes('to board'));
       await page.keyboard.press('KeyE');
       await page.waitForFunction(()=>document.querySelector('#activity').textContent.includes('Campus Loop'));
