@@ -405,28 +405,188 @@ export function buildCornerEntrances(scene, world) {
     });
   }
 
-  // 5. CHASE BANK FLATIRON PROW (100 S Chauncey Ave, ID 116427263 — SE island facing Chauncey Plaza)
+  // 5. CHASE BANK FLATIRON PROW & WALK-UP ATM (100 S Chauncey Ave, ID 116427263 — SE island facing Chauncey Plaza)
   // Exact OSM west prow: [508.3, 523.7] -> [508.2, 526.4], mid = (508.25, 525.05), yaw = -1.608.
   {
     const cx = 508.25, cz = 525.05, yaw = -1.608;
     const y = groundAt(cx - 1.0, cz);
     const w = k.wall(cx, y, cz, yaw);
-    w.box(0, 2.02, 0.08, 2.95, 4.04, 0.36, '#d3cec4'); // limestone corner vestibule frame
-    k.portal(w, 2.52, 3.24, {
-      frame: '#2a3440',
-      kick: '#1b2b3d',
-      glass: '#597485',
-      interior: '#d8e4ed',
-      handle: '#cfd8e0',
-      recess: 0.32,
-      doubleDoor: true,
-      stripe: '#18549c',
+
+    // Helper: draw iconic 4-wedge Chase octagon mark centered at (ox, oy) with radius r
+    const drawChaseOctagon = (ctx, ox, oy, r, col = '#ffffff', sx = 1) => {
+      ctx.save();
+      ctx.translate(ox, oy);
+      ctx.scale(sx, 1);
+      ctx.fillStyle = col;
+      // 4 crisp trapezoidal bars around a hollow center square (Chase logo geometry)
+      const ir = r * 0.34;
+      const drawBar = (rot) => {
+        ctx.save();
+        ctx.rotate(rot);
+        ctx.beginPath();
+        ctx.moveTo(-ir, -r);
+        ctx.lineTo(r * 0.42, -r);
+        ctx.lineTo(r * 0.86, -r * 0.56);
+        ctx.lineTo(ir, -ir);
+        ctx.lineTo(-ir, -ir);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      };
+      for (let q = 0; q < 4; q++) drawBar(q * Math.PI * 0.5);
+      ctx.restore();
+    };
+
+    // Architectural limestone surround backdrop kept cleanly BEHIND the ATM fascia (front face d = +0.14)
+    w.box(0, 1.96, 0.02, 2.86, 3.92, 0.24, '#cfc9be');
+    w.box(0, 0.16, 0.06, 2.90, 0.32, 0.28, '#4a4e54'); // dark granite base plinth
+    for (const s of [-1, 1]) {
+      w.box(s * 1.34, 1.66, 0.14, 0.18, 3.32, 0.24, '#1b2b3d'); // navy-anodized vertical framing piers
+    }
+    // Grounded concrete standing pad & dark anti-slip walk-up mat
+    w.box(0, 0.025, 0.56, 2.20, 0.05, 0.92, '#7d7a74');
+    w.box(0, 0.048, 0.62, 1.46, 0.02, 0.68, '#24282e');
+
+    // --- WALK-UP CHASE THROUGH-THE-WALL ATM KIOSK (proud at d = +0.14..+0.58) ---
+    // Royal Chase Blue outer surround cabinet & angled protective glare/rain hood
+    w.box(0, 1.24, 0.23, 1.46, 2.40, 0.20, '#124b92');
+    w.box(0, 2.38, 0.40, 1.50, 0.14, 0.40, '#0f3f7c');         // overhanging blue top glare hood
+    w.box(0, 2.46, 0.41, 1.54, 0.04, 0.42, '#cfd9e4');         // brushed-silver hood trim cap
+    for (const s of [-1, 1]) {
+      w.box(s * 0.72, 1.96, 0.38, 0.06, 0.76, 0.30, '#0f3f7c'); // upper side glare/privacy cheek wings
+    }
+    // Overhead bright LED task downlight bar under the ATM hood lighting up screen & keypad
+    w.glow(0, 2.30, 0.42, 0.94, 0.028, 0.10, '#f2f8ff');
+
+    // Illuminated Chase 24-Hour ATM header panel (above the stainless fascia)
+    w.box(0, 2.16, 0.335, 1.24, 0.24, 0.03, '#0b2d59');
+    w.sign(0, 2.16, 0.355, 1.20, 0.22, (ctx, W, H) => {
+      ctx.fillStyle = '#0e4180';
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = '#7bb8f5';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(4, 4, W - 8, H - 8);
+      drawChaseOctagon(ctx, 64, H * 0.5, 34, '#ffffff', 0.74);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 37px system-ui';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('CHASE  24-HR ATM', 112, H * 0.52, W - 130);
     });
+
+    // Brushed stainless-steel upper ATM fascia plate + lower heavy-duty vault body
+    w.box(0, 1.38, 0.34, 1.22, 1.30, 0.07, '#c2c8cf');         // upper stainless bezel plate
+    w.box(0, 0.38, 0.29, 1.24, 0.70, 0.22, '#3a414a');         // lower charcoal-steel vault base
+    w.box(0, 0.69, 0.35, 1.24, 0.055, 0.14, '#144c8f');        // Chase blue lower trim bar
+    w.box(0, 0.06, 0.26, 1.20, 0.12, 0.18, '#1e2228');         // recessed toe-kick
+
+    // Recessed anti-glare LCD monitor frame + glowing backlit Chase ATM Touchscreen UI
+    w.box(-0.10, 1.56, 0.385, 0.66, 0.50, 0.04, '#1c2128');    // black screen bezel
+    w.glow(-0.10, 1.56, 0.398, 0.57, 0.41, 0.014, '#7bd0ff');  // ambient backlit glow halo
+    // Aspect-corrected 4:3 Chase ATM touchscreen sign (virtual 172x128 mapped cleanly into 512x128 slot)
+    w.sign(-0.10, 1.56, 0.412, 0.56, 0.40, (ctx, W, H) => {
+      const sx = W / 172;
+      ctx.save();
+      ctx.scale(sx, 1);
+      // Bright backlit Chase blue-to-ice-white LCD gradient
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, '#0f56a8');
+      g.addColorStop(0.32, '#1a75d2');
+      g.addColorStop(0.33, '#eef6ff');
+      g.addColorStop(1, '#dcebf9');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 172, H);
+      // Top blue Chase banner with octagon
+      drawChaseOctagon(ctx, 24, 21, 11, '#ffffff', 1);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 13px system-ui';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('CHASE', 40, 22);
+      ctx.fillStyle = '#bfe0ff';
+      ctx.font = '600 8px system-ui';
+      ctx.textAlign = 'right';
+      ctx.fillText('24/7 ATM', 162, 22);
+      // Main welcome prompt
+      ctx.fillStyle = '#102a46';
+      ctx.font = '800 11px system-ui';
+      ctx.textAlign = 'center';
+      ctx.fillText('Insert or Tap Card', 86, 56);
+      // 4 Fast-Cash on-screen button pills flanking left & right edges
+      const pills = [
+        [6, 70, '$20'], [6, 96, '$60'],
+        [124, 70, '$40'], [124, 96, '$100'],
+      ];
+      for (const [px, py, txt] of pills) {
+        ctx.fillStyle = '#1560b4';
+        ctx.fillRect(px, py, 42, 18);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '700 10px system-ui';
+        ctx.textAlign = 'center';
+        ctx.fillText(txt, px + 21, py + 10);
+      }
+      ctx.fillStyle = '#2d5882';
+      ctx.font = '600 8px system-ui';
+      ctx.textAlign = 'center';
+      ctx.fillText('FAST CASH', 86, 92);
+      ctx.restore();
+    });
+
+    // 4 tactile metallic soft-keys along BOTH left & right sides of the touchscreen
+    for (const side of [-1, 1]) {
+      const kx = -0.10 + side * 0.375;
+      for (let b = 0; b < 4; b++) {
+        w.box(kx, 1.41 + b * 0.095, 0.388, 0.048, 0.032, 0.025, '#8f98a3');
+      }
+    }
+
+    // Right-side Contactless Tap-to-Pay Reader + Illuminated Green Card Reader Slot + Receipt Slot
+    w.box(0.41, 1.72, 0.388, 0.15, 0.17, 0.032, '#1c222a');    // NFC contactless tap pad
+    w.glow(0.41, 1.73, 0.408, 0.08, 0.06, 0.01, '#68d4ff');    // glowing contactless wave icon
+    w.box(0.41, 1.50, 0.394, 0.16, 0.075, 0.045, '#1a2026');   // card reader housing
+    w.glow(0.41, 1.50, 0.420, 0.12, 0.028, 0.014, '#38f28e');  // iconic glowing emerald-green card slot LED
+    w.box(0.41, 1.31, 0.386, 0.15, 0.055, 0.03, '#222830');    // receipt dispenser bezel
+    w.box(0.41, 1.30, 0.405, 0.085, 0.012, 0.025, '#f2f4f7');  // white receipt slot lip
+
+    // Wide-angle stainless overhead privacy mirror & pinhole security camera dome
+    w.box(0.38, 1.92, 0.385, 0.18, 0.09, 0.028, '#b9c6d4');    // convex mirror panel
+    w.box(-0.10, 1.92, 0.388, 0.055, 0.055, 0.03, '#171b20');  // security camera pinhole housing
+
+    // Slanted Stainless-Steel PIN Keypad Console Shelf + Privacy Shield + Color-Coded Keys
+    w.box(0, 1.07, 0.45, 1.20, 0.14, 0.24, '#aeb5be', 0.24);   // sloped console shelf
+    w.box(0, 1.00, 0.44, 1.20, 0.04, 0.22, '#4a525c');         // dark underside support lip
+    // Recessed numeric stainless PIN keypad + raised privacy hood wings
+    w.box(-0.10, 1.135, 0.455, 0.34, 0.032, 0.17, '#272e36', 0.24);
+    for (const s of [-1, 1]) {
+      w.box(-0.10 + s * 0.185, 1.165, 0.455, 0.024, 0.09, 0.17, '#1d232b', 0.24); // PIN privacy wings
+    }
+    w.box(-0.15, 1.155, 0.458, 0.16, 0.018, 0.12, '#cfd6de', 0.24); // 3x4 metallic number grid
+    // Color-coded Red CANCEL / Yellow CLEAR / Green ENTER function keys
+    w.box(0.01, 1.168, 0.422, 0.058, 0.020, 0.030, '#d9383a', 0.24);
+    w.box(0.01, 1.158, 0.460, 0.058, 0.020, 0.030, '#e5b82e', 0.24);
+    w.box(0.01, 1.148, 0.498, 0.058, 0.020, 0.030, '#2bb85c', 0.24);
+
+    // Lower Recessed Cash Dispenser Tray & Check/Cash Deposit Slot
+    w.box(-0.12, 0.85, 0.385, 0.38, 0.11, 0.045, '#191e24');   // cash dispenser pocket
+    w.box(-0.12, 0.80, 0.405, 0.38, 0.024, 0.06, '#8b949f');   // stainless cash catch lip
+    w.glow(-0.12, 0.915, 0.408, 0.18, 0.014, 0.01, '#4df096'); // cash ready status bar
+    w.box(0.32, 0.85, 0.385, 0.26, 0.085, 0.04, '#1b2028');    // envelope-free deposit slot
+
+    // Flanking Stainless-Steel Protective Security Bollards + Compact Receipt Trash Bin (left, clear of right lamppost)
+    for (const s of [-1, 1]) {
+      w.box(s * 0.92, 0.44, 0.68, 0.12, 0.88, 0.12, '#9fa8b2');
+      w.box(s * 0.92, 0.90, 0.68, 0.13, 0.05, 0.13, '#144c8f'); // Chase blue bollard cap ring
+    }
+    w.box(-1.02, 0.36, 0.34, 0.26, 0.72, 0.26, '#2a3038');     // receipt bin next to ATM
+    w.box(-1.02, 0.74, 0.34, 0.28, 0.04, 0.28, '#8d96a0');
+
+    // Cantilevered Blue Chase Canopy & Crisp CHASE · ATM Marquee Sign
     k.canopy(w, 3.16, 3.30, 1.38, 0.44, '#144c8f', '#dce8f5', 2);
     w.sign(0, 3.52, 1.50, 2.84, 0.38, (ctx, W, H) => {
       ctx.fillStyle = '#144c8f';
       ctx.fillRect(0, 0, W, H);
-      paintText(ctx, 'CHASE  ·  ATM', W / 2, H * 0.52, 42, '#f5faff', 'system-ui', '900');
+      drawChaseOctagon(ctx, 92, H * 0.52, 34, '#ffffff', 0.56);
+      paintText(ctx, 'CHASE  ·  ATM', W * 0.55, H * 0.52, 42, '#f5faff', 'system-ui', '900');
     });
   }
 
