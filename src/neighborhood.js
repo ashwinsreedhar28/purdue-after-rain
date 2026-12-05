@@ -13,6 +13,7 @@ import { createBarLighting } from './bar-lighting.js';
 import { createBarLines } from './bar-lines.js';
 import { createSportsActivities } from './sports-activities.js';
 import { buildChaunceyCruisers } from './chauncey-cruisers.js';
+import { buildVerveCrew } from './landmarks/verve-crew.js';
 import { enhanceCharacterMaterial } from './character-lighting.js';
 
 export const parkCenter={x:491,z:750};
@@ -691,9 +692,10 @@ export function neighborhoodScenes(scene,world,material){
   const sports=createSportsActivities(scene,world);
   const apartmentGarages=buildApartmentGarages(scene,world,material);
   const chaunceyCruisers=buildChaunceyCruisers(scene,world);
-  const nearbySources=[danceNearby,rawls.nearby,chiller.nearby,bars.nearby,barLines.nearby,thirdStPlaza.nearby,sports.nearby,chaunceyCruisers.nearby];
+  const verveCrew=buildVerveCrew(scene,world);
+  const nearbySources=[danceNearby,rawls.nearby,chiller.nearby,bars.nearby,barLines.nearby,thirdStPlaza.nearby,sports.nearby,chaunceyCruisers.nearby,verveCrew.nearby];
   let start=-1,lastHour=-1;
-  const state={dancers:0,arrest:false,elapsed:0,rawlsSmokers:0,chillerSmoker:false,barCrowds:0,barLines:0,sportsPlayers:0,garageCars:0,chaunceyCruisers:false,chaunceyTruck:null,chaunceyCyclists:[]};
+  const state={dancers:0,arrest:false,elapsed:0,rawlsSmokers:0,chillerSmoker:false,barCrowds:0,barLines:0,sportsPlayers:0,garageCars:0,chaunceyCruisers:false,chaunceyTruck:null,chaunceyCyclists:[],verveCrew:0};
   const truckSnapshot={x:0,y:0,z:0,heading:0};
   const cyclistSnapshots=chaunceyCruisers.cyclists.map(r=>({name:r.spec.name,x:r.x,y:r.y,z:r.z,heading:r.heading}));
   state.chaunceyCyclists=cyclistSnapshots;
@@ -725,6 +727,7 @@ export function neighborhoodScenes(scene,world,material){
     const sportsCount=sports.update(hour,t,camera);
     const garageCarCount=apartmentGarages.update(t,camera);
     const cruisersActive=chaunceyCruisers.update(hour,t,camera,player);
+    const verveCrewCount=verveCrew.update(t,camera);
     state.dancers=cookout?dancers:0;
     state.arrest=arrest;
     state.elapsed=elapsed;
@@ -735,6 +738,7 @@ export function neighborhoodScenes(scene,world,material){
     state.sportsPlayers=sportsCount;
     state.garageCars=garageCarCount;
     state.chaunceyCruisers=cruisersActive;
+    state.verveCrew=verveCrewCount;
     if(chaunceyCruisers.truck){
       truckSnapshot.x=chaunceyCruisers.truck.x;
       truckSnapshot.y=chaunceyCruisers.truck.y;

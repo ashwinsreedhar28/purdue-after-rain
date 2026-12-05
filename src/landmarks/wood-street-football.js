@@ -3,26 +3,28 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { person } from '../people.js';
 import { enhanceCharacterMaterial } from '../character-lighting.js';
 
-// West Wood Apartments / S Chauncey Ave parking lot football hangout
-// Center sits in the wide-open asphalt lot directly east of 210 W Wood St.
-export const FOOTBALL_LOT_CENTER = [515.0, 694.5];
-export const FOOTBALL_CLEAR_BOX = { minX: 502.0, maxX: 528.0, minZ: 681.5, maxZ: 707.5 };
+// West Wood Apartments / S Chauncey Ave parking lot football & beer-die hangout
+// Football circle sits toward S Chauncey Ave on the east side of the open asphalt lot;
+// Purdue beer-die table sits toward the 210 W Wood St building on the west side of the lot.
+export const FOOTBALL_LOT_CENTER = [519.2, 692.2];
+export const DIE_TABLE_CENTER = [504.4, 693.5];
+export const FOOTBALL_CLEAR_BOX = { minX: 501.0, maxX: 529.0, minZ: 676.0, maxZ: 709.0 };
 
 export const woodStreetFootballLandmark = [
   'West Wood Football Lot',
   '210 W Wood Street (Marathon)',
-  515.0,
-  694.5,
-  [515.0, 714.5, 0.05],
+  514.0,
+  693.5,
+  [514.0, 713.5, 0.05],
   'West Wood St. Parking Lot',
-  [515.0, 709.0],
-  [515.0, 694.5],
+  [514.0, 709.0],
+  [514.0, 693.5],
 ];
 
 const CREW = [
   {
     name: 'Xavier',
-    x: 506.4, z: 697.8,
+    x: 511.8, z: 695.5,
     jacket: '#d4b782', skin: '#dcb494', style: 3,
     major: { name: 'Computer Engineering' },
     complaint: 'Nothing beats tossing a few spirals in the West Wood lot after lab.',
@@ -32,7 +34,7 @@ const CREW = [
   },
   {
     name: 'Abhiram',
-    x: 506.6, z: 690.6,
+    x: 512.0, z: 688.8,
     jacket: '#2d435c', skin: '#5d3826', style: 0,
     major: { name: 'Computer Science' },
     complaint: 'If one more pass lands on top of a parked Honda Civic we are running laps.',
@@ -42,7 +44,7 @@ const CREW = [
   },
   {
     name: 'Hayyan',
-    x: 511.2, z: 686.0,
+    x: 516.2, z: 685.4,
     jacket: '#3d634a', skin: '#a4704f', style: 2,
     major: { name: 'Electrical Engineering' },
     complaint: 'The Westwood roof eaves are way closer than they look when you overthrow.',
@@ -52,7 +54,7 @@ const CREW = [
   },
   {
     name: 'Samarth',
-    x: 518.2, z: 685.8,
+    x: 522.6, z: 685.2,
     jacket: '#7c3c47', skin: '#966243', style: 0,
     major: { name: 'Data Science' },
     complaint: 'Tracking completion percentage in this parking lot is a full-time job.',
@@ -62,7 +64,7 @@ const CREW = [
   },
   {
     name: 'Rahul',
-    x: 523.4, z: 689.8,
+    x: 527.2, z: 687.2,
     jacket: '#4d738b', skin: '#926145', style: 1,
     major: { name: 'Mechanical Engineering' },
     complaint: 'Calculating the Magnus lift on a wet football beats studying thermo.',
@@ -72,7 +74,7 @@ const CREW = [
   },
   {
     name: 'Ashwin',
-    x: 524.0, z: 696.4,
+    x: 526.6, z: 693.6,
     jacket: '#363c44', skin: '#8e5c3e', style: 0,
     major: { name: 'Computer Engineering' },
     complaint: 'Wait till you see the new West Wood lot — best pickup turf on Chauncey Hill.',
@@ -82,17 +84,17 @@ const CREW = [
   },
   {
     name: 'Shiv',
-    x: 520.6, z: 702.4,
+    x: 523.4, z: 699.8,
     jacket: '#9b523c', skin: '#855539', style: 3,
     major: { name: 'Industrial Engineering' },
-    complaint: 'Two-hand touch rules apply if anyone steps over the curb into Wood Street.',
+    complaint: 'Two-hand touch rules apply if anyone steps over the curb into Chauncey.',
     reply: 'Hop in with F — I am always open on the corner route.',
     throwLines: ['Corner route!', 'Here you go!', 'Catch!'],
     catchLines: ['Dime!', 'Hands!', 'Too easy!'],
   },
   {
     name: 'Kirby',
-    x: 514.2, z: 704.0,
+    x: 517.8, z: 701.6,
     jacket: '#cfc5b2', skin: '#e2be9f', style: 4,
     major: { name: 'Aeronautical Engineering' },
     complaint: 'Best golden-hour hangout spot across from Tommy Johnston Park, hands down.',
@@ -102,13 +104,71 @@ const CREW = [
   },
   {
     name: 'Enzo',
-    x: 508.4, z: 702.6,
-    jacket: '#52627a', skin: '#d6aa89', style: 2,
+    x: 513.2, z: 700.0,
+    jacket: '#52627a', skin: '#e1be9e', style: 0,
     major: { name: 'Mechanical Engineering' },
     complaint: 'Nobody in West Lafayette throws a tighter spiral across this asphalt than our crew.',
     reply: 'Hop in with F — I am cutting across the middle!',
     throwLines: ['Dot incoming!', 'Right to the chest!', 'Send it!'],
     catchLines: ['Snagged it!', 'Clean!', 'Easy catch!'],
+  },
+];
+
+// Purdue-colored beer-die table crew positioned toward 210 W Wood St
+const DIE_CREW = [
+  {
+    name: 'Ryan',
+    x: 503.85, z: 691.45,
+    jacket: '#cfb991', skin: '#e2be9f', style: 0,
+    role: 'player', team: 0, side: -1,
+    major: { name: 'Mechanical Engineering' },
+    complaint: 'High arc every toss — if it clears the 210 W Wood roof line it definitely counts.',
+    reply: 'Grab a cup and jump in next game, winner stays on the Purdue table!',
+  },
+  {
+    name: 'Mark',
+    x: 504.95, z: 691.45,
+    jacket: '#2a2e34', skin: '#ddb696', style: 3,
+    role: 'player', team: 0, side: 1,
+    major: { name: 'Finance' },
+    complaint: 'We spent an entire Saturday painting that Old Gold block P on the plywood.',
+    reply: 'Call height before it bounces — no freebies on this end!',
+  },
+  {
+    name: 'Colin',
+    x: 503.85, z: 695.55,
+    jacket: '#2c415c', skin: '#e5c3a6', style: 4,
+    role: 'player', team: 1, side: -1,
+    major: { name: 'Computer Engineering' },
+    complaint: 'Two plunks in one game and they still want to run it back to eleven.',
+    reply: 'Keep your eyes up — the football crew almost sniped our cups twice.',
+  },
+  {
+    name: 'Karthik',
+    x: 504.95, z: 695.55,
+    jacket: '#335443', skin: '#8d5b3e', style: 0,
+    role: 'player', team: 1, side: 1,
+    major: { name: 'Computer Science' },
+    complaint: 'That bounce off the seam right on the gold border is pure physics.',
+    reply: 'Defense wins die games out here — watch the one-handed snag!',
+  },
+  {
+    name: 'Matt',
+    x: 502.85, z: 693.50,
+    jacket: '#723640', skin: '#dfb899', style: 2,
+    role: 'spectator', team: -1, side: -1,
+    major: { name: 'Industrial Engineering' },
+    complaint: 'Official height ref and cooler guard — nobody sneaks a low toss past me.',
+    reply: 'I got next with Bobby as soon as this game finishes!',
+  },
+  {
+    name: 'Bobby',
+    x: 506.05, z: 693.50,
+    jacket: '#46667c', skin: '#d9b191', style: 1,
+    role: 'spectator', team: -1, side: 1,
+    major: { name: 'Electrical Engineering' },
+    complaint: 'Standing right between the die table and Enzo’s spirals is living dangerously.',
+    reply: 'Five bucks says Ryan hits the rim on this next toss.',
   },
 ];
 
@@ -243,6 +303,260 @@ function buildFootballMesh() {
   };
 }
 
+function makePurdueDieTableTexture() {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 1024;
+  const ctx = canvas.getContext('2d');
+
+  // Matte Purdue Black painted plywood base
+  ctx.fillStyle = '#15171b';
+  ctx.fillRect(0, 0, 512, 1024);
+
+  // Subtle painted plywood grain streaks
+  ctx.strokeStyle = 'rgba(255,255,255,0.035)';
+  ctx.lineWidth = 2;
+  for (let x = 14; x < 512; x += 18) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x + ((x * 7) % 9) - 4, 1024);
+    ctx.stroke();
+  }
+
+  // Outer Old Gold border + crisp white inner pinstripe
+  ctx.strokeStyle = '#d4b26a';
+  ctx.lineWidth = 22;
+  ctx.strokeRect(20, 20, 472, 984);
+  ctx.strokeStyle = '#f3eee2';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(42, 42, 428, 940);
+
+  // Subtle gold end-zone bands
+  ctx.fillStyle = 'rgba(207, 185, 145, 0.14)';
+  ctx.fillRect(46, 46, 420, 128);
+  ctx.fillRect(46, 850, 420, 128);
+
+  // Old Gold center divide line + white half-court accent
+  ctx.fillStyle = '#d4b26a';
+  ctx.fillRect(32, 502, 448, 20);
+  ctx.fillStyle = '#15171b';
+  ctx.fillRect(150, 404, 212, 216);
+
+  // Quarter / bounce zone lines
+  ctx.strokeStyle = 'rgba(207, 185, 145, 0.55)';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(46, 174); ctx.lineTo(466, 174);
+  ctx.moveTo(46, 850); ctx.lineTo(466, 850);
+  ctx.stroke();
+
+  // Four white corner cup circles
+  ctx.strokeStyle = '#f3eee2';
+  ctx.lineWidth = 5;
+  for (const [cx, cy] of [[104, 110], [408, 110], [104, 914], [408, 914]]) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, 34, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Center medallion & iconic Purdue Old Gold Block "P"
+  ctx.fillStyle = '#14161a';
+  ctx.strokeStyle = '#d4b26a';
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.arc(256, 512, 112, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.save();
+  ctx.translate(256, 512);
+  ctx.transform(1, 0, -0.14, 1, 0, 0); // subtle athletic italic slant
+  ctx.font = '900 176px Georgia, "Times New Roman", serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 14;
+  ctx.strokeStyle = '#f5f0e6';
+  ctx.strokeText('P', 2, 10);
+  ctx.fillStyle = '#d6b368';
+  ctx.fillText('P', 2, 10);
+  ctx.restore();
+
+  // Athletic end-zone lettering
+  ctx.font = '800 34px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#e5cc90';
+  ctx.fillText('BOILER UP', 256, 224);
+  ctx.save();
+  ctx.translate(256, 800);
+  ctx.rotate(Math.PI);
+  ctx.fillText('WEST WOOD', 0, 0);
+  ctx.restore();
+
+  const tex = new T.CanvasTexture(canvas);
+  tex.colorSpace = T.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function buildPurdueDieTable(world, bodyMat) {
+  const group = new T.Group();
+  group.name = 'Purdue Beer Die Table';
+
+  const cx = DIE_TABLE_CENTER[0];
+  const cz = DIE_TABLE_CENTER[1];
+  const baseY = world.ground(cx, cz);
+  const tableW = 1.24;
+  const tableL = 2.48;
+  const topH = 0.78;
+  const topY = baseY + topH;
+
+  const parts = [];
+  const pushPart = (geo, hex, tx = 0, ty = 0, tz = 0, ry = 0) => {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    if (ry) g.rotateY(ry);
+    if (tx || ty || tz) g.translate(tx, ty, tz);
+    if (!g.getAttribute('normal')) g.computeVertexNormals();
+    const col = new T.Color(hex);
+    const count = g.getAttribute('position').count;
+    const arr = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      arr[i * 3] = col.r;
+      arr[i * 3 + 1] = col.g;
+      arr[i * 3 + 2] = col.b;
+    }
+    g.setAttribute('color', new T.BufferAttribute(arr, 3));
+    for (const k of Object.keys(g.attributes)) {
+      if (k !== 'position' && k !== 'normal' && k !== 'color') g.deleteAttribute(k);
+    }
+    if (g !== geo) geo.dispose();
+    parts.push(g);
+  };
+
+  // Plywood slab edge & black timber perimeter apron + gold trim strip
+  pushPart(new T.BoxGeometry(tableW + 0.04, 0.045, tableL + 0.04), '#17191d', cx, topY - 0.025, cz);
+  pushPart(new T.BoxGeometry(tableW + 0.055, 0.016, tableL + 0.055), '#cfb06c', cx, topY - 0.014, cz);
+  pushPart(new T.BoxGeometry(tableW - 0.06, 0.09, tableL - 0.06), '#1f2228', cx, topY - 0.085, cz);
+
+  // 4 sturdy corner legs grounded individually to sloped asphalt + side stretchers
+  const legOffsets = [
+    [-tableW * 0.44, -tableL * 0.44],
+    [tableW * 0.44, -tableL * 0.44],
+    [-tableW * 0.44, tableL * 0.44],
+    [tableW * 0.44, tableL * 0.44],
+  ];
+  for (const [ox, oz] of legOffsets) {
+    const lx = cx + ox;
+    const lz = cz + oz;
+    const gy = world.ground(lx, lz);
+    const legH = Math.max(0.4, (topY - 0.06) - gy);
+    pushPart(new T.BoxGeometry(0.068, legH, 0.068), '#1c1f24', lx, gy + legH * 0.5, lz);
+  }
+  // Horizontal gold-painted lower tie bars at both ends & sides
+  pushPart(new T.BoxGeometry(tableW * 0.88, 0.042, 0.042), '#c8a65e', cx, baseY + 0.24, cz - tableL * 0.44);
+  pushPart(new T.BoxGeometry(tableW * 0.88, 0.042, 0.042), '#c8a65e', cx, baseY + 0.24, cz + tableL * 0.44);
+  pushPart(new T.BoxGeometry(0.042, 0.042, tableL * 0.88), '#23262c', cx - tableW * 0.44, baseY + 0.24, cz);
+  pushPart(new T.BoxGeometry(0.042, 0.042, tableL * 0.88), '#23262c', cx + tableW * 0.44, baseY + 0.24, cz);
+
+  // 4 classic Red Solo Cups at the 4 table corners (tapered red body + white rim & top)
+  for (const [sx, sz] of [[-0.42, -1.02], [0.42, -1.02], [-0.42, 1.02], [0.42, 1.02]]) {
+    const cupX = cx + sx;
+    const cupZ = cz + sz;
+    pushPart(new T.CylinderGeometry(0.047, 0.032, 0.125, 10), '#c8262b', cupX, topY + 0.064, cupZ);
+    pushPart(new T.CylinderGeometry(0.049, 0.046, 0.012, 10), '#f4f0e8', cupX, topY + 0.124, cupZ);
+    pushPart(new T.CylinderGeometry(0.042, 0.042, 0.008, 10), '#d9a441', cupX, topY + 0.118, cupZ);
+  }
+
+  // Tailgate cooler beside Matt on the west sideline
+  const coolX = cx - 1.32;
+  const coolZ = cz - 0.92;
+  const coolY = world.ground(coolX, coolZ);
+  pushPart(new T.BoxGeometry(0.56, 0.34, 0.38), '#bc2c2f', coolX, coolY + 0.17, coolZ, 0.18);
+  pushPart(new T.BoxGeometry(0.58, 0.065, 0.40), '#f2eee5', coolX, coolY + 0.365, coolZ, 0.18);
+  pushPart(new T.BoxGeometry(0.18, 0.028, 0.04), '#cfd4da', coolX, coolY + 0.28, coolZ + 0.20, 0.18);
+
+  // Two compact Purdue black & Old Gold folding camp chairs tucked clear of all 6 die players
+  for (const [chX, chZ, chYaw] of [[cx - 1.55, cz + 1.25, 0.65], [cx + 1.65, cz - 1.35, -2.45]]) {
+    const chY = world.ground(chX, chZ);
+    pushPart(new T.BoxGeometry(0.50, 0.045, 0.46), '#1d2026', chX, chY + 0.43, chZ, chYaw);
+    pushPart(new T.BoxGeometry(0.50, 0.48, 0.05), '#1d2026', chX - Math.sin(chYaw) * 0.22, chY + 0.68, chZ - Math.cos(chYaw) * 0.22, chYaw);
+    pushPart(new T.BoxGeometry(0.44, 0.08, 0.056), '#cfb06c', chX - Math.sin(chYaw) * 0.22, chY + 0.84, chZ - Math.cos(chYaw) * 0.22, chYaw);
+    for (const lx of [-0.21, 0.21]) {
+      for (const lz of [-0.19, 0.19]) {
+        const wx = chX + lx * Math.cos(chYaw) + lz * Math.sin(chYaw);
+        const wz = chZ - lx * Math.sin(chYaw) + lz * Math.cos(chYaw);
+        pushPart(new T.BoxGeometry(0.032, 0.43, 0.032), '#3c4149', wx, chY + 0.215, wz);
+      }
+    }
+  }
+
+  const bodyGeo = mergeGeometries(parts, false);
+  for (const g of parts) g.dispose();
+  const bodyMesh = new T.Mesh(bodyGeo, bodyMat);
+  group.add(bodyMesh);
+
+  // Top painted Purdue playing surface plane (1 CanvasTexture draw call)
+  const topTex = makePurdueDieTableTexture();
+  const topMat = enhanceCharacterMaterial(new T.MeshLambertMaterial({ map: topTex }));
+  const topGeo = new T.PlaneGeometry(tableW, tableL);
+  topGeo.rotateX(-Math.PI / 2);
+  const topMesh = new T.Mesh(topGeo, topMat);
+  topMesh.position.set(cx, topY + 0.002, cz);
+  group.add(topMesh);
+
+  // Live animated white die cube with black pips (1 tiny merged mesh)
+  const dieParts = [];
+  const pushDie = (geo, hex, tx = 0, ty = 0, tz = 0) => {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    if (tx || ty || tz) g.translate(tx, ty, tz);
+    const col = new T.Color(hex);
+    const count = g.getAttribute('position').count;
+    const arr = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      arr[i * 3] = col.r;
+      arr[i * 3 + 1] = col.g;
+      arr[i * 3 + 2] = col.b;
+    }
+    g.setAttribute('color', new T.BufferAttribute(arr, 3));
+    for (const k of Object.keys(g.attributes)) {
+      if (k !== 'position' && k !== 'normal' && k !== 'color') g.deleteAttribute(k);
+    }
+    if (g !== geo) geo.dispose();
+    dieParts.push(g);
+  };
+  const d = 0.056;
+  const h = d * 0.5 + 0.002;
+  pushDie(new T.BoxGeometry(d, d, d), '#f7f4ec');
+  // Black pip dots across faces
+  pushDie(new T.BoxGeometry(0.013, 0.004, 0.013), '#181a1f', 0, h, 0);
+  for (const [px, pz] of [[-0.014, -0.014], [0.014, 0.014], [-0.014, 0.014], [0.014, -0.014]]) {
+    pushDie(new T.BoxGeometry(0.011, 0.004, 0.011), '#181a1f', px, -h, pz);
+    pushDie(new T.BoxGeometry(0.004, 0.011, 0.011), '#181a1f', h, px, pz);
+    pushDie(new T.BoxGeometry(0.011, 0.011, 0.004), '#181a1f', px, pz, h);
+  }
+  const dieGeo = mergeGeometries(dieParts, false);
+  for (const g of dieParts) g.dispose();
+  const dieMesh = new T.Mesh(dieGeo, bodyMat);
+  dieMesh.position.set(cx, topY + 0.04, cz);
+  group.add(dieMesh);
+
+  return {
+    group,
+    dieMesh,
+    cx,
+    cz,
+    topY,
+    dispose() {
+      bodyGeo.dispose();
+      topGeo.dispose();
+      topMat.dispose();
+      topTex?.dispose();
+      dieGeo.dispose();
+    },
+  };
+}
+
 function angleDiff(a, b) {
   let d = b - a;
   while (d > Math.PI) d -= Math.PI * 2;
@@ -262,18 +576,21 @@ export function buildWoodStreetFootball(scene, world) {
 
   const crewMat = enhanceCharacterMaterial(new T.MeshLambertMaterial({ vertexColors: true }));
   const limbMat = enhanceCharacterMaterial(new T.MeshLambertMaterial({ color: '#ffffff' }));
+  const dieTable = buildPurdueDieTable(world, crewMat);
+  root.add(dieTable.group);
+
   const crewGeos = [];
   let sharedArmGeo = null;
   let sharedLegGeo = null;
   const handGeo = new T.IcosahedronGeometry(0.049, 1).translate(0, -0.47, 0.01);
 
-  const members = CREW.map((spec, idx) => {
+  const buildMember = (spec, idx, faceX, faceZ) => {
     const avatar = person(spec.jacket, spec.skin, spec.style);
     const rig = compactPerson(avatar, crewMat, crewGeos);
     if (!sharedArmGeo && rig.armGeo) sharedArmGeo = rig.armGeo;
     if (!sharedLegGeo && rig.legGeo) sharedLegGeo = rig.legGeo;
     const gy = world.ground(spec.x, spec.z) + 0.22;
-    const baseYaw = Math.atan2(lotX - spec.x, lotZ - spec.z);
+    const baseYaw = Math.atan2(faceX - spec.x, faceZ - spec.z);
     avatar.model.position.set(spec.x, gy, spec.z);
     avatar.model.rotation.y = baseYaw;
     root.add(avatar.model);
@@ -317,18 +634,24 @@ export function buildWoodStreetFootball(scene, world) {
         reply: spec.reply,
       },
     };
-  });
+  };
 
-  // Shared GPU-instanced arms, hands, and legs for all crew members (3 draw calls total!)
-  const lotBound = new T.Sphere(new T.Vector3(lotX, world.ground(lotX, lotZ) + 1.5, lotZ), 22);
-  const armInst = new T.InstancedMesh(sharedArmGeo, limbMat, members.length * 2);
-  const handInst = new T.InstancedMesh(handGeo, limbMat, members.length * 2);
-  const legInst = new T.InstancedMesh(sharedLegGeo, crewMat, members.length * 2);
+  const members = CREW.map((spec, idx) => buildMember(spec, idx, lotX, lotZ));
+  const dieMembers = DIE_CREW.map((spec, idx) => buildMember(spec, members.length + idx, dieTable.cx, dieTable.cz));
+  const allMembers = [...members, ...dieMembers];
+
+  // Shared GPU-instanced arms, hands, and legs for all 15 football + beer-die crew members (3 draw calls total!)
+  const lotCenterX = 514.0;
+  const lotCenterZ = 693.5;
+  const lotBound = new T.Sphere(new T.Vector3(lotCenterX, world.ground(lotCenterX, lotCenterZ) + 1.5, lotCenterZ), 26);
+  const armInst = new T.InstancedMesh(sharedArmGeo, limbMat, allMembers.length * 2);
+  const handInst = new T.InstancedMesh(handGeo, limbMat, allMembers.length * 2);
+  const legInst = new T.InstancedMesh(sharedLegGeo, crewMat, allMembers.length * 2);
   const tmpCol = new T.Color();
-  for (let i = 0; i < members.length; i++) {
+  for (let i = 0; i < allMembers.length; i++) {
     for (let s = 0; s < 2; s++) {
-      armInst.setColorAt(i * 2 + s, tmpCol.set(members[i].spec.jacket));
-      handInst.setColorAt(i * 2 + s, tmpCol.set(members[i].spec.skin));
+      armInst.setColorAt(i * 2 + s, tmpCol.set(allMembers[i].spec.jacket));
+      handInst.setColorAt(i * 2 + s, tmpCol.set(allMembers[i].spec.skin));
     }
   }
   armInst.instanceColor.needsUpdate = true;
@@ -341,10 +664,10 @@ export function buildWoodStreetFootball(scene, world) {
   }
 
   // Ball state machine:
-  // mode = 'held' (holder is member index 0..7 or -1 for player) | 'flight'
+  // mode = 'held' (holder is member index 0..8 or -1 for player) | 'flight'
   let mode = 'held';
-  let holder = 5; // Ashwin starts with the ball
-  let holdTimer = 1.25;
+  let holder = 8; // Enzo starts throwing the football!
+  let holdTimer = 1.1;
   let lastThrower = -1;
   let throwCount = 0;
 
@@ -457,7 +780,7 @@ export function buildWoodStreetFootball(scene, world) {
       if (mode === 'held' && holder >= 0) {
         holdTimer = Math.min(holdTimer, 0.75);
       }
-      notice?.('Joined West Wood football catch with Xavier, Abhiram, Hayyan, Samarth, Rahul, Ashwin, Shiv & Kirby!');
+      notice?.('Joined West Wood football catch with Xavier, Abhiram, Hayyan, Samarth, Rahul, Ashwin, Shiv, Kirby & Enzo!');
       return true;
     }
     leave(playerPos, notice, 'Left the West Wood football catch.');
@@ -502,8 +825,8 @@ export function buildWoodStreetFootball(scene, world) {
   }
 
   function update(dt, runtime, cameraPos, playerPos, playerYaw, active, notice) {
-    const camDx = cameraPos.x - lotX;
-    const camDz = cameraPos.z - lotZ;
+    const camDx = cameraPos.x - lotCenterX;
+    const camDz = cameraPos.z - lotCenterZ;
     const camDistSq = camDx * camDx + camDz * camDz;
     // Distance cull whole group cleanly beyond 135m
     const visible = camDistSq < 135 * 135;
@@ -686,6 +1009,116 @@ export function buildWoodStreetFootball(scene, world) {
         }
       }
     }
+
+    // Animate Purdue beer-die table toss cycle & Ryan/Mark/Colin/Karthik/Matt/Bobby!
+    // Players at ends: 0=Ryan (N), 1=Mark (N), 2=Colin (S), 3=Karthik (S); spectators: 4=Matt (W), 5=Bobby (E)
+    const dieCycleDur = 3.0;
+    const dieTurn = Math.floor(runtime / dieCycleDur);
+    const diePhase = (runtime % dieCycleDur) / dieCycleDur; // 0..1
+    const tossOrder = [0, 2, 1, 3]; // Ryan -> Colin -> Mark -> Karthik
+    const tosserIdx = tossOrder[dieTurn % 4];
+    const defenderIdx = tossOrder[(dieTurn + 1) % 4];
+    const tosser = dieMembers[tosserIdx];
+    const defender = dieMembers[defenderIdx];
+    const targetHalfSign = tosser.spec.team === 0 ? 1 : -1;
+    const bounceX = dieTable.cx + ((dieTurn % 2 === 0 ? 1 : -1) * 0.28);
+    const bounceZ = dieTable.cz + targetHalfSign * 0.74;
+
+    let dieX = tosser.homeX;
+    let dieY = dieTable.topY + 0.55;
+    let dieZ = tosser.homeZ;
+    if (diePhase < 0.24) {
+      // Held in tosser's hand before high underhand release
+      const u = diePhase / 0.24;
+      dieX = tosser.homeX + tosser.spec.side * 0.16;
+      dieZ = tosser.homeZ + (tosser.spec.team === 0 ? 0.28 : -0.28);
+      dieY = tosser.position.y + 0.96 + Math.sin(u * Math.PI) * 0.14;
+      dieTable.dieMesh.rotation.set(0, runtime * 2, 0);
+    } else if (diePhase < 0.68) {
+      // High collegiate beer-die arc across the Purdue table!
+      const u = (diePhase - 0.24) / 0.44;
+      const sx = tosser.homeX + tosser.spec.side * 0.16;
+      const sz = tosser.homeZ + (tosser.spec.team === 0 ? 0.28 : -0.28);
+      const sy = tosser.position.y + 1.05;
+      dieX = T.MathUtils.lerp(sx, bounceX, u);
+      dieZ = T.MathUtils.lerp(sz, bounceZ, u);
+      dieY = T.MathUtils.lerp(sy, dieTable.topY + 0.03, u) + 4 * 2.35 * u * (1 - u);
+      dieTable.dieMesh.rotation.set(runtime * 13, runtime * 17, runtime * 11);
+    } else if (diePhase < 0.88) {
+      // Crisp bounce off the Purdue tabletop toward defender's hand
+      const u = (diePhase - 0.68) / 0.20;
+      const ex = defender.homeX - defender.spec.side * 0.14;
+      const ez = defender.homeZ + (defender.spec.team === 0 ? 0.30 : -0.30);
+      const ey = defender.position.y + 1.15;
+      dieX = T.MathUtils.lerp(bounceX, ex, u);
+      dieZ = T.MathUtils.lerp(bounceZ, ez, u);
+      dieY = T.MathUtils.lerp(dieTable.topY + 0.03, ey, u) + 4 * 0.52 * u * (1 - u);
+      dieTable.dieMesh.rotation.set(runtime * 9, runtime * 12, runtime * 7);
+    } else {
+      // Snagged cleanly by defender
+      dieX = defender.homeX - defender.spec.side * 0.14;
+      dieZ = defender.homeZ + (defender.spec.team === 0 ? 0.30 : -0.30);
+      dieY = defender.position.y + 1.15;
+      dieTable.dieMesh.rotation.set(0, runtime, 0);
+    }
+    dieTable.dieMesh.position.set(dieX, dieY, dieZ);
+
+    for (let j = 0; j < dieMembers.length; j++) {
+      const m = dieMembers[j];
+      const instIdx = members.length + j;
+      const swayX = Math.sin(runtime * 0.85 + m.wavePhase) * 0.14;
+      const swayZ = Math.cos(runtime * 0.72 + m.wavePhase * 1.2) * 0.12;
+      const tx = m.homeX + swayX;
+      const tz = m.homeZ + swayZ;
+      const moveStep = Math.hypot(tx - m.position.x, tz - m.position.z);
+      m.position.x = tx;
+      m.position.z = tz;
+      m.position.y = world.ground(tx, tz) + 0.22;
+      m.walkDist += moveStep;
+
+      const lookX = diePhase >= 0.24 && diePhase < 0.88 ? dieX : dieTable.cx;
+      const lookZ = diePhase >= 0.24 && diePhase < 0.88 ? dieZ : dieTable.cz;
+      const targetYaw = Math.atan2(lookX - m.position.x, lookZ - m.position.z);
+      m.yaw += angleDiff(m.yaw, targetYaw) * Math.min(1, dt * 6.0);
+      m.avatar.model.rotation.y = m.yaw;
+
+      m.avatar.pose(m.walkDist, moveStep > 0.004, false, 0, 0, runtime + m.wavePhase);
+
+      const isTosser = j === tosserIdx;
+      const isDefender = j === defenderIdx;
+      if (isTosser && diePhase < 0.38) {
+        // Underhand high beer-die toss swing!
+        const u = Math.min(1, diePhase / 0.34);
+        const swing = u < 0.55 ? T.MathUtils.lerp(0.45, -1.55, u / 0.55) : T.MathUtils.lerp(-1.55, -0.35, (u - 0.55) / 0.45);
+        m.avatar.gesture(-0.22, swing, -0.10, 0.14);
+      } else if (isDefender && diePhase >= 0.58) {
+        // One-handed snag ready & celebratory catch!
+        const lift = diePhase < 0.88 ? -1.45 : -1.05;
+        m.avatar.gesture(-0.25, lift, -0.14, 0.22);
+      } else if (m.spec.role === 'spectator' && diePhase >= 0.68 && diePhase < 0.92) {
+        // Matt & Bobby reacting to the bounce / catch on the sidelines
+        const cheer = -1.35 - Math.sin(runtime * 10 + j) * 0.22;
+        m.avatar.gesture(cheer, -0.35, -0.16, 0.16);
+      }
+
+      m.badge.visible = showBadges;
+      if (showBadges) {
+        m.badgeMat.opacity = badgeOpacity;
+        setBadgeHighlight(m, (isTosser && diePhase < 0.40) || (isDefender && diePhase >= 0.65));
+      }
+
+      m.avatar.model.updateMatrixWorld(true);
+      for (let s = 0; s < 2; s++) {
+        if (m.shoulders[s]) {
+          armInst.setMatrixAt(instIdx * 2 + s, m.shoulders[s].matrixWorld);
+          handInst.setMatrixAt(instIdx * 2 + s, m.shoulders[s].matrixWorld);
+        }
+        if (m.hips[s]) {
+          legInst.setMatrixAt(instIdx * 2 + s, m.hips[s].matrixWorld);
+        }
+      }
+    }
+
     armInst.instanceMatrix.needsUpdate = true;
     handInst.instanceMatrix.needsUpdate = true;
     legInst.instanceMatrix.needsUpdate = true;
@@ -694,8 +1127,8 @@ export function buildWoodStreetFootball(scene, world) {
   function nearby(playerPos, rangeSq = 4.5 * 4.5) {
     let best = null;
     let bestD = rangeSq;
-    for (let i = 0; i < members.length; i++) {
-      const m = members[i];
+    for (let i = 0; i < allMembers.length; i++) {
+      const m = allMembers[i];
       const dx = playerPos.x - m.position.x;
       const dz = playerPos.z - m.position.z;
       const d = dx * dx + dz * dz;
@@ -722,11 +1155,12 @@ export function buildWoodStreetFootball(scene, world) {
 
   function dispose() {
     football.dispose();
+    dieTable.dispose();
     crewMat.dispose();
     limbMat.dispose();
     handGeo.dispose();
     for (const g of crewGeos) g.dispose();
-    for (const m of members) {
+    for (const m of allMembers) {
       m.avatar.dispose();
       m.texNormal?.dispose();
       m.texActive?.dispose();
