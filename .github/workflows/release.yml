@@ -36,6 +36,7 @@ jobs:
         with:
           name: production-build
           path: dist/
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 3
 
