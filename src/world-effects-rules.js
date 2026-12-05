@@ -7,7 +7,7 @@ export const paintOwnerLimit=8;
 export const paintSize=1.85;
 export const fireRadius=2.05;
 export const indoorPaintPoint=([x,y,z])=>
-  y<-27&&x>=98&&x<=120&&z>=521&&z<=540||
+  y<-27&&x>=98&&x<=123&&z>=516&&z<=540||
   y<-30&&x>=547&&x<=561&&z>=502&&z<=516;
 export const palette=['#f5efe3','#171923','#e3404a','#ff8d3d','#ffe06a','#37be8f','#4da2fc','#a15bef'];
 export const fireBowls=[

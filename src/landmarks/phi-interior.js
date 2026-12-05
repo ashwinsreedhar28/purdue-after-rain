@@ -8,6 +8,14 @@ const wood='#764a30',trim='#442a20',brass='#b18b55',cream='#ded3be',felt='#2c796
 const plankColors=['#764f3c','#7b533e','#8b5e46','#805640','#895b43'];
 const levelLabels={main:'First Floor',upper:'Second Floor',basement:'Basement'};
 const floorOpenings={main:[2.12,3.92,1.84,4.44],upper:[-.90,.90,.58,3.19]};
+const basement={right:-10.49,brickRight:-5.65,wingJoint:-.74,wingLeft:13.64,roomsFront:-5.18,
+  hallFront:-8.14,wingFront:-13.95,back:9.20};
+const basementFootprint=[
+  [basement.right,basement.wingJoint,basement.hallFront,basement.back],
+  [basement.wingJoint,basement.wingLeft,basement.wingFront,basement.roomsFront],
+  [basement.brickRight,basement.wingJoint,basement.wingFront,basement.hallFront],
+];
+const splitAt=(start,end,center,halfWidth)=>[[start,center-halfWidth],[center+halfWidth,end]];
 const absolute=([u,v])=>[x+u,z+v];
 
 function crest(ctx){
@@ -160,10 +168,10 @@ function buildLevel(scene,finish,id,base){
       box(.065,.45,.065,u+dx*cos+dz*sin,.225,v-dx*sin+dz*cos,trim);
     }
   }
-  function light(u,v,intensity=22){
-    box(.76,.075,.39,u,3.29,v,'#f6dba5');
-    const bulb=new T.PointLight('#ffe5c2',intensity,12,2);
-    bulb.position.set(u,2.99,v);
+  function light(u,v,intensity=22,height=3.29,reach=12){
+    box(.76,.075,.39,u,height,v,'#f6dba5');
+    const bulb=new T.PointLight('#ffe5c2',intensity,reach,2);
+    bulb.position.set(u,height-.30,v);
     return bulb;
   }
   function door(u,v,facing){
@@ -206,18 +214,41 @@ function buildLevel(scene,finish,id,base){
   const slab=(left,right,front,back)=>box(right-left,.22,back-front,(left+right)/2,-.11,(front+back)/2,
     id==='basement'?'#505052':'#76543f');
   const opening=floorOpenings[id];
-  if(opening){
-    const [left,right,front,back]=opening;
-    slab(-10.50,left,-8.17,9.23);slab(right,10.50,-8.17,9.23);
-    slab(left,right,-8.17,front);slab(left,right,back,9.23);
-    box(right-left,.13,back-front,(left+right)/2,-1.08,(front+back)/2,'#4c372c');
-    for(const u of [left,right])box(.13,1.21,back-front,u,-.58,(front+back)/2,'#664839');
-    box(right-left,1.21,.13,(left+right)/2,-.58,front,'#664839');
-  }else slab(-10.50,10.50,-8.17,9.23);
-  box(21,.20,17.4,0,3.48,.53,id==='basement'?'#4a4b50':'#d5c8b4');
   const wallPaint=id==='basement'?'#777170':cream;
-  wall(21,.21,0,-8.14,wallPaint);wall(21,.21,0,9.20,wallPaint);
-  wall(.21,17.4,-10.49,.53,wallPaint);wall(.21,17.4,10.49,.53,wallPaint);
+  if(id==='basement'){
+    for(const [left,right,front,back] of basementFootprint){
+      slab(left,right,front,back);
+      box(right-left,.20,back-front,(left+right)/2,3.48,(front+back)/2,'#4a4b50');
+    }
+    const {right,brickRight,wingJoint,wingLeft,roomsFront,hallFront,wingFront,back}=basement;
+    function horizontal(left,right,v,color=wallPaint){
+      wall(right-left,.21,(left+right)/2,v,color);
+    }
+    function vertical(u,front,back,color=wallPaint){
+      wall(.21,back-front,u,(front+back)/2,color);
+    }
+    horizontal(right,wingJoint,back);
+    vertical(right,hallFront,back);
+    vertical(wingJoint,roomsFront,back);
+    horizontal(right,brickRight,hallFront);
+    vertical(brickRight,wingFront,hallFront,'#403a36');
+    horizontal(brickRight,wingJoint,wingFront,'#403a36');
+    horizontal(wingJoint,wingLeft,wingFront);
+    horizontal(wingJoint,wingLeft,roomsFront);
+    vertical(wingLeft,wingFront,roomsFront);
+  }else{
+    if(opening){
+      const [left,right,front,back]=opening;
+      slab(-10.50,left,-8.17,9.23);slab(right,10.50,-8.17,9.23);
+      slab(left,right,-8.17,front);slab(left,right,back,9.23);
+      box(right-left,.13,back-front,(left+right)/2,-1.08,(front+back)/2,'#4c372c');
+      for(const u of [left,right])box(.13,1.21,back-front,u,-.58,(front+back)/2,'#664839');
+      box(right-left,1.21,.13,(left+right)/2,-.58,front,'#664839');
+    }else slab(-10.50,10.50,-8.17,9.23);
+    box(21,.20,17.4,0,3.48,.53,'#d5c8b4');
+    wall(21,.21,0,-8.14,wallPaint);wall(21,.21,0,9.20,wallPaint);
+    wall(.21,17.4,-10.49,.53,wallPaint);wall(.21,17.4,10.49,.53,wallPaint);
+  }
 
   if(id!=='basement'){
     for(let row=0;row<43;row++)for(let col=0;col<6;col++){
@@ -352,34 +383,42 @@ function buildLevel(scene,finish,id,base){
     for(const u of [-10.32,10.32])for(const v of [-5.08,-1.62,2.43,6.33])window(u,v);
     lights.push(light(-4.1,-2.4,36),light(4.1,3.7,36));
   }else{
-    // From the stair landing the diagram's left side is +X.
-    const front=-5.18,brickLeft=-.74,brickRight=-5.65,gymDoor=6.02,doorHalf=.80;
-    const parts=(a,b,center,half)=>[[a,center-half],[center+half,b]];
-    function alongHall(left,right,entry,bricks=false){
-      for(const [a,b] of parts(left,right,entry,.91)){
-        const width=b-a,u=(a+b)/2;
-        wall(width,.17,u,front,bricks?'#79473d':wallPaint);
-        if(bricks)panel(width,3.28,u,1.65,front+.093,brickArt(Math.ceil(width*2.5)),0);
-      }
-      box(1.83,.90,.17,entry,2.93,front,bricks?'#754138':wallPaint);
-      for(const side of [-1,1])box(.11,2.50,.23,entry+side*.92,1.25,front,trim);
+    // From the stair landing, the diagram's left wing is in the positive X direction.
+    const {right,brickRight,wingJoint,wingLeft,roomsFront:front,hallFront,wingFront,back}=basement;
+    const gymDoor=6.02,doorHalf=.80;
+    function doorFrameAcross(center,v,half,color=wallPaint){
+      box(half*2,.89,.17,center,2.93,v,color);
+      for(const side of [-1,1])box(.11,2.50,.24,center+side*half,1.25,v,trim);
     }
-    alongHall(brickLeft,10.37,6.33);
-    alongHall(brickRight,brickLeft,-3.15,true);
-    alongHall(-10.37,brickRight,-7.36);
-    wall(.18,14.22,brickLeft,1.91);
-    panel(14.19,3.28,brickLeft-.098,1.65,1.91,brickArt(31),-Math.PI/2);
-    for(const [a,b] of parts(front,9.02,gymDoor,doorHalf)){
+    for(const [a,b] of splitAt(right,brickRight,-7.36,.91))wall(b-a,.17,(a+b)/2,front);
+    doorFrameAcross(-7.36,front,.91);
+
+    const cafeteriaEntry=-6.55,boilerEntry=-3.09;
+    for(const [a,b] of splitAt(wingFront,front,cafeteriaEntry,.95))wall(.18,b-a,wingJoint,(a+b)/2,'#9f8f80');
+    box(.18,.89,1.90,wingJoint,2.93,cafeteriaEntry,'#9f8f80');
+    for(const side of [-1,1])box(.24,2.50,.11,wingJoint,1.25,cafeteriaEntry+side*.95,trim);
+    for(const [a,b] of splitAt(brickRight,wingJoint,boilerEntry,.78))wall(b-a,.18,(a+b)/2,hallFront,'#403a36');
+    doorFrameAcross(boilerEntry,hallFront,.78,'#403a36');
+
+    panel(back-front-.12,3.28,wingJoint-.111,1.65,(front+back)/2,brickArt(31),-Math.PI/2);
+    for(const [a,b] of splitAt(front,back-.18,gymDoor,doorHalf)){
       const depth=b-a,v=(a+b)/2;
       wall(.18,depth,brickRight,v,'#7e5547');
       panel(depth,3.28,brickRight+.098,1.65,v,brickArt(Math.max(2,Math.ceil(depth*2.3))),Math.PI/2);
     }
     box(.18,.89,1.61,brickRight,2.93,gymDoor,'#754138');
     for(const side of [-1,1])box(.25,2.50,.10,brickRight,1.25,gymDoor+side*.81,trim);
-    // An open door leaf marks the diagram's connection from the brick room into the gym.
     box(1.26,2.30,.078,brickRight-.64,1.15,gymDoor+.81,wood);
     box(.11,.075,.11,brickRight-1.14,1.08,gymDoor+.75,brass);
-    wall(4.68,.19,-8.03,-.35,'#6e6664');
+
+    const pokerDoor=-6.97,pokerDoorHalf=.96,divider=-.35;
+    for(const [a,b] of splitAt(right,brickRight,pokerDoor,pokerDoorHalf))wall(b-a,.19,(a+b)/2,divider,'#6e6664');
+    doorFrameAcross(pokerDoor,divider,pokerDoorHalf,'#6e6664');
+    const hinge=pokerDoor+pokerDoorHalf;
+    box(.087,2.30,1.34,hinge,1.15,divider+.67,wood);
+    box(.13,.075,.09,hinge,1.08,divider+1.17,brass);
+    solids.push([hinge-.043,hinge+.043,divider+.03,divider+1.33]);
+
     panel(4.89,3.28,-3.19,1.65,9.06,brickArt(12));
     box(4.70,.024,13.91,-3.19,.024,1.97,'#493532');
     for(let row=0;row<23;row++)box(4.68,.008,.019,-3.19,.040,-4.75+row*.62,'#302524');
@@ -403,21 +442,71 @@ function buildLevel(scene,finish,id,base){
       }
     }
 
-    // Cafeteria tables and chairs, with a dish return counter at the rear.
-    for(const u of [2.00,7.07])for(const v of [-2.52,1.81,5.57]){
-      solid(2.86,.10,1.13,u,.78,v,'#9a6c49');
-      for(const du of [-1.20,1.20])for(const dv of [-.39,.39])box(.085,.72,.085,u+du,.36,v+dv,trim);
-      for(const du of [-.94,0,.94])for(const side of [-1,1])seat(u+du,v+side*.93,side>0?Math.PI:0,'#79523a');
+    // The separate cafeteria wing uses the dining room's honey-toned paneling and long tables.
+    const cafeteriaDepth=front-wingFront,cafeteriaWidth=wingLeft-wingJoint;
+    const cafeteriaMiddle=(wingJoint+wingLeft)/2,cafeteriaZ=(front+wingFront)/2;
+    box(cafeteriaWidth-.23,.023,cafeteriaDepth-.21,cafeteriaMiddle,.018,cafeteriaZ,'#b3a18c');
+    box(cafeteriaWidth-.12,.10,cafeteriaDepth-.11,cafeteriaMiddle,3.00,cafeteriaZ,'#cfc6b7');
+    for(let u=wingJoint+.14;u<wingLeft-.12;u+=.24){
+      for(const v of [front-.131,wingFront+.131])box(.217,1.04,.052,u,.55,v,'#9e724c');
     }
-    solid(4.04,.92,.63,7.71,.46,8.50,'#755b4a');
-    box(4.14,.07,.68,7.71,.953,8.50,steel);
-    for(const u of [6.64,7.70,8.77]){
-      box(.74,.018,.42,u,.998,8.44,'#282c32');
-      for(let i=0;i<4;i++)add(new T.CylinderGeometry(.14,.15,.023,12).translate(u,1.01+i*.026,8.45),'#e2d9c8');
+    for(let v=wingFront+.15;v<front-.13;v+=.24)box(.052,1.04,.217,wingLeft-.13,.55,v,'#9e724c');
+    for(const v of [front-.14,wingFront+.14])box(cafeteriaWidth-.24,.083,.12,cafeteriaMiddle,1.095,v,'#7e5436');
+    for(const u of [2.70,7.99])for(const v of [-7.55,-10.03,-12.48]){
+      solid(3.18,.10,1.09,u,.78,v,'#a5754d');
+      for(const du of [-1.37,1.37])for(const dv of [-.36,.36])box(.085,.72,.085,u+du,.36,v+dv,trim);
+      for(const du of [-1.12,-.38,.38,1.12])for(const side of [-1,1]){
+        seat(u+du,v+side*.86,side>0?Math.PI:0,'#987149');
+      }
+    }
+    const returnX=12.83,returnZ=-10.1;
+    solid(.64,.90,4.04,returnX,.45,returnZ,'#755b4a');
+    box(.67,.071,4.14,returnX,.936,returnZ,steel);
+    for(const v of [returnZ-1.09,returnZ,returnZ+1.09]){
+      box(.43,.018,.72,returnX,.981,v,'#282c32');
+      for(let i=0;i<4;i++)add(new T.CylinderGeometry(.14,.15,.023,12).translate(returnX,.993+i*.026,v),'#e2d9c8');
     }
 
-    const pokerX=-8.04,pokerZ=-2.65;
-    box(4.52,.018,4.36,pokerX,.025,pokerZ,'#61534c');
+    // The boiler room is entered opposite the red-brick opening, behind the hall.
+    const boilerWidth=wingJoint-brickRight,boilerX=(wingJoint+brickRight)/2;
+    box(boilerWidth-.18,.024,hallFront-wingFront-.2,boilerX,.018,(wingFront+hallFront)/2,'#353537');
+    const cylinder=(radius,height,u,y,v,color)=>add(new T.CylinderGeometry(radius,radius,height,16).translate(u,y,v),color);
+    const pipe=(start,end,radius,color)=>{
+      const a=new T.Vector3(...start),b=new T.Vector3(...end),direction=b.clone().sub(a);
+      const rotation=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),direction.clone().normalize());
+      add(new T.CylinderGeometry(radius,radius,direction.length(),12)
+        .applyQuaternion(rotation).translate(...a.lerp(b,.5)),color);
+    };
+    const tankX=-4.23,tankZ=-12.06;
+    cylinder(.72,1.90,tankX,1.12,tankZ,'#555651');
+    add(new T.SphereGeometry(.72,16,8).scale(1,.24,1).translate(tankX,2.05,tankZ),'#555651');
+    solids.push([tankX-.73,tankX+.73,tankZ-.73,tankZ+.73]);
+    cylinder(.76,.09,tankX,.29,tankZ,'#272b2d');
+    cylinder(.75,.05,tankX,1.78,tankZ,'#333839');
+    solid(1.18,1.23,1.40,-1.80,.68,-11.85,'#45484a');
+    box(1.20,.09,1.42,-1.80,1.34,-11.85,'#6d6860');
+    box(.87,.45,.057,-1.80,.88,-11.116,'#292d33');
+    for(const du of [-.22,0,.22])box(.054,.050,.043,-1.80+du,.89,-11.074,'#ad7953');
+    for(const [i,y] of [2.74,2.43,2.14].entries()){
+      const color=['#987f63','#596166','#855641'][i],u=-1.16-i*.22;
+      pipe([u,y,-8.60],[u,y,-13.49],.071,color);
+      pipe([u,y,-13.49],[-4.72,y,-13.49],.071,color);
+      for(const v of [-9.24,-11.47,-13.14]){
+        box(.17,.026,.12,u,y+.078,v,'#75685f');
+        box(.05,3.37-y,.05,u,(3.37+y)/2,v,'#514b49');
+      }
+    }
+    pipe([tankX,2.11,tankZ],[tankX,2.67,tankZ],.09,'#987f63');
+    pipe([tankX,2.67,tankZ],[tankX,2.67,-13.49],.09,'#987f63');
+    pipe([-1.80,1.34,-11.85],[-1.80,2.43,-11.85],.084,'#596166');
+    pipe([-1.80,2.43,-11.85],[-1.38,2.43,-11.85],.084,'#596166');
+    const boilerLamp=new T.PointLight('#ecaa71',7,5.0,2);
+    boilerLamp.position.set(-2.20,2.39,-10.53);
+    lights.push(boilerLamp);
+    box(.24,.11,.14,-2.20,2.62,-10.53,'#bc8f5d');
+
+    const pokerX=-8.42,pokerZ=-2.65;
+    box(4.52,.018,4.36,-8.04,.025,pokerZ,'#61534c');
     add(new T.CylinderGeometry(1.15,1.15,.16,8).translate(pokerX,.752,pokerZ),'#56332a');
     add(new T.CylinderGeometry(.99,.99,.024,8).translate(pokerX,.843,pokerZ),'#355b47');
     add(new T.CylinderGeometry(.24,.36,.70,8).translate(pokerX,.35,pokerZ),trim);
@@ -460,7 +549,7 @@ function buildLevel(scene,finish,id,base){
     solid(.08,.92,3.25,-10.02,.46,6.91,steel);
 
     // The bathroom opens off the short hall beside the stairs.
-    for(const [a,b] of parts(-8.04,front,-6.46,.61))wall(.15,b-a,-8.60,(a+b)/2,'#c4b599');
+    for(const [a,b] of splitAt(-8.04,front,-6.46,.61))wall(.15,b-a,-8.60,(a+b)/2,'#c4b599');
     box(.15,.92,1.22,-8.60,2.92,-6.46,'#c4b599');
     box(1.63,.019,2.72,-9.51,.015,-6.65,'#a7a0a1');
     solid(.58,.75,.42,-9.64,.39,-5.47,'#776356');
@@ -470,7 +559,9 @@ function buildLevel(scene,finish,id,base){
     box(.45,.43,.48,-9.78,.25,-7.45,'#e2e0da');
     box(.50,.39,.21,-9.78,.64,-7.70,'#e5dfd5');
     add(new T.CylinderGeometry(.224,.212,.07,16).scale(1,1,1.17).translate(-9.78,.482,-7.36),'#f4eadd');
-    lights.push(light(4.13,-1.43,44),light(5.23,5.02,44),light(-3.15,.13,36),light(-3.15,7.10,31),light(-7.82,-2.57,33),light(-8.02,4.60,43),light(-4.37,-6.47,34));
+    for(const u of [2.7,8.0])for(const v of [-7.55,-11.38])lights.push(light(u,v,32,2.87,8));
+    lights.push(light(-3.15,.13,36),light(-3.15,7.10,31),light(-7.82,-2.57,33),
+      light(-8.02,4.60,43),light(-4.37,-6.47,24,3.29,4.8));
   }
   const model=complete('Phi Delta Theta · '+levelLabels[id]);
   model.children[0].castShadow=model.children[0].receiveShadow=false;
@@ -557,7 +648,9 @@ export function buildPhiInterior(scene,material){
     },
     blocked(px,pz){
       const u=px-x,v=pz-z,radius=.23;
-      if(Math.abs(u)>10.16||v<-7.93||v>8.94)return true;
+      if(active==='basement'){
+        if(!basementFootprint.some(([left,right,front,back])=>u>=left&&u<=right&&v>=front&&v<=back))return true;
+      }else if(Math.abs(u)>10.16||v<-7.93||v>8.94)return true;
       const opening=floorOpenings[active];
       if(opening){
         const [left,right,front,back]=opening;
