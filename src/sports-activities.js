@@ -226,6 +226,17 @@ function addSoccerGoal(batch, netParts, world, gx, gz, faceYaw, width = 6.8, hei
     .translate(...pt(0, height * 0.5, -depth * 0.5))
     .toNonIndexed();
   netParts.push(backGeo);
+  // Add left & right sloped triangular side net walls so goals read cleanly from every angle
+  for (const sgn of [-1, 1]) {
+    const pTop = pt(sgn * hw, height, 0);
+    const pBotF = pt(sgn * hw, 0, 0);
+    const pBotB = pt(sgn * hw, 0, -depth);
+    const sideGeo = new T.BufferGeometry();
+    sideGeo.setAttribute('position', new T.Float32BufferAttribute([...pBotF, ...pTop, ...pBotB], 3));
+    sideGeo.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 0, 1, 0.35, 0], 2));
+    sideGeo.computeVertexNormals();
+    netParts.push(sideGeo);
+  }
 }
 
 // Add a tall athletic floodlight tower + emissive LED lamp bar + soft ground glow pool
@@ -1061,7 +1072,7 @@ function addTennisGame(bucket, venues, clusterIndex, cfg) {
 
 function addSoccerGame(bucket, venues, clusterIndex, cfg) {
   const { id, label, cx, cz, halfLen, halfWid, alongX, playersPerTeam, seedBase } = cfg;
-  const ball = { x: cx, y: 0.4, z: cz, radius: 0.14, color: '#f3f5f6', oval: false };
+  const ball = { x: cx, y: 0.4, z: cz, radius: 0.22, color: '#ffffff', oval: false };
   bucket.balls.push(ball);
 
   const ux = alongX ? 1 : 0, uz = alongX ? 0 : 1;
@@ -1071,7 +1082,9 @@ function addSoccerGame(bucket, venues, clusterIndex, cfg) {
     bu: 0, bv: 0, dir: 1, shotFlash: 0,
     iBu: 0, iBv: 0,
     iOppKeeperV: 0,
+    iOppKeeperDive: 0,
     iMyKeeperV: 0,
+    iCelebrate: 0,
   };
 
   const game = {
@@ -1145,30 +1158,43 @@ function addSoccerGame(bucket, venues, clusterIndex, cfg) {
             return;
           }
 
-          let lu, lv, stride, jump = 0, raiseL = 0, raiseR = 0;
+          let lu, lv, stride, jump = 0, raiseL = 0, raiseR = 0, lean = 0;
           if (isKeeper) {
             lu = uBase;
             lv = game.interactive
               ? (team === 1 ? state.iOppKeeperV : state.iMyKeeperV)
               : T.MathUtils.clamp(curBv * 0.32, -2.5, 2.5);
             stride = 0.25;
-            if (Math.abs(curBu - lu) < 12) {
-              raiseL = 0.78; raiseR = 0.78;
-              jump = Math.max(0, Math.sin(t * 5.0 + seed)) * 0.22;
+            if (game.interactive && team === 1 && Math.abs(state.iOppKeeperDive) > 0.05) {
+              // Dramatic lateral goalkeeper dive stretch!
+              raiseL = 0.72; raiseR = 0.72;
+              jump = Math.abs(state.iOppKeeperDive) * 0.65;
+              lean = 0.55;
+            } else if (Math.abs(curBu - lu) < 15) {
+              raiseL = 0.68; raiseR = 0.68;
+              jump = Math.max(0, Math.sin(t * 5.8 + seed)) * 0.26;
             }
           } else {
-            const pull = slot === playersPerTeam - 1 ? 0.58 : 0.34;
-            lu = T.MathUtils.clamp(uBase + (curBu - uBase) * pull + Math.sin(t * 1.15 + seed) * 4.5, -halfLen + 2.5, halfLen - 2.5);
-            lv = T.MathUtils.clamp(vBase + (curBv - vBase) * 0.28 + Math.cos(t * 1.05 + seed * 1.3) * 3.8, -halfWid + 2.2, halfWid - 2.2);
-            stride = 0.72 + 0.28 * Math.sin(t * 1.7 + seed);
+            const pull = game.interactive
+              ? (team === 1 ? (slot <= 2 ? 0.52 : 0.36) : 0.62)
+              : (slot === playersPerTeam - 1 ? 0.58 : 0.34);
+            lu = T.MathUtils.clamp(uBase + (curBu - uBase) * pull + Math.sin(t * 1.45 + seed) * 4.2, -halfLen + 2.5, halfLen - 2.5);
+            lv = T.MathUtils.clamp(vBase + (curBv - vBase) * (team === 1 ? 0.44 : 0.30) + Math.cos(t * 1.25 + seed * 1.3) * 3.4, -halfWid + 2.2, halfWid - 2.2);
+            stride = 0.82 + 0.24 * Math.sin(t * 2.1 + seed);
+            lean = stride * 0.18;
+            if (game.interactive && team === 0 && state.iCelebrate > 0) {
+              raiseL = 0.70; raiseR = 0.70;
+              jump = Math.abs(Math.sin(t * 11.0 + seed)) * 0.48;
+              stride = 0.2;
+            }
           }
 
           const wx = cx + lu * ux + lv * vx;
           const wz = cz + lu * uz + lv * vz;
           pose.x = wx; pose.z = wz; pose.y = world.ground(wx, wz) + 0.30;
           pose.yaw = Math.atan2(ball.x - wx, ball.z - wz);
-          pose.jump = jump; pose.runPhase = t * 9.2 + seed; pose.stride = stride;
-          pose.armL = 0.15; pose.armR = 0.15; pose.raiseL = raiseL; pose.raiseR = raiseR; pose.swingR = 0; pose.lean = stride * 0.15;
+          pose.jump = jump; pose.runPhase = t * 10.2 + seed; pose.stride = stride;
+          pose.armL = 0.18; pose.armR = 0.18; pose.raiseL = raiseL; pose.raiseR = raiseR; pose.swingR = 0; pose.lean = lean;
         },
       };
       bucket.athletes.push(athlete);
@@ -1188,9 +1214,9 @@ function addSoccerGame(bucket, venues, clusterIndex, cfg) {
     halfWid,
     alongX,
     ux, uz, vx, vz,
-    spawnX: cx - 5.5 * ux,
-    spawnZ: cz - 5.5 * uz,
-    spawnYaw: Math.atan2(ux, -uz), // Facing toward +U opponent goal
+    spawnX: cx + 8.5 * ux,
+    spawnZ: cz + 8.5 * uz,
+    spawnYaw: Math.atan2(ux, -uz), // Facing toward +U opponent goal in attacking third!
     clusterIndex,
     game,
     ball,
@@ -1202,8 +1228,8 @@ function addSoccerGame(bucket, venues, clusterIndex, cfg) {
 // ---- NEW: PURDUE IM FIELDS 5v5 FLAG FOOTBALL ----
 function addFlagFootballGame(bucket, venues, clusterIndex, cfg) {
   const { id, label, cx, cz, halfLen, halfWid, seedBase } = cfg;
-  // Oval prolate leather football!
-  const ball = { x: cx, y: 1.4, z: cz, radius: 0.145, color: '#7a4424', oval: true, yaw: 0, pitch: 0 };
+  // Crisp readable prolate leather football!
+  const ball = { x: cx, y: 1.4, z: cz, radius: 0.21, color: '#a25527', oval: true, yaw: 0, pitch: 0 };
   bucket.balls.push(ball);
 
   // Field runs N-S: Gold offense drives North (-Z, toward z = cz - 25 goal line),
@@ -1217,13 +1243,14 @@ function addFlagFootballGame(bucket, venues, clusterIndex, cfg) {
     catchX: cx,
     catchZ: cz - 8,
     // Interactive play state shared with athletes
-    iScrimZ: cz + 12,
+    iScrimZ: cz + 5,
     iPlayClock: 0,
-    iPhase: 'qb_hold', // 'qb_hold' | 'pass_air' | 'run_after_catch' | 'player_carry'
+    iPhase: 'qb_hold', // 'qb_hold' | 'pass_air' | 'run_after_catch' | 'player_carry' | 'td_pause'
     iTargetSlot: 1,
     iCatchSlot: -1,
     iPlayerX: cx,
-    iPlayerZ: cz + 15,
+    iPlayerZ: cz + 8.5,
+    iCelebrate: 0,
   };
 
   // Route endpoints for Gold receivers (slots 1..4) relative to scrimmage line
@@ -1338,13 +1365,16 @@ function addFlagFootballGame(bucket, venues, clusterIndex, cfg) {
               pose.yaw = state.iPhase === 'run_after_catch' && state.iCatchSlot === slot
                 ? Math.PI // sprint straight into North endzone!
                 : Math.atan2(ball.x - rx, ball.z - rz);
-              pose.jump = (state.iPhase === 'pass_air' && state.iTargetSlot === slot) ? 0.35 : 0;
-              pose.runPhase = t * 9.8 + seed;
-              pose.stride = 0.88;
-              pose.armL = 0.2; pose.armR = 0.2;
-              pose.raiseL = state.iTargetSlot === slot ? 0.82 : 0.25;
-              pose.raiseR = state.iTargetSlot === slot ? 0.82 : 0.25;
-              pose.swingR = 0; pose.lean = 0.15;
+              const celebrating = state.iCelebrate > 0;
+              pose.jump = celebrating
+                ? Math.abs(Math.sin(t * 11.5 + seed)) * 0.52
+                : (state.iPhase === 'pass_air' && state.iTargetSlot === slot) ? 0.45 : 0;
+              pose.runPhase = t * 11.2 + seed;
+              pose.stride = celebrating ? 0.2 : 0.96;
+              pose.armL = 0.22; pose.armR = 0.22;
+              pose.raiseL = celebrating || state.iTargetSlot === slot ? 0.70 : 0.25;
+              pose.raiseR = celebrating || state.iTargetSlot === slot ? 0.70 : 0.25;
+              pose.swingR = 0; pose.lean = celebrating ? 0 : 0.22;
               return;
             }
             // Team 1 (Black) defense: slot 0 rushes QB/carrier, slots 1..4 cover Gold receivers!
@@ -1445,8 +1475,8 @@ function addFlagFootballGame(bucket, venues, clusterIndex, cfg) {
     halfWid,
     routes,
     spawnX: cx,
-    spawnZ: cz + 16.0,
-    spawnYaw: 0, // Facing North (-Z) downfield toward receivers & endzone
+    spawnZ: cz + 8.5,
+    spawnYaw: 0, // Facing North (-Z) downfield toward receivers & painted Black/Gold endzone!
     clusterIndex,
     game,
     ball,
@@ -1482,46 +1512,81 @@ export function createSportsActivities(scene, world) {
     const ux = alongX ? 1 : 0, uz = alongX ? 0 : 1;
     const vx = alongX ? 0 : 1, vz = alongX ? 1 : 0;
     const pt = (u, v) => [cx + u * ux + v * vx, cz + u * uz + v * vz];
-    const line = (a, b) => addTerrainStrip(staticBatch, world, a, b, 0.18, 0.275, '#ebeef0');
-    line(pt(-halfL, -halfW), pt(halfL, -halfW));
-    line(pt(-halfL, halfW), pt(halfL, halfW));
-    line(pt(-halfL, -halfW), pt(-halfL, halfW));
-    line(pt(halfL, -halfW), pt(halfL, halfW));
-    line(pt(0, -halfW), pt(0, halfW));
+    // Lush alternating mowed stadium-green turf stripes (merged into staticBatch -> 0 extra draw calls!)
+    const stripes = 12;
+    const stripeLen = (halfL * 2) / stripes;
+    for (let si = 0; si < stripes; si++) {
+      const uMid = -halfL + (si + 0.5) * stripeLen;
+      const col = si % 2 === 0 ? '#3b7b37' : '#4a8e42';
+      addTerrainStrip(staticBatch, world, pt(uMid, -halfW - 0.6), pt(uMid, halfW + 0.6), stripeLen + 0.08, 0.252, col);
+    }
+    const line = (a, b, w = 0.19) => addTerrainStrip(staticBatch, world, a, b, w, 0.278, '#f5f8fa');
+    line(pt(-halfL, -halfW), pt(halfL, -halfW), 0.22);
+    line(pt(-halfL, halfW), pt(halfL, halfW), 0.22);
+    line(pt(-halfL, -halfW), pt(-halfL, halfW), 0.22);
+    line(pt(halfL, -halfW), pt(halfL, halfW), 0.22);
+    line(pt(0, -halfW), pt(0, halfW), 0.20);
+    // Center circle & center kickoff spot
     for (let i = 0; i < 16; i++) {
       const a0 = (i / 16) * Math.PI * 2, a1 = ((i + 1) / 16) * Math.PI * 2;
       line(pt(Math.cos(a0) * 7.2, Math.sin(a0) * 7.2), pt(Math.cos(a1) * 7.2, Math.sin(a1) * 7.2));
     }
+    line(pt(-0.35, 0), pt(0.35, 0), 0.70);
     for (const s of [-1, 1]) {
-      const gU = s * halfL, pU = s * (halfL - 11.5);
+      const gU = s * halfL, pU = s * (halfL - 11.5), box6U = s * (halfL - 4.8);
+      // 18-yard penalty box & 6-yard goal box + penalty spot
       line(pt(gU, -12.5), pt(pU, -12.5));
       line(pt(gU, 12.5), pt(pU, 12.5));
       line(pt(pU, -12.5), pt(pU, 12.5));
+      line(pt(gU, -6.2), pt(box6U, -6.2));
+      line(pt(gU, 6.2), pt(box6U, 6.2));
+      line(pt(box6U, -6.2), pt(box6U, 6.2));
+      line(pt(s * (halfL - 8.2) - 0.26, 0), pt(s * (halfL - 8.2) + 0.26, 0), 0.52);
       const [gx, gz] = pt(gU, 0);
       const faceYaw = Math.atan2(-s * ux, -s * uz);
       addSoccerGoal(staticBatch, netParts, world, gx, gz, faceYaw);
+      // Corner flags with Purdue Old Gold pennants
+      for (const cv of [-halfW, halfW]) {
+        const [fx, fz] = pt(gU, cv);
+        const fy = world.ground(fx, fz) + 0.26;
+        staticBatch.cyl(0.03, 0.03, 1.38, fx, fy + 0.69, fz, '#f0f2f4', 5);
+        staticBatch.box(0.42, 0.28, 0.04, fx + 0.21 * ux, fy + 1.24, fz + 0.21 * uz, '#d9be7a', faceYaw);
+      }
     }
   };
   drawSoccerPitch(-1098, -6, 34, 21, false);
   drawSoccerPitch(-1112, -90, 32, 20, true);
 
-  // NEW: Purdue IM Flag Football Field (-1178, -8, 70m N-S x 36m E-W with endzones, yard lines & 8 orange pylons!)
+  // Purdue IM Flag Football Field (-1208, -8, 70m N-S x 36m E-W with mowed turf stripes, painted Purdue endzones, yard lines & 8 pylons!)
   const drawFlagFootballField = (cx, cz, halfL, halfW) => {
     const pt = (u, v) => [cx + v, cz + u];
-    const line = (a, b, w = 0.18) => addTerrainStrip(staticBatch, world, a, b, w, 0.275, '#f0f2ee');
-    // Sidelines & endlines
-    line(pt(-halfL, -halfW), pt(halfL, -halfW), 0.22);
-    line(pt(-halfL, halfW), pt(halfL, halfW), 0.22);
-    line(pt(-halfL, -halfW), pt(-halfL, halfW), 0.22);
-    line(pt(halfL, -halfW), pt(halfL, halfW), 0.22);
-    // Goal lines (10m endzones at +-25m) and 10-yard stripes (-15, -5, 0, +5, +15)
-    for (const u of [-25, -15, -5, 0, 5, 15, 25]) {
-      line(pt(u, -halfW), pt(u, halfW), Math.abs(u) === 25 || u === 0 ? 0.24 : 0.15);
+    // Alternating mowed 10-yard green turf bands across the field of play (-25..+25)
+    for (let u = -25; u < 25; u += 5) {
+      const idx = Math.round((u + 25) / 5);
+      const col = idx % 2 === 0 ? '#3a7936' : '#498c41';
+      addTerrainStrip(staticBatch, world, pt(u + 2.5, -halfW - 0.5), pt(u + 2.5, halfW + 0.5), 5.08, 0.252, col);
     }
-    // Hash ticks along midfield
-    for (let u = -22.5; u <= 22.5; u += 5) {
+    // Bold painted Purdue End Zones (North = Matte Black with Gold border, South = Old Gold with Black border!)
+    addTerrainStrip(staticBatch, world, pt(-30.0, -halfW), pt(-30.0, halfW), 10.0, 0.256, '#1c2028');
+    addTerrainStrip(staticBatch, world, pt(30.0, -halfW), pt(30.0, halfW), 10.0, 0.256, '#b89c62');
+    // Midfield Old Gold Purdue accent diamond/stripe
+    addTerrainStrip(staticBatch, world, pt(0, -3.2), pt(0, 3.2), 2.4, 0.262, '#cfb991');
+    const line = (a, b, w = 0.20, col = '#f6f8f4') => addTerrainStrip(staticBatch, world, a, b, w, 0.278, col);
+    // Sidelines & endlines
+    line(pt(-halfL, -halfW), pt(halfL, -halfW), 0.24);
+    line(pt(-halfL, halfW), pt(halfL, halfW), 0.24);
+    line(pt(-halfL, -halfW), pt(-halfL, halfW), 0.24);
+    line(pt(halfL, -halfW), pt(halfL, halfW), 0.24);
+    // Goal lines (bold Gold/White) and 10-yard stripes (-20..+20)
+    line(pt(-25, -halfW), pt(-25, halfW), 0.34, '#e6cb86');
+    line(pt(25, -halfW), pt(25, halfW), 0.34, '#1b1f26');
+    for (const u of [-20, -15, -10, -5, 0, 5, 10, 15, 20]) {
+      line(pt(u, -halfW), pt(u, halfW), u === 0 ? 0.26 : 0.16);
+    }
+    // Crisp hash ticks every 5 yards
+    for (let u = -22.5; u <= 22.5; u += 2.5) {
       for (const hSide of [-5.2, 5.2]) {
-        line(pt(u, hSide - 0.6), pt(u, hSide + 0.6), 0.13);
+        line(pt(u, hSide - 0.55), pt(u, hSide + 0.55), 0.14);
       }
     }
     // 8 bright orange corner endzone pylons
@@ -1529,7 +1594,7 @@ export function createSportsActivities(scene, world) {
       for (const v of [-halfW, halfW]) {
         const px = cx + v, pz = cz + u;
         const py = world.ground(px, pz) + 0.26;
-        staticBatch.box(0.14, 0.56, 0.14, px, py + 0.28, pz, '#ff6218');
+        staticBatch.box(0.16, 0.62, 0.16, px, py + 0.31, pz, '#ff6218');
       }
     }
   };
@@ -1737,6 +1802,59 @@ export function createSportsActivities(scene, world) {
   playerRacket.name = 'Player Tennis Racket';
   scene.add(playerRacket);
 
+  // Dynamic 18-point kinetic comet trail behind soccer strikes, football spirals & jumpers (0 draw calls when idle!)
+  const TRAIL_N = 18;
+  const trailGeo = new T.SphereGeometry(0.085, 8, 6);
+  const trailMat = new T.MeshBasicMaterial({ color: '#f7dc8e', transparent: true, opacity: 0.78, depthWrite: false });
+  const trailInst = new T.InstancedMesh(trailGeo, trailMat, TRAIL_N);
+  trailInst.visible = false;
+  trailInst.frustumCulled = false;
+  trailInst.name = 'IM Sports Kinetic Ball Trail';
+  scene.add(trailInst);
+  const trailPts = Array.from({ length: TRAIL_N }, () => ({ x: 0, y: -999, z: 0, life: 0 }));
+  let trailHead = 0;
+  let trailSampleAcc = 0;
+
+  // Dynamic 28-piece Gold & White celebration confetti burst on Goals & Touchdowns (0 draw calls when idle!)
+  const BURST_N = 28;
+  const burstGeo = new T.BoxGeometry(0.20, 0.13, 0.04);
+  const burstMat = new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.92, depthWrite: false });
+  const burstInst = new T.InstancedMesh(burstGeo, burstMat, BURST_N);
+  burstInst.visible = false;
+  burstInst.frustumCulled = false;
+  burstInst.name = 'IM Sports Goal & Touchdown Confetti Burst';
+  {
+    const bCol = new T.Color();
+    const palette = ['#f5d57a', '#cfb991', '#ffffff', '#ffcf5c', '#20242c'];
+    for (let i = 0; i < BURST_N; i++) burstInst.setColorAt(i, bCol.set(palette[i % palette.length]));
+    if (burstInst.instanceColor) burstInst.instanceColor.needsUpdate = true;
+  }
+  scene.add(burstInst);
+  const burstParticles = Array.from({ length: BURST_N }, () => ({ x: 0, y: -999, z: 0, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0 }));
+  let burstAge = -1;
+  const fxDummy = new T.Object3D();
+
+  function triggerScoreBurst(bx, by, bz) {
+    burstAge = 0;
+    for (let i = 0; i < BURST_N; i++) {
+      const ang = (i / BURST_N) * Math.PI * 2 + (i % 3) * 0.21;
+      const spd = 2.4 + (i % 5) * 1.15;
+      const p = burstParticles[i];
+      p.x = bx; p.y = by + 0.5; p.z = bz;
+      p.vx = Math.cos(ang) * spd;
+      p.vy = 4.8 + (i % 4) * 1.45;
+      p.vz = Math.sin(ang) * spd;
+      p.rx = i * 0.7; p.ry = i * 1.1;
+    }
+    burstInst.visible = true;
+  }
+
+  function resetTrail() {
+    for (let i = 0; i < TRAIL_N; i++) trailPts[i].life = 0;
+    trailInst.visible = false;
+    trailSampleAcc = 0;
+  }
+
   // ---- 4. INTERACTIVE PLAYABLE MATCH CONTROLLER (ALL 18 VENUES!) ----
   let activeVenue = null;
   let match = null;
@@ -1792,12 +1910,14 @@ export function createSportsActivities(scene, world) {
       v.ball.y = world.ground(v.ball.x, v.ball.z) + 0.44;
     } else if (v.sport === 'football') {
       base.phase = 'qb_hold';
-      base.scrimZ = v.cz + 12;
+      base.scrimZ = v.cz + 5;
       base.down = 1;
+      base.jukeT = 0;
       v.state.iScrimZ = base.scrimZ;
       v.state.iPlayClock = 0;
       v.state.iPhase = 'qb_hold';
-      base.callout = '1st Down! Aim at an open Gold receiver (ring) & press X to throw, or run it!';
+      v.state.iCelebrate = 0;
+      base.callout = '1st Down! Aim at an open Gold receiver (ring) & press X to throw, or sprint for 6!';
       base.actionLabel = 'Throw Pass';
     } else if (v.sport === 'basketball') {
       base.phase = 'live';
@@ -1835,6 +1955,10 @@ export function createSportsActivities(scene, world) {
     v.game.interactive = true;
     match = makeFreshMatch(v);
     swingAnim = 0;
+    resetTrail();
+    burstAge = -1;
+    burstInst.visible = false;
+    if (v.state) { v.state.iCelebrate = 0; if ('iOppKeeperDive' in v.state) v.state.iOppKeeperDive = 0; }
     audio.unlock();
     if (notify) notify(`${v.icon} Joined ${v.label}!`);
     return {
@@ -1854,6 +1978,10 @@ export function createSportsActivities(scene, world) {
     match = null;
     targetRing.visible = false;
     playerRacket.visible = false;
+    resetTrail();
+    burstAge = -1;
+    burstInst.visible = false;
+    if (prev.state) { prev.state.iCelebrate = 0; if ('iOppKeeperDive' in prev.state) prev.state.iOppKeeperDive = 0; }
     if (!silent && notify) notify(`Left ${prev.label}.`);
     return true;
   }
@@ -2049,8 +2177,8 @@ export function createSportsActivities(scene, world) {
     // ---- 3. IM SOCCER ACTION ----
     if (v.sport === 'soccer') {
       if (match.holder === 'player') {
-        // Kick/shoot in camera look direction!
-        audio.play('kick', 0.70);
+        // Blistering top-corner strike in camera look direction!
+        audio.play('kick', 0.78);
         match.holder = 'free';
         const goalX = v.cx + v.halfLen * v.ux;
         const goalZ = v.cz + v.halfLen * v.uz;
@@ -2058,20 +2186,27 @@ export function createSportsActivities(scene, world) {
         const toGoalZ = goalZ - playerPos.z;
         const goalDist = Math.hypot(toGoalX, toGoalZ) || 1;
         const aimDot = (lookX * toGoalX + lookZ * toGoalZ) / goalDist;
-        // Slight magnetic assist toward the goal if aiming near it within 30m
+        // Aim slightly toward a corner of the goal when shooting within 36m so shots bend past the diving keeper!
         let dirX = lookX, dirZ = lookZ;
-        if (aimDot > 0.76 && goalDist < 34) {
-          dirX = T.MathUtils.lerp(lookX, toGoalX / goalDist, 0.35);
-          dirZ = T.MathUtils.lerp(lookZ, toGoalZ / goalDist, 0.35);
+        if (aimDot > 0.65 && goalDist < 36) {
+          const cornerBias = (Math.sin(playerPos.x * 1.7 + playerPos.z) >= 0 ? 1 : -1) * 1.75;
+          const tgx = goalX + cornerBias * v.vx - playerPos.x;
+          const tgz = goalZ + cornerBias * v.vz - playerPos.z;
+          const tgd = Math.hypot(tgx, tgz) || 1;
+          dirX = T.MathUtils.lerp(lookX, tgx / tgd, 0.48);
+          dirZ = T.MathUtils.lerp(lookZ, tgz / tgd, 0.48);
           const norm = Math.hypot(dirX, dirZ) || 1;
           dirX /= norm; dirZ /= norm;
+          // Trigger dramatic goalkeeper lateral dive!
+          v.state.iOppKeeperDive = cornerBias >= 0 ? 1.0 : -1.0;
         }
-        const power = aimDot > 0.70 && goalDist < 32 ? 24.5 : 19.5;
+        const isShot = aimDot > 0.65 && goalDist < 36;
+        const power = isShot ? 28.5 : 21.0;
         match.vx = dirX * power;
         match.vz = dirZ * power;
-        match.vy = aimDot > 0.70 ? 4.4 : 2.8;
+        match.vy = isShot ? 5.1 : 3.0;
         match.phaseT = 0;
-        match.callout = aimDot > 0.72 && goalDist < 32 ? 'STRIKE ON GOAL!!' : 'Crisp through-ball!';
+        match.callout = isShot ? 'TOP-CORNER ROCKET ON GOAL!!' : 'Crisp through-ball!';
         return { acted: true, type: 'swing' };
       }
       // Off-ball: call for pass from teammate or lunge-tackle if close to ball!
@@ -2112,25 +2247,29 @@ export function createSportsActivities(scene, world) {
         }
         if (!bestPos) return { acted: false };
         audio.play('throw', 0.70);
-        // Lead the receiver slightly north (-Z)
-        match.sx = playerPos.x + 0.2;
-        match.sz = playerPos.z - 0.3;
+        // Lead the receiver in stride downfield (-Z)
+        match.sx = playerPos.x + 0.25;
+        match.sz = playerPos.z - 0.35;
         match.ex = T.MathUtils.clamp(bestPos.x, v.cx - v.halfWid + 1.8, v.cx + v.halfWid - 1.8);
-        match.ez = T.MathUtils.clamp(bestPos.z - 4.5, v.cz - v.halfLen + 2.5, v.cz + v.halfLen - 2.5);
+        match.ez = T.MathUtils.clamp(bestPos.z - 5.2, v.cz - v.halfLen + 2.5, v.cz + v.halfLen - 2.5);
         match.phase = 'pass_air';
         match.phaseT = 0;
         const flightDist = Math.hypot(match.ex - match.sx, match.ez - match.sz);
-        match.dur = T.MathUtils.clamp(flightDist / 22.0, 0.55, 1.45);
+        match.dur = T.MathUtils.clamp(flightDist / 25.5, 0.45, 1.15);
         v.state.iPhase = 'pass_air';
         v.state.iTargetSlot = bestSlot;
         const routeName = v.routes[bestSlot]?.name || 'Receiver';
-        match.callout = `SPIRAL LAUNCHED to ${routeName}!!`;
+        match.callout = `DEEP SPIRAL BOMB to ${routeName}!!`;
         return { acted: true, type: 'swing' };
       }
       if (match.phase === 'player_carry') {
-        // Spin / juke burst!
-        audio.play('throw', 0.45);
-        match.callout = 'JUKE MOVE! Sprint across the goal line for 6!';
+        // Real snappy juke evade burst!
+        audio.play('throw', 0.55);
+        match.jukeT = 0.55;
+        const jukeSide = (Math.sin(playerPos.z * 2.1) >= 0 ? 1 : -1) * 1.4;
+        playerPos.x = T.MathUtils.clamp(playerPos.x + jukeSide, v.cx - v.halfWid + 1.2, v.cx + v.halfWid - 1.2);
+        playerPos.z = Math.max(v.cz - v.halfLen + 1.5, playerPos.z - 2.4);
+        match.callout = 'ANKLE-BREAKER JUKE!! Sprint across the goal line for 6!';
         return { acted: true, type: 'swing' };
       }
       return { acted: false };
@@ -2379,10 +2518,12 @@ export function createSportsActivities(scene, world) {
         if (side > 0) {
           match.youScore++;
           match.streak++;
-          audio.play('score', 0.65);
+          audio.play('score', 0.72);
+          v.state.iCelebrate = 1.6;
+          triggerScoreBurst(b.x, b.y, b.z);
           match.callout = walkedIn
             ? `GOOOAL!! Walked it into the net! Boilermakers lead ${match.youScore}-${match.oppScore}!`
-            : `GOOOAL!! Boilermakers lead ${match.youScore}-${match.oppScore}!`;
+            : `GOOOAL!! TOP BINS!! Boilermakers lead ${match.youScore}-${match.oppScore}!`;
           if (notify) notify(`⚽ GOAL! (${match.youScore}-${match.oppScore})`);
         } else {
           match.oppScore++;
@@ -2431,15 +2572,17 @@ export function createSportsActivities(scene, world) {
         if (match.phaseT >= match.dur) {
           match.phase = 'live';
           match.holder = 'free';
-          b.x = v.cx; b.z = v.cz; b.y = world.ground(v.cx, v.cz) + 0.44;
+          v.state.iCelebrate = 0;
+          v.state.iOppKeeperDive = 0;
+          b.x = v.cx; b.z = v.cz; b.y = world.ground(v.cx, v.cz) + 0.48;
           match.vx = 0; match.vy = 0; match.vz = 0;
           match.callout = 'Kickoff at midfield! Run onto the ball to dribble!';
         }
       } else {
         if (match.holder === 'player') {
-          b.x = playerPos.x + lookX * 0.92;
-          b.z = playerPos.z + lookZ * 0.92;
-          b.y = world.ground(b.x, b.z) + 0.44;
+          b.x = playerPos.x + lookX * 1.05;
+          b.z = playerPos.z + lookZ * 1.05;
+          b.y = world.ground(b.x, b.z) + 0.48 + Math.abs(Math.sin(t * 9.5)) * 0.14;
           match.actionLabel = 'Shoot / Pass';
           match.canAct = true;
           // Show subtle gold ring on the opponent goal line as aim cue!
@@ -2578,7 +2721,12 @@ export function createSportsActivities(scene, world) {
         const curBv = (b.x - v.cx) * v.vx + (b.z - v.cz) * v.vz;
         v.state.iBu = curBu;
         v.state.iBv = curBv;
-        v.state.iOppKeeperV = T.MathUtils.lerp(v.state.iOppKeeperV, T.MathUtils.clamp(curBv * 0.42, -2.6, 2.6), dt * 2.4);
+        if (Math.abs(v.state.iOppKeeperDive) > 0.01) {
+          v.state.iOppKeeperV = T.MathUtils.clamp(v.state.iOppKeeperV + Math.sign(v.state.iOppKeeperDive) * dt * 4.8, -2.9, 2.9);
+          v.state.iOppKeeperDive *= Math.exp(-dt * 2.2);
+        } else {
+          v.state.iOppKeeperV = T.MathUtils.lerp(v.state.iOppKeeperV, T.MathUtils.clamp(curBv * 0.45, -2.6, 2.6), dt * 2.8);
+        }
         v.state.iMyKeeperV = T.MathUtils.lerp(v.state.iMyKeeperV, T.MathUtils.clamp(curBv * 0.35, -2.4, 2.4), dt * 2.4);
       }
     }
@@ -2621,8 +2769,9 @@ export function createSportsActivities(scene, world) {
         }
       } else if (match.phase === 'player_carry') {
         v.state.iPlayClock += dt;
-        b.x = playerPos.x + 0.22; b.z = playerPos.z - 0.22;
-        b.y = playerPos.y + 1.25;
+        if (match.jukeT > 0) match.jukeT = Math.max(0, match.jukeT - dt);
+        b.x = playerPos.x + 0.25; b.z = playerPos.z - 0.25;
+        b.y = playerPos.y + 1.28;
         b.yaw = -playerYaw; b.pitch = 0;
         match.targetX = v.cx; match.targetZ = goalLineZ;
         match.showRing = true;
@@ -2631,21 +2780,24 @@ export function createSportsActivities(scene, world) {
         if (playerPos.z <= goalLineZ) {
           match.youScore += 7;
           match.streak++;
-          audio.play('score', 0.70);
+          audio.play('score', 0.78);
+          v.state.iCelebrate = 1.8;
+          triggerScoreBurst(playerPos.x, playerPos.y + 1.1, goalLineZ);
           match.phase = 'td_pause';
           match.phaseT = 0;
           match.dur = 1.8;
+          match.scrimZ = v.cz + 5;
           match.callout = `TOUCHDOWN BOILERMAKERS!! (+7 · Gold ${match.youScore}-${match.oppScore} Black)`;
           if (notify) notify(`🏈 TOUCHDOWN! (${match.youScore}-${match.oppScore})`);
-        } else {
-          // Check if any Black defender pulls player's flag!
+        } else if (match.jukeT <= 0) {
+          // Check if any Black defender pulls player's flag (evaded during active juke burst!)
           for (let i = 0; i < v.athletes.length; i++) {
             const a = v.athletes[i];
             if (a.team !== 1) continue;
-            if (Math.hypot(a.livePos.x - playerPos.x, a.livePos.z - playerPos.z) < 1.45) {
+            if (Math.hypot(a.livePos.x - playerPos.x, a.livePos.z - playerPos.z) < 1.38) {
               audio.play('miss', 0.45);
               const gained = Math.max(0, Math.round(match.scrimZ - playerPos.z));
-              match.scrimZ = T.MathUtils.clamp(playerPos.z, goalLineZ + 6, v.cz + 18);
+              match.scrimZ = T.MathUtils.clamp(playerPos.z, goalLineZ + 6, v.cz + 14);
               match.down = match.down >= 4 ? 1 : match.down + 1;
               match.phase = 'td_pause';
               match.phaseT = 0;
@@ -2660,48 +2812,50 @@ export function createSportsActivities(scene, world) {
         const u = Math.min(1, match.phaseT / match.dur);
         b.x = T.MathUtils.lerp(match.sx, match.ex, u);
         b.z = T.MathUtils.lerp(match.sz, match.ez, u);
-        b.y = world.ground(b.x, b.z) + 1.65 + 4 * u * (1 - u) * 4.8;
+        b.y = world.ground(b.x, b.z) + 1.65 + 4 * u * (1 - u) * 5.4;
         b.yaw = Math.atan2(match.ex - match.sx, match.ez - match.sz);
-        b.pitch = (0.5 - u) * 0.9;
+        b.pitch = (0.5 - u) * 0.95;
         match.targetX = match.ex; match.targetZ = match.ez;
         match.showRing = true;
         match.canAct = false;
         if (u >= 1) {
-          // Caught by Gold receiver -> sprint for endzone!
-          audio.play('volleyball', 0.55);
+          // Caught in stride by Gold receiver -> sprint explosively for the painted endzone!
+          audio.play('volleyball', 0.62);
           match.phase = 'run_after_catch';
           match.phaseT = 0;
-          match.dur = 1.9;
+          match.dur = 2.0;
           v.state.iPhase = 'run_after_catch';
           v.state.iCatchSlot = v.state.iTargetSlot;
-          match.callout = 'CAUGHT!! Receiver sprinting for the endzone!';
+          match.callout = 'CAUGHT IN STRIDE!! Sprinting for the endzone!';
         }
       } else if (match.phase === 'run_after_catch') {
         match.phaseT += dt;
-        b.z -= 11.5 * dt;
-        b.y = world.ground(b.x, b.z) + 1.38;
+        b.z -= 13.5 * dt;
+        b.y = world.ground(b.x, b.z) + 1.42;
         b.yaw = Math.PI; b.pitch = 0;
         match.showRing = false;
         match.canAct = false;
         if (b.z <= goalLineZ) {
           match.youScore += 7;
           match.streak++;
-          audio.play('score', 0.70);
+          audio.play('score', 0.78);
+          v.state.iCelebrate = 1.8;
+          triggerScoreBurst(b.x, b.y, goalLineZ);
           match.phase = 'td_pause';
           match.phaseT = 0;
           match.dur = 1.8;
-          match.scrimZ = v.cz + 12;
+          match.scrimZ = v.cz + 5;
           match.down = 1;
           match.callout = `TOUCHDOWN PASS!! (+7 · Gold ${match.youScore}-${match.oppScore} Black)`;
           if (notify) notify(`🏈 TOUCHDOWN PASS! (${match.youScore}-${match.oppScore})`);
         } else if (match.phaseT >= match.dur) {
           audio.play('score', 0.42);
-          match.scrimZ = T.MathUtils.clamp(b.z, goalLineZ + 6, v.cz + 16);
+          match.scrimZ = T.MathUtils.clamp(b.z, goalLineZ + 6, v.cz + 14);
           match.down = 1;
           match.phase = 'td_pause';
           match.phaseT = 0;
           match.dur = 1.25;
-          match.callout = 'FIRST DOWN! Huge gain — huddle up for next snap!';
+          match.callout = 'FIRST DOWN! Huge gain - huddle up for next snap!';
         }
       } else if (match.phase === 'td_pause') {
         match.phaseT += dt;
@@ -2712,6 +2866,7 @@ export function createSportsActivities(scene, world) {
           v.state.iScrimZ = match.scrimZ;
           v.state.iPlayClock = 0;
           v.state.iPhase = 'qb_hold';
+          v.state.iCelebrate = 0;
           match.callout = `Down ${match.down} · Aim at a Gold receiver & press X to throw!`;
           match.actionLabel = 'Throw Pass';
           match.canAct = true;
@@ -2786,6 +2941,67 @@ export function createSportsActivities(scene, world) {
       targetRing.scale.setScalar(pulse);
     } else {
       targetRing.visible = false;
+    }
+
+    // Update dynamic kinetic ball trail during soccer strikes, football spirals & jumpers
+    const emitTrail =
+      (v.sport === 'soccer' && match.holder === 'free' && Math.hypot(match.vx, match.vz) > 9.5) ||
+      (v.sport === 'football' && match.phase === 'pass_air') ||
+      (v.sport === 'basketball' && match.phase === 'shot_air');
+    trailSampleAcc += dt;
+    if (emitTrail && trailSampleAcc >= 0.015) {
+      trailSampleAcc = 0;
+      const tp = trailPts[trailHead];
+      tp.x = b.x; tp.y = b.y; tp.z = b.z; tp.life = 1.0;
+      trailHead = (trailHead + 1) % TRAIL_N;
+    }
+    let anyTrail = false;
+    for (let i = 0; i < TRAIL_N; i++) {
+      const tp = trailPts[i];
+      if (tp.life > 0) {
+        tp.life = Math.max(0, tp.life - dt * 2.6);
+        if (tp.life > 0.02) {
+          anyTrail = true;
+          fxDummy.position.set(tp.x, tp.y, tp.z);
+          fxDummy.rotation.set(0, 0, 0);
+          fxDummy.scale.setScalar(0.22 + tp.life * 0.68);
+          fxDummy.updateMatrix();
+          trailInst.setMatrixAt(i, fxDummy.matrix);
+          continue;
+        }
+      }
+      fxDummy.position.set(0, -999, 0);
+      fxDummy.scale.setScalar(0.001);
+      fxDummy.updateMatrix();
+      trailInst.setMatrixAt(i, fxDummy.matrix);
+    }
+    trailInst.visible = anyTrail;
+    if (anyTrail) trailInst.instanceMatrix.needsUpdate = true;
+
+    // Update Goal / Touchdown celebration confetti burst
+    if (burstAge >= 0) {
+      burstAge += dt;
+      if (burstAge >= 1.65) {
+        burstAge = -1;
+        burstInst.visible = false;
+      } else {
+        const fade = Math.max(0.01, 1.0 - burstAge / 1.65);
+        for (let i = 0; i < BURST_N; i++) {
+          const p = burstParticles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.z += p.vz * dt;
+          p.vy -= 9.8 * dt;
+          p.rx += dt * 7.5;
+          p.ry += dt * 5.2;
+          fxDummy.position.set(p.x, p.y, p.z);
+          fxDummy.rotation.set(p.rx, p.ry, p.rx * 0.5);
+          fxDummy.scale.setScalar(fade * 1.15);
+          fxDummy.updateMatrix();
+          burstInst.setMatrixAt(i, fxDummy.matrix);
+        }
+        burstInst.instanceMatrix.needsUpdate = true;
+      }
     }
   }
 
@@ -2916,6 +3132,10 @@ export function createSportsActivities(scene, world) {
     ringMat.dispose();
     playerRacketGeo.dispose();
     playerRacketMat.dispose();
+    trailGeo.dispose();
+    trailMat.dispose();
+    burstGeo.dispose();
+    burstMat.dispose();
     if (staticMesh) staticMesh.geometry.dispose();
     if (goalNetMesh) goalNetMesh.geometry.dispose();
     if (goalNetMat) goalNetMat.dispose();
