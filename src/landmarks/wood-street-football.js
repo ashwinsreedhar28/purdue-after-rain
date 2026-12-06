@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { drawGoldP } from './gold-p.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { person } from '../people.js';
 import { enhanceCharacterMaterial } from '../character-lighting.js';
@@ -622,18 +623,7 @@ function drawPurdueDieTable(ctx, northLabel = 'MARK & KIRBY', northScore = 10, s
   ctx.fill();
   ctx.stroke();
 
-  ctx.save();
-  ctx.translate(256, 512);
-  ctx.transform(1, 0, -0.14, 1, 0, 0); // subtle athletic italic slant
-  ctx.font = '900 176px Georgia, "Times New Roman", serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.lineWidth = 14;
-  ctx.strokeStyle = '#f5f0e6';
-  ctx.strokeText('P', 2, 10);
-  ctx.fillStyle = '#d6b368';
-  ctx.fillText('P', 2, 10);
-  ctx.restore();
+  drawGoldP(ctx, 258, 522, 176);
 
   // Athletic end-zone lettering + dynamic chalked scoreboard
   ctx.font = '800 32px system-ui, -apple-system, sans-serif';

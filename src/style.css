@@ -37,7 +37,7 @@ header{
   background:linear-gradient(145deg,rgba(28,31,38,.92),rgba(16,19,24,.92));
   box-shadow:0 4px 14px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,240,200,.15);
   border-radius:6px;
-  padding:2px 11px;font-size:1.22rem;font-style:italic;font-weight:800;
+  padding:2px 11px;font-family:Georgia,serif;font-size:1.22rem;font-weight:700;
 }
 small{display:block;font-size:.67rem;letter-spacing:.17em;opacity:.76}
 
@@ -46,7 +46,7 @@ main{
   width:min(625px,calc(100% - 48px));
 }
 .tag{
-  letter-spacing:.25em;font-size:.73rem;color:var(--gold);font-weight:800;
+  letter-spacing:.08em;font-size:.78rem;color:var(--gold);font-weight:800;
   text-shadow:0 2px 10px rgba(0,0,0,.4);
 }
 .tag span{

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { drawGoldP } from './gold-p.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Purdue Athletics Corridor architectural landmarks:
@@ -222,21 +223,6 @@ function drawFriezeSign(text, bg, fg, accent = P.gold) {
     ctx.font = `800 ${fontSize}px "Helvetica Neue", Arial, sans-serif`;
     ctx.fillText(text, w / 2, h / 2 + 2);
   };
-}
-
-function drawMotionP(ctx, cx, cy, size, fill = '#cfb991', stroke = '#181a1e') {
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.transform(1, 0, -0.22, 1, 0, 0); // bold italic Purdue Motion P slant
-  ctx.font = `900 ${size}px Georgia, "Times New Roman", serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.lineWidth = Math.max(4, size * 0.09);
-  ctx.strokeStyle = stroke;
-  ctx.strokeText('P', 0, 0);
-  ctx.fillStyle = fill;
-  ctx.fillText('P', 0, 0);
-  ctx.restore();
 }
 
 // ============================================================================
@@ -1214,15 +1200,15 @@ function buildRossAde(scene, world, material, glowMaterials) {
       ctx.textBaseline = 'middle';
       ctx.fillText('ROSS-ADE STADIUM   ·   HOME OF THE BOILERMAKERS', w / 2, 30);
 
-      // Subtle golden stadium spotlight flare behind Motion P
+      // Subtle golden stadium spotlight flare behind gold P
       const rad = ctx.createRadialGradient(w * 0.5, h * 0.56, 12, w * 0.5, h * 0.56, 210);
       rad.addColorStop(0, 'rgba(207, 185, 145, 0.42)');
       rad.addColorStop(1, 'rgba(207, 185, 145, 0)');
       ctx.fillStyle = rad;
       ctx.fillRect(0, 58, w, h - 58);
 
-      // Center Purdue Motion P
-      drawMotionP(ctx, w * 0.5, h * 0.54, 155, '#dfc68c', '#0e1013');
+      // Center gold P
+      drawGoldP(ctx, w * 0.5, h * 0.54, 155);
 
       // Left score panel: PURDUE
       ctx.fillStyle = 'rgba(207, 185, 145, 0.14)';
@@ -1271,7 +1257,7 @@ function buildRossAde(scene, world, material, glowMaterials) {
     glowMaterials.push({ mat: jumbotron.mat, day: 0.36, night: 1.05 });
   }
 
-  // South-facing rear architectural signage ("PURDUE" + Motion P facing Cary Quad / campus)
+  // South-facing rear architectural signage ("PURDUE" + gold P facing Cary Quad / campus)
   const rearSign = makeBannerMesh(
     (ctx, w, h) => {
       ctx.fillStyle = '#1b1e23';
@@ -1279,7 +1265,7 @@ function buildRossAde(scene, world, material, glowMaterials) {
       ctx.fillStyle = '#cfb991';
       ctx.fillRect(0, 0, w, 18);
       ctx.fillRect(0, h - 18, w, 18);
-      drawMotionP(ctx, 185, h * 0.52, 175, '#cfb991', '#0e1013');
+      drawGoldP(ctx, 185, h * 0.52, 175);
       ctx.fillStyle = '#f2eadb';
       ctx.font = '900 112px Georgia, serif';
       ctx.textAlign = 'left';

@@ -1,8 +1,9 @@
 import * as T from 'three';
+import { drawGoldP } from './gold-p.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Campus-wide outdoor stadiums, running track, athletic fields, diamonds, and courts:
-// - Ross-Ade Rohrman Field (#713): Purdue turf, yardlines, Motion P, endzones, goalposts, benches, pylons
+// - Ross-Ade Rohrman Field (#713): Purdue turf, yardlines, gold P, endzones, goalposts, benches, pylons
 // - Purdue Football Bimel Outdoor Practice Fields (#714, #715): turf, goalposts, filming towers, netting posts
 // - West Lafayette High School Gordon Straley Field & 400m 8-Lane Running Track (#1098):
 //     full terracotta synthetic oval track, football/soccer turf, home/visitor bleachers, press box, lights, scoreboard
@@ -335,20 +336,7 @@ function createPurdueFootballTexture() {
       ctx.restore();
     });
 
-    // Midfield Iconic Purdue Old Gold Motion "P"
-    ctx.save();
-    ctx.translate(padX + 60 * yd, h * 0.5);
-    ctx.transform(1, 0, -0.22, 1, 0, 0);
-    ctx.font = '900 108px Georgia, serif';
-    ctx.lineWidth = 10;
-    ctx.strokeStyle = '#181a1f';
-    ctx.strokeText('P', 0, 4);
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = '#f6f3ec';
-    ctx.strokeText('P', 0, 4);
-    ctx.fillStyle = '#cfb991';
-    ctx.fillText('P', 0, 4);
-    ctx.restore();
+    drawGoldP(ctx, padX + 60 * yd, h * 0.5 + 4, 108);
 
     // Subtle B1G marks on 25-yard lines
     ctx.fillStyle = 'rgba(207, 185, 145, 0.88)';
@@ -450,22 +438,7 @@ function createHullBandFieldTexture() {
       ctx.restore();
     });
 
-    // Iconic Midfield Purdue Old Gold Motion "P" with bold white outline on black asphalt
-    ctx.save();
-    ctx.translate(fieldL + 50 * yd, fieldT + fh * 0.5);
-    ctx.transform(1, 0, -0.24, 1, 0, 0);
-    ctx.font = '900 122px Georgia, serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.lineWidth = 11;
-    ctx.strokeStyle = '#f3f4ef';
-    ctx.strokeText('P', 0, 4);
-    ctx.lineWidth = 4.5;
-    ctx.strokeStyle = '#24282e';
-    ctx.strokeText('P', 0, 4);
-    ctx.fillStyle = '#c9b386';
-    ctx.fillText('P', 0, 4);
-    ctx.restore();
+    drawGoldP(ctx, fieldL + 50 * yd, fieldT + fh * 0.5 + 4, 122);
 
     // Crisp white diagonal B1G logos on NW (upper-left 25-yd) & SE (lower-right 25-yd) quadrants
     ctx.fillStyle = 'rgba(244, 246, 242, 0.92)';
@@ -746,22 +719,11 @@ function createRankinTrackTexture() {
     ctx.strokeStyle = '#ffffff';
     ctx.stroke();
 
-    // Center Infield Iconic Purdue Old Gold Motion "P" + "PURDUE TRACK & FIELD"
+    // Orient the infield letter toward the west grandstand.
     ctx.save();
     ctx.translate(cx + 10, cy);
-    ctx.rotate(-Math.PI * 0.5); // reads right-side-up from West Grandstand!
-    ctx.transform(1, 0, -0.22, 1, 0, 0);
-    ctx.font = '900 120px Georgia, serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.lineWidth = 11;
-    ctx.strokeStyle = '#181a1f';
-    ctx.strokeText('P', 0, 0);
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = '#f6f3ec';
-    ctx.strokeText('P', 0, 0);
-    ctx.fillStyle = '#cfb991';
-    ctx.fillText('P', 0, 0);
+    ctx.rotate(-Math.PI * 0.5);
+    drawGoldP(ctx, 0, 0, 120);
     ctx.restore();
 
     ctx.restore();
