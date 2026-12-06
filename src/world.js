@@ -1093,6 +1093,8 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
   addFilledPlaza(bellApron,3,.281,12);
   // 2. WALC West Entry architectural unit-paver plaza apron linking Centennial Mall spine to WALC doors
   addFilledPlaza([[1.5,112],[20.5,112],[20.5,158],[1.5,158]],5,.281,14);
+  // 2b. Lion Head Fountain square architectural unit-paver plaza (SE of Stanley Coulter Hall / Centennial Mall)
+  addFilledPlaza([[-18.4,267.0],[-3.1,267.0],[-3.1,281.1],[-18.4,281.1]],5,.281,10);
   // 3. Gateway to the Future Arch / Stadium Mall grand paved entry plaza (aligned along Stadium Mall heading)
   {
     const gx=-237.2, gz=-294.2, ux=.640, uz=.768, vx=-.768, vz=.640, hl=8.2, hw=6.6;
@@ -1232,11 +1234,12 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     if(Math.hypot(x+31.15,z-168.85)<14.5)return true; // Sinninger Reflecting Pool ring
     if(Math.hypot(x-.8,z+4.7)<18.5||Math.hypot(x+10,z-22)<9)return true; // Engineering Fountain
     if(Math.hypot(x+173,z-397.1)<13||Math.hypot(x+76.3,z-367.5)<8||Math.hypot(x+65.3,z-367.5)<7)return true; // Loeb & John Purdue fountains
+    if(Math.hypot(x+10.75,z-274.40)<6.0)return true; // Lion Head Fountain plaza (SE of Stanley Coulter Hall)
     if(Math.hypot(x+237.2,z+294.2)<11||Math.hypot(x-56.9,z-321.6)<9||Math.hypot(x-162.8,z-310.7)<13)return true; // Gateway, Block P, Clapping Circle
     if(x>-198&&x<-163&&z>-291&&z<-260)return true; // Neil Armstrong Hall Kirk Plaza, Statue & Apollo 11 Moon Footprints walk
     if(isCircleKForecourt(x,z))return true; // Circle K Northwestern & Stadium gas station forecourt
     if(isHaasPlazaTreeExclusion(x,z))return true; // Felix Haas Hall east plaza, Memorial Steps & banked planter
-    if(x>-1150&&x<-1060&&z>-116&&z<34)return true; // Purdue IM Fields open soccer pitches
+    if(x>-1236&&x<-1060&&z>-116&&z<34)return true; // Purdue IM Fields open soccer & flag football pitches
     if(Math.hypot(x+274,z+660)<10||Math.hypot(x+268,z+562)<10||Math.hypot(x+933.5,z-351.5)<9)return true; // Athletic & Earhart monuments
     if(Math.hypot(x-404.6,z-499)<8.5)return true; // Mad Mushroom storefront sign clearance
     if(x>-812&&x<-692&&z>-306&&z<-104)return true; // Dave Rankin Track & Field Complex

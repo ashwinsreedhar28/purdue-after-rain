@@ -564,6 +564,7 @@ export function buildProps(scene,world){
     if(Math.hypot(x+10,z-20)<9.5)return false;           // Spawn plaza clear
     if(Math.hypot(x-.8,z+4.7)<13.0)return false;          // Engineering Fountain basin clear
     if(Math.hypot(x+22.7,z-145.9)<5.4)return false;       // Bell Tower archway base clear
+    if(Math.hypot(x+10.75,z-274.40)<5.6)return false;     // Lion Head Fountain plaza clear
     if(nearEntrance(x,z))return false;
     if(marginOf(driveCells,x,z)<drivePad)return false;
     if(marginOf(cycleCells,x,z)<cyclePad)return false;
@@ -578,6 +579,7 @@ export function buildProps(scene,world){
     if(Math.hypot(x+10,z-20)<9.5)return false;
     if(Math.hypot(x-.8,z+4.7)<13.2)return false;
     if(Math.hypot(x+22.7,z-145.9)<6.0)return false;
+    if(Math.hypot(x+10.75,z-274.40)<5.8)return false;
     if(x>124&&x<172&&z>447&&z<488)return false; // PMU-to-Hicks renovated hillside & stepped limestone seating
     if(isStewartPmuCourtyardZone(x,z))return false; // 2025 Stewart Center & PMU Courtyard plaza
     if(x>-3&&x<13&&z>74&&z<286)return false; // Centennial Mall REA planters & flowerpots
@@ -731,6 +733,7 @@ export function buildProps(scene,world){
     }
     if(Math.hypot(x+31.15,z-168.85)<15.0||Math.hypot(x+25.0,z-178.0)<15.0)return true; // Sinninger Pond
     if(Math.hypot(x-.8,z+4.7)<13.5)return true;    // Engineering Fountain
+    if(Math.hypot(x+10.75,z-274.40)<5.6)return true; // Lion Head Fountain plaza
     if(Math.hypot(x+22.7,z-145.9)<7.0)return true; // Bell Tower
     if(Math.hypot(x+10,z-20)<9.5)return true;      // Spawn Plaza
     if(Math.hypot(x-51.0,z-350.0)<10.5)return true;// Clapping Circle

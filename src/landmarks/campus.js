@@ -107,23 +107,91 @@ function buildShreve(scene,world,b,masonry) {
   for (let i=0;i<15;i++) {
     const x=-975.1+i*4;
     const z=174.2;
-    m.box(x,y+4.85,z-.58,.48,6.05,1.25,stone);
-    m.box(x+1.9,y+2.15,z-.4,3.2,2.6,.18,i%3===0?warmGlassSoft:glass);
+    if (Math.abs(x - (-945.8)) >= 3.2) m.box(x,y+4.85,z-.58,.48,6.05,1.25,stone);
+    if (Math.abs((x+1.9) - (-945.8)) >= 2.8) m.box(x+1.9,y+2.15,z-.4,3.2,2.6,.18,i%3===0?warmGlassSoft:glass);
     m.box(x+1.9,y+5.11,z-.41,3.2,2.2,.18,i%3===1?warmGlass:glass);
     m.box(x+1.9,y+4.08,z-.49,3.2,.18,.24,stone);
   }
   m.box(-946.3,y+7.98,173.4,61.8,.45,2.8,'#969188');
-  const entryX=-938.3, entryZ=172.9, approach=world.ground(entryX,entryZ-6);
-  m.box(entryX,y+2.85,entryZ-1.6,6.8,.34,4.4,stone);
-  for (const x of [entryX-3.05,entryX+3.05]) m.box(x,y+1.2,entryZ-3.4,.3,3,.3,stone);
-  for (const x of [entryX-1.95,entryX-.65,entryX+.65,entryX+1.95]) {
-    m.box(x,y+1.64,entryZ+.63,1.16,2.3,.13,warmGlass);
-    m.box(x+.58,y+1.64,entryZ+.59,.085,2.3,.19,stone);
-    m.box(x,y+1.39,entryZ+.549,1.13,.045,.055,stone);
+  // North main entrance canopy & grounded double-door vestibule flush on e[23] (z = 173.75)
+  const entryX=-945.8, entryZ=173.75;
+  const gWall=world.ground(entryX,entryZ-.35), gOut=world.ground(entryX,entryZ-3.4);
+  const gMin=Math.min(gWall,gOut), doorY=Math.max(gWall,gOut)+.06;
+  const padSkirt=Math.max(.65,doorY-(gMin-.75));
+  const bronze='#2b2e33', gold='#cfa85c', stoneHi='#cbc3b2';
+  // Grounded limestone landing pad + dark walk-off mat (replaces broken 4-tier solid wall!)
+  m.box(entryX,doorY-padSkirt*.5,entryZ-1.55,8.6,padSkirt,3.1,stone);
+  m.box(entryX,doorY+.02,entryZ-.65,4.2,.04,.95,'#25282c');
+  const drop=doorY-gOut;
+  if (drop>.18&&drop<1.6) {
+    const steps=Math.min(3,Math.max(1,Math.round(drop/.17)));
+    for (let s=0;s<steps;s++) {
+      const sy=doorY-((s+1)/(steps+1))*drop;
+      const sh=Math.max(.30,sy-(gMin-.60));
+      m.box(entryX,sy-sh*.5,entryZ-3.1-s*.42-.21,7.8,sh,.44,stoneHi);
+    }
+    const rLen=steps*.42+.35;
+    for (const side of [-1,1]) {
+      const rx=entryX+side*3.65;
+      m.box(rx,doorY+.45,entryZ-3.05,.06,.90,.06,bronze);
+      m.box(rx,gOut+.45,entryZ-3.05-rLen,.06,.90,.06,bronze);
+      m.box(rx,(doorY+gOut)*.5+.88,entryZ-3.05-rLen*.5,.055,.055,rLen,bronze);
+    }
   }
-  for (let i=0;i<4;i++) m.box(entryX,approach+.31+i*.18,entryZ-5+i*.5,5.4,.55+i*.35,.7,stone);
+  // Projecting bronze & gold-trimmed canopy + warm soffit glow + slope-grounded columns
+  const canopyY=doorY+3.72;
+  m.box(entryX,canopyY,entryZ-1.65,9.4,.42,3.3,bronze);
+  m.box(entryX,canopyY+.25,entryZ-1.68,9.6,.09,3.4,gold);
+  m.box(entryX,canopyY-.22,entryZ-1.60,7.8,.06,2.2,warmGlass);
+  for (const side of [-1,1]) {
+    const px=entryX+side*4.15, pz=entryZ-2.95;
+    const pGround=world.ground(px,pz);
+    const pBot=Math.min(doorY,pGround)-.75;
+    const pH=Math.max(1.0,(canopyY-.21)-pBot);
+    m.box(px,pBot+pH*.5,pz,.36,pH,.36,stoneHi);
+    m.box(px,Math.max(doorY,pGround)+.12,pz,.50,.28,.50,stone);
+  }
+  // Recessed bronze portal surround, double glass doors + sidelights + crash bars + sconces
+  const openW=4.2, openH=2.92;
+  m.box(entryX-openW*.5-.16,doorY+openH*.5,entryZ-.18,.32,openH+.28,.36,bronze);
+  m.box(entryX+openW*.5+.16,doorY+openH*.5,entryZ-.18,.32,openH+.28,.36,bronze);
+  m.box(entryX,doorY+openH+.15,entryZ-.20,openW+.76,.30,.42,stoneHi);
+  m.panel(entryX,doorY+openH*.5,entryZ-.18,openW,openH,warmGlass,Math.PI);
+  m.panel(entryX,doorY+openH*.5,entryZ-.21,.09,openH,bronze,Math.PI);
+  m.panel(entryX,doorY+2.20,entryZ-.21,openW,.095,bronze,Math.PI);
+  m.panel(entryX,doorY+.14,entryZ-.21,openW,.28,bronze,Math.PI);
+  for (const side of [-1,1]) {
+    m.panel(entryX+side*1.20,doorY+openH*.5,entryZ-.21,.085,openH,bronze,Math.PI);
+    m.panel(entryX+side*.60,doorY+1.06,entryZ-.23,.92,.055,stoneHi,Math.PI);
+    m.panel(entryX+side*.17,doorY+1.10,entryZ-.235,.055,.52,stoneHi,Math.PI);
+    // Flanking warm wall sconces
+    m.box(entryX+side*(openW*.5+.18),doorY+2.08,entryZ-.38,.14,.34,.14,bronze);
+    m.panel(entryX+side*(openW*.5+.18),doorY+2.08,entryZ-.46,.10,.22,'#ffe2a6',Math.PI);
+  }
+
+  // Grounded South Courtyard Entrance flush on e[7] (x = -945.9, z = 230.05) facing Earhart Hall!
+  const sX=-945.9, sZ=230.05;
+  const sgWall=world.ground(sX,sZ+.3), sgOut=world.ground(sX,sZ+2.1);
+  const sgMin=Math.min(sgWall,sgOut), sDoorY=Math.max(sgWall,sgOut)+.06;
+  const sSkirt=Math.max(.60,sDoorY-(sgMin-.70));
+  m.box(sX,sDoorY-sSkirt*.5,sZ+1.0,5.6,sSkirt,2.0,stone);
+  m.box(sX,sDoorY+3.55,sZ+.95,6.2,.34,1.9,bronze);
+  m.box(sX,sDoorY+3.75,sZ+.97,6.3,.07,1.96,gold);
+  m.box(sX-1.76,sDoorY+1.45,sZ+.16,.28,3.0,.32,bronze);
+  m.box(sX+1.76,sDoorY+1.45,sZ+.16,.28,3.0,.32,bronze);
+  m.box(sX,sDoorY+3.02,sZ+.18,3.9,.28,.38,stoneHi);
+  m.panel(sX,sDoorY+1.45,sZ+.18,3.2,2.85,warmGlass,0);
+  m.panel(sX,sDoorY+1.45,sZ+.21,.085,2.85,bronze,0);
+  m.panel(sX,sDoorY+2.16,sZ+.21,3.2,.09,bronze,0);
+  for (const side of [-1,1]) {
+    m.panel(sX+side*.17,sDoorY+1.08,sZ+.23,.05,.50,stoneHi,0);
+  }
+
   m.finish(scene,'Shreve Hall');
   sign(scene,'SHREVE HALL',-983.2,y+11,163.59,7,1.4,Math.PI);
+  sign(scene,'SHREVE HALL',entryX,canopyY+.01,entryZ-3.33,8.4,.48,Math.PI,{
+    background:'#23262b',foreground:'#f2e8d4',font:'700 50px Georgia, serif',canvasWidth:1024,
+  });
 }
 
 function pitchedRoof(m,x,y,z,width,depth,rise,roofColor,gableColor,angle=0) {

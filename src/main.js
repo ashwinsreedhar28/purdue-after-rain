@@ -58,6 +58,7 @@ import { buildNwChapters, nwChapterLandmarks } from './landmarks/nw-chapters.js'
 import { buildChemistry } from './landmarks/chemistry.js';
 import { buildChaneyHale } from './landmarks/chaney-hale.js';
 import { buildMonuments, monuments, monumentLandmarks } from './landmarks/monuments.js';
+import { createLionFountainInteract } from './lion-fountain-interact.js';
 import { buildChapters } from './landmarks/chapters.js';
 import { buildGreekCoop, greekCoopLandmarks } from './landmarks/greek-coop.js';
 import { buildMcDonalds, mcdonaldBranches } from './landmarks/dining.js';
@@ -342,6 +343,7 @@ async function boot(){
   const paint=sprayPaint(scene,paintable,[phi.model,store.model]);
   const fountainRun=createFountainRun(scene,world);
   const pondInteract=createPondInteract(world,fountainRun);
+  const lionInteract=createLionFountainInteract(scene,world);
   const neighborhood=neighborhoodScenes(scene,world,finishMaterial);
   const lazyWoodStreetFootball=lazy.register({name:'woodStreetFootball',x:395,z:760,radius:420,paintableGroup:false,build:s=>buildWoodStreetFootball(s,world)});
   const woodStreetFootball={
@@ -464,7 +466,7 @@ async function boot(){
     return false;
   });
   const chatDialog=$('#chat'), studentDialog=$('#student-dialog');
-  const chatButton=$('#chat-button'), talkButton=$('#student-talk'), infoKioskButton=$('#info-kiosk'), pondSitButton=$('#pond-sit'), pondDiveButton=$('#pond-dive'), studentReply=$('#student-reply');
+  const chatButton=$('#chat-button'), talkButton=$('#student-talk'), infoKioskButton=$('#info-kiosk'), pondSitButton=$('#pond-sit'), pondDiveButton=$('#pond-dive'), lionDrinkButton=$('#lion-drink'), studentReply=$('#student-reply');
   const titleMajor=$('#title-major'), settingsMajor=$('#settings-major'), hudMajor=$('#hud-major');
   let selectedMajor=majorById(localStorage.getItem('purdue-major'))??undeclared;
   for(const select of [titleMajor,settingsMajor]){
@@ -742,7 +744,7 @@ async function boot(){
     if(ampmResult.open)ampmResult.close();
     ampmArrest=null;declinedAmpmOffer=false;ampmPrompt.hidden=true;
     pete.reset(true);sound.silence();impact=escapeUntil=yellUntil=leapRumble=0;peteYell.textContent='';
-    dismount();if(special.driving())special.exitDrive();if(flyable.flying()){flyable.exitFlight();flightCockpitPov=false;flightLookYaw=0;flightLookPitch=0;camera.up.set(0,1,0);}parachute.cancel();parachute.silence();pondInteract.reset();slayterSled()?.reset();bus=null;anchor=null;face=null;syncModeClasses();fountainRun.onFastTravel(worldNotice,guide);guide.clear();velocity.set(0,0,0);
+    dismount();if(special.driving())special.exitDrive();if(flyable.flying()){flyable.exitFlight();flightCockpitPov=false;flightLookYaw=0;flightLookPitch=0;camera.up.set(0,1,0);}parachute.cancel();parachute.silence();pondInteract.reset();lionInteract.reset();slayterSled()?.reset();bus=null;anchor=null;face=null;syncModeClasses();fountainRun.onFastTravel(worldNotice,guide);guide.clear();velocity.set(0,0,0);
     const direct=p===spawn;
     const candidate=exterior(p);
     const [x,z]=candidate||[spawn.x,spawn.z];
@@ -769,7 +771,7 @@ async function boot(){
   }
   function start(join=false){
     if(playing)return;
-    playing=true;if(soundSetting.checked){sound.unlock();special.unlockAudio();flyable.unlockAudio();parachute.unlockAudio();bigDrum.unlockAudio();campusMusic.unlock();fountainRun.unlockAudio();}document.body.classList.add('playing');
+    playing=true;if(soundSetting.checked){sound.unlock();special.unlockAudio();flyable.unlockAudio();parachute.unlockAudio();bigDrum.unlockAudio();campusMusic.unlock();fountainRun.unlockAudio();lionInteract.unlockAudio();}document.body.classList.add('playing');
     $('#title').hidden=true;$('#hud').hidden=false;chatButton.hidden=false;photoButton.hidden=false;passportButton.hidden=false;avatar.model.visible=!firstPerson;
     travel(spawn);
     if(join){onlineSetting.checked=true;online.setEnabled(true);}
@@ -817,6 +819,8 @@ async function boot(){
   const dieTurnBadge=$('#die-turn-badge'), dieCallout=$('#die-callout'), dieMeterWrap=$('#die-meter-wrap');
   const dieMeterTrack=$('#die-meter-track'), dieMeterPin=$('#die-meter-pin'), dieMeterHint=$('#die-meter-hint');
   const dieActionButton=$('#die-action'), dieSwitchButton=$('#die-switch'), dieLeaveButton=$('#die-leave');
+  const sportsJoinButton=$('#sports-join'), sportsHud=$('#sports-hud'), sportsYouScore=$('#sports-you-score'), sportsOppScore=$('#sports-opp-score');
+  const sportsTitleBadge=$('#sports-title-badge'), sportsCallout=$('#sports-callout'), sportsActionButton=$('#sports-action'), sportsLeaveButton=$('#sports-leave');
   let selectedDieTeammate='Colin';
   const specialDriveButton=$('#special-drive'), specialBoostButton=$('#special-boost'), flyPlaneButton=$('#fly-plane'), drumHitButton=$('#drum-hit'), photoButton=$('#photo-button'), passportButton=$('#passport-button');
   const passportDialog=$('#passport-dialog'), liveWeatherToggle=$('#live-weather-toggle'), firstPersonToggle=$('#first-person-toggle');
@@ -855,7 +859,7 @@ async function boot(){
   function enterSpecialDrive(summon=false){
     if(!playing||indoors||isCaught()||ampmArrest!==null||policeChase)return false;
     if(flyable.flying()){flyable.exitFlight();flightCockpitPov=false;flightLookYaw=0;flightLookPitch=0;camera.up.set(0,1,0);}
-    dismount();parachute.cancel();parachute.silence();pondInteract.reset();slayterSled()?.reset();bus=null;anchor=null;resetEmotes();
+    dismount();parachute.cancel();parachute.silence();pondInteract.reset();lionInteract.reset();slayterSled()?.reset();bus=null;anchor=null;resetEmotes();
     const ok=summon?special.summonNear(position.x,position.z,yaw):special.enterDrive();
     if(!ok)return false;
     fountainRun.onFastTravel(worldNotice,guide);
@@ -894,7 +898,7 @@ async function boot(){
     if(!playing||isCaught()||ampmArrest!==null||policeChase)return false;
     if(indoors)setIndoors(null);
     if(special.driving())exitSpecialDrive();
-    dismount();parachute.cancel();parachute.silence();pondInteract.reset();slayterSled()?.reset();bus=null;anchor=null;resetEmotes();
+    dismount();parachute.cancel();parachute.silence();pondInteract.reset();lionInteract.reset();slayterSled()?.reset();bus=null;anchor=null;resetEmotes();
     const pose=flyable.enterFlight(index,opts);
     if(!pose)return false;
     fountainRun.onFastTravel(worldNotice,guide);guide.clear();
@@ -1086,6 +1090,63 @@ async function boot(){
   dieActionButton.addEventListener('click',runDieAction);
   dieSwitchButton.addEventListener('click',openDieDialog);
   dieLeaveButton.addEventListener('click',leaveDieGame);
+  function positionForSport(res){
+    if(!res?.ok||res.spawnX===undefined)return;
+    position.set(res.spawnX,world.ground(res.spawnX,res.spawnZ)+.3,res.spawnZ);
+    velocity.set(0,0,0);
+    yaw=res.spawnYaw;pitch=-0.08;
+    avatar.model.rotation.y=Math.PI-yaw;
+    grounded=true;snapCamera=true;
+  }
+  function toggleSportsGame(){
+    if(!canUseFootball())return false;
+    const res=neighborhood.sports.toggleJoin(position,worldNotice);
+    if(!res?.ok)return false;
+    if(res.joined)positionForSport(res);
+    nextHud=0;syncSportsHud();
+    return true;
+  }
+  function joinSportById(id){
+    if(!playing)return false;
+    const res=neighborhood.sports.joinById(id,worldNotice);
+    if(!res?.ok)return false;
+    positionForSport(res);
+    nextHud=0;syncSportsHud();
+    return true;
+  }
+  function runSportsAction(){
+    if(!canUseFootball())return false;
+    const res=neighborhood.sports.triggerAction(position,yaw,worldNotice);
+    if(res?.acted){
+      emote(res.type==='catch'?waveFlag:punchFlag);
+      nextHud=0;syncSportsHud();
+      return true;
+    }
+    return false;
+  }
+  function leaveSportsGame(){
+    const left=neighborhood.sports.leaveGame(worldNotice,false);
+    if(left){nextHud=0;syncSportsHud();}
+    return left;
+  }
+  function syncSportsHud(){
+    const st=canUseFootball()?neighborhood.sports.status(position):{near:false,active:false};
+    sportsHud.hidden=!st.active;
+    if(!st.active)return;
+    const badge=`${st.icon} ${st.label}`;
+    if(sportsTitleBadge.textContent!==badge)sportsTitleBadge.textContent=badge;
+    if(sportsYouScore.textContent!==st.scoreA)sportsYouScore.textContent=st.scoreA;
+    if(sportsOppScore.textContent!==st.scoreB)sportsOppScore.textContent=st.scoreB;
+    if(sportsCallout.textContent!==st.callout)sportsCallout.textContent=st.callout;
+    sportsActionButton.hidden=!st.canAct;
+    if(st.canAct){
+      const lbl=st.actionLabel+' ';
+      if(sportsActionButton.firstChild.textContent!==lbl)sportsActionButton.firstChild.textContent=lbl;
+    }
+  }
+  sportsJoinButton.addEventListener('click',toggleSportsGame);
+  sportsActionButton.addEventListener('click',runSportsAction);
+  sportsLeaveButton.addEventListener('click',leaveSportsGame);
   function squirrelNearby(){
     return playing&&!story?.active&&!indoors&&grounded&&!riding&&!bus&&!anchor&&!isCaught()&&
       !policeChase&&ampmArrest===null&&squirrels.nearby(position);
@@ -1278,6 +1339,22 @@ async function boot(){
   }
   pondSitButton.addEventListener('click',togglePondSit);
   pondDiveButton.addEventListener('click',diveInPond);
+  function drinkAtLionFountain(){
+    if(!playing||indoors||bus||anchor||isCaught()||ampmArrest!==null||special.driving()||flyable.flying()||parachute.active())return false;
+    if(!lionInteract.near(position))return false;
+    if(riding)dismount();
+    resetEmotes();
+    if(soundSetting.checked)lionInteract.unlockAudio();
+    const res=lionInteract.startDrink(position,velocity,{soundEnabled:soundSetting.checked,worldNotice});
+    if(!res)return false;
+    health=100;
+    yaw=Math.PI-res.faceYaw;
+    pitch=.06;
+    avatar.model.rotation.y=res.faceYaw;
+    nextHud=0;
+    return true;
+  }
+  lionDrinkButton?.addEventListener('click',drinkAtLionFountain);
   const slayterSledButton=$('#slayter-sled');
   const earhartLukeActions=$('#earhart-luke-actions'), studentReportLuke=$('#student-report-luke');
   const ampmSleeperBtn=$('#ampm-sleeper-btn'), studentGiveAmpm=$('#student-give-ampm');
@@ -1502,12 +1579,12 @@ async function boot(){
     if(event.code==='Space'&&event.target.closest?.('#emote-menu'))return;
     if(['KeyQ','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.code))event.preventDefault();
     pressed.add(event.code);
-    if(event.code==='Space'&&!event.repeat){if(canUseFootball()&&woodStreetFootball.dieStatus(position).active&&woodStreetFootball.dieStatus(position).canAct){runDieAction();return;}jump=true;}
+    if(event.code==='Space'&&!event.repeat){if(canUseFootball()&&woodStreetFootball.dieStatus(position).active&&woodStreetFootball.dieStatus(position).canAct){runDieAction();return;}const spSt=canUseFootball()?neighborhood.sports.status(position):null;if(spSt?.active&&spSt.spaceActs&&spSt.canAct){runSportsAction();return;}jump=true;}
     if(event.code==='Escape'&&flyable.flying()){event.preventDefault();exitFlyable();return;}
-    if(event.code==='KeyE'&&!event.repeat){if(indoors)openCheckout();else if(flyable.flying())exitFlyable();else if(special.driving())exitSpecialDrive();else if(!bus&&!riding&&flyable.nearestParked(position))enterFlyable(flyable.nearestParked(position).index);else if(!bus&&!riding&&special.nearPlayer(position)<=11.5)enterSpecialDrive(false);else if(!bus&&!closestBus()&&!anchor&&!isCaught()&&campusRealProps.nearbyInfoKiosk(position))open(dialogMap);else if(!bus&&!closestBus()&&!anchor&&!isCaught()&&(pondInteract.active()||(!riding&&pondInteract.findNearestSeat(position))))togglePondSit();else if(!bus&&!closestBus()&&canHitBigDrum())hitBigDrum();else ride();}
-    if(event.code==='KeyF'&&!event.repeat){if(flyable.flying()){flightCockpitPov=!flightCockpitPov;flightLookYaw=0;flightLookPitch=0;snapCamera=true;worldNotice(flightCockpitPov?'Cockpit POV':'Chase Camera');}else if(bus?.leg===2&&bus.wait===0)joinParty();else if(canUseFootball()&&(woodStreetFootball.status(position).near||woodStreetFootball.status(position).joined))toggleFootball();else toggleFirstPerson();}
+    if(event.code==='KeyE'&&!event.repeat){if(indoors)openCheckout();else if(flyable.flying())exitFlyable();else if(special.driving())exitSpecialDrive();else if(!bus&&!riding&&flyable.nearestParked(position))enterFlyable(flyable.nearestParked(position).index);else if(!bus&&!riding&&special.nearPlayer(position)<=11.5)enterSpecialDrive(false);else if(!bus&&!closestBus()&&!anchor&&!isCaught()&&campusRealProps.nearbyInfoKiosk(position))open(dialogMap);else if(!bus&&!closestBus()&&!anchor&&!isCaught()&&(pondInteract.active()||(!riding&&pondInteract.findNearestSeat(position))))togglePondSit();else if(!bus&&!closestBus()&&!anchor&&!isCaught()&&!riding&&lionInteract.near(position))drinkAtLionFountain();else if(!bus&&!closestBus()&&canHitBigDrum())hitBigDrum();else ride();}
+    if(event.code==='KeyF'&&!event.repeat){if(flyable.flying()){flightCockpitPov=!flightCockpitPov;flightLookYaw=0;flightLookPitch=0;snapCamera=true;worldNotice(flightCockpitPov?'Cockpit POV':'Chase Camera');}else if(bus?.leg===2&&bus.wait===0)joinParty();else if(canUseFootball()&&(woodStreetFootball.status(position).near||woodStreetFootball.status(position).joined))toggleFootball();else if(canUseFootball()&&(neighborhood.sports.status(position).near||neighborhood.sports.status(position).active))toggleSportsGame();else toggleFirstPerson();}
     if(event.code==='KeyR'&&!event.repeat){if(flyable.flying()){const r=flyable.alignOnRunway(flyable.activeIndex(),'next');if(r){flightLookYaw=0;flightLookPitch=0;lazy.updateProximity(r.x,r.z,{maxBuilds:12});lastCullX=Infinity;snapCamera=true;worldNotice('Lined up on KLAF '+r.runwayName+' · W/Shift throttle · Space to rotate!');}}else toggleScooter();}
-    if(event.code==='KeyX'&&!event.repeat){if(canUseFootball()&&woodStreetFootball.dieStatus(position).active){runDieAction();}else if(!throwFootball())throwSnowball();}
+    if(event.code==='KeyX'&&!event.repeat){if(canUseFootball()&&woodStreetFootball.dieStatus(position).active){runDieAction();}else if(canUseFootball()&&neighborhood.sports.status(position).active){runSportsAction();}else if(!throwFootball())throwSnowball();}
     if(event.code==='KeyG'&&!event.repeat){if(canUseFootball()&&woodStreetFootball.dieStatus(position).active)leaveDieGame();else if(!ampmPrompt.hidden)acceptAmpmOffer();else if(slayterSled()?.active()||slayterSled()?.canSled(position,weather,world.snowCover.value))toggleSlayterSled();else if(pondInteract.canDiveFrom(position))diveInPond();else if(canUseFootball()&&woodStreetFootball.dieStatus(position).near)openDieDialog();else acceptAmpmOffer();}
     if(event.code==='KeyH'&&!event.repeat){if(flyable.flying()){const on=flyable.toggleLandingLight();worldNotice(on?'Landing light ON':'Landing light OFF');}else if(special.driving())special.honk(position,yaw,soundSetting.checked);else if(!ampmPrompt.hidden)declineAmpmOffer();else if(canHitBigDrum())hitBigDrum();else declineAmpmOffer();}
   });
@@ -1765,7 +1842,7 @@ async function boot(){
     if(blocked(x,z,floor)||Math.abs(floor-position.y+.24)>1.35)driveSpeed=0;
     else{
       position.set(x,floor+.24,z);
-      if(fountainRun.resolveCollision(position,null))driveSpeed*=.35;
+      if(fountainRun.resolveCollision(position,null)||lionInteract.resolveCollision(position,null))driveSpeed*=.35;
     }
     if(boundaryDistance(x,z)<.5)driveSpeed*=.6;
     velocity.set(svx,0,svz);
@@ -1875,6 +1952,12 @@ async function boot(){
       });
       if(still){sprinting=false;grounded=pondInteract.mode()==='sitting';return;}
     }
+    if(lionInteract.active()){
+      const wantMove=Math.abs(forward)>.1||Math.abs(strafe)>.1||jump;
+      if(wantMove)jump=false;
+      const still=lionInteract.updateDrink(dt,position,velocity,avatar,wantMove);
+      if(still){sprinting=false;grounded=true;return;}
+    }
     if(slayterSled()?.active()){
       const wantBail=jump;jump=false;
       const still=slayterSled().update(dt,position,velocity,avatar,{steer:strafe,bail:wantBail},worldNotice);
@@ -1921,7 +2004,7 @@ async function boot(){
     const y=position.y+velocity.y*dt;
     if(!blocked(x,position.z,Math.max(y,position.y)))position.x=x;else velocity.x*=.05;
     if(!blocked(position.x,z,Math.max(y,position.y)))position.z=z;else velocity.z*=.05;
-    if(!indoors)fountainRun.resolveCollision(position,velocity);
+    if(!indoors){fountainRun.resolveCollision(position,velocity);lionInteract.resolveCollision(position,velocity);}
     const building=world.buildingAt(position.x,position.z);
     const roof=building&&position.y>=building.top-.14?building.top+.02:-Infinity;
     const fountainFloor=indoors?-Infinity:fountainRun.floorAt(position.x,position.z);
@@ -2240,6 +2323,10 @@ async function boot(){
     diePlayButton.hidden=!(die.near||die.active);
     if(!diePlayButton.hidden)diePlayButton.firstChild.textContent=die.active?'Leave Beer Die ':'Play Beer Die vs Mark & Kirby ';
     syncDieHud();
+    const sp=canUseFootball()?neighborhood.sports.status(position):{near:false,active:false};
+    sportsJoinButton.hidden=!(sp.near&&!sp.active)||die.active||fb.joined;
+    if(!sportsJoinButton.hidden)sportsJoinButton.firstChild.textContent=`${sp.icon} Join ${sp.label} `;
+    syncSportsHud();
     const nearSpecial=!indoors&&!bus&&!riding&&!flyable.flying()&&!isCaught()&&ampmArrest===null&&special.nearPlayer(position)<=11.5;
     specialDriveButton.hidden=!(special.driving()||nearSpecial);
     if(!specialDriveButton.hidden)specialDriveButton.firstChild.textContent=special.driving()?'Exit Boilermaker Special ':'Drive Boilermaker Special ';
@@ -2264,17 +2351,25 @@ async function boot(){
     if(pondUi.sitVisible&&pondSitButton.firstChild.textContent!==pondUi.sitLabel)pondSitButton.firstChild.textContent=pondUi.sitLabel;
     pondDiveButton.hidden=!pondUi.diveVisible;
     if(pondUi.diveVisible&&pondDiveButton.firstChild.textContent!==pondUi.diveLabel)pondDiveButton.firstChild.textContent=pondUi.diveLabel;
+    const lionAllow=!indoors&&!bus&&!anchor&&!isCaught()&&ampmArrest===null&&!special.driving()&&!flyable.flying()&&!parachute.active()&&!riding&&!nearby&&!pondUi.sitVisible&&!pondUi.diveVisible;
+    const lionUi=lionAllow?lionInteract.uiState(position):{visible:false,label:'',active:false};
+    if(lionDrinkButton){
+      lionDrinkButton.hidden=!lionUi.visible;
+      lionDrinkButton.classList.toggle('drinking',Boolean(lionUi.active));
+      if(lionUi.visible&&lionDrinkButton.firstChild.textContent!==lionUi.label)lionDrinkButton.firstChild.textContent=lionUi.label;
+    }
     const sledAllow=!indoors&&!bus&&!anchor&&!isCaught()&&ampmArrest===null&&!special.driving()&&(!riding||slayterSled()?.active());
     const sledLabel=sledAllow?(slayterSled()?.uiLabel(position,weather,world.snowCover.value)||''):'';
     slayterSledButton.hidden=!sledLabel;
     if(sledLabel&&slayterSledButton.firstChild.textContent!==sledLabel+' ')slayterSledButton.firstChild.textContent=sledLabel+' ';
     const sledText=slayterSled()?.statusText()||'';
     const pondText=pondInteract.statusText();
+    const lionText=lionInteract.statusText();
     const fountainText=fountainRun.statusText();
     if(fountainRun.debugState?.().bestSeconds)passport.earn('fountain-run');
     const spPose=special.driving()?special.cabPose():null;
     const flyText=flyable.flying()?flyable.hudText(touch):parachute.active()?parachute.hudText(touch):'';
-    $('#activity').textContent=flyText?flyText:spPose?'Boilermaker Special · '+Math.round(Math.abs(spPose.speed)*3.6)+' km/h'+(spPose.boosting?' · 🔥 BOOST!':touch?' · Stick Drive · Brake · Horn':' · Shift/B Boost · H Horn · E Exit'):anchor?'Web attached':bus?'Campus Loop · '+transit.destinations[(bus.leg+1)%transit.destinations.length]:riding?'Scooter · '+Math.round(Math.abs(driveSpeed)*3.6)+' km/h':die.active?`West Wood Beer Die · You & ${die.teammateName} ${die.youScore}–${die.oppScore} Mark & Kirby`:fb.joined?'West Wood Catch · '+(fb.hasBall?(fb.targetName?'Aim: '+fb.targetName+' · Press X':'Hold ball · Press X'):'Open for pass')+(fb.streak?' · Streak '+fb.streak:''):sledText||pondText||fountainText;
+    $('#activity').textContent=flyText?flyText:spPose?'Boilermaker Special · '+Math.round(Math.abs(spPose.speed)*3.6)+' km/h'+(spPose.boosting?' · 🔥 BOOST!':touch?' · Stick Drive · Brake · Horn':' · Shift/B Boost · H Horn · E Exit'):anchor?'Web attached':bus?'Campus Loop · '+transit.destinations[(bus.leg+1)%transit.destinations.length]:riding?'Scooter · '+Math.round(Math.abs(driveSpeed)*3.6)+' km/h':die.active?`West Wood Beer Die · You & ${die.teammateName} ${die.youScore}–${die.oppScore} Mark & Kirby`:sp.active?`${sp.icon} ${sp.label} · ${sp.scoreA}-${sp.scoreB}`:fb.joined?'West Wood Catch · '+(fb.hasBall?(fb.targetName?'Aim: '+fb.targetName+' · Press X':'Hold ball · Press X'):'Open for pass')+(fb.streak?' · Streak '+fb.streak:''):sledText||pondText||lionText||fountainText;
     const party=bus?.leg===2&&bus.wait===0;
     $('#bus-party').hidden=!party||busParty>0;
     $('#bus-prompt').textContent=bus?(bus.wait>0?'Stop · '+transit.destinations[bus.arrived]+' · '+(touch?'Tap Bus':'Press E')+' to get off':'Campus Loop · '+(bus.leg===2?(busParty?'You raise a 44-ounce cup with the Levee crew.':'The Levee crew passes around 44-ounce cups.'):'Next stop '+transit.destinations[(bus.leg+1)%transit.destinations.length])):closestBus()?(touch?'Tap Bus':'Press E')+' to board the Campus Loop':'';
@@ -2308,7 +2403,7 @@ async function boot(){
     setIndoors(null);
     neighborhood.ampm.resetChase();policeChase=false;
     closeConversations();resetEmotes();emoteMenu.open=false;
-    dismount();parachute.cancel();parachute.silence();pondInteract.reset();slayterSled()?.reset();bus=null;anchor=null;face=null;
+    dismount();parachute.cancel();parachute.silence();pondInteract.reset();lionInteract.reset();slayterSled()?.reset();bus=null;anchor=null;face=null;
     fountainRun.onFastTravel(worldNotice,guide);guide.clear();
     velocity.set(0,0,0);
     // Warp straight outside Elliott Hall of Music (commencement!) with Pete charging out at you
@@ -2402,8 +2497,9 @@ async function boot(){
     squirrels.update(runtime,position,playing&&!story?.active&&!indoors,reducedMotion);
     fountainRun.update(dt,runtime,position,velocity,grounded,{playing,indoors,bus:Boolean(bus),storyActive:Boolean(story?.active),soundEnabled:soundSetting.checked,worldNotice,guide});
     deliveries.update(dt,position,playing&&!indoors);
-    traffic.update(runtime,evening);updateMall(dt);updateSinningerPond(dt);updateMonuments(dt);view(dt);neighborhood.update(clock,runtime,camera.position,position,ampmArrest===null?null:runtime-ampmArrest);woodStreetFootball.update(dt,runtime,camera.position,position,yaw,canUseFootball(),worldNotice);
+    traffic.update(runtime,evening);updateMall(dt);updateSinningerPond(dt);updateMonuments(dt);lionInteract.updateEffects(dt);view(dt);neighborhood.update(clock,runtime,camera.position,position,ampmArrest===null?null:runtime-ampmArrest,dt,yaw,canUseFootball(),worldNotice);woodStreetFootball.update(dt,runtime,camera.position,position,yaw,canUseFootball(),worldNotice);
     if(playing&&woodStreetFootball.dieStatus(position).active)syncDieHud();
+    if(playing&&neighborhood.sports.status(position).active)syncSportsHud();
     lazy.updateProximity(camera.position.x,camera.position.z,{maxBuilds:touch?1:2});
     const cx=camera.position.x, cz=camera.position.z;
     if((cullFrame++&3)===0||Math.hypot(cx-lastCullX,cz-lastCullZ)>3||tier!==lastCullTier||indoors!==lastCullIndoors){
@@ -2653,6 +2749,8 @@ async function boot(){
       pondInteract:()=>pondInteract.debugState(),
       sitAtPond:togglePondSit,
       diveInPond,
+      lionFountain:()=>lionInteract.debugState(),
+      drinkLionFountain:drinkAtLionFountain,
       slayter:()=>slayterSled()?.debugState()||null,
       startSlayterSled:toggleSlayterSled,
       beerDie:()=>woodStreetFootball.dieStatus(position),
@@ -2661,9 +2759,13 @@ async function boot(){
       startBeerDie:name=>beginDieMatch(name),
       dieAction:runDieAction,
       leaveBeerDie:leaveDieGame,
+      sports:()=>neighborhood.sports.debugState(),
+      joinSport:id=>joinSportById(id),
+      sportsAction:runSportsAction,
+      leaveSport:leaveSportsGame,
       character:()=>({...playerProfile}),
       openCharacter:openCharacterStudio,
-      setPosition(x,z,y){position.set(x,y??Math.max(world.ground(x,z)+.3,fountainRun.floorAt(x,z)),z);velocity.set(0,0,0);grounded=true;nextHud=0;},
+      setPosition(x,z,y){lionInteract.reset();position.set(x,y??Math.max(world.ground(x,z)+.3,fountainRun.floorAt(x,z)),z);velocity.set(0,0,0);grounded=true;nextHud=0;},
       goToSpecial(dist=10,side=5){const p=special.pose(),sh=Math.sin(p.heading),ch=Math.cos(p.heading);const sx=p.x+sh*dist+ch*side,sz=p.z+ch*dist-sh*side;position.set(sx,world.ground(sx,sz)+.3,sz);yaw=Math.atan2(p.x-sx,p.z-sz);pitch=.04;nextHud=0;},
       goToXtraSpecial(dist=6.5,side=3.8){const p=special.xtraPose(),sh=Math.sin(p.heading),ch=Math.cos(p.heading);const sx=p.x+sh*dist+ch*side,sz=p.z+ch*dist-sh*side;position.set(sx,world.ground(sx,sz)+.3,sz);yaw=Math.atan2(p.x-sx,p.z-sz);pitch=.02;nextHud=0;},
       heading:()=>yaw,

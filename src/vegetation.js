@@ -12,6 +12,47 @@ import { HAAS_ID, isHaasPlazaTreeExclusion } from './landmarks/haas.js';
 import { SLAYTER_ID, isSlayterBowlTreeExclusion } from './landmarks/slayter-hill.js';
 import { WINIFRED_PARKER_ID, isWinifredParkerPlazaExclusion } from './landmarks/winifred-parker.js';
 import { classifyGolfArea } from './landmarks/golf-course.js';
+import { PROCEDURAL_DORM_PORTALS } from './landmarks/residence-halls.js';
+
+// Major Purdue residence hall entrance canopies/doors kept clear of overlapping trees & bushes
+const DORM_ENTRANCE_CLEAR_ZONES=[
+  [-960.4,338.2],  // Earhart Dining Court South canopy (removes pine tree inside canopy!)
+  [-945.65,273.0], // Earhart Hall North main entrance
+  [-945.8,171.8],  // Shreve Hall North main entrance
+  [-945.9,231.5],  // Shreve Hall South courtyard entrance
+  [-585.8,-68.5],  // Wiley Hall South main entrance
+  [-578.5,-124.5], // Wiley Hall North link entrance
+  [-585.4,-249.8], // Tarkington Hall North main entrance
+  [-578.1,-193.8], // Tarkington Hall South link entrance
+  [-585.4,-378.4], // Owen Hall South main entrance
+  [-585.1,-432.6], // Owen Hall North link entrance
+  [-1132.5,393.5], // Harrison Hall West main entrance
+  [-1175.0,393.7], // McCutcheon Hall East main entrance
+  [-1074.8,173.0], // Hillenbrand Hall NE Data Mine North entrance
+  [-1055.2,191.7], // Hillenbrand Hall NE Data Mine East entrance
+  [-1133.0,221.2], // Hillenbrand Dining Court SW main entrance
+  [-1139.6,257.2], // Hillenbrand Dining Court SW secondary entrance
+  [-830.2,252.2],  // Meredith Hall West main entrance (removes doorway bush!)
+  [-807.3,230.0],  // Meredith Hall North courtyard entrance
+  [-806.9,277.4],  // Meredith Hall South courtyard entrance
+  [-781.0,252.1],  // Meredith Hall East courtyard entrance
+  [-585.75,352.4], // Duhme Hall South street portico
+  [-586.0,335.8],  // Duhme Hall North courtyard portico
+  [-586.35,263.8], // Shealy Hall North street portico
+  [-586.3,281.0],  // Shealy Hall South courtyard portico
+  [-586.7,155.8],  // Windsor Halls 3rd St North main portico
+  [-586.6,244.2],  // Windsor Halls South portico
+  [-665.4,252.9],  // Windsor Halls West Wood Hall portico
+  ...PROCEDURAL_DORM_PORTALS.map(p=>[p.x+p.nx*1.8,p.z+p.nz*1.8]),
+];
+function nearDormEntrance(x,z,r){
+  const r2=r*r;
+  for(let i=0;i<DORM_ENTRANCE_CLEAR_ZONES.length;i++){
+    const dx=x-DORM_ENTRANCE_CLEAR_ZONES[i][0], dz=z-DORM_ENTRANCE_CLEAR_ZONES[i][1];
+    if(dx*dx+dz*dz<r2)return true;
+  }
+  return false;
+}
 
 const tau=Math.PI*2;
 // Rich Purdue Indiana campus palette: lush summer/early-autumn greens, golden honey-locust, amber-gold maples, russet oak accents.
@@ -461,6 +502,7 @@ export function vegetation(scene,world,library){
   }
 
   function addTree(x,z,forcedConifer=null){
+    if(nearDormEntrance(x,z,5.4))return;
     const hox=x+54.30, hoz=z-40.05, hu=hox*.64475+hoz*.76439, hv=-hox*.76439+hoz*.64475;
     const hovdeElliottAlley=hu>-34&&hu<34&&hv>9&&hv<24;
     const bellGrove=!hovdeElliottAlley&&Math.hypot(x+22.7,z-145.9)<92;
@@ -781,7 +823,7 @@ export function vegetation(scene,world,library){
     if(x>273&&x<292&&z>372&&z<450)return true;           // PMU East driveway & porte-cochere
     if(x>264&&x<284&&z>480&&z<502)return true;           // State & Grant Gateway Arch
     if(x>-812&&x<-692&&z>-306&&z<-104)return true;       // Dave Rankin Track
-    if(x>-1150&&x<-1060&&z>-116&&z<34)return true;       // Purdue IM Fields
+    if(x>-1236&&x<-1060&&z>-116&&z<34)return true;       // Purdue IM Fields (soccer & flag football)
     if(x>110&&x<275&&z>-875&&z<-740)return true;         // WLHS Track
     if(x>446&&x<522&&z>728&&z<774)return true;           // Tommy Johnston Park courts & playground
     if(x>-661&&x<-561&&z>38&&z<91)return true;           // Krach Lawn open central grass
@@ -793,6 +835,7 @@ export function vegetation(scene,world,library){
     }
     if(Math.hypot(x+764,z-761.5)<18.5)return true;       // Discovery Park VOSS Sun plaza
     if(Math.hypot(x-1255.2,z-883.5)<23||Math.hypot(x-1220,z-932.2)<13.5)return true; // Tapawingo Oval & Fountain
+    if(nearDormEntrance(x,z,5.5))return true;             // Keep all residence hall entrances clear of doorway shrubs
     return false;
   }
 

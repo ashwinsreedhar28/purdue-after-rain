@@ -56,6 +56,16 @@ export const sportsFieldLandmarks = [
     [-948.0, 18.0],
   ],
   [
+    'Purdue IM Fields',
+    'Purdue Intramural Fields (Soccer & Flag Football)',
+    -1155.0,
+    -8.0,
+    [-1155.0, 38.0, 0.06],
+    'W. Stadium Ave. & McCormick Rd.',
+    [-1155.0, 32.0],
+    [-1155.0, -8.0],
+  ],
+  [
     'Hull Marching Band Field',
     'Hull "All-American" Marching Band Complex',
     -945.1,

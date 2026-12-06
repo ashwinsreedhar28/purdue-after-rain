@@ -40,6 +40,7 @@
   <button id="football-join" type="button" hidden>Join football catch <kbd>F</kbd></button>
   <button id="football-throw" type="button" hidden>Throw football <kbd>X</kbd></button>
   <button id="die-play" type="button" hidden>Play Beer Die vs Mark &amp; Kirby <kbd>G</kbd></button>
+  <button id="sports-join" type="button" hidden>Join game <kbd>F</kbd></button>
   <button id="special-drive" type="button" hidden>Drive Boilermaker Special <kbd>E</kbd></button>
   <button id="special-boost" type="button" hidden>🔥 Boost <kbd>Shift</kbd></button>
   <button id="fly-plane" type="button" hidden>Fly Aircraft <kbd>E</kbd></button>
@@ -58,6 +59,7 @@
 <button id="ampm-sleeper-btn" type="button" hidden>Talk to sleeping man <kbd>C</kbd></button>
 <button id="info-kiosk" type="button" hidden><span id="info-kiosk-name">Campus Information</span> · Open Map <kbd>E</kbd></button>
 <div id="pond-actions"><button id="pond-sit" type="button" hidden>Sit at Sinninger Pond <kbd>E</kbd></button><button id="pond-dive" type="button" hidden>Dive into Pond <kbd>G</kbd></button></div>
+<button id="lion-drink" type="button" hidden>🦁 Drink Water for Good Luck <kbd>E</kbd></button>
 <button id="slayter-sled" type="button" hidden>Grab Dining Tray &amp; Sled Slayter Hill <kbd>G</kbd></button>
 <aside id="die-hud" aria-label="West Wood Beer Die Match" hidden>
   <div class="die-hud-top">
@@ -78,6 +80,18 @@
     <button id="die-action" class="primary" type="button">Toss Die <kbd>X</kbd></button>
     <button id="die-switch" type="button">Switch Teammate</button>
     <button id="die-leave" type="button">Leave Table <kbd>G</kbd></button>
+  </div>
+</aside>
+<aside id="sports-hud" aria-label="Purdue Intramural Sports Match" hidden>
+  <div class="die-hud-top">
+    <span class="die-team die-you"><strong>GOLD (YOU)</strong> <em id="sports-you-score">0</em></span>
+    <span id="sports-title-badge" class="die-turn-badge">IM SPORTS</span>
+    <span class="die-team die-opp"><em id="sports-opp-score">0</em> <strong>BLACK</strong></span>
+  </div>
+  <div id="sports-callout" class="die-callout" role="status"></div>
+  <div class="die-hud-actions">
+    <button id="sports-action" class="primary" type="button">Play <kbd>X</kbd></button>
+    <button id="sports-leave" type="button">Leave Game <kbd>F</kbd></button>
   </div>
 </aside>
 <div id="controls"><span><kbd>W A S D</kbd> Move</span><span><kbd>CLICK / DRAG</kbd> Look</span><span><kbd>SHIFT</kbd> Run</span><span><kbd>SPACE</kbd> <span id="jump-hint">Jump</span><span id="brake-hint">Brake</span></span><span id="web-hint"><kbd>HOLD Q</kbd> Web</span><span><kbd>E</kbd> Bus / Train</span><span><kbd>R</kbd> Scooter</span><span><kbd>F</kbd> POV</span><span><kbd>O</kbd> Photo</span><span id="throw-hint" hidden><kbd>X</kbd> Throw snowball</span></div>

@@ -25,6 +25,7 @@ export const monuments = {
   wooden: { x: -268.0, z: -562.0, yaw: -1.15 },
   earhart: { x: -933.5, z: 351.5, yaw: 0 },
   hailPurdueWall: { x: -64.58, z: 117.83, yaw: -2.464 },
+  lionFountain: { x: -10.75, z: 274.40, yaw: 0 },
 };
 
 // Map/search destinations for newly added campus monuments (existing armstrong/john/grave stay in main.js)
@@ -36,6 +37,7 @@ export const monumentLandmarks = [
   ['John Wooden Statue', 'John Wooden Statue', monuments.wooden.x, monuments.wooden.z, [-276.5, -558.5, .04], 'Weist Plaza (NW Mackey Arena)', [-274.5, -559.5], [-268.0, -562.0]],
   ['Amelia Earhart Statue', 'Amelia Earhart Statue', monuments.earhart.x, monuments.earhart.z, [-933.5, 359.5, -.04], 'Earhart Hall South Plaza', [-933.5, 357.5], [-933.5, 351.5]],
   ['Hail Purdue Wall', 'Hail Purdue Wall', monuments.hailPurdueWall.x, monuments.hailPurdueWall.z, [-67.4, 114.4, .05], 'South of Elliott Hall of Music', [-66.8, 115.1], [-64.58, 117.83]],
+  ['Lion Head Fountain', 'Lion Head Fountain', monuments.lionFountain.x, monuments.lionFountain.z, [-10.75, 279.0, .04], 'SE of Stanley Coulter Hall · Centennial Mall', [-10.75, 278.0], [-10.75, 274.40]],
 ];
 
 function freezeStatic(root) {
@@ -612,6 +614,206 @@ function buildJohnPurdueFountain(scene, world, material) {
   });
   freezeStatic(model);
   return update;
+}
+
+// 4b. Purdue Lion Head Fountain (Class of 1903, restored by Reamer Club 2001) — SE of Stanley Coulter Hall / Centennial Mall
+function buildLionHeadFountain(scene, world, material) {
+  const { x, z } = monuments.lionFountain;
+  const b = landmarkBuilder(scene, { x, y: world.ground(x, z) + .285, z }, material);
+
+  const stoneWarm = '#c4baa3';
+  const maneLight = '#b7ac94';
+  const maneDark = '#9a8f79';
+  const patinatedBronze = '#4d6b59';
+  const wetStone = '#384c54';
+  const poolBlue = '#6bb4cf';
+
+  // Flush circular limestone & granite plaza medallion (skirts -0.06 below ground so zero floating gaps on grade)
+  b.add(new T.CylinderGeometry(2.50, 2.58, .095, 32).translate(0, -.015, 0), granite, 4);
+  b.add(new T.CylinderGeometry(2.36, 2.40, .102, 32).translate(0, -.012, 0), stoneLight, 3);
+  b.add(new T.CylinderGeometry(1.94, 1.98, .108, 24).translate(0, -.009, 0), stone, 3);
+
+  // Two-tier octagonal Indiana limestone base steps
+  b.add(new T.CylinderGeometry(1.66, 1.72, .22, 8).rotateY(Math.PI / 8).translate(0, .13, 0), stoneDark, 3);
+  b.add(new T.CylinderGeometry(1.36, 1.42, .20, 8).rotateY(Math.PI / 8).translate(0, .34, 0), stoneLight, 3);
+
+  // Monumental square Indiana limestone pedestal & classical shaft
+  b.box(1.22, .56, 1.22, 0, .72, 0, stone, 3);
+  b.box(1.32, .10, 1.32, 0, 1.04, 0, stoneLight, 3);
+  b.box(.98, 1.56, .98, 0, 1.87, 0, stone, 3);
+  // 4 raised classical corner pilasters framing the recessed lion panels
+  for (const px of [-.45, .45]) for (const pz of [-.45, .45]) {
+    b.box(.16, 1.56, .16, px, 1.87, pz, stoneLight, 3);
+  }
+  // Entablature frieze, classical dentils, overhanging cornice & stepped attic cap
+  b.box(1.06, .16, 1.06, 0, 2.73, 0, stone, 3);
+  for (let side = 0; side < 4; side++) {
+    const ry = (side * Math.PI) / 2;
+    for (let k = -2; k <= 2; k++) {
+      const dent = new T.BoxGeometry(.09, .065, .07).translate(k * .20, 2.815, .55);
+      if (ry) dent.rotateY(ry);
+      b.add(dent, stoneLight, 3);
+    }
+  }
+  b.box(1.32, .14, 1.32, 0, 2.91, 0, stoneLight, 3);
+  b.box(1.02, .16, 1.02, 0, 3.06, 0, stone, 3);
+  b.box(.74, .11, .74, 0, 3.195, 0, stoneLight, 3);
+
+  // Classical carved Indiana limestone urn finial crowning the monument (y = 3.25..3.78)
+  b.add(new T.CylinderGeometry(.14, .22, .14, 12).translate(0, 3.31, 0), stone, 3);
+  b.add(new T.CylinderGeometry(.28, .15, .24, 14).translate(0, 3.49, 0), stoneLight, 3);
+  b.add(new T.CylinderGeometry(.20, .28, .11, 14).translate(0, 3.65, 0), stone, 3);
+  b.add(new T.SphereGeometry(.11, 10, 8).translate(0, 3.74, 0), stoneLight, 3);
+
+  // Four sculpted stone lion heads, patinated bronze drinking spouts & scalloped catch basins (S, E, N, W)
+  const spoutCurves = [];
+  for (let side = 0; side < 4; side++) {
+    const ry = (side * Math.PI) / 2;
+    const addFace = (geo, col, fin = 3) => {
+      if (ry) geo.rotateY(ry);
+      b.add(geo, col, fin);
+    };
+
+    // Sculpted lion medallion backing plate on shaft face (z = +0.49)
+    addFace(new T.CylinderGeometry(.28, .295, .06, 16).rotateX(Math.PI / 2).translate(0, 1.62, .51), stoneLight, 3);
+
+    // 10 radial carved lion mane tufts ringing the face
+    for (let m = 0; m < 10; m++) {
+      const ma = (m * Math.PI * 2) / 10;
+      const mx = Math.cos(ma) * .195, my = 1.62 + Math.sin(ma) * .195;
+      const tuft = new T.DodecahedronGeometry(.075, 0);
+      tuft.scale(1.15, .82, .72);
+      tuft.rotateZ(ma);
+      tuft.translate(mx, my, .555);
+      addFace(tuft, m % 2 === 0 ? maneLight : maneDark, 3);
+    }
+
+    // Lion cranium, cheeks, rounded ears, brow ridge, eyes, nose & muzzle
+    addFace(new T.SphereGeometry(.152, 12, 10).scale(1.06, 1.02, .80).translate(0, 1.63, .575), stoneWarm, 3);
+    for (const ex of [-.125, .125]) {
+      addFace(new T.SphereGeometry(.052, 8, 6).scale(1, .88, .65).translate(ex, 1.745, .565), maneLight, 3);
+      addFace(new T.SphereGeometry(.024, 7, 6).translate(ex * .44, 1.665, .678), '#3b352c', 0); // Deep-set shadowed eyes
+    }
+    addFace(new T.BoxGeometry(.185, .042, .075).translate(0, 1.695, .648), stoneLight, 3); // Heavy sculpted brow
+    addFace(new T.BoxGeometry(.058, .068, .082).translate(0, 1.628, .678), stoneWarm, 3);  // Nose bridge
+    addFace(new T.SphereGeometry(.036, 8, 6).scale(1.15, .78, .85).translate(0, 1.595, .712), maneDark, 3); // Nose tip
+    for (const cx of [-.052, .052]) {
+      addFace(new T.SphereGeometry(.052, 8, 6).scale(1.08, .86, .85).translate(cx, 1.572, .672), stoneLight, 3); // Muzzle pads
+    }
+    addFace(new T.CylinderGeometry(.044, .040, .06, 10).rotateX(Math.PI / 2).translate(0, 1.535, .645), '#2e2923', 0); // Open mouth
+    addFace(new T.SphereGeometry(.052, 8, 6).scale(1.12, .68, .78).translate(0, 1.495, .645), maneLight, 3); // Lower jaw
+
+    // Patinated bronze drinking water spout pipe projecting out of the lion's mouth
+    addFace(new T.CylinderGeometry(.018, .024, .17, 8).rotateX(Math.PI / 2 + .18).translate(0, 1.532, .705), patinatedBronze, 4);
+    addFace(new T.TorusGeometry(.021, .006, 6, 10).translate(0, 1.518, .782), bronzeDark, 4);
+
+    // Carved stepped limestone corbel bracket anchoring the catch basin cleanly into the plinth
+    addFace(new T.BoxGeometry(.36, .16, .24).translate(0, .66, .62), stoneDark, 3);
+    addFace(new T.BoxGeometry(.44, .18, .34).translate(0, .82, .66), stone, 3);
+
+    // Semicircular scalloped Indiana limestone drinking catch basin + wet stone pool + bronze drain
+    addFace(new T.CylinderGeometry(.38, .24, .22, 12).translate(0, 1.00, .74), stoneLight, 3);
+    addFace(new T.CylinderGeometry(.41, .39, .055, 12).translate(0, 1.115, .74), stoneLight, 3);
+    addFace(new T.CylinderGeometry(.315, .315, .024, 12).translate(0, 1.132, .74), wetStone, 4);
+    addFace(new T.CylinderGeometry(.295, .295, .016, 12).translate(0, 1.140, .74), poolBlue, 4);
+    addFace(new T.CylinderGeometry(.035, .035, .022, 8).translate(0, 1.142, .74), bronzeDark, 4);
+
+    // Parabolic arching drinking water stream points (rotated into monument local coords)
+    const rotPt = (lx, ly, lz) => new T.Vector3(
+      lx * Math.cos(ry) + lz * Math.sin(ry),
+      ly,
+      -lx * Math.sin(ry) + lz * Math.cos(ry),
+    );
+    spoutCurves.push(new T.CatmullRomCurve3([
+      rotPt(0, 1.518, .782),
+      rotPt(0, 1.505, .845),
+      rotPt(0, 1.410, .888),
+      rotPt(0, 1.265, .896),
+      rotPt(0, 1.146, .870),
+    ]));
+  }
+
+  // Angled limestone plaque lectern tucked cleanly at the SE chamfered step corner (clear of both S & E basins)
+  {
+    const a = Math.PI / 4;
+    const px = Math.sin(a) * 1.18, pz = Math.cos(a) * 1.18;
+    const ped = new T.BoxGeometry(.46, .26, .34).rotateY(a).translate(px, .46, pz);
+    b.add(ped, stoneDark, 3);
+    const cap = new T.BoxGeometry(.48, .08, .36).rotateX(.42).rotateY(a).translate(px, .60, pz);
+    b.add(cap, stoneLight, 3);
+  }
+
+  const model = b.finish('Lion Head Fountain');
+
+  // Crisp bronze dedication plaque mounted on the SE lectern + Class of 1903 tablet on South shaft face
+  {
+    const a = Math.PI / 4;
+    const px = Math.sin(a) * 1.195, pz = Math.cos(a) * 1.195;
+    plaque(model, ['LION HEAD FOUNTAIN', 'CLASS OF 1903 · RESTORED 2001', 'DRINK FOR GOOD LUCK'], .42, .24, px, .652, pz, -1.15, a);
+    plaque(model, ['CLASS OF 1903'], .58, .20, 0, 2.26, .498, 0, 0, '#b9b09d', '#938976', '#4a4337');
+  }
+
+  // 4 glistening translucent parabolic drinking water streams (merged into 1 tiny mesh)
+  const streamMat = new T.MeshBasicMaterial({
+    color: '#d4f2ff',
+    transparent: true,
+    opacity: .72,
+    depthWrite: false,
+  });
+  for (const curve of spoutCurves) {
+    const stream = new T.Mesh(new T.TubeGeometry(curve, 12, .014, 6, false), streamMat);
+    stream.frustumCulled = false;
+    model.add(stream);
+  }
+
+  // 48 lightweight animated falling water droplets & basin sparkles (1 draw call)
+  const dropCount = 48;
+  const dropPos = new Float32Array(dropCount * 3);
+  const dropPhase = new Float32Array(dropCount);
+  const dropCurveIdx = new Uint8Array(dropCount);
+  for (let i = 0; i < dropCount; i++) {
+    dropPhase[i] = (i % 12) / 12;
+    dropCurveIdx[i] = i % 4;
+  }
+  const dropGeo = new T.BufferGeometry();
+  dropGeo.setAttribute('position', new T.BufferAttribute(dropPos, 3));
+  const dropMat = new T.PointsMaterial({
+    color: '#eef9ff',
+    size: .075,
+    transparent: true,
+    opacity: .84,
+    depthWrite: false,
+    sizeAttenuation: true,
+  });
+  const drops = new T.Points(dropGeo, dropMat);
+  drops.frustumCulled = false;
+  model.add(drops);
+
+  freezeStatic(model);
+  const tmpPt = new T.Vector3();
+  let tAccum = 0;
+  return dt => {
+    tAccum += dt;
+    const attr = dropGeo.attributes.position;
+    for (let i = 0; i < dropCount; i++) {
+      const p = (dropPhase[i] + tAccum * 1.45) % 1;
+      const curve = spoutCurves[dropCurveIdx[i]];
+      if (p < .82) {
+        curve.getPoint(p / .82, tmpPt);
+        const jitter = Math.sin(tAccum * 18 + i * 2.1) * .008;
+        attr.setXYZ(i, tmpPt.x + jitter, tmpPt.y, tmpPt.z - jitter);
+      } else {
+        // Gentle splash mist shimmering right on the catch-basin water surface
+        const sp = (p - .82) / .18;
+        curve.getPoint(1, tmpPt);
+        const ang = i * 2.39996;
+        const rad = .04 + sp * .14;
+        attr.setXYZ(i, tmpPt.x + Math.cos(ang) * rad, tmpPt.y + Math.sin(sp * Math.PI) * .065, tmpPt.z + Math.sin(ang) * rad);
+      }
+    }
+    attr.needsUpdate = true;
+    streamMat.opacity = .64 + Math.sin(tAccum * 9.5) * .09;
+  };
 }
 
 // 5. The Boilermaker Statue — 18-ft heroic bronze statue along John R. Wooden Dr. near Ross-Ade & Brees
@@ -1587,6 +1789,7 @@ export function buildMonuments(scene, world, material) {
   buildGatewayArch(scene, world, material);
   const updateLoeb = buildLoebFountain(scene, world, material);
   const updateJohnFountain = buildJohnPurdueFountain(scene, world, material);
+  const updateLionFountain = buildLionHeadFountain(scene, world, material);
   buildBoilermakerStatue(scene, world, material);
   buildJohnWoodenStatue(scene, world, material);
   buildAmeliaEarhartStatue(scene, world, material);
@@ -1596,5 +1799,6 @@ export function buildMonuments(scene, world, material) {
     updateFlag(dt);
     updateLoeb(dt);
     updateJohnFountain(dt);
+    updateLionFountain(dt);
   };
 }

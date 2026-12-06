@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { facadeAttributes } from './facades.js';
+import { PROCEDURAL_DORM_PORTALS } from './landmarks/residence-halls.js';
 
 const box = new T.BoxGeometry(1, 1, 1).toNonIndexed();
 const noBottomBox = (() => {
@@ -203,6 +204,7 @@ export function addBuildingEntrances({
       }
       if (!best) return false;
       if (chosen.some(d => Math.hypot(d.x - best.x, d.z - best.z) < 4.6)) return false;
+      if (PROCEDURAL_DORM_PORTALS.some(p => p.id === id && Math.hypot(p.x - best.x, p.z - best.z) < 6.0)) return false;
       if (nearShop(best.x, best.z, 5.4)) return false;
       if (!isClearOutside(best.x, best.z, best.nx, best.nz, b, isHouse ? 1.6 : 2.4)) return false;
       chosen.push(best);
@@ -241,7 +243,8 @@ export function addBuildingEntrances({
     }
 
     // Priority 3: Street-facing fallback for non-house major buildings without OSM/walkway entrances
-    if (!chosen.length && !isHouse && !isParking && !isService && height >= 7.0 && span >= 18) {
+    const hasBespokeDormPortal = PROCEDURAL_DORM_PORTALS.some(p => p.id === id);
+    if (!chosen.length && !hasBespokeDormPortal && !isHouse && !isParking && !isService && height >= 7.0 && span >= 18) {
       let bestEdge = null, bestScore = Infinity;
       for (const e of edges) {
         if (e.len < 6.0) continue;

@@ -3,19 +3,21 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { studentProfile } from './majors.js';
 import { enhanceCharacterMaterial } from './character-lighting.js';
 
-// Afternoon-through-late-night Purdue campus recreation & intramural sports:
-// - Tommy Johnston Neighborhood Park full-court pickup basketball (4v4)
-// - Behind CoRec / TREC outdoor basketball courts #40 & #41 (4v4 & 3v3)
-// - CoRec outdoor sand volleyball courts #50, #191, #192, #193 (3v3 & 2v2 rallies)
-// - CoRec outdoor tennis courts #51, #186-#189 (doubles & singles w/ rackets & bouncing rallies)
-// - Purdue IM Fields intramural soccer pitches (7v7 South & 5v5 North w/ goals, chalk lines & floodlights)
+// Campus-wide recreation & Purdue IM Fields sports (ambient NPC matches + full joinable/playable games):
+// - Tommy Johnston Neighborhood Park full-court pickup basketball (4v4) — playable
+// - Behind CoRec / TREC outdoor basketball courts #40 (3v3) & #41 (4v4) — playable
+// - CoRec outdoor sand volleyball courts #50, #191, #192, #193 (3v3 & 2v2) — playable
+// - Pickett Memorial Park lighted sand volleyball courts (West 2v2 & East 3v3) — playable
+// - ALL 6 CoRec outdoor tennis courts #51, #186-#190 (doubles & singles w/ rackets) — playable
+// - Purdue IM Fields intramural soccer pitches (South 7v7 & North 5v5) — playable
+// - Purdue IM Fields intramural flag football field (-1178, -8, 5v5 w/ chalk lines, pylons & oval football) — playable
 //
 // Performance & stability:
-// - Strictly GPU-instanced per venue cluster (distance-culled when >135m from Johnston / >295m from CoRec+IM)
-// - 0 draw calls / 0 triangles / 0 CPU outside venue range or outside active hours (12:00 - 23:45)
-// - Zero per-frame heap allocations; full dispose() cleanup.
+// - Strictly GPU-instanced per venue cluster (distance-culled when outside cluster range)
+// - 0 draw calls / 0 triangles / 0 CPU outside venue range or outside active hours (unless player joined)
+// - Zero per-frame heap allocations; procedural AudioBuffer SFX (zero createOscillator); full dispose().
 
-export const isSportsActivityHour = (hour) => hour >= 12.0 && hour <= 23.75;
+export const isSportsActivityHour = (hour) => hour >= 7.0 && hour <= 23.95;
 
 const SKIN_TONES = ['#6d4531', '#8d5d43', '#5c372a', '#a36e54', '#c79678', '#b58062', '#7a523c', '#d8ae91'];
 const HAIR_TONES = ['#221c1c', '#3a2a20', '#5a412d', '#1c191a', '#7c5d3a', '#2c221e'];
@@ -25,9 +27,88 @@ const CASUAL_TOPS = ['#c95542', '#4c7b96', '#d9c58e', '#4c7a5b', '#e2e4e6', '#8d
 const SHORTS_TONES = ['#262a31', '#383e47', '#1f2329', '#4a505a', '#2c3645'];
 const SHOE_TONES = ['#e8eae6', '#2a2d32', '#cf4f3a', '#4a6b8a', '#d8c48a'];
 
-function seeded(i) {
-  const s = Math.sin(i * 127.1 + 311.7) * 43758.5453;
-  return s - Math.floor(s);
+const TENNIS_POINTS = ['0', '15', '30', '40'];
+
+// ---- Procedural AudioBuffer sports SFX (zero OscillatorNode / createOscillator) ----
+function createSportsAudio() {
+  let ctx = null;
+  let bufs = null;
+
+  function makeToneBuf(c, dur, fn) {
+    const sr = c.sampleRate || 44100;
+    const len = Math.max(64, Math.floor(sr * dur));
+    const buf = c.createBuffer(1, len, sr);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = Math.max(-0.9, Math.min(0.9, fn(i / sr, dur)));
+    }
+    return buf;
+  }
+
+  function ensure() {
+    if (typeof window === 'undefined') return null;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!ctx) ctx = new AudioCtx();
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    if (!bufs) {
+      bufs = {
+        tennis: makeToneBuf(ctx, 0.14, (t) => {
+          const env = Math.exp(-t * 36);
+          return (Math.sin(2 * Math.PI * (340 - t * 900) * t) * 0.5 + (Math.random() * 2 - 1) * 0.25 * Math.exp(-t * 60)) * env;
+        }),
+        volleyball: makeToneBuf(ctx, 0.16, (t) => {
+          const env = Math.exp(-t * 28);
+          return (Math.sin(2 * Math.PI * (190 - t * 420) * t) * 0.6 + (Math.random() * 2 - 1) * 0.2 * Math.exp(-t * 48)) * env;
+        }),
+        kick: makeToneBuf(ctx, 0.18, (t) => {
+          const env = Math.exp(-t * 24);
+          return (Math.sin(2 * Math.PI * (135 - t * 380) * t) * 0.72 + (Math.random() * 2 - 1) * 0.18 * Math.exp(-t * 50)) * env;
+        }),
+        throw: makeToneBuf(ctx, 0.14, (t) => {
+          const env = Math.sin(Math.min(1, t / 0.14) * Math.PI) * 0.32;
+          return ((Math.random() * 2 - 1) * 0.55 + Math.sin(2 * Math.PI * (240 + t * 500) * t) * 0.25) * env;
+        }),
+        swish: makeToneBuf(ctx, 0.28, (t) => {
+          const env = Math.sin(Math.min(1, t / 0.28) * Math.PI) * Math.exp(-t * 4.5);
+          return ((Math.random() * 2 - 1) * 0.42 + Math.sin(2 * Math.PI * 520 * t) * 0.12) * env;
+        }),
+        score: makeToneBuf(ctx, 0.55, (t) => {
+          const notes = [523.25, 659.25, 783.99];
+          let s = 0;
+          for (let k = 0; k < notes.length; k++) {
+            const nt = t - k * 0.085;
+            if (nt > 0) s += Math.sin(2 * Math.PI * notes[k] * nt) * Math.exp(-nt * 7.5) * Math.min(1, nt * 65) * 0.18;
+          }
+          return s;
+        }),
+        miss: makeToneBuf(ctx, 0.28, (t) => {
+          const env = Math.exp(-t * 10);
+          return Math.sin(2 * Math.PI * (220 - t * 240) * t) * 0.28 * env;
+        }),
+      };
+    }
+    return ctx;
+  }
+
+  return {
+    unlock() {
+      try { ensure(); } catch {}
+    },
+    play(kind, vol = 0.55) {
+      try {
+        const c = ensure();
+        if (!c || !bufs || !bufs[kind]) return;
+        const src = c.createBufferSource();
+        src.buffer = bufs[kind];
+        const g = c.createGain();
+        g.gain.value = vol;
+        src.connect(g);
+        g.connect(c.destination);
+        src.start();
+      } catch {}
+    },
+  };
 }
 
 // Create enhanced character material with automatic rec-court floodlight illumination at night
@@ -53,7 +134,7 @@ function createAthleteMaterial(nightUniform) {
   return mat;
 }
 
-// Low-poly static mesh batcher for IM soccer goals, chalk lines & rec floodlight poles
+// Low-poly static mesh batcher for IM soccer goals, football field chalk/pylons & rec floodlight poles
 function makeStaticBatch() {
   const parts = [];
   function add(source, color) {
@@ -127,11 +208,9 @@ function addSoccerGoal(batch, netParts, world, gx, gz, faceYaw, width = 6.8, hei
   const c = Math.cos(faceYaw), s = Math.sin(faceYaw);
   const pt = (lx, ly, lz) => [gx + lx * c + lz * s, gy + ly, gz - lx * s + lz * c];
   const hw = width * 0.5;
-  // Front posts & crossbar
   for (const side of [-hw, hw]) {
     const [px, py, pz] = pt(side, height * 0.5, 0);
     batch.cyl(0.065, 0.065, height, px, py, pz, '#f2f4f6', 6);
-    // Back ground base rail & rear sloped stanchion
     const [bx, by, bz] = pt(side, 0.06, -depth * 0.5);
     batch.box(0.08, 0.08, depth, bx, by, bz, '#dfe4e8', faceYaw);
     const [rx, ry, rz] = pt(side, height * 0.5, -depth * 0.5);
@@ -141,7 +220,6 @@ function addSoccerGoal(batch, netParts, world, gx, gz, faceYaw, width = 6.8, hei
   batch.box(width + 0.14, 0.12, 0.12, cx, cy, cz, '#f2f4f6', faceYaw);
   const [bcx, bcy, bcz] = pt(0, 0.06, -depth);
   batch.box(width + 0.10, 0.08, 0.08, bcx, bcy, bcz, '#dfe4e8', faceYaw);
-  // Translucent back & side net planes
   const backGeo = new T.PlaneGeometry(width, Math.hypot(height, depth))
     .rotateX(-Math.atan2(depth, height))
     .rotateY(faceYaw)
@@ -156,7 +234,6 @@ function addFloodlightPole(batch, lampParts, poolParts, world, x, z, aimX, aimZ,
   const yaw = Math.atan2(aimX - x, aimZ - z);
   batch.cyl(0.11, 0.18, poleH, x, y + poleH * 0.5, z, '#4c545c', 6);
   batch.box(bankW + 0.35, 0.20, 0.30, x, y + poleH + 0.06, z, '#3b4248', yaw);
-  // Emissive LED bank angled slightly downward toward the court/field
   const fx = x + Math.sin(yaw) * 0.24;
   const fz = z + Math.cos(yaw) * 0.24;
   const lamp = new T.BoxGeometry(bankW, 0.44, 0.16)
@@ -166,7 +243,6 @@ function addFloodlightPole(batch, lampParts, poolParts, world, x, z, aimX, aimZ,
     .toNonIndexed();
   lampParts.push(lamp);
 
-  // Soft additive ground illumination pool centered slightly out onto the playing surface
   const px = x + Math.sin(yaw) * Math.min(12.0, Math.hypot(aimX - x, aimZ - z) * 0.45);
   const pz = z + Math.cos(yaw) * Math.min(12.0, Math.hypot(aimX - x, aimZ - z) * 0.45);
   const py = world.ground(px, pz) + 0.345;
@@ -211,7 +287,16 @@ function createNetTexture() {
   return tex;
 }
 
-// Build a self-contained GPU-instanced venue cluster (athletes + balls + optional rackets + static floodlights/goals)
+function makeRacketGeometry() {
+  const handle = new T.CylinderGeometry(0.018, 0.022, 0.28, 6).translate(0, 0.14, 0).toNonIndexed();
+  const hoop = new T.TorusGeometry(0.145, 0.016, 6, 14).scale(0.82, 1.16, 1).translate(0, 0.44, 0).toNonIndexed();
+  const geo = mergeGeometries([handle, hoop]);
+  handle.dispose();
+  hoop.dispose();
+  return geo;
+}
+
+// Build a self-contained GPU-instanced venue cluster (athletes + balls + optional rackets)
 function createVenueCluster(scene, world, config, athleteMat, ballMat, racketMat) {
   const group = new T.Group();
   group.name = config.name;
@@ -234,7 +319,7 @@ function createVenueCluster(scene, world, config, athleteMat, ballMat, racketMat
   const paired = new Set(['leg', 'foot', 'sleeve', 'hand']);
   const boundSphere = new T.Sphere(
     new T.Vector3(config.cx, world.ground(config.cx, config.cz) + 3.0, config.cz),
-    config.cullRadius ?? (config.radius * 0.72)
+    config.cullRadius ?? (config.radius * 0.76)
   );
   const meshes = Object.fromEntries(
     Object.entries(shapes).map(([key, geo]) => {
@@ -283,7 +368,7 @@ function createVenueCluster(scene, world, config, athleteMat, ballMat, racketMat
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   }
 
-  // Animated sports balls (InstancedMesh)
+  // Animated sports balls (InstancedMesh; supports spherical & prolate oval footballs!)
   const ballGeo = new T.SphereGeometry(1, 10, 8);
   const ballMesh = new T.InstancedMesh(ballGeo, ballMat, Math.max(1, balls.length));
   ballMesh.boundingSphere = boundSphere.clone();
@@ -295,15 +380,10 @@ function createVenueCluster(scene, world, config, athleteMat, ballMat, racketMat
   if (ballMesh.instanceColor) ballMesh.instanceColor.needsUpdate = true;
   group.add(ballMesh);
 
-  // Stylized tennis rackets (single merged handle + oval hoop geometry)
   let racketMesh = null;
   let racketGeo = null;
   if (racketHolders.length) {
-    const handle = new T.CylinderGeometry(0.018, 0.022, 0.28, 6).translate(0, 0.14, 0).toNonIndexed();
-    const hoop = new T.TorusGeometry(0.145, 0.016, 6, 14).scale(0.82, 1.16, 1).translate(0, 0.44, 0).toNonIndexed();
-    racketGeo = mergeGeometries([handle, hoop]);
-    handle.dispose();
-    hoop.dispose();
+    racketGeo = makeRacketGeometry();
     racketMesh = new T.InstancedMesh(racketGeo, racketMat, racketHolders.length);
     racketMesh.boundingSphere = boundSphere.clone();
     racketMesh.frustumCulled = true;
@@ -311,7 +391,6 @@ function createVenueCluster(scene, world, config, athleteMat, ballMat, racketMat
     group.add(racketMesh);
   }
 
-  // Shared reusable scratch transforms (zero per-frame allocations)
   const dummy = new T.Object3D();
   const pose = { x: 0, y: 0, z: 0, yaw: 0, jump: 0, runPhase: 0, stride: 0, armL: 0, armR: 0, raiseL: 0, raiseR: 0, swingR: 0, lean: 0 };
 
@@ -325,12 +404,11 @@ function createVenueCluster(scene, world, config, athleteMat, ballMat, racketMat
   }
 
   function update(t) {
-    // 1. Update each sport's choreography & ball trajectories
     for (let i = 0; i < config.games.length; i++) {
-      config.games[i].update(t, world);
+      const g = config.games[i];
+      if (!g.interactive) g.update(t, world);
     }
 
-    // 2. Write every athlete's pose into the instanced body-part meshes
     let rIdx = 0;
     for (let i = 0; i < count; i++) {
       const a = athletes[i];
@@ -383,12 +461,16 @@ function createVenueCluster(scene, world, config, athleteMat, ballMat, racketMat
     for (const mesh of Object.values(meshes)) mesh.instanceMatrix.needsUpdate = true;
     if (racketMesh) racketMesh.instanceMatrix.needsUpdate = true;
 
-    // 3. Write every animated ball position
     for (let i = 0; i < balls.length; i++) {
       const b = balls[i];
       dummy.position.set(b.x, b.y, b.z);
-      dummy.rotation.set(t * 4.5 + i, t * 3.1, 0);
-      dummy.scale.setScalar(b.radius);
+      if (b.oval) {
+        dummy.rotation.set(b.pitch || 0, b.yaw || 0, t * 14.0);
+        dummy.scale.set(b.radius * 0.72, b.radius * 0.72, b.radius * 1.38);
+      } else {
+        dummy.rotation.set(t * 4.5 + i, t * 3.1, 0);
+        dummy.scale.setScalar(b.radius);
+      }
       dummy.updateMatrix();
       ballMesh.setMatrixAt(i, dummy.matrix);
     }
@@ -418,26 +500,30 @@ function createVenueCluster(scene, world, config, athleteMat, ballMat, racketMat
 }
 
 // ============================================================================
-// GAME CHOREOGRAPHY BUILDERS (BASKETBALL, VOLLEYBALL, TENNIS, IM SOCCER)
+// GAME CHOREOGRAPHY BUILDERS (BASKETBALL, VOLLEYBALL, TENNIS, IM SOCCER, IM FLAG FOOTBALL)
+// Each builder registers a joinable/playable Venue handle so the player can hop right in!
 // ============================================================================
 
-function addBasketballGame(bucket, cfg) {
-  const { cx, cz, halfLen, halfWid, rimOffset, rimHeight, playersPerTeam, seedBase } = cfg;
-  const ball = { x: cx, y: 1, z: cz, radius: 0.135, color: '#e06420' };
+function addBasketballGame(bucket, venues, clusterIndex, cfg) {
+  const { id, label, cx, cz, halfLen, halfWid, rimOffset, rimHeight, playersPerTeam, seedBase } = cfg;
+  const ball = { x: cx, y: 1, z: cz, radius: 0.135, color: '#e06420', oval: false };
   bucket.balls.push(ball);
 
-  // Shared live state updated once per frame before athlete poses evaluate
   const state = {
-    dir: 1,            // +1 attacking East hoop, -1 attacking West hoop
-    cycle: 0,          // 0..1 within a 6.4s possession
+    dir: 1,
+    cycle: 0,
     handlerTeam: 0,
     shootX: cx,
     shootZ: cz,
     shooting: false,
     reboundY: 0,
+    interactive: false,
+    // Interactive live hooks
+    iBallX: cx, iBallZ: cz, iPlayerX: cx, iPlayerZ: cz,
   };
 
   const game = {
+    interactive: false,
     update(t, world) {
       const dur = 6.4;
       const raw = (t + seedBase * 1.37) / dur;
@@ -453,7 +539,6 @@ function addBasketballGame(bucket, cfg) {
       const hoopGround = world.ground(hoopX, hoopZ) + 0.30;
       const rimY = hoopGround + rimHeight;
 
-      // Dribble & drive across court (u: 0.0 -> 0.56), pull-up jump shot (0.56 -> 0.80), swish & rebound (0.80 -> 1.0)
       const driveStart = cx - dir * (halfLen * 0.52);
       const shootX = cx + dir * (halfLen * 0.42);
       const shootZ = cz + Math.sin(poss * 2.1 + seedBase) * (halfWid * 0.34);
@@ -467,11 +552,8 @@ function addBasketballGame(bucket, cfg) {
         const bz = T.MathUtils.lerp(cz + Math.cos(poss * 1.7) * 2.2, shootZ, f) + 0.25;
         const gy = world.ground(bx, bz) + 0.30;
         const bounce = Math.abs(Math.sin(t * 7.8 + seedBase));
-        ball.x = bx;
-        ball.z = bz;
-        ball.y = gy + 0.14 + bounce * 0.96;
+        ball.x = bx; ball.z = bz; ball.y = gy + 0.14 + bounce * 0.96;
       } else if (u < 0.82) {
-        // High parabolic arc cleanly into the basketball rim!
         const f = (u - 0.56) / 0.26;
         const startY = world.ground(shootX, shootZ) + 0.30 + 2.25;
         ball.x = T.MathUtils.lerp(shootX, hoopX, f);
@@ -480,13 +562,11 @@ function addBasketballGame(bucket, cfg) {
         const linY = T.MathUtils.lerp(startY, rimY + 0.12, f);
         ball.y = linY + 4 * f * (1 - f) * (arcPeak - (startY + rimY) * 0.5);
       } else {
-        // Drops through the net & bounces once to the rebounder
         const f = (u - 0.82) / 0.18;
         const dropX = hoopX - dir * (0.4 + f * 2.2);
         const dropZ = hoopZ + Math.sin(poss * 1.3) * 1.1 * f;
         const gy = world.ground(dropX, dropZ) + 0.30;
-        ball.x = dropX;
-        ball.z = dropZ;
+        ball.x = dropX; ball.z = dropZ;
         ball.y = f < 0.45
           ? T.MathUtils.lerp(rimY, gy + 0.14, f / 0.45)
           : gy + 0.14 + Math.sin(((f - 0.45) / 0.55) * Math.PI) * 1.15;
@@ -495,6 +575,7 @@ function addBasketballGame(bucket, cfg) {
   };
   bucket.games.push(game);
 
+  const venueAthletes = [];
   const total = playersPerTeam * 2;
   for (let p = 0; p < total; p++) {
     const team = p < playersPerTeam ? 0 : 1;
@@ -503,15 +584,51 @@ function addBasketballGame(bucket, cfg) {
     const laneSign = slot === 0 ? 0 : (slot % 2 === 1 ? -1 : 1);
     const depthSlot = Math.floor((slot + 1) / 2);
 
-    bucket.athletes.push({
+    const athlete = {
       sport: 'basketball',
       team,
+      slot,
       seed,
       hasRacket: false,
       h: 0.90 + (seed % 5) * 0.032,
       profile: studentProfile(410 + seed),
       livePos: new T.Vector3(cx, 0, cz),
       evalPose(t, pose, world) {
+        if (game.interactive) {
+          // Player takes Team 0 slot 0; replaced NPC watches from sideline cheering!
+          if (team === 0 && slot === 0) {
+            const sx = cx - 1.5, sz = cz + halfWid + 1.65;
+            pose.x = sx; pose.z = sz; pose.y = world.ground(sx, sz) + 0.30;
+            pose.yaw = Math.atan2(ball.x - sx, ball.z - sz);
+            pose.jump = 0; pose.runPhase = t * 2; pose.stride = 0;
+            pose.armL = 0.1; pose.armR = 0.1; pose.raiseL = 0.15; pose.raiseR = 0.15; pose.swingR = 0; pose.lean = 0;
+            return;
+          }
+          // Teammates space the floor; defenders guard player & protect the paint!
+          let px, pz, raise = 0.18, stride = 0.55;
+          if (team === 0) {
+            px = cx + (depthSlot * 3.8) + Math.sin(t * 1.4 + seed) * 1.6;
+            pz = cz + laneSign * (halfWid * 0.62) + Math.cos(t * 1.2 + seed) * 1.2;
+          } else if (slot === 0) {
+            // Primary defender shadows the player between player and East hoop!
+            const hoopX = cx + rimOffset;
+            px = T.MathUtils.lerp(state.iPlayerX, hoopX, 0.30) + Math.sin(t * 2.6) * 0.65;
+            pz = T.MathUtils.lerp(state.iPlayerZ, cz, 0.30) + Math.cos(t * 2.2) * 0.65;
+            raise = 0.55; stride = 0.72;
+          } else {
+            px = cx + halfLen * 0.55 - depthSlot * 2.1 + Math.sin(t * 1.6 + seed) * 1.5;
+            pz = cz + laneSign * (halfWid * 0.42) + Math.cos(t * 1.5 + seed) * 1.4;
+            raise = 0.38;
+          }
+          px = T.MathUtils.clamp(px, cx - halfLen + 1.4, cx + halfLen - 1.4);
+          pz = T.MathUtils.clamp(pz, cz - halfWid + 1.0, cz + halfWid - 1.0);
+          pose.x = px; pose.z = pz; pose.y = world.ground(px, pz) + 0.30;
+          pose.yaw = Math.atan2(ball.x - px, ball.z - pz);
+          pose.jump = 0; pose.runPhase = t * 7.5 + seed; pose.stride = stride;
+          pose.armL = 0.15; pose.armR = 0.15; pose.raiseL = raise; pose.raiseR = raise; pose.swingR = 0; pose.lean = 0.09;
+          return;
+        }
+
         const dir = state.dir;
         const u = state.cycle;
         const isOffense = team === state.handlerTeam;
@@ -529,8 +646,7 @@ function addBasketballGame(bucket, cfg) {
           if (state.shooting) {
             const sf = (u - 0.52) / 0.12;
             jump = Math.sin(sf * Math.PI) * 0.58;
-            raiseL = 0.85;
-            raiseR = 0.98;
+            raiseL = 0.85; raiseR = 0.98;
           } else if (u < 0.55) {
             raiseR = 0.25 + 0.18 * Math.sin(t * 7.8 + seedBase);
           }
@@ -543,14 +659,11 @@ function addBasketballGame(bucket, cfg) {
           stride = u < 0.55 ? 0.72 : 0.15;
           if (u >= 0.54 && u <= 0.68) {
             jump = Math.sin(((u - 0.54) / 0.14) * Math.PI) * 0.45;
-            raiseL = 0.95;
-            raiseR = 0.95;
+            raiseL = 0.95; raiseR = 0.95;
           } else {
-            raiseL = 0.40;
-            raiseR = 0.40;
+            raiseL = 0.40; raiseR = 0.40;
           }
         } else {
-          // Off-ball cutters, wing shooters & rebounders flowing smoothly up and down court
           const f = T.MathUtils.smoothstep(u, 0.0, 0.72);
           const startX = cx - dir * (halfLen * 0.35 - depthSlot * 2.4);
           const targetX = cx + dir * (halfLen * (isOffense ? 0.58 : 0.68) - depthSlot * 2.3);
@@ -561,60 +674,77 @@ function addBasketballGame(bucket, cfg) {
           yaw = Math.atan2(ball.x - px, ball.z - pz);
           stride = u < 0.75 ? 0.78 : 0.22;
           if (u > 0.78 && depthSlot === 1) {
-            // Rebound jump under the rim
             jump = Math.max(0, Math.sin(((u - 0.78) / 0.22) * Math.PI)) * 0.48;
-            raiseL = 0.9;
-            raiseR = 0.9;
+            raiseL = 0.9; raiseR = 0.9;
           } else if (!isOffense) {
-            raiseL = 0.32;
-            raiseR = 0.32;
+            raiseL = 0.32; raiseR = 0.32;
           }
         }
 
-        pose.x = px;
-        pose.z = pz;
-        pose.y = world.ground(px, pz) + 0.30;
-        pose.yaw = yaw;
-        pose.jump = jump;
-        pose.runPhase = t * 8.2 + seed;
-        pose.stride = stride;
-        pose.armL = Math.sin(t * 4.5 + seed) * 0.25;
-        pose.armR = Math.cos(t * 4.5 + seed) * 0.25;
-        pose.raiseL = raiseL;
-        pose.raiseR = raiseR;
-        pose.swingR = 0;
-        pose.lean = stride * 0.11;
+        pose.x = px; pose.z = pz; pose.y = world.ground(px, pz) + 0.30;
+        pose.yaw = yaw; pose.jump = jump; pose.runPhase = t * 8.2 + seed; pose.stride = stride;
+        pose.armL = Math.sin(t * 4.5 + seed) * 0.25; pose.armR = Math.cos(t * 4.5 + seed) * 0.25;
+        pose.raiseL = raiseL; pose.raiseR = raiseR; pose.swingR = 0; pose.lean = stride * 0.11;
       },
-    });
+    };
+    bucket.athletes.push(athlete);
+    venueAthletes.push(athlete);
   }
+
+  venues.push({
+    id,
+    sport: 'basketball',
+    icon: '🏀',
+    label,
+    cx, cz,
+    halfX: halfLen,
+    halfZ: halfWid,
+    rimOffset,
+    rimHeight,
+    spawnX: cx - 3.5,
+    spawnZ: cz,
+    spawnYaw: Math.PI * 0.5, // Facing East hoop
+    clusterIndex,
+    game,
+    ball,
+    state,
+    athletes: venueAthletes,
+  });
 }
 
-function addVolleyballGame(bucket, cfg) {
-  const { cx, cz, halfW, halfL, playersPerTeam, seedBase } = cfg;
-  const ball = { x: cx, y: 2.0, z: cz, radius: 0.115, color: '#f4efe0' };
+function addVolleyballGame(bucket, venues, clusterIndex, cfg) {
+  const { id, label, cx, cz, halfW, halfL, playersPerTeam, seedBase } = cfg;
+  const ball = { x: cx, y: 2.0, z: cz, radius: 0.115, color: '#f4efe0', oval: false };
   bucket.balls.push(ball);
 
   const state = {
-    side: 1, // +1 South side (z > cz), -1 North side (z < cz)
+    side: 1,
     phase: 0,
     spikerSlot: 0,
     spikeTime: false,
     digTime: false,
     setTime: false,
+    // Interactive live targets for partner & opponents
+    iOppTargetX: cx,
+    iOppTargetZ: cz - 4.2,
+    iSetterX: cx + 1.4,
+    iSetterZ: cz + 1.8,
+    iPartnerJump: 0,
+    iOppJump: 0,
   };
 
-  // Precomputed rally anchor slots on North (-1) and South (+1) halves
   const sideSlots = playersPerTeam === 3
     ? [[-2.0, 5.2], [2.1, 5.0], [0.0, 2.0]]
     : [[-1.8, 4.6], [1.9, 2.4]];
 
   const game = {
+    interactive: false,
     update(t, world) {
       const rallyDur = 2.9;
       const raw = (t + seedBase * 0.91) / rallyDur;
       const turn = Math.floor(raw);
       const u = raw - turn;
-      const side = turn % 2 === 0 ? 1 : -1; // side currently crossing the ball over the net
+      const side = turn % 2 === 0 ? 1 : -1;
       const recv = -side;
       state.side = side;
       state.phase = u;
@@ -635,45 +765,86 @@ function addVolleyballGame(bucket, cfg) {
 
       let bx, bz, bh;
       if (u < 0.30) {
-        // Bump / dig up to setter
         const f = u / 0.30;
         bx = T.MathUtils.lerp(pDigX, pSetX, f);
         bz = T.MathUtils.lerp(pDigZ, pSetZ, f);
         bh = 1.15 + 4 * f * (1 - f) * 2.55;
       } else if (u < 0.60) {
-        // High set toward net spiker
         const f = (u - 0.30) / 0.30;
         bx = T.MathUtils.lerp(pSetX, pSpkX, f);
         bz = T.MathUtils.lerp(pSetZ, pSpkZ, f);
         bh = T.MathUtils.lerp(2.1, 2.85, f) + 4 * f * (1 - f) * 1.45;
       } else {
-        // Spike cleanly OVER the 2.42m volleyball net to the opposing court!
         const f = (u - 0.60) / 0.40;
         bx = T.MathUtils.lerp(pSpkX, pDstX, f);
         bz = T.MathUtils.lerp(pSpkZ, pDstZ, f);
         bh = T.MathUtils.lerp(2.85, 1.15, f) + 4 * f * (1 - f) * 1.55;
       }
-      ball.x = bx;
-      ball.z = bz;
-      ball.y = world.ground(bx, bz) + 0.30 + bh;
+      ball.x = bx; ball.z = bz; ball.y = world.ground(bx, bz) + 0.30 + bh;
     },
   };
   bucket.games.push(game);
 
+  const venueAthletes = [];
   for (let sideIdx = 0; sideIdx < 2; sideIdx++) {
     const mySide = sideIdx === 0 ? 1 : -1;
     for (let slot = 0; slot < playersPerTeam; slot++) {
       const seed = seedBase * 23 + sideIdx * 11 + slot * 5 + 1;
       const base = sideSlots[slot];
-      bucket.athletes.push({
+      const athlete = {
         sport: 'volleyball',
-        team: 2, // casual beach/rec athletic wear
+        team: sideIdx,
+        slot,
+        mySide,
         seed,
         hasRacket: false,
         h: 0.86 + (seed % 5) * 0.032,
         profile: studentProfile(540 + seed),
         livePos: new T.Vector3(cx, 0, cz),
         evalPose(t, pose, world) {
+          if (game.interactive) {
+            // Player replaces South side slot 0; replaced NPC cheers from sideline
+            if (mySide === 1 && slot === 0) {
+              const sx = cx - halfW - 1.55, sz = cz + 2.2;
+              pose.x = sx; pose.z = sz; pose.y = world.ground(sx, sz) + 0.30;
+              pose.yaw = Math.atan2(ball.x - sx, ball.z - sz);
+              pose.jump = 0; pose.runPhase = t * 2; pose.stride = 0;
+              pose.armL = 0.1; pose.armR = 0.1; pose.raiseL = 0.2; pose.raiseR = 0.2; pose.swingR = 0; pose.lean = 0;
+              return;
+            }
+            let px, pz, jump = 0, raise = 0.28, stride = 0.38;
+            if (mySide === 1) {
+              // Your sand setter partner hovers near the net ready to set!
+              px = slot === playersPerTeam - 1 ? state.iSetterX : cx + base[0] + Math.sin(t * 1.8 + seed) * 0.6;
+              pz = slot === playersPerTeam - 1 ? state.iSetterZ : cz + base[1] + Math.cos(t * 1.5 + seed) * 0.5;
+              if (slot === playersPerTeam - 1) {
+                jump = state.iPartnerJump * 0.45;
+                raise = 0.28 + state.iPartnerJump * 0.72;
+              }
+            } else {
+              // Opponents on North side track incoming ball!
+              if (slot === 0) {
+                px = T.MathUtils.clamp(state.iOppTargetX, cx - halfW + 0.8, cx + halfW - 0.8);
+                pz = T.MathUtils.clamp(state.iOppTargetZ, cz - halfL + 1.0, cz - 1.2);
+                jump = state.iOppJump * 0.55;
+                raise = 0.35 + state.iOppJump * 0.65;
+                stride = 0.62;
+              } else {
+                px = cx + base[0] * mySide + Math.sin(t * 2.1 + seed) * 0.85;
+                pz = cz + base[1] * mySide + Math.cos(t * 1.7 + seed) * 0.55;
+              }
+            }
+            px = T.MathUtils.clamp(px, cx - halfW + 0.75, cx + halfW - 0.75);
+            pz = mySide > 0
+              ? T.MathUtils.clamp(pz, cz + 1.1, cz + halfL - 0.8)
+              : T.MathUtils.clamp(pz, cz - halfL + 0.8, cz - 1.1);
+            pose.x = px; pose.z = pz; pose.y = world.ground(px, pz) + 0.30;
+            pose.yaw = Math.atan2(ball.x - px, ball.z - pz);
+            pose.jump = jump; pose.runPhase = t * 7.0 + seed; pose.stride = stride;
+            pose.armL = 0.15; pose.armR = 0.15; pose.raiseL = raise; pose.raiseR = raise; pose.swingR = 0; pose.lean = 0.12;
+            return;
+          }
+
           const active = state.side === mySide;
           const isSpiker = active && slot === state.spikerSlot;
           const isBlocker = !active && slot === playersPerTeam - 1;
@@ -691,80 +862,82 @@ function addVolleyballGame(bucket, cfg) {
             const f = (state.phase - 0.48) / 0.24;
             pz = T.MathUtils.lerp(pz, cz + mySide * 1.45, Math.sin(f * Math.PI));
             jump = Math.sin(f * Math.PI) * 0.68;
-            raiseL = 0.65;
-            raiseR = 1.0;
-            stride = 0.65;
+            raiseL = 0.65; raiseR = 1.0; stride = 0.65;
           } else if (isBlocker && state.phase >= 0.54 && state.phase <= 0.74) {
             const f = (state.phase - 0.54) / 0.20;
             pz = cz + mySide * 1.15;
             jump = Math.sin(f * Math.PI) * 0.58;
-            raiseL = 1.0;
-            raiseR = 1.0;
+            raiseL = 1.0; raiseR = 1.0;
           } else if (active && state.setTime && slot === playersPerTeam - 1) {
-            raiseL = 0.92;
-            raiseR = 0.92;
+            raiseL = 0.92; raiseR = 0.92;
           } else if (active && state.digTime && slot === 0) {
-            raiseL = 0.35;
-            raiseR = 0.35;
+            raiseL = 0.35; raiseR = 0.35;
           }
 
-          pose.x = px;
-          pose.z = pz;
-          pose.y = world.ground(px, pz) + 0.30;
+          pose.x = px; pose.z = pz; pose.y = world.ground(px, pz) + 0.30;
           pose.yaw = Math.atan2(ball.x - px, ball.z - pz);
-          pose.jump = jump;
-          pose.runPhase = t * 7.0 + seed;
-          pose.stride = stride;
-          pose.armL = 0.15;
-          pose.armR = 0.15;
-          pose.raiseL = raiseL;
-          pose.raiseR = raiseR;
-          pose.swingR = 0;
-          pose.lean = 0.12;
+          pose.jump = jump; pose.runPhase = t * 7.0 + seed; pose.stride = stride;
+          pose.armL = 0.15; pose.armR = 0.15; pose.raiseL = raiseL; pose.raiseR = raiseR; pose.swingR = 0; pose.lean = 0.12;
         },
-      });
+      };
+      bucket.athletes.push(athlete);
+      venueAthletes.push(athlete);
     }
   }
+
+  venues.push({
+    id,
+    sport: 'volleyball',
+    icon: '🏐',
+    label,
+    cx, cz,
+    halfX: halfW,
+    halfZ: halfL,
+    spawnX: cx,
+    spawnZ: cz + 4.8,
+    spawnYaw: 0, // Facing North (-Z) across the volleyball net
+    clusterIndex,
+    game,
+    ball,
+    state,
+    athletes: venueAthletes,
+  });
 }
 
-function addTennisGame(bucket, cfg) {
-  const { cx, cz, doubles, seedBase } = cfg;
-  const ball = { x: cx, y: 1.0, z: cz, radius: 0.072, color: '#d8f232' };
+function addTennisGame(bucket, venues, clusterIndex, cfg) {
+  const { id, label, cx, cz, doubles, seedBase } = cfg;
+  const ball = { x: cx, y: 1.0, z: cz, radius: 0.078, color: '#d8f232', oval: false };
   bucket.balls.push(ball);
 
   const state = {
-    side: 1,     // +1 South striking toward North, -1 North striking toward South
+    side: 1,
     u: 0,
-    srcX: cx,
-    dstX: cx,
-    srcZ: cz + 9.4,
-    dstZ: cz - 9.4,
-    hitterSlot: 0,
-    recvSlot: 0,
+    srcX: cx, dstX: cx, srcZ: cz + 9.4, dstZ: cz - 9.4,
+    hitterSlot: 0, recvSlot: 0,
+    // Interactive live opponent tracking
+    iOppX: cx,
+    iOppZ: cz - 9.3,
+    iOppSwing: 0,
   };
 
   const game = {
+    interactive: false,
     update(t, world) {
       const shotDur = 1.65;
       const raw = (t + seedBase * 1.13) / shotDur;
       const shot = Math.floor(raw);
       const u = raw - shot;
       const side = shot % 2 === 0 ? 1 : -1;
-      state.side = side;
-      state.u = u;
+      state.side = side; state.u = u;
 
       const xFrom = cx + Math.sin(shot * 2.3 + seedBase) * 3.1;
       const xTo = cx + Math.sin((shot + 1) * 2.3 + seedBase) * 3.1;
       const zFrom = cz + side * 9.3;
       const zTo = cz - side * 9.3;
-      state.srcX = xFrom;
-      state.dstX = xTo;
-      state.srcZ = zFrom;
-      state.dstZ = zTo;
+      state.srcX = xFrom; state.dstX = xTo; state.srcZ = zFrom; state.dstZ = zTo;
       state.hitterSlot = doubles ? (xFrom < cx ? 0 : 1) : 0;
       state.recvSlot = doubles ? (xTo < cx ? 0 : 1) : 0;
 
-      // Two-segment realistic tennis trajectory: clears 1.0m net -> bounces on court at f=0.72 -> rises to strike zone!
       const bx = T.MathUtils.lerp(xFrom, xTo, u);
       const bz = T.MathUtils.lerp(zFrom, zTo, u);
       let bh;
@@ -775,28 +948,61 @@ function addTennisGame(bucket, cfg) {
         const f = (u - 0.72) / 0.28;
         bh = 0.08 + Math.sin(f * Math.PI * 0.62) * 1.08;
       }
-      ball.x = bx;
-      ball.z = bz;
-      ball.y = world.ground(bx, bz) + 0.30 + bh;
+      ball.x = bx; ball.z = bz; ball.y = world.ground(bx, bz) + 0.30 + bh;
     },
   };
   bucket.games.push(game);
 
+  const venueAthletes = [];
   const perSide = doubles ? 2 : 1;
   for (let sideIdx = 0; sideIdx < 2; sideIdx++) {
     const mySide = sideIdx === 0 ? 1 : -1;
     for (let slot = 0; slot < perSide; slot++) {
       const seed = seedBase * 29 + sideIdx * 13 + slot * 7 + 2;
       const isNetPartner = doubles && slot === 1;
-      bucket.athletes.push({
+      const athlete = {
         sport: 'tennis',
-        team: 2,
+        team: sideIdx,
+        slot,
+        mySide,
         seed,
         hasRacket: true,
         h: 0.87 + (seed % 5) * 0.03,
         profile: studentProfile(680 + seed),
         livePos: new T.Vector3(cx, 0, cz),
         evalPose(t, pose, world) {
+          if (game.interactive) {
+            if (mySide === 1 && slot === 0) {
+              // Replaced South baseline player watches from court bench/sideline
+              const sx = cx - 5.8, sz = cz + 3.5;
+              pose.x = sx; pose.z = sz; pose.y = world.ground(sx, sz) + 0.30;
+              pose.yaw = Math.atan2(ball.x - sx, ball.z - sz);
+              pose.jump = 0; pose.runPhase = t * 2; pose.stride = 0;
+              pose.armL = 0.1; pose.armR = 0.15; pose.raiseL = 0.12; pose.raiseR = 0.2; pose.swingR = 0; pose.lean = 0;
+              return;
+            }
+            if (mySide === -1 && slot === 0) {
+              // Active North opponent chases player's shots & swings back!
+              const px = state.iOppX, pz = state.iOppZ;
+              pose.x = px; pose.z = pz; pose.y = world.ground(px, pz) + 0.30;
+              pose.yaw = 0; // face South toward player
+              pose.jump = 0; pose.runPhase = t * 8.4 + seed;
+              pose.stride = Math.abs(state.iOppSwing) > 0.05 ? 0.55 : 0.45;
+              pose.armL = 0.12; pose.armR = 0.28; pose.raiseL = 0.18;
+              pose.raiseR = 0.32 + Math.abs(state.iOppSwing) * 0.28;
+              pose.swingR = state.iOppSwing; pose.lean = 0.14;
+              return;
+            }
+            // Doubles net partners hold active ready stance
+            const px = cx + (mySide > 0 ? 2.4 : -2.4) + Math.sin(t * 2.2 + seed) * 0.65;
+            const pz = cz + mySide * 4.3 + Math.cos(t * 1.7 + seed) * 0.35;
+            pose.x = px; pose.z = pz; pose.y = world.ground(px, pz) + 0.30;
+            pose.yaw = mySide > 0 ? Math.PI : 0;
+            pose.jump = 0; pose.runPhase = t * 6.5 + seed; pose.stride = 0.18;
+            pose.armL = 0.12; pose.armR = 0.25; pose.raiseL = 0.18; pose.raiseR = 0.28; pose.swingR = 0; pose.lean = 0.12;
+            return;
+          }
+
           const isHitter = state.side === mySide && (!doubles || slot === 0);
           const isReceiver = state.side === -mySide && (!doubles || slot === 0);
           let px, pz, swingR = 0, stride = 0.25, raiseR = 0.25;
@@ -822,52 +1028,67 @@ function addTennisGame(bucket, cfg) {
             pz = cz + mySide * 9.4;
           }
 
-          pose.x = px;
-          pose.z = pz;
-          pose.y = world.ground(px, pz) + 0.30;
-          pose.yaw = mySide > 0 ? Math.PI : 0; // face across the tennis net
-          pose.jump = 0;
-          pose.runPhase = t * 8.4 + seed;
-          pose.stride = stride;
-          pose.armL = 0.12;
-          pose.armR = 0.28;
-          pose.raiseL = 0.18;
-          pose.raiseR = raiseR;
-          pose.swingR = swingR;
-          pose.lean = 0.14;
+          pose.x = px; pose.z = pz; pose.y = world.ground(px, pz) + 0.30;
+          pose.yaw = mySide > 0 ? Math.PI : 0;
+          pose.jump = 0; pose.runPhase = t * 8.4 + seed; pose.stride = stride;
+          pose.armL = 0.12; pose.armR = 0.28; pose.raiseL = 0.18; pose.raiseR = raiseR; pose.swingR = swingR; pose.lean = 0.14;
         },
-      });
+      };
+      bucket.athletes.push(athlete);
+      venueAthletes.push(athlete);
     }
   }
+
+  venues.push({
+    id,
+    sport: 'tennis',
+    icon: '🎾',
+    label,
+    cx, cz,
+    halfX: 5.5,
+    halfZ: 11.8,
+    doubles,
+    spawnX: cx,
+    spawnZ: cz + 9.2,
+    spawnYaw: 0, // Facing North (-Z) across the tennis net
+    clusterIndex,
+    game,
+    ball,
+    state,
+    athletes: venueAthletes,
+  });
 }
 
-function addSoccerGame(bucket, cfg) {
-  const { cx, cz, halfLen, halfWid, alongX, playersPerTeam, seedBase } = cfg;
-  const ball = { x: cx, y: 0.4, z: cz, radius: 0.13, color: '#f3f5f6' };
+function addSoccerGame(bucket, venues, clusterIndex, cfg) {
+  const { id, label, cx, cz, halfLen, halfWid, alongX, playersPerTeam, seedBase } = cfg;
+  const ball = { x: cx, y: 0.4, z: cz, radius: 0.14, color: '#f3f5f6', oval: false };
   bucket.balls.push(ball);
 
-  // Axis U = goal-to-goal length, Axis V = sideline width
   const ux = alongX ? 1 : 0, uz = alongX ? 0 : 1;
   const vx = alongX ? 0 : 1, vz = alongX ? 1 : 0;
 
-  // Dynamic ball coordinates in local (u, v) pitch space
-  const state = { bu: 0, bv: 0, dir: 1, shotFlash: 0 };
+  const state = {
+    bu: 0, bv: 0, dir: 1, shotFlash: 0,
+    iBu: 0, iBv: 0,
+    iOppKeeperV: 0,
+    iMyKeeperV: 0,
+  };
 
   const game = {
+    interactive: false,
     update(t, world) {
       const passDur = 2.6;
       const raw = (t + seedBase * 1.51) / passDur;
       const idx = Math.floor(raw);
       const f = raw - idx;
-      // Smoothly cycle ball up & down the pitch with periodic shots toward each goal!
       const uAt = (k) => {
         const phase = k % 6;
         if (phase === 0) return -halfLen * 0.55;
         if (phase === 1) return -halfLen * 0.12;
         if (phase === 2) return halfLen * 0.45;
-        if (phase === 3) return halfLen * 0.88; // shot on goal!
+        if (phase === 3) return halfLen * 0.88;
         if (phase === 4) return halfLen * 0.18;
-        return -halfLen * 0.84;                 // counter-attack shot!
+        return -halfLen * 0.84;
       };
       const vAt = (k) => Math.sin(k * 2.17 + seedBase) * (halfWid * 0.58);
       const u0 = uAt(idx), u1 = uAt(idx + 1);
@@ -875,28 +1096,25 @@ function addSoccerGame(bucket, cfg) {
       const ease = f < 0.82 ? f / 0.82 : 1;
       const bu = T.MathUtils.lerp(u0, u1, ease);
       const bv = T.MathUtils.lerp(v0, v1, ease);
-      state.bu = bu;
-      state.bv = bv;
+      state.bu = bu; state.bv = bv;
       state.dir = u1 >= u0 ? 1 : -1;
       state.shotFlash = (idx % 6 === 2 || idx % 6 === 4) && f < 0.65 ? 1 : 0;
 
       const wx = cx + bu * ux + bv * vx;
       const wz = cz + bu * uz + bv * vz;
       const arcH = Math.hypot(u1 - u0, v1 - v0) > 18 ? 2.4 : 0.55;
-      const bh = 0.13 + (ease < 1 ? 4 * ease * (1 - ease) * arcH : 0);
-      ball.x = wx;
-      ball.z = wz;
-      ball.y = world.ground(wx, wz) + 0.30 + bh;
+      const bh = 0.14 + (ease < 1 ? 4 * ease * (1 - ease) * arcH : 0);
+      ball.x = wx; ball.z = wz; ball.y = world.ground(wx, wz) + 0.30 + bh;
     },
   };
   bucket.games.push(game);
 
+  const venueAthletes = [];
   for (let team = 0; team < 2; team++) {
-    const teamSign = team === 0 ? -1 : 1; // Team 0 defends -U, attacks +U
+    const teamSign = team === 0 ? -1 : 1; // Team 0 (Gold) defends -U, attacks +U
     for (let slot = 0; slot < playersPerTeam; slot++) {
       const seed = seedBase * 31 + team * 17 + slot * 9 + 4;
       const isKeeper = slot === 0;
-      // Formation anchors in normalized (uFrac, vFrac)
       const uBase = isKeeper
         ? teamSign * (halfLen - 2.4)
         : teamSign * (halfLen * (0.55 - (slot / playersPerTeam) * 0.88));
@@ -904,52 +1122,337 @@ function addSoccerGame(bucket, cfg) {
         ? 0
         : (((slot % 3) - 1) * halfWid * 0.48) + Math.sin(seed) * 2.2;
 
-      bucket.athletes.push({
+      const athlete = {
         sport: 'soccer',
         team,
+        slot,
+        isKeeper,
         seed,
         hasRacket: false,
         h: 0.88 + (seed % 5) * 0.032,
         profile: studentProfile(820 + seed),
         livePos: new T.Vector3(cx, 0, cz),
         evalPose(t, pose, world) {
+          const curBu = game.interactive ? state.iBu : state.bu;
+          const curBv = game.interactive ? state.iBv : state.bv;
+          if (game.interactive && team === 0 && slot === playersPerTeam - 1) {
+            // Player takes striker slot; replaced striker cheers on sideline
+            const sx = cx + (halfWid + 2.4) * vx, sz = cz + (halfWid + 2.4) * vz;
+            pose.x = sx; pose.z = sz; pose.y = world.ground(sx, sz) + 0.30;
+            pose.yaw = Math.atan2(ball.x - sx, ball.z - sz);
+            pose.jump = 0; pose.runPhase = t * 2; pose.stride = 0;
+            pose.armL = 0.1; pose.armR = 0.1; pose.raiseL = 0.15; pose.raiseR = 0.15; pose.swingR = 0; pose.lean = 0;
+            return;
+          }
+
           let lu, lv, stride, jump = 0, raiseL = 0, raiseR = 0;
           if (isKeeper) {
             lu = uBase;
-            lv = T.MathUtils.clamp(state.bv * 0.32, -2.5, 2.5);
+            lv = game.interactive
+              ? (team === 1 ? state.iOppKeeperV : state.iMyKeeperV)
+              : T.MathUtils.clamp(curBv * 0.32, -2.5, 2.5);
             stride = 0.25;
-            if (Math.abs(state.bu - lu) < 11) {
-              raiseL = 0.78;
-              raiseR = 0.78;
+            if (Math.abs(curBu - lu) < 12) {
+              raiseL = 0.78; raiseR = 0.78;
               jump = Math.max(0, Math.sin(t * 5.0 + seed)) * 0.22;
             }
           } else {
-            // Outfield players shift cohesively with the ball & sprint along lanes
             const pull = slot === playersPerTeam - 1 ? 0.58 : 0.34;
-            lu = T.MathUtils.clamp(uBase + (state.bu - uBase) * pull + Math.sin(t * 1.15 + seed) * 4.5, -halfLen + 2.5, halfLen - 2.5);
-            lv = T.MathUtils.clamp(vBase + (state.bv - vBase) * 0.28 + Math.cos(t * 1.05 + seed * 1.3) * 3.8, -halfWid + 2.2, halfWid - 2.2);
+            lu = T.MathUtils.clamp(uBase + (curBu - uBase) * pull + Math.sin(t * 1.15 + seed) * 4.5, -halfLen + 2.5, halfLen - 2.5);
+            lv = T.MathUtils.clamp(vBase + (curBv - vBase) * 0.28 + Math.cos(t * 1.05 + seed * 1.3) * 3.8, -halfWid + 2.2, halfWid - 2.2);
             stride = 0.72 + 0.28 * Math.sin(t * 1.7 + seed);
           }
 
           const wx = cx + lu * ux + lv * vx;
           const wz = cz + lu * uz + lv * vz;
-          pose.x = wx;
-          pose.z = wz;
-          pose.y = world.ground(wx, wz) + 0.30;
+          pose.x = wx; pose.z = wz; pose.y = world.ground(wx, wz) + 0.30;
           pose.yaw = Math.atan2(ball.x - wx, ball.z - wz);
-          pose.jump = jump;
-          pose.runPhase = t * 9.2 + seed;
-          pose.stride = stride;
-          pose.armL = 0.15;
-          pose.armR = 0.15;
-          pose.raiseL = raiseL;
-          pose.raiseR = raiseR;
-          pose.swingR = 0;
-          pose.lean = stride * 0.15;
+          pose.jump = jump; pose.runPhase = t * 9.2 + seed; pose.stride = stride;
+          pose.armL = 0.15; pose.armR = 0.15; pose.raiseL = raiseL; pose.raiseR = raiseR; pose.swingR = 0; pose.lean = stride * 0.15;
         },
-      });
+      };
+      bucket.athletes.push(athlete);
+      venueAthletes.push(athlete);
     }
   }
+
+  venues.push({
+    id,
+    sport: 'soccer',
+    icon: '⚽',
+    label,
+    cx, cz,
+    halfX: alongX ? halfLen : halfWid,
+    halfZ: alongX ? halfWid : halfLen,
+    halfLen,
+    halfWid,
+    alongX,
+    ux, uz, vx, vz,
+    spawnX: cx - 5.5 * ux,
+    spawnZ: cz - 5.5 * uz,
+    spawnYaw: Math.atan2(ux, -uz), // Facing toward +U opponent goal
+    clusterIndex,
+    game,
+    ball,
+    state,
+    athletes: venueAthletes,
+  });
+}
+
+// ---- NEW: PURDUE IM FIELDS 5v5 FLAG FOOTBALL ----
+function addFlagFootballGame(bucket, venues, clusterIndex, cfg) {
+  const { id, label, cx, cz, halfLen, halfWid, seedBase } = cfg;
+  // Oval prolate leather football!
+  const ball = { x: cx, y: 1.4, z: cz, radius: 0.145, color: '#7a4424', oval: true, yaw: 0, pitch: 0 };
+  bucket.balls.push(ball);
+
+  // Field runs N-S: Gold offense drives North (-Z, toward z = cz - 25 goal line),
+  // Black defense covers downfield & rushes QB.
+  const state = {
+    playPhase: 0,
+    playIdx: 0,
+    qbX: cx,
+    qbZ: cz + 14,
+    recvIdx: 1,
+    catchX: cx,
+    catchZ: cz - 8,
+    // Interactive play state shared with athletes
+    iScrimZ: cz + 12,
+    iPlayClock: 0,
+    iPhase: 'qb_hold', // 'qb_hold' | 'pass_air' | 'run_after_catch' | 'player_carry'
+    iTargetSlot: 1,
+    iCatchSlot: -1,
+    iPlayerX: cx,
+    iPlayerZ: cz + 15,
+  };
+
+  // Route endpoints for Gold receivers (slots 1..4) relative to scrimmage line
+  const routes = [
+    null, // slot 0 = QB
+    { startX: -11.5, dx: 4.5, depth: -18.5, name: 'Left Slant' },
+    { startX: 11.5, dx: -5.5, depth: -22.0, name: 'Right Post' },
+    { startX: -5.5, dx: -3.5, depth: -28.0, name: 'Deep Left Go' },
+    { startX: 5.5, dx: 4.2, depth: -14.5, name: 'Slot Out' },
+  ];
+
+  const game = {
+    interactive: false,
+    update(t, world) {
+      const playDur = 5.4;
+      const raw = (t + seedBase * 1.19) / playDur;
+      const playIdx = Math.floor(raw);
+      const u = raw - playIdx;
+      state.playIdx = playIdx;
+      state.playPhase = u;
+      state.recvIdx = 1 + (playIdx % 4);
+
+      const dir = playIdx % 2 === 0 ? -1 : 1; // alternate drives North & South!
+      const scrimZ = cz - dir * 11;
+      const qbX = cx + Math.sin(playIdx * 1.7) * 2.5;
+      const qbZ = scrimZ - dir * 4.5;
+      state.qbX = qbX;
+      state.qbZ = qbZ;
+
+      const rt = routes[state.recvIdx];
+      const rx0 = cx + rt.startX;
+      const rx1 = T.MathUtils.clamp(rx0 + rt.dx, cx - halfWid + 2.2, cx + halfWid - 2.2);
+      const rz1 = T.MathUtils.clamp(scrimZ + dir * Math.abs(rt.depth), cz - halfLen + 4, cz + halfLen - 4);
+      state.catchX = rx1;
+      state.catchZ = rz1;
+
+      if (u < 0.34) {
+        // QB drops back holding football
+        const f = u / 0.34;
+        ball.x = qbX + 0.25;
+        ball.z = T.MathUtils.lerp(scrimZ, qbZ, f);
+        ball.y = world.ground(ball.x, ball.z) + 1.55;
+        ball.yaw = dir < 0 ? Math.PI : 0;
+        ball.pitch = 0.12;
+      } else if (u < 0.68) {
+        // High spinning spiral pass arcing downfield!
+        const f = (u - 0.34) / 0.34;
+        const bx = T.MathUtils.lerp(qbX, rx1, f);
+        const bz = T.MathUtils.lerp(qbZ, rz1, f);
+        const arc = 4 * f * (1 - f) * 5.2;
+        ball.x = bx; ball.z = bz;
+        ball.y = world.ground(bx, bz) + 1.65 + arc;
+        ball.yaw = Math.atan2(rx1 - qbX, rz1 - qbZ);
+        ball.pitch = (0.5 - f) * 0.95;
+      } else {
+        // Receiver runs after the catch toward the endzone!
+        const f = (u - 0.68) / 0.32;
+        const runZ = T.MathUtils.clamp(rz1 + dir * f * 12.5, cz - halfLen + 3, cz + halfLen - 3);
+        ball.x = rx1 + Math.sin(f * Math.PI) * 1.2;
+        ball.z = runZ;
+        ball.y = world.ground(ball.x, ball.z) + 1.38 + Math.abs(Math.sin(t * 10)) * 0.08;
+        ball.yaw = dir < 0 ? Math.PI : 0;
+        ball.pitch = 0;
+      }
+    },
+  };
+  bucket.games.push(game);
+
+  const venueAthletes = [];
+  for (let team = 0; team < 2; team++) {
+    for (let slot = 0; slot < 5; slot++) {
+      const seed = seedBase * 37 + team * 19 + slot * 11 + 5;
+      const athlete = {
+        sport: 'football',
+        team,
+        slot,
+        seed,
+        hasRacket: false,
+        h: 0.90 + (seed % 5) * 0.032,
+        profile: studentProfile(940 + seed),
+        livePos: new T.Vector3(cx, 0, cz),
+        evalPose(t, pose, world) {
+          if (game.interactive) {
+            // Player takes Gold QB (team 0, slot 0); replaced QB watches from sideline!
+            if (team === 0 && slot === 0) {
+              const sx = cx + halfWid + 2.2, sz = state.iScrimZ;
+              pose.x = sx; pose.z = sz; pose.y = world.ground(sx, sz) + 0.30;
+              pose.yaw = Math.atan2(ball.x - sx, ball.z - sz);
+              pose.jump = 0; pose.runPhase = t * 2; pose.stride = 0;
+              pose.armL = 0.1; pose.armR = 0.1; pose.raiseL = 0.15; pose.raiseR = 0.15; pose.swingR = 0; pose.lean = 0;
+              return;
+            }
+            const scrimZ = state.iScrimZ;
+            const pc = state.iPlayClock;
+            if (team === 0) {
+              // Gold receivers run real routes north (-Z) from line of scrimmage!
+              const rt = routes[slot];
+              const prog = Math.min(1.0, pc / 3.2);
+              const cut = T.MathUtils.smoothstep(prog, 0.32, 0.95);
+              let rx = cx + rt.startX + rt.dx * cut;
+              let rz = scrimZ + rt.depth * prog;
+              if (state.iPhase === 'run_after_catch' && state.iCatchSlot === slot) {
+                rx = ball.x;
+                rz = ball.z;
+              } else if (prog >= 1.0) {
+                // Keep drifting open across the endzone/backfield
+                rx += Math.sin(t * 2.4 + seed) * 2.8;
+              }
+              rx = T.MathUtils.clamp(rx, cx - halfWid + 1.8, cx + halfWid - 1.8);
+              rz = T.MathUtils.clamp(rz, cz - halfLen + 2.2, cz + halfLen - 2.2);
+              pose.x = rx; pose.z = rz; pose.y = world.ground(rx, rz) + 0.30;
+              pose.yaw = state.iPhase === 'run_after_catch' && state.iCatchSlot === slot
+                ? Math.PI // sprint straight into North endzone!
+                : Math.atan2(ball.x - rx, ball.z - rz);
+              pose.jump = (state.iPhase === 'pass_air' && state.iTargetSlot === slot) ? 0.35 : 0;
+              pose.runPhase = t * 9.8 + seed;
+              pose.stride = 0.88;
+              pose.armL = 0.2; pose.armR = 0.2;
+              pose.raiseL = state.iTargetSlot === slot ? 0.82 : 0.25;
+              pose.raiseR = state.iTargetSlot === slot ? 0.82 : 0.25;
+              pose.swingR = 0; pose.lean = 0.15;
+              return;
+            }
+            // Team 1 (Black) defense: slot 0 rushes QB/carrier, slots 1..4 cover Gold receivers!
+            let dx, dz, stride = 0.82;
+            if (slot === 0) {
+              // Flag rusher chases player/ball carrier
+              const rushStartZ = scrimZ - 6.5;
+              const chaseF = Math.min(1, pc / 2.8);
+              dx = T.MathUtils.lerp(cx, state.iPlayerX, chaseF * 0.72);
+              dz = T.MathUtils.lerp(rushStartZ, state.iPlayerZ - 1.2, chaseF * 0.72);
+              if (state.iPhase === 'player_carry') {
+                dx = T.MathUtils.lerp(dx, state.iPlayerX, 0.35);
+                dz = T.MathUtils.lerp(dz, state.iPlayerZ, 0.35);
+              }
+            } else {
+              const rt = routes[slot];
+              const prog = Math.min(1.0, pc / 3.4);
+              const cut = T.MathUtils.smoothstep(prog, 0.40, 1.0);
+              // Defenders trail slightly behind the receiver cut so clean throws are open!
+              dx = cx + rt.startX * 0.92 + rt.dx * cut * 0.82 + Math.sin(t * 2.0 + seed) * 1.1;
+              dz = scrimZ - 5.5 + rt.depth * prog * 0.86;
+              if (state.iPhase === 'run_after_catch') {
+                dx = T.MathUtils.lerp(dx, ball.x, 0.25);
+                dz = T.MathUtils.lerp(dz, ball.z, 0.25);
+              }
+            }
+            dx = T.MathUtils.clamp(dx, cx - halfWid + 1.8, cx + halfWid - 1.8);
+            dz = T.MathUtils.clamp(dz, cz - halfLen + 2.2, cz + halfLen - 2.2);
+            pose.x = dx; pose.z = dz; pose.y = world.ground(dx, dz) + 0.30;
+            pose.yaw = Math.atan2(ball.x - dx, ball.z - dz);
+            pose.jump = 0; pose.runPhase = t * 9.4 + seed; pose.stride = stride;
+            pose.armL = 0.2; pose.armR = 0.2; pose.raiseL = 0.35; pose.raiseR = 0.35; pose.swingR = 0; pose.lean = 0.14;
+            return;
+          }
+
+          // Ambient 5v5 IM Flag Football animation
+          const dir = state.playIdx % 2 === 0 ? -1 : 1;
+          const u = state.playPhase;
+          const scrimZ = cz - dir * 11;
+          let px, pz, jump = 0, raiseL = 0.2, raiseR = 0.2, stride = 0.82;
+          if (team === 0 && slot === 0) {
+            px = state.qbX;
+            pz = u < 0.34 ? T.MathUtils.lerp(scrimZ, state.qbZ, u / 0.34) : state.qbZ;
+            stride = u < 0.34 ? 0.65 : 0.12;
+            if (u >= 0.28 && u <= 0.42) { raiseR = 0.95; raiseL = 0.45; }
+          } else if (team === 0) {
+            const rt = routes[slot];
+            const prog = Math.min(1, u / 0.68);
+            const cut = T.MathUtils.smoothstep(prog, 0.30, 0.95);
+            px = cx + rt.startX + rt.dx * cut;
+            pz = scrimZ + dir * Math.abs(rt.depth) * prog;
+            if (slot === state.recvIdx && u >= 0.62) {
+              if (u < 0.74) { jump = Math.sin(((u - 0.62) / 0.12) * Math.PI) * 0.55; raiseL = 0.95; raiseR = 0.95; }
+              else {
+                const rf = (u - 0.68) / 0.32;
+                pz = T.MathUtils.clamp(state.catchZ + dir * rf * 12.5, cz - halfLen + 3, cz + halfLen - 3);
+              }
+            }
+          } else if (slot === 0) {
+            // Pass rusher
+            const rushF = Math.min(1, u / 0.45);
+            px = T.MathUtils.lerp(cx + 1.2, state.qbX, rushF * 0.8);
+            pz = T.MathUtils.lerp(scrimZ + dir * 5.5, state.qbZ + dir * 1.8, rushF);
+            raiseL = 0.6; raiseR = 0.6;
+          } else {
+            const rt = routes[slot];
+            const prog = Math.min(1, u / 0.72);
+            const cut = T.MathUtils.smoothstep(prog, 0.38, 1.0);
+            px = cx + rt.startX * 0.94 + rt.dx * cut * 0.88;
+            pz = scrimZ + dir * (5.2 + Math.abs(rt.depth) * prog * 0.86);
+            if (slot === state.recvIdx && u > 0.68) {
+              const rf = (u - 0.68) / 0.32;
+              pz = T.MathUtils.lerp(pz, state.catchZ + dir * rf * 11.5, 0.5);
+            }
+          }
+          px = T.MathUtils.clamp(px, cx - halfWid + 1.8, cx + halfWid - 1.8);
+          pz = T.MathUtils.clamp(pz, cz - halfLen + 2.2, cz + halfLen - 2.2);
+          pose.x = px; pose.z = pz; pose.y = world.ground(px, pz) + 0.30;
+          pose.yaw = Math.atan2(ball.x - px, ball.z - pz);
+          pose.jump = jump; pose.runPhase = t * 9.4 + seed; pose.stride = stride;
+          pose.armL = 0.18; pose.armR = 0.18; pose.raiseL = raiseL; pose.raiseR = raiseR; pose.swingR = 0; pose.lean = 0.15;
+        },
+      };
+      bucket.athletes.push(athlete);
+      venueAthletes.push(athlete);
+    }
+  }
+
+  venues.push({
+    id,
+    sport: 'football',
+    icon: '🏈',
+    label,
+    cx, cz,
+    halfX: halfWid,
+    halfZ: halfLen,
+    halfLen,
+    halfWid,
+    routes,
+    spawnX: cx,
+    spawnZ: cz + 16.0,
+    spawnYaw: 0, // Facing North (-Z) downfield toward receivers & endzone
+    clusterIndex,
+    game,
+    ball,
+    state,
+    athletes: venueAthletes,
+  });
 }
 
 // ============================================================================
@@ -967,31 +1470,28 @@ export function createSportsActivities(scene, world) {
     metalness: 0.05,
   });
   const racketMat = new T.MeshStandardMaterial({ color: '#2b333d', roughness: 0.5, metalness: 0.35 });
+  const audio = createSportsAudio();
 
-  // ---- 1. STATIC IM SOCCER PITCHES (GOALS + CHALK LINES) & REC COURT FLOODLIGHT TOWERS ----
+  // ---- 1. STATIC IM SOCCER PITCHES, IM FLAG FOOTBALL FIELD & REC COURT FLOODLIGHT TOWERS ----
   const staticBatch = makeStaticBatch();
   const netParts = [];
   const lampParts = [];
   const poolParts = [];
 
-  // IM Field South Soccer Pitch (cx=-1098, cz=-6, 68m N-S x 42m E-W)
   const drawSoccerPitch = (cx, cz, halfL, halfW, alongX) => {
     const ux = alongX ? 1 : 0, uz = alongX ? 0 : 1;
     const vx = alongX ? 0 : 1, vz = alongX ? 1 : 0;
     const pt = (u, v) => [cx + u * ux + v * vx, cz + u * uz + v * vz];
     const line = (a, b) => addTerrainStrip(staticBatch, world, a, b, 0.18, 0.275, '#ebeef0');
-    // Touchlines, goal lines & halfway line
     line(pt(-halfL, -halfW), pt(halfL, -halfW));
     line(pt(-halfL, halfW), pt(halfL, halfW));
     line(pt(-halfL, -halfW), pt(-halfL, halfW));
     line(pt(halfL, -halfW), pt(halfL, halfW));
     line(pt(0, -halfW), pt(0, halfW));
-    // Center circle (16 segments)
     for (let i = 0; i < 16; i++) {
       const a0 = (i / 16) * Math.PI * 2, a1 = ((i + 1) / 16) * Math.PI * 2;
       line(pt(Math.cos(a0) * 7.2, Math.sin(a0) * 7.2), pt(Math.cos(a1) * 7.2, Math.sin(a1) * 7.2));
     }
-    // Penalty boxes & 3D goals at both ends
     for (const s of [-1, 1]) {
       const gU = s * halfL, pU = s * (halfL - 11.5);
       line(pt(gU, -12.5), pt(pU, -12.5));
@@ -1005,33 +1505,65 @@ export function createSportsActivities(scene, world) {
   drawSoccerPitch(-1098, -6, 34, 21, false);
   drawSoccerPitch(-1112, -90, 32, 20, true);
 
+  // NEW: Purdue IM Flag Football Field (-1178, -8, 70m N-S x 36m E-W with endzones, yard lines & 8 orange pylons!)
+  const drawFlagFootballField = (cx, cz, halfL, halfW) => {
+    const pt = (u, v) => [cx + v, cz + u];
+    const line = (a, b, w = 0.18) => addTerrainStrip(staticBatch, world, a, b, w, 0.275, '#f0f2ee');
+    // Sidelines & endlines
+    line(pt(-halfL, -halfW), pt(halfL, -halfW), 0.22);
+    line(pt(-halfL, halfW), pt(halfL, halfW), 0.22);
+    line(pt(-halfL, -halfW), pt(-halfL, halfW), 0.22);
+    line(pt(halfL, -halfW), pt(halfL, halfW), 0.22);
+    // Goal lines (10m endzones at +-25m) and 10-yard stripes (-15, -5, 0, +5, +15)
+    for (const u of [-25, -15, -5, 0, 5, 15, 25]) {
+      line(pt(u, -halfW), pt(u, halfW), Math.abs(u) === 25 || u === 0 ? 0.24 : 0.15);
+    }
+    // Hash ticks along midfield
+    for (let u = -22.5; u <= 22.5; u += 5) {
+      for (const hSide of [-5.2, 5.2]) {
+        line(pt(u, hSide - 0.6), pt(u, hSide + 0.6), 0.13);
+      }
+    }
+    // 8 bright orange corner endzone pylons
+    for (const u of [-halfL, -25, 25, halfL]) {
+      for (const v of [-halfW, halfW]) {
+        const px = cx + v, pz = cz + u;
+        const py = world.ground(px, pz) + 0.26;
+        staticBatch.box(0.14, 0.56, 0.14, px, py + 0.28, pz, '#ff6218');
+      }
+    }
+  };
+  drawFlagFootballField(-1208, -8, 35, 18);
+
   // Floodlight towers: Tommy Johnston Park basketball court
   addFloodlightPole(staticBatch, lampParts, poolParts, world, 476.5, 751.4, 485.2, 761.2, 9.5, 14.5, 1.4);
   addFloodlightPole(staticBatch, lampParts, poolParts, world, 493.8, 751.4, 485.2, 761.2, 9.5, 14.5, 1.4);
 
-  // Floodlight towers: Behind CoRec Outdoor Basketball, Sand Volleyball, Tennis & IM Soccer Fields
+  // Floodlight towers: CoRec Courts, IM Soccer Fields & IM Flag Football Field
   const corecLights = [
-    [-874.2, -53.8, -890.1, -53.8, 11.5, 16.5, 1.8],  // CoRec BBall South
-    [-874.2, -76.3, -890.1, -76.3, 11.5, 16.5, 1.8],  // CoRec BBall North
-    [-839.2, 27.0, -845.0, 27.0, 10.5, 15.5, 1.6],    // CoRec East Sand Volleyball
-    [-1002.2, 24.8, -996.2, 24.8, 10.5, 15.5, 1.6],   // CoRec West Sand Volleyball
-    [-936.0, 10.5, -936.0, -7.9, 11.5, 17.5, 2.0],    // CoRec Tennis North bank
-    [-952.5, 11.5, -952.5, 29.0, 11.5, 20.0, 2.2],    // CoRec Tennis South bank
-    [-1073.5, -24.0, -1098.0, -6.0, 16.0, 26.0, 3.0], // IM Field South NE tower
-    [-1122.5, 12.0, -1098.0, -6.0, 16.0, 26.0, 3.0],  // IM Field South SW tower
+    [-874.2, -53.8, -890.1, -53.8, 11.5, 16.5, 1.8],    // CoRec BBall South
+    [-874.2, -76.3, -890.1, -76.3, 11.5, 16.5, 1.8],    // CoRec BBall North
+    [-839.2, 27.0, -845.0, 27.0, 10.5, 15.5, 1.6],      // CoRec East Sand Volleyball
+    [-1002.2, 24.8, -996.2, 24.8, 10.5, 15.5, 1.6],     // CoRec West Sand Volleyball
+    [-936.0, 10.5, -936.0, -7.9, 11.5, 17.5, 2.0],      // CoRec Tennis North bank
+    [-952.5, 11.5, -952.5, 29.0, 11.5, 22.0, 2.4],      // CoRec Tennis South bank (covers #187-#190)
+    [-1073.5, -24.0, -1098.0, -6.0, 16.0, 26.0, 3.0],   // IM Field South NE tower
+    [-1122.5, 12.0, -1098.0, -6.0, 16.0, 26.0, 3.0],    // IM Field South SW tower
     [-1092.0, -113.5, -1112.0, -90.0, 16.0, 26.0, 3.0], // IM Field North NE tower
     [-1132.0, -66.5, -1112.0, -90.0, 16.0, 26.0, 3.0],  // IM Field North SW tower
+    [-1186.0, -28.0, -1208.0, -8.0, 16.0, 26.0, 3.0],   // IM Flag Football NE tower
+    [-1230.0, 12.0, -1208.0, -8.0, 16.0, 26.0, 3.0],    // IM Flag Football SW tower
   ];
   for (const [x, z, ax, az, h, pr, bw] of corecLights) {
     addFloodlightPole(staticBatch, lampParts, poolParts, world, x, z, ax, az, h, pr, bw);
   }
 
   const staticGroup = new T.Group();
-  staticGroup.name = 'Campus Rec Floodlights and IM Soccer Fields';
+  staticGroup.name = 'Campus Rec Floodlights and IM Fields';
   scene.add(staticGroup);
 
   const staticMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.12 });
-  const staticMesh = staticBatch.finish('IM Soccer Pitches and Rec Floodlight Poles', staticMat);
+  const staticMesh = staticBatch.finish('IM Fields and Rec Floodlight Poles', staticMat);
   if (staticMesh) staticGroup.add(staticMesh);
 
   let goalNetMesh = null, goalNetMat = null, goalNetTex = null;
@@ -1040,12 +1572,7 @@ export function createSportsActivities(scene, world) {
     for (const p of netParts) p.dispose();
     goalNetTex = createNetTexture();
     goalNetMat = new T.MeshLambertMaterial({
-      map: goalNetTex,
-      color: '#ffffff',
-      transparent: true,
-      opacity: 0.72,
-      side: T.DoubleSide,
-      depthWrite: false,
+      map: goalNetTex, color: '#ffffff', transparent: true, opacity: 0.72, side: T.DoubleSide, depthWrite: false,
     });
     goalNetMesh = new T.Mesh(ng, goalNetMat);
     goalNetMesh.name = 'IM Soccer Goal Nets';
@@ -1059,10 +1586,7 @@ export function createSportsActivities(scene, world) {
     const lg = mergeGeometries(lampParts);
     for (const p of lampParts) p.dispose();
     lampMat = new T.MeshStandardMaterial({
-      color: '#dce4ee',
-      emissive: new T.Color('#f7fbff'),
-      emissiveIntensity: 0.08,
-      roughness: 0.3,
+      color: '#dce4ee', emissive: new T.Color('#f7fbff'), emissiveIntensity: 0.08, roughness: 0.3,
     });
     lampMesh = new T.Mesh(lg, lampMat);
     lampMesh.name = 'Rec Court and IM Field Floodlight Fixtures';
@@ -1077,14 +1601,8 @@ export function createSportsActivities(scene, world) {
     for (const p of poolParts) p.dispose();
     poolTex = createFloodPoolTexture();
     poolMat = new T.MeshBasicMaterial({
-      map: poolTex,
-      color: '#f2f7ff',
-      transparent: true,
-      opacity: 0,
-      blending: T.AdditiveBlending,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
+      map: poolTex, color: '#f2f7ff', transparent: true, opacity: 0, blending: T.AdditiveBlending,
+      depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2,
     });
     poolMesh = new T.Mesh(pg, poolMat);
     poolMesh.name = 'Rec Court and IM Field Night Light Pools';
@@ -1094,71 +1612,1106 @@ export function createSportsActivities(scene, world) {
     staticGroup.add(poolMesh);
   }
 
-  // ---- 2. BUILD THE 2 ANIMATED ATHLETE CLUSTERS ----
-  // Cluster 1: Tommy Johnston Neighborhood Park Pickup Basketball (4v4)
+  // ---- 2. BUILD THE 3 ANIMATED ATHLETE CLUSTERS & REGISTER ALL 18 PLAYABLE VENUES ----
+  const venues = [];
+
+  // Cluster 0: Tommy Johnston Neighborhood Park Pickup Basketball (4v4)
   const johnstonCfg = {
     name: 'Tommy Johnston Park Basketball Activity',
-    cx: 485.2,
-    cz: 761.2,
-    radius: 135,
-    athletes: [],
-    balls: [],
-    games: [],
+    cx: 485.2, cz: 761.2, radius: 135,
+    athletes: [], balls: [], games: [],
   };
-  addBasketballGame(johnstonCfg, {
-    cx: 485.2,
-    cz: 761.2,
-    halfLen: 12.6,
-    halfWid: 7.4,
-    rimOffset: 12.65,
-    rimHeight: 3.05,
-    playersPerTeam: 4,
-    seedBase: 1,
+  addBasketballGame(johnstonCfg, venues, 0, {
+    id: 'bball-johnston', label: 'Johnston Park Basketball (4v4)',
+    cx: 485.2, cz: 761.2, halfLen: 12.6, halfWid: 7.4, rimOffset: 12.65, rimHeight: 3.05, playersPerTeam: 4, seedBase: 1,
   });
 
-  // Cluster 2: Behind CoRec Outdoor Courts (Basketball, Sand Volleyball, Tennis) + IM Fields Soccer
+  // Cluster 1: CoRec Outdoor Courts (2 BBall, 4 Sand VBall, ALL 6 Tennis) + IM Fields (2 Soccer + 1 Flag Football)
   const corecImCfg = {
     name: 'CoRec Outdoor Courts and IM Fields Activities',
-    cx: -992,
-    cz: -22,
-    radius: 310,
-    athletes: [],
-    balls: [],
-    games: [],
+    cx: -1035, cz: -18, radius: 365,
+    athletes: [], balls: [], games: [],
   };
-  // CoRec Basketball Courts #41 (South, 4v4) & #40 (North, 3v3)
-  addBasketballGame(corecImCfg, {
+  // CoRec Outdoor Basketball (#41 South 4v4 & #40 North 3v3)
+  addBasketballGame(corecImCfg, venues, 1, {
+    id: 'bball-41', label: 'CoRec Basketball South (4v4)',
     cx: -890.1, cz: -53.8, halfLen: 12.2, halfWid: 7.0, rimOffset: 11.3, rimHeight: 2.98, playersPerTeam: 4, seedBase: 2,
   });
-  addBasketballGame(corecImCfg, {
+  addBasketballGame(corecImCfg, venues, 1, {
+    id: 'bball-40', label: 'CoRec Basketball North (3v3)',
     cx: -890.1, cz: -76.3, halfLen: 12.3, halfWid: 6.9, rimOffset: 11.3, rimHeight: 2.98, playersPerTeam: 3, seedBase: 3,
   });
-  // CoRec Sand Volleyball Courts #192 (3v3), #193 (2v2), #50 (3v3), #191 (2v2)
-  addVolleyballGame(corecImCfg, { cx: -845.0, cz: 15.1, halfW: 3.8, halfL: 7.4, playersPerTeam: 3, seedBase: 4 });
-  addVolleyballGame(corecImCfg, { cx: -844.8, cz: 39.3, halfW: 3.8, halfL: 7.4, playersPerTeam: 2, seedBase: 5 });
-  addVolleyballGame(corecImCfg, { cx: -996.0, cz: 13.4, halfW: 3.8, halfL: 7.4, playersPerTeam: 3, seedBase: 6 });
-  addVolleyballGame(corecImCfg, { cx: -996.4, cz: 36.2, halfW: 3.8, halfL: 7.4, playersPerTeam: 2, seedBase: 7 });
-  // CoRec Tennis Courts #51 (Doubles), #186 (Singles), #187 (Singles), #188 (Doubles), #189 (Singles)
-  addTennisGame(corecImCfg, { cx: -943.3, cz: -7.9, doubles: true, seedBase: 8 });
-  addTennisGame(corecImCfg, { cx: -928.6, cz: -7.9, doubles: false, seedBase: 9 });
-  addTennisGame(corecImCfg, { cx: -928.5, cz: 29.0, doubles: false, seedBase: 10 });
-  addTennisGame(corecImCfg, { cx: -943.2, cz: 28.8, doubles: true, seedBase: 11 });
-  addTennisGame(corecImCfg, { cx: -961.9, cz: 28.9, doubles: false, seedBase: 12 });
-  // Purdue IM Fields Intramural Soccer — South 7v7 (-1098, -6) & North 5v5 (-1112, -90)
-  addSoccerGame(corecImCfg, { cx: -1098, cz: -6, halfLen: 33, halfWid: 20, alongX: false, playersPerTeam: 7, seedBase: 13 });
-  addSoccerGame(corecImCfg, { cx: -1112, cz: -90, halfLen: 31, halfWid: 19, alongX: true, playersPerTeam: 5, seedBase: 14 });
+  // CoRec Sand Volleyball (#192, #193 East; #50, #191 West)
+  addVolleyballGame(corecImCfg, venues, 1, {
+    id: 'vball-192', label: 'CoRec Sand Volleyball E1 (3v3)',
+    cx: -845.0, cz: 15.1, halfW: 3.8, halfL: 7.4, playersPerTeam: 3, seedBase: 4,
+  });
+  addVolleyballGame(corecImCfg, venues, 1, {
+    id: 'vball-193', label: 'CoRec Sand Volleyball E2 (2v2)',
+    cx: -844.8, cz: 39.3, halfW: 3.8, halfL: 7.4, playersPerTeam: 2, seedBase: 5,
+  });
+  addVolleyballGame(corecImCfg, venues, 1, {
+    id: 'vball-50', label: 'CoRec Sand Volleyball W1 (3v3)',
+    cx: -996.0, cz: 13.4, halfW: 3.8, halfL: 7.4, playersPerTeam: 3, seedBase: 6,
+  });
+  addVolleyballGame(corecImCfg, venues, 1, {
+    id: 'vball-191', label: 'CoRec Sand Volleyball W2 (2v2)',
+    cx: -996.4, cz: 36.2, halfW: 3.8, halfL: 7.4, playersPerTeam: 2, seedBase: 7,
+  });
+  // ALL 6 CoRec Tennis Courts (#51, #186, #187, #188, #189, AND #190!)
+  addTennisGame(corecImCfg, venues, 1, {
+    id: 'tennis-51', label: 'CoRec Tennis Court 1 (Doubles)',
+    cx: -943.3, cz: -7.9, doubles: true, seedBase: 8,
+  });
+  addTennisGame(corecImCfg, venues, 1, {
+    id: 'tennis-186', label: 'CoRec Tennis Court 2 (Singles)',
+    cx: -928.6, cz: -7.9, doubles: false, seedBase: 9,
+  });
+  addTennisGame(corecImCfg, venues, 1, {
+    id: 'tennis-187', label: 'CoRec Tennis Court 3 (Singles)',
+    cx: -928.5, cz: 29.0, doubles: false, seedBase: 10,
+  });
+  addTennisGame(corecImCfg, venues, 1, {
+    id: 'tennis-188', label: 'CoRec Tennis Court 4 (Doubles)',
+    cx: -943.2, cz: 28.8, doubles: true, seedBase: 11,
+  });
+  addTennisGame(corecImCfg, venues, 1, {
+    id: 'tennis-189', label: 'CoRec Tennis Court 5 (Singles)',
+    cx: -961.9, cz: 28.9, doubles: false, seedBase: 12,
+  });
+  addTennisGame(corecImCfg, venues, 1, {
+    id: 'tennis-190', label: 'CoRec Tennis Court 6 (Doubles)',
+    cx: -976.5, cz: 28.8, doubles: true, seedBase: 15,
+  });
+  // Purdue IM Fields Soccer — South 7v7 (-1098, -6) & North 5v5 (-1112, -90)
+  addSoccerGame(corecImCfg, venues, 1, {
+    id: 'soccer-south', label: 'IM Fields Soccer South (7v7)',
+    cx: -1098, cz: -6, halfLen: 33, halfWid: 20, alongX: false, playersPerTeam: 7, seedBase: 13,
+  });
+  addSoccerGame(corecImCfg, venues, 1, {
+    id: 'soccer-north', label: 'IM Fields Soccer North (5v5)',
+    cx: -1112, cz: -90, halfLen: 31, halfWid: 19, alongX: true, playersPerTeam: 5, seedBase: 14,
+  });
+  // NEW: Purdue IM Fields Flag Football — 5v5 (-1208, -8, west of IM track on pure open turf!)
+  addFlagFootballGame(corecImCfg, venues, 1, {
+    id: 'im-football', label: 'IM Fields Flag Football (5v5)',
+    cx: -1208, cz: -8, halfLen: 35, halfWid: 18, seedBase: 16,
+  });
+
+  // Cluster 2: Pickett Memorial Park Sand Volleyball (2 side-by-side lighted beach courts right by IM Fields!)
+  const pickettCfg = {
+    name: 'Pickett Park Sand Volleyball Activities',
+    cx: -1320.7, cz: -231.6, radius: 145,
+    athletes: [], balls: [], games: [],
+  };
+  addVolleyballGame(pickettCfg, venues, 2, {
+    id: 'vball-pickett-w', label: 'Pickett Sand Volleyball W (2v2)',
+    cx: -1327.6, cz: -231.6, halfW: 4.2, halfL: 8.4, playersPerTeam: 2, seedBase: 17,
+  });
+  addVolleyballGame(pickettCfg, venues, 2, {
+    id: 'vball-pickett-e', label: 'Pickett Sand Volleyball E (3v3)',
+    cx: -1313.8, cz: -231.6, halfW: 4.2, halfL: 8.4, playersPerTeam: 3, seedBase: 18,
+  });
 
   const clusters = [
     createVenueCluster(scene, world, johnstonCfg, athleteMat, ballMat, racketMat),
     createVenueCluster(scene, world, corecImCfg, athleteMat, ballMat, racketMat),
+    createVenueCluster(scene, world, pickettCfg, athleteMat, ballMat, racketMat),
   ];
+
+  // ---- 3. INTERACTIVE VISUAL AIDS (0 draw calls when not playing a sport!) ----
+  const ringGeo = new T.RingGeometry(0.68, 0.96, 24).rotateX(-Math.PI * 0.5);
+  const ringMat = new T.MeshBasicMaterial({
+    color: '#f2cf78', transparent: true, opacity: 0.84, side: T.DoubleSide, depthWrite: false,
+  });
+  const targetRing = new T.Mesh(ringGeo, ringMat);
+  targetRing.visible = false;
+  targetRing.name = 'IM Sports Target Ring';
+  scene.add(targetRing);
+
+  const playerRacketGeo = makeRacketGeometry();
+  const playerRacketMat = new T.MeshStandardMaterial({ color: '#d4b770', roughness: 0.4, metalness: 0.45 });
+  const playerRacket = new T.Mesh(playerRacketGeo, playerRacketMat);
+  playerRacket.visible = false;
+  playerRacket.name = 'Player Tennis Racket';
+  scene.add(playerRacket);
+
+  // ---- 4. INTERACTIVE PLAYABLE MATCH CONTROLLER (ALL 18 VENUES!) ----
+  let activeVenue = null;
+  let match = null;
+  let swingAnim = 0;
+
+  function makeFreshMatch(v) {
+    const base = {
+      youScore: 0,
+      oppScore: 0,
+      youGames: 0,
+      oppGames: 0,
+      streak: 0,
+      phase: 'ready',
+      phaseT: 0,
+      dur: 1.2,
+      callout: '',
+      actionLabel: 'Play',
+      canAct: true,
+      // Ball flight endpoints
+      sx: v.cx, sy: 1, sz: v.cz,
+      ex: v.cx, ey: 1, ez: v.cz,
+      arcH: 1.6,
+      // Free-roam ball velocity (soccer / basketball / football)
+      vx: 0, vy: 0, vz: 0,
+      holder: 'player', // 'player' | 'free' | 'opp' | 'teammate'
+      holderSlot: 0,
+      down: 1,
+      yardsToGo: 10,
+      scrimZ: v.cz + 12,
+      shotWillScore: false,
+      shotPts: 2,
+      oppCanReturn: true,
+      targetX: v.cx, targetZ: v.cz,
+      showRing: false,
+    };
+
+    if (v.sport === 'tennis') {
+      base.phase = 'serve_ready';
+      base.callout = 'Your serve! Move behind the baseline & press X or Space to serve.';
+      base.actionLabel = 'Serve';
+    } else if (v.sport === 'volleyball') {
+      base.phase = 'serve_ready';
+      base.callout = 'Your serve! Press X or Space to launch it over the net.';
+      base.actionLabel = 'Serve';
+    } else if (v.sport === 'soccer') {
+      base.phase = 'live';
+      base.holder = 'player';
+      base.callout = 'Dribble with WASD, aim at the goal & press X to shoot or pass!';
+      base.actionLabel = 'Shoot / Pass';
+      v.ball.x = v.spawnX + v.ux * 0.9;
+      v.ball.z = v.spawnZ + v.uz * 0.9;
+      v.ball.y = world.ground(v.ball.x, v.ball.z) + 0.44;
+    } else if (v.sport === 'football') {
+      base.phase = 'qb_hold';
+      base.scrimZ = v.cz + 12;
+      base.down = 1;
+      v.state.iScrimZ = base.scrimZ;
+      v.state.iPlayClock = 0;
+      v.state.iPhase = 'qb_hold';
+      base.callout = '1st Down! Aim at an open Gold receiver (ring) & press X to throw, or run it!';
+      base.actionLabel = 'Throw Pass';
+    } else if (v.sport === 'basketball') {
+      base.phase = 'live';
+      base.holder = 'player';
+      base.callout = 'Dribble toward the East hoop & press X to shoot (outside 6.2m = 3PT)!';
+      base.actionLabel = 'Shoot';
+    }
+    return base;
+  }
+
+  function distToVenueRect(v, px, pz) {
+    const dx = Math.max(0, Math.abs(px - v.cx) - v.halfX);
+    const dz = Math.max(0, Math.abs(pz - v.cz) - v.halfZ);
+    return Math.hypot(dx, dz);
+  }
+
+  function findNearestVenue(playerPos, maxMargin = 7.5) {
+    if (!playerPos) return null;
+    let best = null, bestDist = maxMargin;
+    for (let i = 0; i < venues.length; i++) {
+      const v = venues[i];
+      const d = distToVenueRect(v, playerPos.x, playerPos.z);
+      if (d < bestDist) {
+        bestDist = d;
+        best = v;
+      }
+    }
+    return best;
+  }
+
+  function joinVenue(v, notify) {
+    if (!v) return null;
+    if (activeVenue && activeVenue !== v) leaveGame(null, true);
+    activeVenue = v;
+    v.game.interactive = true;
+    match = makeFreshMatch(v);
+    swingAnim = 0;
+    audio.unlock();
+    if (notify) notify(`${v.icon} Joined ${v.label}!`);
+    return {
+      ok: true,
+      venue: v,
+      spawnX: v.spawnX,
+      spawnZ: v.spawnZ,
+      spawnYaw: v.spawnYaw,
+    };
+  }
+
+  function leaveGame(notify, silent = false) {
+    if (!activeVenue) return false;
+    const prev = activeVenue;
+    prev.game.interactive = false;
+    activeVenue = null;
+    match = null;
+    targetRing.visible = false;
+    playerRacket.visible = false;
+    if (!silent && notify) notify(`Left ${prev.label}.`);
+    return true;
+  }
+
+  function toggleJoin(playerPos, notify) {
+    if (activeVenue) {
+      leaveGame(notify, false);
+      return { ok: true, joined: false };
+    }
+    const near = findNearestVenue(playerPos);
+    if (!near) return { ok: false, joined: false };
+    const res = joinVenue(near, notify);
+    return { ...res, joined: true };
+  }
+
+  function scoreTennisPoint(playerWon, msg, notify) {
+    if (playerWon) {
+      match.youScore++;
+      match.streak++;
+      audio.play('score', 0.55);
+      if (match.youScore >= 4 && match.youScore - match.oppScore >= 2) {
+        match.youGames++;
+        match.youScore = 0;
+        match.oppScore = 0;
+        match.callout = `GAME PURDUE! ${msg} (Games ${match.youGames}-${match.oppGames})`;
+        if (notify) notify(`🎾 Game won! (${match.youGames}-${match.oppGames})`);
+      } else {
+        match.callout = `${msg} · Point You!`;
+      }
+    } else {
+      match.oppScore++;
+      match.streak = 0;
+      audio.play('miss', 0.45);
+      if (match.oppScore >= 4 && match.oppScore - match.youScore >= 2) {
+        match.oppGames++;
+        match.youScore = 0;
+        match.oppScore = 0;
+        match.callout = `Game opponent! ${msg} (Games ${match.youGames}-${match.oppGames})`;
+      } else {
+        match.callout = `${msg} · Point Opponent.`;
+      }
+    }
+    match.phase = 'point_pause';
+    match.phaseT = 0;
+    match.dur = 1.15;
+    match.showRing = false;
+  }
+
+  function scoreVolleyballPoint(playerWon, msg, notify) {
+    if (playerWon) {
+      match.youScore++;
+      match.streak++;
+      audio.play('score', 0.55);
+      if (match.youScore >= 7 && match.youScore - match.oppScore >= 2) {
+        match.youGames++;
+        match.callout = `SET WON! ${msg} (Sets ${match.youGames}-${match.oppGames})`;
+        if (notify) notify(`🏐 Set won! (${match.youGames}-${match.oppGames})`);
+        match.youScore = 0;
+        match.oppScore = 0;
+      } else {
+        match.callout = `${msg} · Point Gold!`;
+      }
+    } else {
+      match.oppScore++;
+      match.streak = 0;
+      audio.play('miss', 0.45);
+      if (match.oppScore >= 7 && match.oppScore - match.youScore >= 2) {
+        match.oppGames++;
+        match.callout = `Opponent takes the set! (${match.youGames}-${match.oppGames})`;
+        match.youScore = 0;
+        match.oppScore = 0;
+      } else {
+        match.callout = `${msg} · Point Black.`;
+      }
+    }
+    match.phase = 'point_pause';
+    match.phaseT = 0;
+    match.dur = 1.15;
+    match.showRing = false;
+  }
+
+  function triggerAction(playerPos, playerYaw, notify) {
+    if (!activeVenue || !match) return { acted: false };
+    const v = activeVenue;
+    const b = v.ball;
+    const lookX = Math.sin(playerYaw);
+    const lookZ = -Math.cos(playerYaw);
+    audio.unlock();
+
+    // ---- 1. TENNIS ACTION ----
+    if (v.sport === 'tennis') {
+      if (match.phase === 'serve_ready') {
+        swingAnim = 1.0;
+        audio.play('tennis', 0.65);
+        const aimOff = T.MathUtils.clamp(lookX * 4.2, -3.6, 3.6);
+        match.sx = playerPos.x + 0.25;
+        match.sz = playerPos.z - 0.35;
+        match.ex = T.MathUtils.clamp(v.cx + aimOff, v.cx - 3.9, v.cx + 3.9);
+        match.ez = v.cz - 8.8;
+        match.phase = 'to_opp';
+        match.phaseT = 0;
+        match.dur = 1.08;
+        match.oppCanReturn = Math.abs(match.ex - v.state.iOppX) < 5.6;
+        match.callout = 'Clean serve over the net!';
+        match.showRing = false;
+        return { acted: true, type: 'swing' };
+      }
+      if (match.phase === 'to_player') {
+        const u = match.phaseT / Math.max(0.01, match.dur);
+        const distBall = Math.hypot(playerPos.x - b.x, playerPos.z - b.z);
+        const distLand = Math.hypot(playerPos.x - match.ex, playerPos.z - match.ez);
+        if (u >= 0.38 && (distBall <= 4.3 || distLand <= 3.9)) {
+          swingAnim = 1.0;
+          audio.play('tennis', 0.68);
+          const sweet = u >= 0.60 && u <= 0.92 && Math.min(distBall, distLand) <= 2.4;
+          const aimOff = T.MathUtils.clamp(lookX * 5.2 + (sweet ? (lookX >= 0 ? 0.9 : -0.9) : 0), -4.1, 4.1);
+          match.sx = b.x; match.sz = b.z;
+          match.ex = T.MathUtils.clamp(v.cx + aimOff, v.cx - 4.1, v.cx + 4.1);
+          match.ez = v.cz - (sweet ? 9.5 : 8.4);
+          match.phase = 'to_opp';
+          match.phaseT = 0;
+          match.dur = sweet ? 0.84 : 1.08;
+          // Sweet-spot cross-court winners beat the opponent cleanly!
+          const oppDist = Math.abs(match.ex - v.state.iOppX);
+          match.oppCanReturn = !(sweet && oppDist > 3.2) && oppDist < 6.0;
+          match.callout = sweet ? 'CRUSHED WINNER! Watch the corner!' : 'Solid return over the net!';
+          match.showRing = false;
+          return { acted: true, type: 'swing' };
+        }
+        swingAnim = 0.7;
+        match.callout = 'Move closer to the gold bounce ring & swing as it arrives!';
+        return { acted: true, type: 'swing' };
+      }
+      return { acted: false };
+    }
+
+    // ---- 2. VOLLEYBALL ACTION ----
+    if (v.sport === 'volleyball') {
+      if (match.phase === 'serve_ready') {
+        audio.play('volleyball', 0.65);
+        match.sx = playerPos.x; match.sz = playerPos.z - 0.3;
+        match.ex = T.MathUtils.clamp(v.cx + lookX * 3.0, v.cx - v.halfX + 0.8, v.cx + v.halfX - 0.8);
+        match.ez = v.cz - 4.8;
+        match.phase = 'to_opp';
+        match.phaseT = 0;
+        match.dur = 1.25;
+        match.oppCanReturn = true;
+        match.callout = 'Jump serve over the net!';
+        match.showRing = false;
+        return { acted: true, type: 'swing' };
+      }
+      if (match.phase === 'to_player_dig') {
+        const u = match.phaseT / Math.max(0.01, match.dur);
+        const dist = Math.min(Math.hypot(playerPos.x - b.x, playerPos.z - b.z), Math.hypot(playerPos.x - match.ex, playerPos.z - match.ez));
+        if (u >= 0.42 && dist <= 4.1) {
+          audio.play('volleyball', 0.62);
+          match.sx = b.x; match.sz = b.z;
+          match.ex = v.state.iSetterX;
+          match.ez = v.state.iSetterZ;
+          match.phase = 'to_setter';
+          match.phaseT = 0;
+          match.dur = 0.78;
+          match.callout = 'Clean dig! Partner setting you up at the net!';
+          match.showRing = false;
+          return { acted: true, type: 'catch' };
+        }
+        match.callout = 'Step onto the gold sand ring as the ball drops!';
+        return { acted: true, type: 'catch' };
+      }
+      if (match.phase === 'spike_window') {
+        const u = match.phaseT / Math.max(0.01, match.dur);
+        const dist = Math.hypot(playerPos.x - match.ex, playerPos.z - match.ez);
+        if (u >= 0.32 && dist <= 4.3) {
+          audio.play('volleyball', 0.72);
+          const sweet = u >= 0.50 && u <= 0.90 && dist <= 2.6;
+          match.sx = b.x; match.sz = b.z;
+          match.ex = T.MathUtils.clamp(v.cx + lookX * 3.4, v.cx - v.halfX + 0.7, v.cx + v.halfX - 0.7);
+          match.ez = v.cz - (sweet ? 5.6 : 4.2);
+          match.phase = 'to_opp';
+          match.phaseT = 0;
+          match.dur = sweet ? 0.74 : 1.08;
+          match.oppCanReturn = !(sweet && Math.abs(match.ex - v.state.iOppTargetX) > 2.2);
+          match.callout = sweet ? 'MONSTER SPIKE!' : 'Tipped over the block!';
+          match.showRing = false;
+          return { acted: true, type: 'swing' };
+        }
+        match.callout = 'Approach the net ring & press X/Space to spike!';
+        return { acted: true, type: 'swing' };
+      }
+      return { acted: false };
+    }
+
+    // ---- 3. IM SOCCER ACTION ----
+    if (v.sport === 'soccer') {
+      if (match.holder === 'player') {
+        // Kick/shoot in camera look direction!
+        audio.play('kick', 0.70);
+        match.holder = 'free';
+        const goalX = v.cx + v.halfLen * v.ux;
+        const goalZ = v.cz + v.halfLen * v.uz;
+        const toGoalX = goalX - playerPos.x;
+        const toGoalZ = goalZ - playerPos.z;
+        const goalDist = Math.hypot(toGoalX, toGoalZ) || 1;
+        const aimDot = (lookX * toGoalX + lookZ * toGoalZ) / goalDist;
+        // Slight magnetic assist toward the goal if aiming near it within 30m
+        let dirX = lookX, dirZ = lookZ;
+        if (aimDot > 0.76 && goalDist < 34) {
+          dirX = T.MathUtils.lerp(lookX, toGoalX / goalDist, 0.35);
+          dirZ = T.MathUtils.lerp(lookZ, toGoalZ / goalDist, 0.35);
+          const norm = Math.hypot(dirX, dirZ) || 1;
+          dirX /= norm; dirZ /= norm;
+        }
+        const power = aimDot > 0.70 && goalDist < 32 ? 24.5 : 19.5;
+        match.vx = dirX * power;
+        match.vz = dirZ * power;
+        match.vy = aimDot > 0.70 ? 4.4 : 2.8;
+        match.phaseT = 0;
+        match.callout = aimDot > 0.72 && goalDist < 32 ? 'STRIKE ON GOAL!!' : 'Crisp through-ball!';
+        return { acted: true, type: 'swing' };
+      }
+      // Off-ball: call for pass from teammate or lunge-tackle if close to ball!
+      const distBall = Math.hypot(playerPos.x - b.x, playerPos.z - b.z);
+      if (distBall < 4.0) {
+        audio.play('kick', 0.55);
+        match.holder = 'player';
+        match.callout = 'Clean tackle! You have possession!';
+        return { acted: true, type: 'catch' };
+      }
+      // Pass ball toward player from nearest spot
+      audio.play('kick', 0.50);
+      match.holder = 'free';
+      const dx = playerPos.x - b.x, dz = playerPos.z - b.z;
+      const d = Math.hypot(dx, dz) || 1;
+      const spd = Math.min(18, Math.max(10, d * 1.1));
+      match.vx = (dx / d) * spd;
+      match.vz = (dz / d) * spd;
+      match.vy = 2.6;
+      match.callout = 'Called for the pass — ball incoming!';
+      return { acted: true, type: 'catch' };
+    }
+
+    // ---- 4. IM FLAG FOOTBALL ACTION ----
+    if (v.sport === 'football') {
+      if (match.phase === 'qb_hold') {
+        // Pick the Gold receiver closest to the player's camera aim ray!
+        let bestSlot = 1, bestScore = -Infinity, bestPos = null;
+        for (let i = 0; i < v.athletes.length; i++) {
+          const a = v.athletes[i];
+          if (a.team !== 0 || a.slot === 0) continue;
+          const dx = a.livePos.x - playerPos.x;
+          const dz = a.livePos.z - playerPos.z;
+          const dist = Math.hypot(dx, dz) || 1;
+          const dot = (dx * lookX + dz * lookZ) / dist;
+          const sc = dot * 2.0 - dist * 0.015;
+          if (sc > bestScore) { bestScore = sc; bestSlot = a.slot; bestPos = a.livePos; }
+        }
+        if (!bestPos) return { acted: false };
+        audio.play('throw', 0.70);
+        // Lead the receiver slightly north (-Z)
+        match.sx = playerPos.x + 0.2;
+        match.sz = playerPos.z - 0.3;
+        match.ex = T.MathUtils.clamp(bestPos.x, v.cx - v.halfWid + 1.8, v.cx + v.halfWid - 1.8);
+        match.ez = T.MathUtils.clamp(bestPos.z - 4.5, v.cz - v.halfLen + 2.5, v.cz + v.halfLen - 2.5);
+        match.phase = 'pass_air';
+        match.phaseT = 0;
+        const flightDist = Math.hypot(match.ex - match.sx, match.ez - match.sz);
+        match.dur = T.MathUtils.clamp(flightDist / 22.0, 0.55, 1.45);
+        v.state.iPhase = 'pass_air';
+        v.state.iTargetSlot = bestSlot;
+        const routeName = v.routes[bestSlot]?.name || 'Receiver';
+        match.callout = `SPIRAL LAUNCHED to ${routeName}!!`;
+        return { acted: true, type: 'swing' };
+      }
+      if (match.phase === 'player_carry') {
+        // Spin / juke burst!
+        audio.play('throw', 0.45);
+        match.callout = 'JUKE MOVE! Sprint across the goal line for 6!';
+        return { acted: true, type: 'swing' };
+      }
+      return { acted: false };
+    }
+
+    // ---- 5. PICKUP BASKETBALL ACTION ----
+    if (v.sport === 'basketball') {
+      if (match.holder === 'player') {
+        audio.play('throw', 0.60);
+        const hoopX = v.cx + v.rimOffset;
+        const hoopZ = v.cz;
+        const shotDist = Math.hypot(hoopX - playerPos.x, hoopZ - playerPos.z);
+        const isThree = shotDist >= 6.4;
+        // High-accuracy fun arcade odds (close shots almost automatic, 3s rewarding!)
+        const makeChance = shotDist < 4.5 ? 0.90 : shotDist < 8.5 ? 0.76 : 0.56;
+        match.shotWillScore = Math.random() < makeChance;
+        match.shotPts = isThree ? 3 : 2;
+        match.sx = playerPos.x; match.sz = playerPos.z;
+        match.ex = hoopX + (match.shotWillScore ? 0 : (Math.random() > 0.5 ? 0.55 : -0.55));
+        match.ez = hoopZ + (match.shotWillScore ? 0 : (Math.random() > 0.5 ? 0.45 : -0.45));
+        match.phase = 'shot_air';
+        match.phaseT = 0;
+        match.dur = T.MathUtils.clamp(shotDist / 11.5, 0.58, 1.05);
+        match.holder = 'free';
+        match.callout = isThree ? 'FOR THREE...' : 'Pull-up jumper...';
+        return { acted: true, type: 'swing' };
+      }
+      // Off-ball: call for pass back!
+      audio.play('volleyball', 0.45);
+      match.holder = 'player';
+      match.phase = 'live';
+      match.callout = 'Check ball! Drive or pull up with X!';
+      return { acted: true, type: 'catch' };
+    }
+
+    return { acted: false };
+  }
+
+  function updateInteractive(dt, t, playerPos, playerYaw, notify) {
+    if (!activeVenue || !match || !playerPos) return;
+    const v = activeVenue;
+    const b = v.ball;
+
+    // Auto-leave if player walks far away from the court/field
+    if (distToVenueRect(v, playerPos.x, playerPos.z) > 28) {
+      leaveGame(notify, false);
+      return;
+    }
+
+    swingAnim = Math.max(0, swingAnim - dt * 3.8);
+
+    // Show player tennis racket in right hand when playing tennis
+    if (v.sport === 'tennis') {
+      playerRacket.visible = true;
+      const forwardX = Math.sin(playerYaw), forwardZ = -Math.cos(playerYaw);
+      const rightX = Math.cos(playerYaw), rightZ = Math.sin(playerYaw);
+      const swingAng = Math.sin(swingAnim * Math.PI) * 1.45;
+      playerRacket.position.set(
+        playerPos.x + rightX * 0.34 + forwardX * (0.28 + swingAng * 0.22),
+        playerPos.y + 0.92 + swingAng * 0.16,
+        playerPos.z + rightZ * 0.34 + forwardZ * (0.28 + swingAng * 0.22)
+      );
+      playerRacket.rotation.set(0.45 + swingAng * 0.9, -playerYaw + Math.PI - swingAng * 0.85, -0.35);
+    } else {
+      playerRacket.visible = false;
+    }
+
+    // ---- 1. TENNIS UPDATE ----
+    if (v.sport === 'tennis') {
+      v.state.iOppSwing = Math.max(0, v.state.iOppSwing - dt * 4.0);
+      if (match.phase === 'serve_ready') {
+        b.x = playerPos.x + 0.3; b.z = playerPos.z - 0.35;
+        b.y = playerPos.y + 0.95 + Math.abs(Math.sin(t * 4.5)) * 0.32;
+        v.state.iOppX = T.MathUtils.lerp(v.state.iOppX, v.cx, dt * 3);
+        v.state.iOppZ = v.cz - 9.2;
+        match.actionLabel = 'Serve';
+        match.canAct = true;
+        match.showRing = false;
+      } else if (match.phase === 'to_opp') {
+        match.phaseT += dt;
+        const u = Math.min(1, match.phaseT / match.dur);
+        b.x = T.MathUtils.lerp(match.sx, match.ex, u);
+        b.z = T.MathUtils.lerp(match.sz, match.ez, u);
+        const bh = u < 0.72
+          ? T.MathUtils.lerp(1.1, 0.08, u / 0.72) + 4 * (u / 0.72) * (1 - u / 0.72) * 1.42
+          : 0.08 + Math.sin(((u - 0.72) / 0.28) * Math.PI * 0.65) * 1.05;
+        b.y = world.ground(b.x, b.z) + 0.30 + bh;
+        // Opponent sprints toward ball landing x
+        const oppSpeed = match.oppCanReturn ? 6.5 : 3.2;
+        const dx = match.ex - v.state.iOppX;
+        v.state.iOppX += T.MathUtils.clamp(dx, -oppSpeed * dt, oppSpeed * dt);
+        match.actionLabel = 'Watch Ball';
+        match.canAct = false;
+        if (u >= 1) {
+          if (!match.oppCanReturn) {
+            scoreTennisPoint(true, 'CLEAN WINNER!', notify);
+          } else {
+            // Opponent hits it back over the net to player's half!
+            v.state.iOppSwing = 1.3;
+            audio.play('tennis', 0.48);
+            match.sx = match.ex; match.sz = match.ez;
+            // Pick a reachable, fun spot on South half
+            const spread = (Math.random() - 0.5) * 6.4;
+            match.ex = T.MathUtils.clamp(v.cx + spread, v.cx - 3.6, v.cx + 3.6);
+            match.ez = v.cz + 6.4 + Math.random() * 3.0;
+            match.phase = 'to_player';
+            match.phaseT = 0;
+            match.dur = 1.42;
+            match.targetX = match.ex; match.targetZ = match.ez;
+            match.showRing = true;
+            match.callout = 'Incoming! Move to the gold ring & press X or Space!';
+          }
+        }
+      } else if (match.phase === 'to_player') {
+        match.phaseT += dt;
+        const u = Math.min(1, match.phaseT / match.dur);
+        b.x = T.MathUtils.lerp(match.sx, match.ex, u);
+        b.z = T.MathUtils.lerp(match.sz, match.ez, u);
+        const bh = u < 0.70
+          ? T.MathUtils.lerp(1.1, 0.08, u / 0.70) + 4 * (u / 0.70) * (1 - u / 0.70) * 1.55
+          : 0.08 + Math.sin(((u - 0.70) / 0.30) * Math.PI * 0.78) * 1.12;
+        b.y = world.ground(b.x, b.z) + 0.30 + bh;
+        match.actionLabel = 'Swing Racket';
+        match.canAct = true;
+        if (u >= 1) {
+          scoreTennisPoint(false, 'Ball bounced twice', notify);
+        }
+      } else if (match.phase === 'point_pause') {
+        match.phaseT += dt;
+        match.canAct = false;
+        if (match.phaseT >= match.dur) {
+          match.phase = 'serve_ready';
+          match.callout = 'Next point! Press X or Space to serve.';
+          match.actionLabel = 'Serve';
+          match.canAct = true;
+        }
+      }
+    }
+
+    // ---- 2. VOLLEYBALL UPDATE ----
+    else if (v.sport === 'volleyball') {
+      v.state.iPartnerJump = Math.max(0, v.state.iPartnerJump - dt * 2.5);
+      v.state.iOppJump = Math.max(0, v.state.iOppJump - dt * 2.5);
+      if (match.phase === 'serve_ready') {
+        b.x = playerPos.x + 0.28; b.z = playerPos.z - 0.35;
+        b.y = playerPos.y + 1.18 + Math.sin(t * 4.0) * 0.08;
+        match.actionLabel = 'Serve';
+        match.canAct = true;
+        match.showRing = false;
+      } else if (match.phase === 'to_opp') {
+        match.phaseT += dt;
+        const u = Math.min(1, match.phaseT / match.dur);
+        b.x = T.MathUtils.lerp(match.sx, match.ex, u);
+        b.z = T.MathUtils.lerp(match.sz, match.ez, u);
+        b.y = world.ground(b.x, b.z) + 0.30 + T.MathUtils.lerp(2.4, 1.1, u) + 4 * u * (1 - u) * 1.9;
+        v.state.iOppTargetX = T.MathUtils.lerp(v.state.iOppTargetX, match.ex, dt * (match.oppCanReturn ? 5.5 : 1.8));
+        v.state.iOppTargetZ = T.MathUtils.lerp(v.state.iOppTargetZ, match.ez, dt * 4.0);
+        match.actionLabel = 'Watch Rally';
+        match.canAct = false;
+        if (u >= 1) {
+          if (!match.oppCanReturn) {
+            scoreVolleyballPoint(true, 'UNRETURNABLE SPIKE!', notify);
+          } else {
+            v.state.iOppJump = 1.0;
+            audio.play('volleyball', 0.50);
+            match.sx = match.ex; match.sz = match.ez;
+            match.ex = T.MathUtils.clamp(v.cx + (Math.random() - 0.5) * 4.6, v.cx - v.halfX + 0.9, v.cx + v.halfX - 0.9);
+            match.ez = v.cz + 3.2 + Math.random() * 2.8;
+            match.phase = 'to_player_dig';
+            match.phaseT = 0;
+            match.dur = 1.50;
+            match.targetX = match.ex; match.targetZ = match.ez;
+            match.showRing = true;
+            match.callout = 'Ball coming over! Move to the gold ring & press X or Space to dig!';
+          }
+        }
+      } else if (match.phase === 'to_player_dig') {
+        match.phaseT += dt;
+        const u = Math.min(1, match.phaseT / match.dur);
+        b.x = T.MathUtils.lerp(match.sx, match.ex, u);
+        b.z = T.MathUtils.lerp(match.sz, match.ez, u);
+        b.y = world.ground(b.x, b.z) + 0.30 + T.MathUtils.lerp(2.7, 0.25, u) + 4 * u * (1 - u) * 2.1;
+        match.actionLabel = 'Bump / Dig';
+        match.canAct = true;
+        if (u >= 1) {
+          scoreVolleyballPoint(false, 'Hit the sand', notify);
+        }
+      } else if (match.phase === 'to_setter') {
+        match.phaseT += dt;
+        const u = Math.min(1, match.phaseT / match.dur);
+        b.x = T.MathUtils.lerp(match.sx, match.ex, u);
+        b.z = T.MathUtils.lerp(match.sz, match.ez, u);
+        b.y = world.ground(b.x, b.z) + 0.30 + 1.2 + 4 * u * (1 - u) * 2.5;
+        match.actionLabel = 'Approach Net';
+        match.canAct = false;
+        if (u >= 1) {
+          v.state.iPartnerJump = 1.0;
+          audio.play('volleyball', 0.45);
+          match.sx = match.ex; match.sz = match.ez;
+          match.ex = v.cx - 0.7;
+          match.ez = v.cz + 1.85;
+          match.phase = 'spike_window';
+          match.phaseT = 0;
+          match.dur = 1.32;
+          match.targetX = match.ex; match.targetZ = match.ez;
+          match.showRing = true;
+          match.callout = 'HIGH SET AT THE NET! Move in & press X or Space to SPIKE!';
+        }
+      } else if (match.phase === 'spike_window') {
+        match.phaseT += dt;
+        const u = Math.min(1, match.phaseT / match.dur);
+        b.x = T.MathUtils.lerp(match.sx, match.ex, u);
+        b.z = T.MathUtils.lerp(match.sz, match.ez, u);
+        b.y = world.ground(b.x, b.z) + 0.30 + T.MathUtils.lerp(2.1, 0.4, u) + 4 * u * (1 - u) * 2.05;
+        match.actionLabel = 'SPIKE!';
+        match.canAct = true;
+        if (u >= 1) {
+          scoreVolleyballPoint(false, 'Missed the spike', notify);
+        }
+      } else if (match.phase === 'point_pause') {
+        match.phaseT += dt;
+        match.canAct = false;
+        if (match.phaseT >= match.dur) {
+          match.phase = 'serve_ready';
+          match.callout = 'Your serve! Press X or Space to serve.';
+          match.actionLabel = 'Serve';
+          match.canAct = true;
+        }
+      }
+    }
+
+    // ---- 3. IM SOCCER UPDATE ----
+    else if (v.sport === 'soccer') {
+      const lookX = Math.sin(playerYaw), lookZ = -Math.cos(playerYaw);
+      if (match.phase === 'goal_pause') {
+        match.phaseT += dt;
+        match.canAct = false;
+        if (match.phaseT >= match.dur) {
+          match.phase = 'live';
+          match.holder = 'free';
+          b.x = v.cx; b.z = v.cz; b.y = world.ground(v.cx, v.cz) + 0.44;
+          match.vx = 0; match.vy = 0; match.vz = 0;
+          match.callout = 'Kickoff at midfield! Run onto the ball to dribble!';
+        }
+      } else {
+        if (match.holder === 'player') {
+          b.x = playerPos.x + lookX * 0.92;
+          b.z = playerPos.z + lookZ * 0.92;
+          b.y = world.ground(b.x, b.z) + 0.44;
+          match.actionLabel = 'Shoot / Pass';
+          match.canAct = true;
+          // Show subtle gold ring in opponent goal mouth as aim cue!
+          match.targetX = v.cx + (v.halfLen - 0.5) * v.ux;
+          match.targetZ = v.cz + (v.halfLen - 0.5) * v.uz;
+          match.showRing = true;
+        } else {
+          // Ball physics rolling & bouncing on grass
+          b.x += match.vx * dt;
+          b.z += match.vz * dt;
+          match.vy -= 13.5 * dt;
+          const gY = world.ground(b.x, b.z) + 0.44;
+          b.y += match.vy * dt;
+          if (b.y <= gY) {
+            b.y = gY;
+            match.vy = Math.abs(match.vy) > 1.2 ? -match.vy * 0.45 : 0;
+            const drag = Math.exp(-dt * 2.1);
+            match.vx *= drag; match.vz *= drag;
+          }
+          // Check Goal detection in local (u, v) pitch coordinates!
+          const bu = (b.x - v.cx) * v.ux + (b.z - v.cz) * v.uz;
+          const bv = (b.x - v.cx) * v.vx + (b.z - v.cz) * v.vz;
+          if (bu >= v.halfLen - 0.6 && Math.abs(bv) <= 3.55) {
+            // Did opponent keeper save it?
+            const keeperDist = Math.abs(bv - v.state.iOppKeeperV);
+            if (keeperDist < 0.85 && Math.hypot(match.vx, match.vz) < 17) {
+              audio.play('kick', 0.55);
+              match.vx = -v.ux * 11; match.vz = -v.uz * 11; match.vy = 3.2;
+              match.callout = 'Keeper makes a diving save! Rebound is live!';
+            } else {
+              match.youScore++;
+              match.streak++;
+              audio.play('score', 0.65);
+              match.phase = 'goal_pause';
+              match.phaseT = 0;
+              match.dur = 1.6;
+              match.vx = 0; match.vz = 0; match.vy = 0;
+              match.callout = `GOOOAL!! Boilermakers lead ${match.youScore}-${match.oppScore}!`;
+              if (notify) notify(`⚽ GOAL! (${match.youScore}-${match.oppScore})`);
+            }
+          } else {
+            // Keep ball cleanly inside pitch sidelines
+            const clampedU = T.MathUtils.clamp(bu, -v.halfLen + 1.0, v.halfLen - 1.0);
+            const clampedV = T.MathUtils.clamp(bv, -v.halfWid + 1.0, v.halfWid - 1.0);
+            if (clampedU !== bu) { match.vx *= -0.5; match.vz *= -0.5; }
+            if (clampedV !== bv) { match.vx *= -0.5; match.vz *= -0.5; }
+            b.x = v.cx + clampedU * v.ux + clampedV * v.vx;
+            b.z = v.cz + clampedU * v.uz + clampedV * v.vz;
+          }
+          // Auto-pickup when player runs onto the loose ball!
+          match.phaseT += dt;
+          if (match.phase === 'live' && match.phaseT > 0.35 && Math.hypot(playerPos.x - b.x, playerPos.z - b.z) < 1.85) {
+            match.holder = 'player';
+            match.callout = 'You got the ball! Aim at the goal & press X to shoot!';
+          }
+          match.actionLabel = 'Call for Pass';
+          match.canAct = true;
+          match.targetX = b.x; match.targetZ = b.z;
+          match.showRing = true;
+        }
+        // Update shared pitch coords for NPC teammates & goalkeepers
+        const curBu = (b.x - v.cx) * v.ux + (b.z - v.cz) * v.uz;
+        const curBv = (b.x - v.cx) * v.vx + (b.z - v.cz) * v.vz;
+        v.state.iBu = curBu;
+        v.state.iBv = curBv;
+        v.state.iOppKeeperV = T.MathUtils.lerp(v.state.iOppKeeperV, T.MathUtils.clamp(curBv * 0.42, -2.6, 2.6), dt * 2.4);
+        v.state.iMyKeeperV = T.MathUtils.lerp(v.state.iMyKeeperV, T.MathUtils.clamp(curBv * 0.35, -2.4, 2.4), dt * 2.4);
+      }
+    }
+
+    // ---- 4. IM FLAG FOOTBALL UPDATE ----
+    else if (v.sport === 'football') {
+      v.state.iPlayerX = playerPos.x;
+      v.state.iPlayerZ = playerPos.z;
+      const goalLineZ = v.cz - 25.0; // North endzone goal line!
+
+      if (match.phase === 'qb_hold') {
+        v.state.iPlayClock += dt;
+        b.x = playerPos.x + 0.25;
+        b.z = playerPos.z - 0.30;
+        b.y = playerPos.y + 1.38;
+        b.yaw = -playerYaw; b.pitch = 0.1;
+        // Highlight receiver closest to player's aim with the gold ring!
+        const lookX = Math.sin(playerYaw), lookZ = -Math.cos(playerYaw);
+        let bestPos = null, bestSc = -Infinity, bestSlot = 1;
+        for (let i = 0; i < v.athletes.length; i++) {
+          const a = v.athletes[i];
+          if (a.team !== 0 || a.slot === 0) continue;
+          const dx = a.livePos.x - playerPos.x, dz = a.livePos.z - playerPos.z;
+          const d = Math.hypot(dx, dz) || 1;
+          const sc = ((dx * lookX + dz * lookZ) / d) * 2.0 - d * 0.015;
+          if (sc > bestSc) { bestSc = sc; bestPos = a.livePos; bestSlot = a.slot; }
+        }
+        v.state.iTargetSlot = bestSlot;
+        if (bestPos) {
+          match.targetX = bestPos.x; match.targetZ = bestPos.z;
+          match.showRing = true;
+        }
+        match.actionLabel = 'Throw Pass';
+        match.canAct = true;
+        // QB scramble! If player runs past scrimmage line, switch to player_carry!
+        if (playerPos.z < match.scrimZ - 1.5) {
+          match.phase = 'player_carry';
+          v.state.iPhase = 'player_carry';
+          match.callout = 'QB SCRAMBLE!! Sprint past the North goal line for a Touchdown!';
+        }
+      } else if (match.phase === 'player_carry') {
+        v.state.iPlayClock += dt;
+        b.x = playerPos.x + 0.22; b.z = playerPos.z - 0.22;
+        b.y = playerPos.y + 1.25;
+        b.yaw = -playerYaw; b.pitch = 0;
+        match.targetX = v.cx; match.targetZ = goalLineZ;
+        match.showRing = true;
+        match.actionLabel = 'Juke';
+        match.canAct = true;
+        if (playerPos.z <= goalLineZ) {
+          match.youScore += 7;
+          match.streak++;
+          audio.play('score', 0.70);
+          match.phase = 'td_pause';
+          match.phaseT = 0;
+          match.dur = 1.8;
+          match.callout = `TOUCHDOWN BOILERMAKERS!! (+7 · Gold ${match.youScore}-${match.oppScore} Black)`;
+          if (notify) notify(`🏈 TOUCHDOWN! (${match.youScore}-${match.oppScore})`);
+        } else {
+          // Check if any Black defender pulls player's flag!
+          for (let i = 0; i < v.athletes.length; i++) {
+            const a = v.athletes[i];
+            if (a.team !== 1) continue;
+            if (Math.hypot(a.livePos.x - playerPos.x, a.livePos.z - playerPos.z) < 1.45) {
+              audio.play('miss', 0.45);
+              const gained = Math.max(0, Math.round(match.scrimZ - playerPos.z));
+              match.scrimZ = T.MathUtils.clamp(playerPos.z, goalLineZ + 6, v.cz + 18);
+              match.down = match.down >= 4 ? 1 : match.down + 1;
+              match.phase = 'td_pause';
+              match.phaseT = 0;
+              match.dur = 1.25;
+              match.callout = `Flag pulled after +${gained} yds! Next play: Down ${match.down}`;
+              break;
+            }
+          }
+        }
+      } else if (match.phase === 'pass_air') {
+        match.phaseT += dt;
+        const u = Math.min(1, match.phaseT / match.dur);
+        b.x = T.MathUtils.lerp(match.sx, match.ex, u);
+        b.z = T.MathUtils.lerp(match.sz, match.ez, u);
+        b.y = world.ground(b.x, b.z) + 1.65 + 4 * u * (1 - u) * 4.8;
+        b.yaw = Math.atan2(match.ex - match.sx, match.ez - match.sz);
+        b.pitch = (0.5 - u) * 0.9;
+        match.targetX = match.ex; match.targetZ = match.ez;
+        match.showRing = true;
+        match.canAct = false;
+        if (u >= 1) {
+          // Caught by Gold receiver -> sprint for endzone!
+          audio.play('volleyball', 0.55);
+          match.phase = 'run_after_catch';
+          match.phaseT = 0;
+          match.dur = 1.9;
+          v.state.iPhase = 'run_after_catch';
+          v.state.iCatchSlot = v.state.iTargetSlot;
+          match.callout = 'CAUGHT!! Receiver sprinting for the endzone!';
+        }
+      } else if (match.phase === 'run_after_catch') {
+        match.phaseT += dt;
+        b.z -= 11.5 * dt;
+        b.y = world.ground(b.x, b.z) + 1.38;
+        b.yaw = Math.PI; b.pitch = 0;
+        match.showRing = false;
+        match.canAct = false;
+        if (b.z <= goalLineZ) {
+          match.youScore += 7;
+          match.streak++;
+          audio.play('score', 0.70);
+          match.phase = 'td_pause';
+          match.phaseT = 0;
+          match.dur = 1.8;
+          match.scrimZ = v.cz + 12;
+          match.down = 1;
+          match.callout = `TOUCHDOWN PASS!! (+7 · Gold ${match.youScore}-${match.oppScore} Black)`;
+          if (notify) notify(`🏈 TOUCHDOWN PASS! (${match.youScore}-${match.oppScore})`);
+        } else if (match.phaseT >= match.dur) {
+          audio.play('score', 0.42);
+          match.scrimZ = T.MathUtils.clamp(b.z, goalLineZ + 6, v.cz + 16);
+          match.down = 1;
+          match.phase = 'td_pause';
+          match.phaseT = 0;
+          match.dur = 1.25;
+          match.callout = 'FIRST DOWN! Huge gain — huddle up for next snap!';
+        }
+      } else if (match.phase === 'td_pause') {
+        match.phaseT += dt;
+        match.canAct = false;
+        match.showRing = false;
+        if (match.phaseT >= match.dur) {
+          match.phase = 'qb_hold';
+          v.state.iScrimZ = match.scrimZ;
+          v.state.iPlayClock = 0;
+          v.state.iPhase = 'qb_hold';
+          match.callout = `Down ${match.down} · Aim at a Gold receiver & press X to throw!`;
+          match.actionLabel = 'Throw Pass';
+          match.canAct = true;
+        }
+      }
+    }
+
+    // ---- 5. PICKUP BASKETBALL UPDATE ----
+    else if (v.sport === 'basketball') {
+      v.state.iPlayerX = playerPos.x;
+      v.state.iPlayerZ = playerPos.z;
+      const hoopX = v.cx + v.rimOffset, hoopZ = v.cz;
+      const rimY = world.ground(hoopX, hoopZ) + 0.30 + v.rimHeight;
+
+      if (match.phase === 'live' && match.holder === 'player') {
+        const lookX = Math.sin(playerYaw), lookZ = -Math.cos(playerYaw);
+        b.x = playerPos.x + lookX * 0.62;
+        b.z = playerPos.z + lookZ * 0.62;
+        b.y = world.ground(b.x, b.z) + 0.44 + Math.abs(Math.sin(t * 7.6)) * 0.85;
+        const dist = Math.hypot(hoopX - playerPos.x, hoopZ - playerPos.z);
+        match.actionLabel = dist >= 6.4 ? 'Shoot 3PT' : 'Shoot Jumper';
+        match.canAct = true;
+        match.targetX = hoopX; match.targetZ = hoopZ;
+        match.showRing = true;
+      } else if (match.phase === 'shot_air') {
+        match.phaseT += dt;
+        const u = Math.min(1, match.phaseT / match.dur);
+        const startY = world.ground(match.sx, match.sz) + 2.25;
+        b.x = T.MathUtils.lerp(match.sx, match.ex, u);
+        b.z = T.MathUtils.lerp(match.sz, match.ez, u);
+        const arcPeak = Math.max(startY, rimY) + 1.85;
+        b.y = T.MathUtils.lerp(startY, rimY + 0.10, u) + 4 * u * (1 - u) * (arcPeak - (startY + rimY) * 0.5);
+        match.canAct = false;
+        if (u >= 1) {
+          if (match.shotWillScore) {
+            match.youScore += match.shotPts;
+            match.streak++;
+            audio.play('swish', 0.65);
+            audio.play('score', 0.45);
+            match.callout = match.shotPts === 3 ? `SPLASH!! +3 (Gold ${match.youScore}-${match.oppScore})` : `SWISH!! +2 (Gold ${match.youScore}-${match.oppScore})`;
+            if (notify) notify(`🏀 ${match.shotPts === 3 ? '3-POINTER!' : 'BUCKET!'} (${match.youScore}-${match.oppScore})`);
+          } else {
+            match.oppScore += 2;
+            match.streak = 0;
+            audio.play('miss', 0.45);
+            match.callout = `Off the iron! Black scores on the break (${match.youScore}-${match.oppScore}).`;
+          }
+          match.phase = 'rebound_pause';
+          match.phaseT = 0;
+          match.dur = 1.05;
+        }
+      } else if (match.phase === 'rebound_pause') {
+        match.phaseT += dt;
+        const u = Math.min(1, match.phaseT / match.dur);
+        const gy = world.ground(match.ex, match.ez) + 0.44;
+        b.y = u < 0.45 ? T.MathUtils.lerp(rimY, gy, u / 0.45) : gy + Math.sin(((u - 0.45) / 0.55) * Math.PI) * 0.9;
+        match.canAct = false;
+        if (u >= 1) {
+          match.phase = 'live';
+          match.holder = 'player';
+          match.callout = 'Your rock! Drive or pull up with X!';
+        }
+      }
+    }
+
+    // Update target ring transform
+    if (match.showRing) {
+      targetRing.visible = true;
+      const ry = world.ground(match.targetX, match.targetZ) + 0.34;
+      targetRing.position.set(match.targetX, ry, match.targetZ);
+      const pulse = 1.0 + Math.sin(t * 7.0) * 0.10;
+      targetRing.scale.setScalar(pulse);
+    } else {
+      targetRing.visible = false;
+    }
+  }
+
+  function status(playerPos) {
+    if (activeVenue && match) {
+      const v = activeVenue;
+      let scoreA = String(match.youScore);
+      let scoreB = String(match.oppScore);
+      if (v.sport === 'tennis') {
+        if (match.youScore >= 3 && match.oppScore >= 3) {
+          if (match.youScore === match.oppScore) { scoreA = '40'; scoreB = '40'; }
+          else if (match.youScore > match.oppScore) { scoreA = 'AD'; scoreB = '40'; }
+          else { scoreA = '40'; scoreB = 'AD'; }
+        } else {
+          scoreA = TENNIS_POINTS[Math.min(3, match.youScore)];
+          scoreB = TENNIS_POINTS[Math.min(3, match.oppScore)];
+        }
+      }
+      return {
+        near: true,
+        active: true,
+        venueId: v.id,
+        sport: v.sport,
+        icon: v.icon,
+        label: v.label,
+        scoreA,
+        scoreB,
+        setsA: match.youGames,
+        setsB: match.oppGames,
+        streak: match.streak,
+        callout: match.callout,
+        actionLabel: match.actionLabel,
+        canAct: match.canAct,
+        spaceActs: v.sport === 'tennis' || v.sport === 'volleyball',
+      };
+    }
+    const near = findNearestVenue(playerPos);
+    if (!near) return { near: false, active: false };
+    return {
+      near: true,
+      active: false,
+      venueId: near.id,
+      sport: near.sport,
+      icon: near.icon,
+      label: near.label,
+      callout: '',
+      actionLabel: '',
+      canAct: false,
+      spaceActs: false,
+    };
+  }
 
   let activeCount = 0;
 
-  function update(hour, t, camera) {
+  function update(hour, t, camera, dt = 0.016, playerPos = null, playerYaw = 0, allowPlay = true, notify = null) {
+    if (!allowPlay && activeVenue) leaveGame(null, true);
+    if (activeVenue) updateInteractive(Math.min(0.05, dt), t, playerPos, playerYaw, notify);
+
     const activeHour = isSportsActivityHour(hour);
     const evening = world.evening?.value ?? 0;
-    const nightLights = activeHour ? T.MathUtils.smoothstep(evening, 0.22, 0.72) : 0;
+    const nightLights = (activeHour || activeVenue) ? T.MathUtils.smoothstep(evening, 0.22, 0.72) : 0;
     floodUniform.value = nightLights;
 
     if (lampMat) lampMat.emissiveIntensity = 0.08 + nightLights * 2.45;
@@ -1168,16 +2721,16 @@ export function createSportsActivities(scene, world) {
       poolMat.opacity = nightLights * 0.58;
     }
 
-    // Distance-cull each venue cluster cleanly (0 draw calls & 0 CPU when far away!)
     let totalVisible = 0;
     const nearJohnston = Math.hypot(camera.x - 485.2, camera.z - 761.2) < 155;
-    const nearCorecIm = Math.hypot(camera.x + 992, camera.z + 22) < 330;
+    const nearCorecIm = Math.hypot(camera.x + 1035, camera.z + 18) < 385;
     staticGroup.visible = nearJohnston || nearCorecIm;
 
     for (let i = 0; i < clusters.length; i++) {
       const c = clusters[i];
       const dx = camera.x - c.cx, dz = camera.z - c.cz;
-      const show = activeHour && (dx * dx + dz * dz < c.radius * c.radius);
+      const forced = activeVenue && activeVenue.clusterIndex === i;
+      const show = forced || (activeHour && (dx * dx + dz * dz < c.radius * c.radius));
       c.group.visible = show;
       if (show) {
         c.update(t);
@@ -1199,12 +2752,35 @@ export function createSportsActivities(scene, world) {
     return closest;
   }
 
+  function debugState() {
+    return {
+      venues: venues.map((v) => ({ id: v.id, sport: v.sport, label: v.label, cx: v.cx, cz: v.cz })),
+      activeVenueId: activeVenue?.id || null,
+      activeCount,
+      match: match ? {
+        youScore: match.youScore,
+        oppScore: match.oppScore,
+        phase: match.phase,
+        callout: match.callout,
+      } : null,
+    };
+  }
+
+  function joinById(id, notify = null) {
+    const v = venues.find((x) => x.id === id);
+    return v ? joinVenue(v, notify) : null;
+  }
+
   function dispose() {
     for (const c of clusters) c.dispose();
     athleteMat.dispose();
     ballMat.dispose();
     racketMat.dispose();
     staticMat.dispose();
+    ringGeo.dispose();
+    ringMat.dispose();
+    playerRacketGeo.dispose();
+    playerRacketMat.dispose();
     if (staticMesh) staticMesh.geometry.dispose();
     if (goalNetMesh) goalNetMesh.geometry.dispose();
     if (goalNetMat) goalNetMat.dispose();
@@ -1216,5 +2792,16 @@ export function createSportsActivities(scene, world) {
     if (poolTex) poolTex.dispose();
   }
 
-  return { update, nearby, dispose, count: () => activeCount };
+  return {
+    update,
+    nearby,
+    status,
+    toggleJoin,
+    joinById,
+    triggerAction,
+    leaveGame,
+    debugState,
+    dispose,
+    count: () => activeCount,
+  };
 }

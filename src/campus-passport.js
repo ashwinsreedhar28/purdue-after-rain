@@ -35,6 +35,7 @@ export const LANDMARK_FACTS = {
   'Triple XXX Family Restaurant': { year: '1929', fact: 'Indiana’s oldest drive-in restaurant, famed for root beer and the Duane Purvis All-American peanut-butter burger.' },
   'Neon Cactus': { year: '1988', fact: 'Levee nightlife staple known for piano-bar singalongs, 32-ounce cups, and Thursday night crowds.' },
   'Sinninger Pond': { year: '2008', fact: 'Mirror-still reflecting pool beside Beering Hall and the second stop on the classic Fountain Run.' },
+  'Lion Head Fountain': { year: '1904', fact: 'Donated by the Class of 1903 and restored by the Purdue Reamer Club in 2001. Tradition says drinking from the four stone lion heads brings exam good luck.' },
   'John Purdue Statue': { year: '2013', fact: 'Bronze likeness of university founder John Purdue seated along Memorial Mall across from his gravesite.' },
   'John Purdue Gravesite': { year: '1876', fact: 'University founder John Purdue is buried on Memorial Mall facing University Hall, just as he requested.' },
   'Hicks Undergraduate Library': { year: '1982', fact: 'Underground library beneath Memorial Mall, affectionately nicknamed “The Underground” during finals week.' },

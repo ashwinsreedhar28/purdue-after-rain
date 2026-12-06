@@ -1902,7 +1902,7 @@ function buildCarySouth(scene, b, material, world) {
 // 5. WINDSOR HALLS (128488698) — Collegiate Georgian / Tudor Residence Complex
 //    Historic angled brick & slate courtyard wings along 3rd St Mall & Russell St
 // ============================================================================
-function buildWindsorHalls(scene, b, material) {
+function buildWindsorHalls(scene, b, material, world) {
   const m = landmarkBuilder(scene, b, material);
   const wallTop = 12.2;
   const roofRise = 5.0; // steep pitched slate roofs up to 17.2m; chimneys/cupola to 17.8m
@@ -1916,22 +1916,61 @@ function buildWindsorHalls(scene, b, material) {
   // (maxEdge = 8.5, maxDepth = 1 keeps the 112-vertex ring super crisp & lean!)
   addPitchedRoof(m, b, wallTop - 0.06, roofRise, 0.70, P.slateDark, 8.5, 1);
 
-  // Classical arched brick-and-limestone courtyard entry portico helper
-  function addGeorgianPortico(wall, u) {
-    // Flanking limestone pilasters + classical triangular pediment
-    wall.box(4.8, 4.4, 0.56, u, 2.2, 0.26, P.stoneLight, 3);
-    for (const sx of [-1.85, 1.85]) {
-      wall.box(0.56, 4.4, 0.78, u + sx, 2.2, 0.38, P.creamTrim, 3);
+  // Classical Collegiate Georgian limestone pedimented entry portico with exact terrain-grounded steps,
+  // dark-bronze double doors, fanlight transom, brushed hardware & warm flanking brass lanterns.
+  function addGeorgianPortico(wall, u, wx, wz, nx, nz) {
+    const gWall = world ? world.ground(wx + nx * 0.25, wz + nz * 0.25) - b.y : 0;
+    const gOut = world ? world.ground(wx + nx * 1.95, wz + nz * 1.95) - b.y : 0;
+    const gMin = Math.min(gWall, gOut);
+    const doorY = Math.max(gWall, gOut) + 0.06;
+    const topY = doorY + 4.35;
+
+    // Grounded stone threshold landing + foundation skirt & adaptive front steps
+    const skirt = Math.max(0.65, doorY - (gMin - 0.75));
+    wall.box(5.0, skirt, 1.85, u, doorY - skirt * 0.5, 0.92, P.stoneMid, 3);
+    wall.box(2.8, 0.035, 0.80, u, doorY + 0.015, 0.92, '#25282c', 0);
+    const drop = doorY - gOut;
+    if (drop > 0.18 && drop < 1.5) {
+      const steps = Math.min(3, Math.max(1, Math.round(drop / 0.17)));
+      for (let s = 0; s < steps; s++) {
+        const sy = doorY - ((s + 1) / (steps + 1)) * drop;
+        const sh = Math.max(0.30, sy - (gMin - 0.65));
+        wall.box(4.6, sh, 0.42, u, sy - sh * 0.5, 1.85 + 0.21 + s * 0.40, P.stoneLight, 3);
+      }
     }
-    wall.box(5.3, 0.34, 0.96, u, 4.52, 0.44, P.stoneLight, 3);
-    wall.extrude([[-2.65, 0], [2.65, 0], [0, 1.38]], 0.88, u, 4.68, -0.02, P.stoneLight, 3);
-    // Arched Georgian fanlight doorway & warm interior foyer glow
-    wall.quad(2.3, 2.9, u, 1.65, 0.58, P.glassWarmB, 5);
-    wall.quad(0.08, 2.9, u, 1.65, 0.61, P.creamTrim, 3);
-    wall.quad(2.3, 0.08, u, 2.45, 0.61, P.creamTrim, 3);
-    // Grounded stone entry steps
-    wall.box(4.9, 0.42, 1.45, u, 0.05, 0.72, P.stoneMid, 3);
+
+    // Flanking limestone pilasters, projecting canopy cornice & classical triangular pediment
+    wall.box(4.9, 4.25, 0.52, u, doorY + 2.12, 0.24, P.stoneLight, 3);
+    for (const sx of [-1.92, 1.92]) {
+      wall.box(0.54, 4.25, 0.82, u + sx, doorY + 2.12, 0.40, P.creamTrim, 3);
+      // Warm flanking colonial brass entrance lanterns
+      wall.box(0.16, 0.36, 0.18, u + sx, doorY + 2.30, 0.86, '#282b30', 0);
+      wall.quad(0.11, 0.22, u + sx, doorY + 2.30, 0.96, '#ffe2a6', 5);
+    }
+    wall.box(5.4, 0.36, 1.48, u, topY - 0.12, 0.72, P.stoneLight, 3);
+    wall.extrude([[-2.7, 0], [2.7, 0], [0, 1.25]], 1.42, u, topY + 0.06, 0.02, P.stoneLight, 3);
+    wall.box(3.4, 0.05, 0.85, u, topY - 0.32, 0.92, P.glassWarmB, 5);
+
+    // Recessed Georgian double glass doors, transom bar, kickplate & twin brushed pull handles
+    wall.quad(2.55, 2.95, u, doorY + 1.50, 0.54, P.glassWarmB, 5);
+    wall.quad(0.085, 2.95, u, doorY + 1.50, 0.57, '#282b30', 0);
+    wall.quad(2.55, 0.09, u, doorY + 2.26, 0.57, '#282b30', 0);
+    wall.quad(2.55, 0.28, u, doorY + 0.14, 0.57, '#282b30', 0);
+    for (const s of [-1, 1]) {
+      wall.quad(0.05, 0.50, u + s * 0.16, doorY + 1.12, 0.59, P.creamTrim, 3);
+    }
   }
+
+  // Exact real-world Windsor Halls primary OSM entrances (3rd St North, Courtyards, West Wood Hall & Russell St)
+  const windsorPortals = [
+    { x: -586.70, z: 157.55, nx: 0.0, nz: -1.0, sign: true },   // 3rd St Mall main north portal!
+    { x: -586.80, z: 171.15, nx: 0.0, nz: 1.0 },                // North inner courtyard
+    { x: -586.55, z: 229.50, nx: 0.0, nz: -1.0 },               // South inner courtyard
+    { x: -586.60, z: 242.65, nx: 0.0, nz: 1.0 },                // South lawn facing Shealy
+    { x: -663.85, z: 252.90, nx: -1.0, nz: 0.0 },               // West Wood Hall street portal
+    { x: -557.10, z: 188.75, nx: 0.72, nz: 0.69 },              // NE Russell St / Warren wing
+    { x: -556.70, z: 211.50, nx: 0.71, nz: -0.71 },             // SE Russell St / Vawter wing
+  ];
 
   visitEdges(m, b, 5.5, (wall, e) => {
     const { span } = e;
@@ -1942,11 +1981,8 @@ function buildWindsorHalls(scene, b, material) {
     wall.box(span + 0.22, 0.30, 0.40, 0, wallTop - 0.10, 0.15, P.creamTrim, 3);
     wall.box(span + 0.28, 0.14, 0.46, 0, wallTop + 0.10, 0.18, P.slateMid, 2);
 
-    // Classical Georgian arched entry porticos on key courtyard & perimeter wings
-    const hasPortico = span >= 19.0 && (e.i === 2 || e.i === 40 || e.i === 58 || e.i === 79 || e.i === 98);
-    if (hasPortico) {
-      addGeorgianPortico(wall, 0);
-    }
+    // Check if any real portal sits near this edge so ground windows clear it cleanly
+    const hasPortico = windsorPortals.some((p) => Math.hypot(p.x - e.mx, p.z - e.mz) < 4.5);
 
     // Rhythmic multi-pane Georgian dorm windows across 3 stories
     const bayStep = span >= 18 ? 5.2 : 4.8;
@@ -1956,7 +1992,7 @@ function buildWindsorHalls(scene, b, material) {
       for (let bi = 0; bi < bays; bi++) {
         const u = -((bays - 1) * 0.5) * pitch + bi * pitch;
         const hash = (e.i * 9 + bi * 5) % 11;
-        const skipGround = hasPortico && Math.abs(u) < 3.0;
+        const skipGround = hasPortico && Math.abs(u) < 3.2;
         if (!skipGround) {
           addGothicWindow(wall, u, 3.25, 1.26, 1.72, hash < 6, {
             stone: P.creamTrim,
@@ -1987,6 +2023,13 @@ function buildWindsorHalls(scene, b, material) {
       }
     }
   });
+
+  // Place all 7 grounded Collegiate Georgian entrance porticos at true Windsor OSM doorway locations!
+  for (const p of windsorPortals) {
+    const len = Math.hypot(p.nx, p.nz) || 1;
+    const wf = wallFrame(m, p.x - b.x, p.z - b.z, p.nx / len, p.nz / len);
+    addGeorgianPortico(wf, 0, p.x, p.z, p.nx / len, p.nz / len);
+  }
 
   // Historic Windsor brick chimneys with Bedford limestone caps along the courtyard wings
   const chimneys = [

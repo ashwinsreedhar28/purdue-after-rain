@@ -12,6 +12,7 @@ import { createBarNightlife } from './bar-crowds.js';
 import { createBarLighting } from './bar-lighting.js';
 import { createBarLines } from './bar-lines.js';
 import { createSportsActivities } from './sports-activities.js';
+import { createVarsityTeams } from './varsity-teams.js';
 import { buildChaunceyCruisers } from './chauncey-cruisers.js';
 import { buildVerveCrew } from './landmarks/verve-crew.js';
 import { createMarchingBand } from './landmarks/marching-band.js';
@@ -889,17 +890,18 @@ export function neighborhoodScenes(scene,world,material){
   const thirdStPlaza=buildThirdStreetPlaza(scene,world,material);
   const paoSculptures=buildPaoSculptures(scene,world,material);
   const sports=createSportsActivities(scene,world);
+  const varsity=createVarsityTeams(scene,world);
   const apartmentGarages=buildApartmentGarages(scene,world,material);
   const chaunceyCruisers=buildChaunceyCruisers(scene,world);
   const verveCrew=buildVerveCrew(scene,world);
   const marchingBand=createMarchingBand(scene,world);
-  const nearbySources=[danceNearby,rawls.nearby,chiller.nearby,bars.nearby,barLines.nearby,thirdStPlaza.nearby,sports.nearby,chaunceyCruisers.nearby,verveCrew.nearby,marchingBand.nearby];
+  const nearbySources=[danceNearby,rawls.nearby,chiller.nearby,bars.nearby,barLines.nearby,thirdStPlaza.nearby,sports.nearby,varsity.nearby,chaunceyCruisers.nearby,verveCrew.nearby,marchingBand.nearby];
   let start=-1,lastHour=-1;
-  const state={dancers:0,arrest:false,elapsed:0,rawlsSmokers:0,chillerSmoker:false,barCrowds:0,barLines:0,sportsPlayers:0,garageCars:0,chaunceyCruisers:false,chaunceyTruck:null,chaunceyCyclists:[],verveCrew:0,marchingBand:0};
+  const state={dancers:0,arrest:false,elapsed:0,rawlsSmokers:0,chillerSmoker:false,barCrowds:0,barLines:0,sportsPlayers:0,varsityAthletes:0,garageCars:0,chaunceyCruisers:false,chaunceyTruck:null,chaunceyCyclists:[],verveCrew:0,marchingBand:0};
   const truckSnapshot={x:0,y:0,z:0,heading:0};
   const cyclistSnapshots=chaunceyCruisers.cyclists.map(r=>({name:r.spec.name,x:r.x,y:r.y,z:r.z,heading:r.heading}));
   state.chaunceyCyclists=cyclistSnapshots;
-  function update(hour,t,camera,player,ampmArrestElapsed){
+  function update(hour,t,camera,player,ampmArrestElapsed,dt=0.016,yaw=0,allowSports=true,notify=null){
     const nearPark=Math.hypot(camera.x-parkCenter.x,camera.z-parkCenter.z)<100;
     const cookout=nearPark&&isCookoutHour(hour);
     crowd.visible=cookout;
@@ -926,7 +928,8 @@ export function neighborhoodScenes(scene,world,material){
     barLights.update(hour,t,camera);
     thirdStPlaza.update(t,camera);
     paoSculptures.update(camera);
-    const sportsCount=sports.update(hour,t,camera);
+    const sportsCount=sports.update(hour,t,camera,dt,player,yaw,allowSports,notify);
+    const varsityCount=varsity.update(hour,t,camera);
     const garageCarCount=apartmentGarages.update(t,camera);
     const cruisersActive=chaunceyCruisers.update(hour,t,camera,player);
     const verveCrewCount=verveCrew.update(t,camera);
@@ -939,6 +942,7 @@ export function neighborhoodScenes(scene,world,material){
     state.barCrowds=barCount+lineCount;
     state.barLines=lineCount;
     state.sportsPlayers=sportsCount;
+    state.varsityAthletes=varsityCount;
     state.garageCars=garageCarCount;
     state.chaunceyCruisers=cruisersActive;
     state.verveCrew=verveCrewCount;
@@ -965,5 +969,5 @@ export function neighborhoodScenes(scene,world,material){
     }
     return closest;
   }
-  return {update,nearby,state:()=>state,ampm,ampmSleeper:sleeper,earhartLuke:luke};
+  return {update,nearby,state:()=>state,ampm,ampmSleeper:sleeper,earhartLuke:luke,sports};
 }
