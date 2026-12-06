@@ -67,6 +67,7 @@ export function storeOccupancy(kind, shop, hour) {
   if (!isStoreOpen(hours, hour)) return 0;
   const h = ((hour % 24) + 24) % 24;
   if (kind === 'cafe') {
+    if (/Vienna/i.test(shop?.name || '') && (h >= 14.0 || h < 1.0)) return 1.0;
     if (h >= 7.2 && h <= 10.6) return 1.0;
     if (h >= 12.5 && h <= 16.8) return 0.85;
     return 0.58;

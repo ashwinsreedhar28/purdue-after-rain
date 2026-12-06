@@ -231,6 +231,7 @@ export function buildChaunceyPatios(scene, world) {
   const staticCol = makeCollector();
   const noodlesPatronCol = makeCollector();
   const viennaPatronCol = makeCollector();
+  const viennaAfternoonPatronCol = makeCollector();
   const noodlesBulbCol = makeCollector();
   const viennaBulbCol = makeCollector();
   const southStGlowCol = makeCollector();
@@ -377,8 +378,11 @@ export function buildChaunceyPatios(scene, world) {
       const faceYaw = ang + Math.PI;
       addChair(cx, cz, faceYaw, ch.seat || '#5c3c2e');
       if (ch.patron) {
+        const targetCol = (patronTarget === viennaPatronCol && (ch.patron.afternoon || ch.patron.smoker))
+          ? viennaAfternoonPatronCol
+          : patronTarget;
         addSeatedPatron(
-          patronTarget,
+          targetCol,
           cx, cz, faceYaw,
           ch.patron.jacket, ch.patron.skin, ch.patron.pants, ch.patron.hair,
           Boolean(ch.patron.laptop),
@@ -558,12 +562,13 @@ export function buildChaunceyPatios(scene, world) {
     addPlanterBox(529.85, 506.15, 0.56, 0.44, 0.54, '#9a543c', '#3f673f', '#e06c64');
 
     // Main Vienna outdoor seating cluster — 6 cozy European café tables in the west courtyard alcove
+    // Morning regulars (7am–2pm) sit in viennaPatronCol; afternoon-to-night crowd & smokers (2pm–1am) fill every table!
     addCafeTable(522.15, 499.85, {
       round: true, radius: 0.44, topColor: '#7a5438', rimColor: '#262422',
       items: 'cafe',
       chairs: [
         { ang: -1.55, seat: '#5a3a29', patron: { jacket: '#557084', skin: '#d8a688', pants: '#363f4b', hair: '#4d3326', laptop: true } },
-        { ang: 1.65, seat: '#5a3a29' },
+        { ang: 1.65, seat: '#5a3a29', patron: { jacket: '#8c4b3f', skin: '#c99779', pants: '#2c333c', hair: '#2a1d17', afternoon: true } },
       ],
     });
     addCafeTable(519.65, 500.45, {
@@ -571,7 +576,7 @@ export function buildChaunceyPatios(scene, world) {
       umbrella: '#2f4f3c', umbrellaTrim: '#f2e7d2',
       items: 'cafe', ashtray: true,
       chairs: [
-        { ang: -1.55, seat: '#3f5a46' },
+        { ang: -1.55, seat: '#3f5a46', patron: { jacket: '#3b4e43', skin: '#dfb092', pants: '#2f353f', hair: '#493022', afternoon: true } },
         { ang: 1.50, seat: '#3f5a46', patron: { jacket: '#b78950', skin: '#b58468', pants: '#2f353d', hair: '#211c1a', smoker: true } },
       ],
     });
@@ -590,17 +595,17 @@ export function buildChaunceyPatios(scene, world) {
       items: 'cafe', ashtray: true,
       chairs: [
         { ang: -1.55, seat: '#7a3b34', patron: { jacket: '#4d6552', skin: '#cf9e80', pants: '#333b44', hair: '#38271e', laptop: true } },
-        { ang: 0.05, seat: '#7a3b34' },
+        { ang: 0.05, seat: '#7a3b34', patron: { jacket: '#2d3a4b', skin: '#9a684e', pants: '#272c34', hair: '#1c1918', afternoon: true } },
         { ang: 1.55, seat: '#7a3b34', patron: { jacket: '#c8b99c', skin: '#c49375', pants: '#2f3842', hair: '#2e221b', smoker: true } },
       ],
     });
     addCafeTable(521.85, 505.45, {
       round: true, radius: 0.44, topColor: '#7a5438', rimColor: '#262422',
       umbrella: '#2f4f3c', umbrellaTrim: '#f2e7d2',
-      items: 'cafe',
+      items: 'cafe', ashtray: true,
       chairs: [
         { ang: -1.55, seat: '#5a3a29', patron: { jacket: '#68798a', skin: '#dfb192', pants: '#343b44', hair: '#4a3123', laptop: true } },
-        { ang: 1.55, seat: '#5a3a29' },
+        { ang: 1.55, seat: '#5a3a29', patron: { jacket: '#4a3c35', skin: '#d19e7e', pants: '#2b313a', hair: '#221a16', smoker: true } },
       ],
     });
     addCafeTable(519.55, 506.35, {
@@ -608,7 +613,7 @@ export function buildChaunceyPatios(scene, world) {
       items: 'cafe', ashtray: true,
       chairs: [
         { ang: -1.40, seat: '#3f5a46', patron: { jacket: '#5e4338', skin: '#d4a182', pants: '#2f3640', hair: '#241d19', smoker: true } },
-        { ang: 1.65, seat: '#3f5a46' },
+        { ang: 1.65, seat: '#3f5a46', patron: { jacket: '#c39c62', skin: '#ba886b', pants: '#343b44', hair: '#2f2119', afternoon: true } },
       ],
     });
 
@@ -618,7 +623,7 @@ export function buildChaunceyPatios(scene, world) {
       items: 'cafe', ashtray: true,
       chairs: [
         { ang: -1.55, seat: '#5a3a29', patron: { jacket: '#7e5c4a', skin: '#d6a485', pants: '#323942', hair: '#2a1f19', smoker: true } },
-        { ang: 1.55, seat: '#5a3a29' },
+        { ang: 1.55, seat: '#5a3a29', patron: { jacket: '#313a45', skin: '#dca98c', pants: '#2c3138', hair: '#563928', smoker: true } },
       ],
     });
     addCafeTable(531.65, 507.45, {
@@ -626,7 +631,7 @@ export function buildChaunceyPatios(scene, world) {
       umbrella: '#7a2f32', umbrellaTrim: '#f2e7d2',
       items: 'cafe',
       chairs: [
-        { ang: -1.50, seat: '#5a3a29' },
+        { ang: -1.50, seat: '#5a3a29', patron: { jacket: '#6b4752', skin: '#c89477', pants: '#2e353e', hair: '#251d1a', afternoon: true } },
         { ang: 1.55, seat: '#5a3a29', patron: { jacket: '#485c6b', skin: '#bc8a6d', pants: '#2f353d', hair: '#1d1a18' } },
       ],
     });
@@ -1214,6 +1219,11 @@ export function buildChaunceyPatios(scene, world) {
   viennaPatronMesh.receiveShadow = true;
   group.add(viennaPatronMesh);
 
+  const viennaAfternoonPatronMesh = new T.Mesh(viennaAfternoonPatronCol.merge(), patronMat);
+  viennaAfternoonPatronMesh.castShadow = false;
+  viennaAfternoonPatronMesh.receiveShadow = true;
+  group.add(viennaAfternoonPatronMesh);
+
   const noodlesBulbMat = new T.MeshBasicMaterial({ color: '#ffd991', vertexColors: true });
   const noodlesBulbMesh = new T.Mesh(noodlesBulbCol.merge(), noodlesBulbMat);
   group.add(noodlesBulbMesh);
@@ -1227,7 +1237,7 @@ export function buildChaunceyPatios(scene, world) {
   const southStGlowMesh = southStGlowGeo ? new T.Mesh(southStGlowGeo, southStGlowMat) : null;
   if (southStGlowMesh) group.add(southStGlowMesh);
 
-  // Vienna afternoon/evening/sunset seated smokers (12:00–21:30):
+  // Vienna afternoon-to-night seated smokers (14:00–01:00):
   // GPU-instanced lit cigarettes, pulsing cherry-orange embers, and gently curling smoke wisps
   const PUFFS_PER_SMOKER = 7;
   const smokerCount = viennaSmokers.length;
@@ -1288,17 +1298,22 @@ export function buildChaunceyPatios(scene, world) {
     const wKind = weather?.kind ?? 'clear';
     const wStr = Number.isFinite(weather?.strength) ? weather.strength : (wKind === 'clear' ? 0 : 1);
     const badWeather = (wKind === 'rain' || wKind === 'snow') && wStr > 0.22;
+    // Vienna's sheltered brick courtyard has large patio umbrellas, so patrons stay out in light rain
+    const viennaSevereWeather = (wKind === 'snow' && wStr > 0.55) || (wKind === 'rain' && wStr > 0.85);
     const h = ((Number.isFinite(hour) ? hour : 13) % 24 + 24) % 24;
     const noodlesOpen = isStoreOpen('Noodles & Company', h);
     const viennaOpen = isStoreOpen('Vienna Coffee House & Bakery', h);
+    // Vienna patio rush & hangout smokers populate from 2:00 PM straight through night (14:00–01:00)
+    const viennaAfternoonToNight = h >= 14.0 || h < 1.0;
 
     noodlesPatronMesh.visible = !badWeather && noodlesOpen;
-    viennaPatronMesh.visible = !badWeather && viennaOpen;
+    viennaPatronMesh.visible = !viennaSevereWeather && (viennaOpen || viennaAfternoonToNight);
+    viennaAfternoonPatronMesh.visible = !viennaSevereWeather && viennaAfternoonToNight;
 
-    // Warm festoon café bulbs glow at golden hour / evening while each patio is open
+    // Warm festoon café bulbs glow at golden hour / evening while each patio is active
     const dusk = h >= 17.0 || h < 6.5;
     noodlesBulbMesh.visible = dusk && noodlesOpen;
-    viennaBulbMesh.visible = dusk && viennaOpen;
+    viennaBulbMesh.visible = dusk && (viennaOpen || viennaAfternoonToNight);
     if (southStGlowMesh) {
       southStGlowMesh.visible = true;
       const g = dusk ? 1.0 : 0.72;
@@ -1310,10 +1325,10 @@ export function buildChaunceyPatios(scene, world) {
       viennaBulbMat.color.setRGB(1.0 * intensity, 0.85 * intensity, 0.56 * intensity);
     }
 
-    // Vienna seated smokers active during afternoon / evening / sunset (12:00–21:30)
+    // Vienna seated smokers active from 2:00 PM through night (14:00–01:00)
     const vdx = px - viennaX;
     const vdz = pz - viennaZ;
-    const showSmokers = !badWeather && viennaOpen && h >= 12.0 && h <= 21.5 && (vdx * vdx + vdz * vdz < 95 * 95);
+    const showSmokers = !viennaSevereWeather && viennaAfternoonToNight && (vdx * vdx + vdz * vdz < 95 * 95);
     cigMesh.visible = showSmokers;
     emberMesh.visible = showSmokers;
     smokeMesh.visible = showSmokers;

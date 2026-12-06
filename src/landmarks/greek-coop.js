@@ -41,6 +41,7 @@ export const towerAcresHeights = {
   301841333: 9.8,  // Delta Delta Delta, 2.5-story buff brick w/ curved rotunda portico (was 15.0m!)
   955677973: 10.6, // Phi Kappa Sigma ("Skulls", 234 Littleton St), 3-story white painted-brick flat-roofed mansion (was 12.9m)
   1497291150: 8.6, // 230 Littleton St (River Bluff House), 2-story brown-roofed house (was 12.0m)
+  301934833: 9.2,  // Alpha Tau Omega (302 Waldron St), 2-story red brick Georgian hipped house (was 7.0m / 1 story)
 };
 
 const HOUSES = [
@@ -163,7 +164,7 @@ const HOUSES = [
   { id: 301836574, dist: 'island-south', kind: 'soror', arch: 'colonial', face: [1, 0], roofRise: 3.8,
     name: 'Phi Mu', letters: 'ΦΜ', sub: 'PHI MU · DELTA EPSILON', addr: '201 WALDRON ST',
     accent: '#8a3c54', brick: '#d1c8b7', trim: '#ece6da' },
-  { id: 301934833, dist: 'island-south', kind: 'frat', arch: 'georgian', face: [-1, 0], roofRise: 2.2,
+  { id: 301934833, dist: 'island-south', kind: 'frat', arch: 'georgian', face: [-1, 0], roofRise: 2.45,
     name: 'Alpha Tau Omega', letters: 'ΑΤΩ', sub: 'ALPHA TAU OMEGA · GAMMA OMICRON', addr: '302 WALDRON ST',
     accent: '#1c4068', brick: '#8d5444', trim: '#e2dacb' },
   { id: 301840872, dist: 'island-south', kind: 'soror', arch: 'colonial', face: [1, 0], roofRise: 3.8,

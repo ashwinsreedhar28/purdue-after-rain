@@ -13,6 +13,7 @@ import { createBarLighting } from './bar-lighting.js';
 import { createBarLines } from './bar-lines.js';
 import { createSportsActivities } from './sports-activities.js';
 import { createVarsityTeams } from './varsity-teams.js';
+import { createClappingHammocks } from './hammocks.js';
 import { buildChaunceyCruisers } from './chauncey-cruisers.js';
 import { buildVerveCrew } from './landmarks/verve-crew.js';
 import { createMarchingBand } from './landmarks/marching-band.js';
@@ -923,17 +924,18 @@ export function neighborhoodScenes(scene,world,material){
   const paoSculptures=buildPaoSculptures(scene,world,material);
   const sports=createSportsActivities(scene,world);
   const varsity=createVarsityTeams(scene,world);
+  const hammocks=createClappingHammocks(scene,world);
   const apartmentGarages=buildApartmentGarages(scene,world,material);
   const chaunceyCruisers=buildChaunceyCruisers(scene,world);
   const verveCrew=buildVerveCrew(scene,world);
   const marchingBand=createMarchingBand(scene,world);
-  const nearbySources=[danceNearby,rawls.nearby,chiller.nearby,bars.nearby,barLines.nearby,thirdStPlaza.nearby,sports.nearby,varsity.nearby,chaunceyCruisers.nearby,verveCrew.nearby,marchingBand.nearby];
+  const nearbySources=[danceNearby,rawls.nearby,chiller.nearby,bars.nearby,barLines.nearby,thirdStPlaza.nearby,sports.nearby,varsity.nearby,hammocks.nearby,chaunceyCruisers.nearby,verveCrew.nearby,marchingBand.nearby];
   let start=-1,lastHour=-1;
-  const state={dancers:0,arrest:false,elapsed:0,rawlsSmokers:0,chillerSmoker:false,barCrowds:0,barLines:0,sportsPlayers:0,varsityAthletes:0,garageCars:0,chaunceyCruisers:false,chaunceyTruck:null,chaunceyCyclists:[],verveCrew:0,marchingBand:0};
+  const state={dancers:0,arrest:false,elapsed:0,rawlsSmokers:0,chillerSmoker:false,barCrowds:0,barLines:0,sportsPlayers:0,varsityAthletes:0,clappingHammocks:0,garageCars:0,chaunceyCruisers:false,chaunceyTruck:null,chaunceyCyclists:[],verveCrew:0,marchingBand:0};
   const truckSnapshot={x:0,y:0,z:0,heading:0};
   const cyclistSnapshots=chaunceyCruisers.cyclists.map(r=>({name:r.spec.name,x:r.x,y:r.y,z:r.z,heading:r.heading}));
   state.chaunceyCyclists=cyclistSnapshots;
-  function update(hour,t,camera,player,ampmArrestElapsed,dt=0.016,yaw=0,allowSports=true,notify=null){
+  function update(hour,t,camera,player,ampmArrestElapsed,dt=0.016,yaw=0,allowSports=true,notify=null,weather=null){
     const nearPark=Math.hypot(camera.x-parkCenter.x,camera.z-parkCenter.z)<100;
     const cookout=nearPark&&isCookoutHour(hour);
     crowd.visible=cookout;
@@ -963,6 +965,7 @@ export function neighborhoodScenes(scene,world,material){
     paoSculptures.update(camera);
     const sportsCount=sports.update(hour,t,camera,dt,player,yaw,allowSports,notify);
     const varsityCount=varsity.update(hour,t,camera);
+    const hammockCount=hammocks.update(hour,t,camera,weather);
     const garageCarCount=apartmentGarages.update(t,camera);
     const cruisersActive=chaunceyCruisers.update(hour,t,camera,player);
     const verveCrewCount=verveCrew.update(t,camera);
@@ -976,6 +979,7 @@ export function neighborhoodScenes(scene,world,material){
     state.barLines=lineCount;
     state.sportsPlayers=sportsCount;
     state.varsityAthletes=varsityCount;
+    state.clappingHammocks=hammockCount;
     state.garageCars=garageCarCount;
     state.chaunceyCruisers=cruisersActive;
     state.verveCrew=verveCrewCount;

@@ -3,8 +3,8 @@
 
 const EXACT_HOURS = {
   // Cafes, coffee & bakeries
-  'Vienna Coffee House & Bakery': [7, 23],
-  'Vienna Espresso Bar & Bakery': [7, 23],
+  'Vienna Coffee House & Bakery': [7, 24],
+  'Vienna Espresso Bar & Bakery': [7, 24],
   'Greyhouse Coffee': [7, 21],
   'Starbucks': [6.5, 21],
   'Panera Bread': [6.5, 21],

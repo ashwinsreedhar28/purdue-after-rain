@@ -1684,13 +1684,14 @@ export function createSportsActivities(scene, world) {
     cx: -976.5, cz: 28.8, doubles: true, seedBase: 15,
   });
   // Purdue IM Fields Soccer — South 7v7 (-1098, -6) & North 5v5 (-1112, -90)
+  // Match halfLen/halfWid exactly to drawSoccerPitch (34x21 South, 32x20 North) so goal lines align with 3D goal posts
   addSoccerGame(corecImCfg, venues, 1, {
     id: 'soccer-south', label: 'IM Fields Soccer South (7v7)',
-    cx: -1098, cz: -6, halfLen: 33, halfWid: 20, alongX: false, playersPerTeam: 7, seedBase: 13,
+    cx: -1098, cz: -6, halfLen: 34, halfWid: 21, alongX: false, playersPerTeam: 7, seedBase: 13,
   });
   addSoccerGame(corecImCfg, venues, 1, {
     id: 'soccer-north', label: 'IM Fields Soccer North (5v5)',
-    cx: -1112, cz: -90, halfLen: 31, halfWid: 19, alongX: true, playersPerTeam: 5, seedBase: 14,
+    cx: -1112, cz: -90, halfLen: 32, halfWid: 20, alongX: true, playersPerTeam: 5, seedBase: 14,
   });
   // NEW: Purdue IM Fields Flag Football — 5v5 (-1208, -8, west of IM track on pure open turf!)
   addFlagFootballGame(corecImCfg, venues, 1, {
@@ -1783,7 +1784,8 @@ export function createSportsActivities(scene, world) {
     } else if (v.sport === 'soccer') {
       base.phase = 'live';
       base.holder = 'player';
-      base.callout = 'Dribble with WASD, aim at the goal & press X to shoot or pass!';
+      base.goalSide = 1;
+      base.callout = 'Dribble with WASD toward the gold-ring goal & press X to shoot (or walk it in)!';
       base.actionLabel = 'Shoot / Pass';
       v.ball.x = v.spawnX + v.ux * 0.9;
       v.ball.z = v.spawnZ + v.uz * 0.9;
@@ -2363,9 +2365,69 @@ export function createSportsActivities(scene, world) {
     // ---- 3. IM SOCCER UPDATE ----
     else if (v.sport === 'soccer') {
       const lookX = Math.sin(playerYaw), lookZ = -Math.cos(playerYaw);
+      const GOAL_HALF_W = 3.35; // 6.8m 3D goal mouth minus ball radius
+      const POST_OUTER_W = 3.58;
+      const GOAL_HEIGHT = 2.45; // 2.38m crossbar clearance
+      const NET_DEPTH = 1.45; // 1.85m 3D net depth
+
+      const triggerSoccerGoal = (side, walkedIn) => {
+        match.holder = 'free';
+        match.goalSide = side;
+        match.phase = 'goal_pause';
+        match.phaseT = 0;
+        match.dur = 1.6;
+        if (side > 0) {
+          match.youScore++;
+          match.streak++;
+          audio.play('score', 0.65);
+          match.callout = walkedIn
+            ? `GOOOAL!! Walked it into the net! Boilermakers lead ${match.youScore}-${match.oppScore}!`
+            : `GOOOAL!! Boilermakers lead ${match.youScore}-${match.oppScore}!`;
+          if (notify) notify(`⚽ GOAL! (${match.youScore}-${match.oppScore})`);
+        } else {
+          match.oppScore++;
+          match.streak = 0;
+          audio.play('miss', 0.55);
+          match.callout = `Own goal! Black scores (${match.youScore}-${match.oppScore}) - attack the gold-ring goal!`;
+          if (notify) notify(`⚽ Own goal (${match.youScore}-${match.oppScore})`);
+        }
+        if (walkedIn) {
+          match.vx = side * v.ux * 5.2;
+          match.vz = side * v.uz * 5.2;
+          match.vy = 0;
+        } else {
+          match.vx *= 0.28;
+          match.vz *= 0.28;
+          match.vy = Math.min(match.vy, 1.0);
+        }
+      };
+
       if (match.phase === 'goal_pause') {
         match.phaseT += dt;
         match.canAct = false;
+        match.showRing = false;
+        // Let the ball roll and settle naturally inside the back of the net during celebration!
+        b.x += match.vx * dt;
+        b.z += match.vz * dt;
+        match.vy -= 13.5 * dt;
+        const gY = world.ground(b.x, b.z) + 0.44;
+        b.y += match.vy * dt;
+        if (b.y <= gY) {
+          b.y = gY;
+          match.vy = Math.abs(match.vy) > 1.0 ? -match.vy * 0.32 : 0;
+        }
+        const netDrag = Math.exp(-dt * 4.5);
+        match.vx *= netDrag; match.vz *= netDrag;
+        const side = match.goalSide || 1;
+        const nBu = (b.x - v.cx) * v.ux + (b.z - v.cz) * v.uz;
+        const nBv = (b.x - v.cx) * v.vx + (b.z - v.cz) * v.vz;
+        const clampedNetU = side > 0
+          ? T.MathUtils.clamp(nBu, v.halfLen + 0.22, v.halfLen + NET_DEPTH)
+          : T.MathUtils.clamp(nBu, -v.halfLen - NET_DEPTH, -v.halfLen - 0.22);
+        const clampedNetV = T.MathUtils.clamp(nBv, -GOAL_HALF_W + 0.24, GOAL_HALF_W - 0.24);
+        b.x = v.cx + clampedNetU * v.ux + clampedNetV * v.vx;
+        b.z = v.cz + clampedNetU * v.uz + clampedNetV * v.vz;
+
         if (match.phaseT >= match.dur) {
           match.phase = 'live';
           match.holder = 'free';
@@ -2380,11 +2442,24 @@ export function createSportsActivities(scene, world) {
           b.y = world.ground(b.x, b.z) + 0.44;
           match.actionLabel = 'Shoot / Pass';
           match.canAct = true;
-          // Show subtle gold ring in opponent goal mouth as aim cue!
-          match.targetX = v.cx + (v.halfLen - 0.5) * v.ux;
-          match.targetZ = v.cz + (v.halfLen - 0.5) * v.uz;
+          // Show subtle gold ring on the opponent goal line as aim cue!
+          match.targetX = v.cx + (v.halfLen - 0.15) * v.ux;
+          match.targetZ = v.cz + (v.halfLen - 0.15) * v.uz;
           match.showRing = true;
+
+          // Allow dribbling / walking the ball straight across either goal line!
+          const dBu = (b.x - v.cx) * v.ux + (b.z - v.cz) * v.uz;
+          const dBv = (b.x - v.cx) * v.vx + (b.z - v.cz) * v.vz;
+          if (dBu >= v.halfLen - 0.08 && Math.abs(dBv) <= GOAL_HALF_W) {
+            triggerSoccerGoal(1, true);
+          } else if (dBu <= -(v.halfLen - 0.08) && Math.abs(dBv) <= GOAL_HALF_W) {
+            triggerSoccerGoal(-1, true);
+          }
         } else {
+          // Record previous pitch coords for continuous goal-line & keeper crossing checks
+          const prevBu = (b.x - v.cx) * v.ux + (b.z - v.cz) * v.uz;
+          const prevBv = (b.x - v.cx) * v.vx + (b.z - v.cz) * v.vz;
+
           // Ball physics rolling & bouncing on grass
           b.x += match.vx * dt;
           b.z += match.vz * dt;
@@ -2397,46 +2472,106 @@ export function createSportsActivities(scene, world) {
             const drag = Math.exp(-dt * 2.1);
             match.vx *= drag; match.vz *= drag;
           }
-          // Check Goal detection in local (u, v) pitch coordinates!
-          const bu = (b.x - v.cx) * v.ux + (b.z - v.cz) * v.uz;
-          const bv = (b.x - v.cx) * v.vx + (b.z - v.cz) * v.vz;
-          if (bu >= v.halfLen - 0.6 && Math.abs(bv) <= 3.55) {
-            // Did opponent keeper save it?
-            const keeperDist = Math.abs(bv - v.state.iOppKeeperV);
-            if (keeperDist < 0.85 && Math.hypot(match.vx, match.vz) < 17) {
+
+          let bu = (b.x - v.cx) * v.ux + (b.z - v.cz) * v.uz;
+          let bv = (b.x - v.cx) * v.vx + (b.z - v.cz) * v.vz;
+          const ballH = b.y - world.ground(b.x, b.z);
+          const speed = Math.hypot(match.vx, match.vz);
+
+          // 1. Check opponent keeper diving save at keeper plane (u = halfLen - 2.1)
+          const keeperU = v.halfLen - 2.1;
+          let savedByKeeper = false;
+          if (prevBu < keeperU && bu >= keeperU) {
+            const frac = (keeperU - prevBu) / Math.max(1e-4, bu - prevBu);
+            const crossV = prevBv + (bv - prevBv) * frac;
+            if (Math.abs(crossV - v.state.iOppKeeperV) < 0.85 && speed < 17.5 && ballH < 1.85) {
+              savedByKeeper = true;
               audio.play('kick', 0.55);
-              match.vx = -v.ux * 11; match.vz = -v.uz * 11; match.vy = 3.2;
+              const deflectV = (crossV >= v.state.iOppKeeperV ? 1 : -1) * 4.2;
+              match.vx = -v.ux * 10.5 + v.vx * deflectV;
+              match.vz = -v.uz * 10.5 + v.vz * deflectV;
+              match.vy = 3.0;
+              bu = keeperU - 0.25;
+              bv = crossV;
+              b.x = v.cx + bu * v.ux + bv * v.vx;
+              b.z = v.cz + bu * v.uz + bv * v.vz;
               match.callout = 'Keeper makes a diving save! Rebound is live!';
-            } else {
-              match.youScore++;
-              match.streak++;
-              audio.play('score', 0.65);
-              match.phase = 'goal_pause';
-              match.phaseT = 0;
-              match.dur = 1.6;
-              match.vx = 0; match.vz = 0; match.vy = 0;
-              match.callout = `GOOOAL!! Boilermakers lead ${match.youScore}-${match.oppScore}!`;
-              if (notify) notify(`⚽ GOAL! (${match.youScore}-${match.oppScore})`);
             }
-          } else {
-            // Keep ball cleanly inside pitch sidelines
-            const clampedU = T.MathUtils.clamp(bu, -v.halfLen + 1.0, v.halfLen - 1.0);
-            const clampedV = T.MathUtils.clamp(bv, -v.halfWid + 1.0, v.halfWid - 1.0);
-            if (clampedU !== bu) { match.vx *= -0.5; match.vz *= -0.5; }
-            if (clampedV !== bv) { match.vx *= -0.5; match.vz *= -0.5; }
-            b.x = v.cx + clampedU * v.ux + clampedV * v.vx;
-            b.z = v.cz + clampedU * v.uz + clampedV * v.vz;
           }
-          // Auto-pickup when player runs onto the loose ball!
-          match.phaseT += dt;
-          if (match.phase === 'live' && match.phaseT > 0.35 && Math.hypot(playerPos.x - b.x, playerPos.z - b.z) < 1.85) {
-            match.holder = 'player';
-            match.callout = 'You got the ball! Aim at the goal & press X to shoot!';
+
+          // 2. Continuous goal-line crossing check at BOTH ends (+halfLen = opponent goal, -halfLen = own goal)
+          if (!savedByKeeper && bu >= v.halfLen) {
+            const frac = bu > prevBu ? (v.halfLen - prevBu) / (bu - prevBu) : 1;
+            const crossV = prevBv + (bv - prevBv) * T.MathUtils.clamp(frac, 0, 1);
+            if (Math.abs(crossV) <= GOAL_HALF_W && ballH <= GOAL_HEIGHT) {
+              triggerSoccerGoal(1, false);
+            } else if (Math.abs(crossV) <= POST_OUTER_W && ballH <= GOAL_HEIGHT + 0.25) {
+              // Off the goalpost or crossbar!
+              audio.play('kick', 0.62);
+              const vu = match.vx * v.ux + match.vz * v.uz;
+              const vv = match.vx * v.vx + match.vz * v.vz;
+              const newVu = -Math.abs(vu) * 0.62 - 2.0;
+              const newVv = vv * 0.7 + (crossV >= 0 ? 1 : -1) * 3.2;
+              match.vx = newVu * v.ux + newVv * v.vx;
+              match.vz = newVu * v.uz + newVv * v.vz;
+              match.vy = Math.max(match.vy, 2.2);
+              bu = v.halfLen - 0.25;
+              b.x = v.cx + bu * v.ux + bv * v.vx;
+              b.z = v.cz + bu * v.uz + bv * v.vz;
+              match.callout = 'CLANG! Off the post, rebound is live!';
+            } else {
+              // Wide or over the bar: reflect cleanly off endline
+              const vu = match.vx * v.ux + match.vz * v.uz;
+              const vv = match.vx * v.vx + match.vz * v.vz;
+              const newVu = -Math.abs(vu) * 0.42;
+              match.vx = newVu * v.ux + vv * 0.8 * v.vx;
+              match.vz = newVu * v.uz + vv * 0.8 * v.vz;
+              bu = v.halfLen - 0.35;
+              b.x = v.cx + bu * v.ux + bv * v.vx;
+              b.z = v.cz + bu * v.uz + bv * v.vz;
+            }
+          } else if (!savedByKeeper && bu <= -v.halfLen) {
+            const frac = bu < prevBu ? (-v.halfLen - prevBu) / (bu - prevBu) : 1;
+            const crossV = prevBv + (bv - prevBv) * T.MathUtils.clamp(frac, 0, 1);
+            if (Math.abs(crossV) <= GOAL_HALF_W && ballH <= GOAL_HEIGHT) {
+              triggerSoccerGoal(-1, false);
+            } else {
+              const vu = match.vx * v.ux + match.vz * v.uz;
+              const vv = match.vx * v.vx + match.vz * v.vz;
+              const newVu = Math.abs(vu) * 0.42;
+              match.vx = newVu * v.ux + vv * 0.8 * v.vx;
+              match.vz = newVu * v.uz + vv * 0.8 * v.vz;
+              bu = -v.halfLen + 0.35;
+              b.x = v.cx + bu * v.ux + bv * v.vx;
+              b.z = v.cz + bu * v.uz + bv * v.vz;
+            }
           }
-          match.actionLabel = 'Call for Pass';
-          match.canAct = true;
-          match.targetX = b.x; match.targetZ = b.z;
-          match.showRing = true;
+
+          // 3. Sideline bounce (only when still live, reflecting lateral v component cleanly)
+          if (match.phase === 'live') {
+            const curBv = (b.x - v.cx) * v.vx + (b.z - v.cz) * v.vz;
+            const maxV = v.halfWid - 0.4;
+            if (Math.abs(curBv) > maxV) {
+              const clampedV = T.MathUtils.clamp(curBv, -maxV, maxV);
+              const curBu = (b.x - v.cx) * v.ux + (b.z - v.cz) * v.uz;
+              const vu = match.vx * v.ux + match.vz * v.uz;
+              const vv = match.vx * v.vx + match.vz * v.vz;
+              match.vx = vu * 0.85 * v.ux - vv * 0.55 * v.vx;
+              match.vz = vu * 0.85 * v.uz - vv * 0.55 * v.vz;
+              b.x = v.cx + curBu * v.ux + clampedV * v.vx;
+              b.z = v.cz + curBu * v.uz + clampedV * v.vz;
+            }
+            // Auto-pickup when player runs onto the loose ball!
+            match.phaseT += dt;
+            if (match.phaseT > 0.35 && Math.hypot(playerPos.x - b.x, playerPos.z - b.z) < 1.85) {
+              match.holder = 'player';
+              match.callout = 'You got the ball! Aim at the gold-ring goal & press X to shoot!';
+            }
+            match.actionLabel = 'Call for Pass';
+            match.canAct = true;
+            match.targetX = b.x; match.targetZ = b.z;
+            match.showRing = true;
+          }
         }
         // Update shared pitch coords for NPC teammates & goalkeepers
         const curBu = (b.x - v.cx) * v.ux + (b.z - v.cz) * v.uz;

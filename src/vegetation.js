@@ -5,6 +5,7 @@ import { isChaunceyPodiumZone } from './landmarks/chauncey-podiums.js';
 import { isStewartPmuHardscape } from './landmarks/stewart-pmu-courtyard.js';
 import { isUnionTerracePit, isUnionTerraceSurface } from './landmarks/union-terraces.js';
 import { isInHicksPit, isHicksPitSurface } from './landmarks/hicks-pit.js';
+import { isKrachStructureTreeExclusion } from './landmarks/krach-lawn.js';
 import { isInDsigPatio, isNwChapterTreeExclusion, KD_ID, DSIG_ID } from './landmarks/nw-chapters.js';
 import { isPmuEntranceSurface } from './landmarks/pmu-entrance.js';
 import { isCircleKForecourt } from './landmarks/northwestern-stadium.js';
@@ -506,6 +507,7 @@ export function vegetation(scene,world,library){
     const hox=x+54.30, hoz=z-40.05, hu=hox*.64475+hoz*.76439, hv=-hox*.76439+hoz*.64475;
     const hovdeElliottAlley=hu>-34&&hu<34&&hv>9&&hv<24;
     const bellGrove=!hovdeElliottAlley&&Math.hypot(x+22.7,z-145.9)<92;
+    const clappingGrove=Math.hypot(x-162.8,z-310.7)<28;
     const centennialSpine=!hovdeElliottAlley&&x>-7&&x<24&&z>62&&z<235;
     const windsorGrove=x>-735&&x<-485&&z>265&&z<572;
     const stateBlvdCurb=windsorGrove&&z>=469&&z<=495;
@@ -516,20 +518,21 @@ export function vegetation(scene,world,library){
     const inDowntownLafayette=x>1492&&z>855&&z<1335;
     const inLeveeCore=x<1235&&z>525&&z<985;
     const wabashRiparian=x>=1100&&!inDowntownLafayette&&!inLeveeCore;
-    const conifer=forcedConifer!==null?Boolean(forcedConifer):!hovdeElliottAlley&&!bellGrove&&!centennialSpine&&!grantStAvenue&&(wabashRiparian?shape>.96:windsorTall?shape>.82:shape>.84);
-    const ornamental=!windsorGrove&&!grantStAvenue&&!wabashRiparian&&(hovdeElliottAlley||(!bellGrove&&shape<.11));
+    const conifer=forcedConifer!==null?Boolean(forcedConifer):!hovdeElliottAlley&&!bellGrove&&!clappingGrove&&!centennialSpine&&!grantStAvenue&&(wabashRiparian?shape>.96:windsorTall?shape>.82:shape>.84);
+    const ornamental=!windsorGrove&&!grantStAvenue&&!wabashRiparian&&!clappingGrove&&(hovdeElliottAlley||(!bellGrove&&shape<.11));
     const trimmed=(x>96&&x<123&&z>490&&z<523)||(x>-353&&x<-325&&z>-375&&z<-325);
     const urbanCurb=!grantStAvenue&&x>290&&x<630&&z>275&&z<565;
-    const baseScale=hovdeElliottAlley?.44:trimmed?.56:grantStAvenue?.88:urbanCurb?.66:centennialSpine?.90:ornamental?.68:windsorTall?(conifer?1.36:1.32):wabashRiparian?(conifer?1.18:1.24):stateBlvdCurb?1.10:bellGrove?1.18:newChaunceyMature?1.06:1.0;
+    const baseScale=hovdeElliottAlley?.44:trimmed?.56:grantStAvenue?.88:urbanCurb?.66:centennialSpine?.90:ornamental?.68:windsorTall?(conifer?1.36:1.32):wabashRiparian?(conifer?1.18:1.24):stateBlvdCurb?1.10:clappingGrove?1.08:bellGrove?1.18:newChaunceyMature?1.06:1.0;
     const r=hovdeElliottAlley?baseScale*(.88+hash(x,z,333)*.22)
       :grantStAvenue?baseScale*(.90+hash(x,z,333)*.22)
       :centennialSpine?baseScale*(.88+hash(x,z,333)*.24)
+      :clappingGrove?baseScale*(.94+hash(x,z,333)*.20)
       :windsorTall?baseScale*(.92+hash(x,z,333)*.36)
       :wabashRiparian?baseScale*(.86+hash(x,z,333)*.44)
       :bellGrove?baseScale*(.88+hash(x,z,333)*.34)
       :baseScale*(.80+hash(x,z,333)*.62);
-    const tall=conifer?1.0:hovdeElliottAlley?1.0:grantStAvenue?1.15:windsorTall?1.38:wabashRiparian?1.32:stateBlvdCurb?1.24:bellGrove&&!centennialSpine?1.24:centennialSpine?1.16:ornamental?1.05:1.12;
-    const spread=conifer?1.0:hovdeElliottAlley?1.0:grantStAvenue?1.02:windsorTall?1.18:wabashRiparian?1.22:stateBlvdCurb?1.06:bellGrove&&!centennialSpine?1.14:1.0;
+    const tall=conifer?1.0:hovdeElliottAlley?1.0:grantStAvenue?1.15:windsorTall?1.38:wabashRiparian?1.32:stateBlvdCurb?1.24:clappingGrove?1.20:bellGrove&&!centennialSpine?1.24:centennialSpine?1.16:ornamental?1.05:1.12;
+    const spread=conifer?1.0:hovdeElliottAlley?1.0:grantStAvenue?1.02:windsorTall?1.18:wabashRiparian?1.22:stateBlvdCurb?1.06:clappingGrove?1.12:bellGrove&&!centennialSpine?1.14:1.0;
     const palette=conifer?coniferColors:ornamental?ornamentalColors:wabashRiparian?riparianColors:deciduousColors;
     const color=palette[Math.floor(hash(x,z,1777)*(palette.length-.001))];
     collect(trees,x,z,130,{x,z,y:world.ground(x,z)+.30,r,tall,spread,conifer,ornamental,spin:hash(x,z,27)*tau,color});
@@ -810,6 +813,7 @@ export function vegetation(scene,world,library){
     if(x<-1000&&z>1050)return true;                      // KLAF Airport approach & airfield
     if(isUnionTerracePit(x,z)||isUnionTerraceSurface(x,z))return true;
     if(isInHicksPit(x,z)||isHicksPitSurface(x,z))return true;
+    if(isKrachStructureTreeExclusion(x,z))return true;
     if(isInDsigPatio(x,z)||isNwChapterTreeExclusion(x,z))return true;
     if(isPmuEntranceSurface('footway',x,z))return true;
     if(isCircleKForecourt(x,z))return true;

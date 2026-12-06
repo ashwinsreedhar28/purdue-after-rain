@@ -16,6 +16,7 @@ import { skybridgeIds, skybridgeHeights, belowSkybridge } from './landmarks/skyb
 import { MATH_ID, MATH_HEIGHT, belowMathColonnade } from './landmarks/math.js';
 import { HAAS_ID, HAAS_HEIGHT, HAAS_DIAGONAL_ROAD, isHaasPlazaTreeExclusion } from './landmarks/haas.js';
 import { createEarthworks } from './landmarks/earthworks.js';
+import { CLAPPING_CIRCLE_GROVE_TREES } from './hammocks.js';
 import { createEngineeringMallTerraces } from './landmarks/eng-mall-terraces.js';
 import { createCampusLawnCurbs } from './landmarks/campus-lawn-curbs.js';
 import { isCentennialPlanter } from './landmarks/centennial-mall.js';
@@ -25,6 +26,7 @@ import { GATEWAY_ID, GATEWAY_HEIGHT, KNOY_ID, KNOY_HEIGHT } from './landmarks/gr
 import { isUnionTerracePit, isUnionTerraceSurface, unionTerraceOffset } from './landmarks/union-terraces.js';
 import { pmuDrivewayLift, belowPmuPorteCochere, isPmuGrantIslandCycleway } from './landmarks/pmu-east-portecochere.js';
 import { isInHicksPit, isHicksPitSurface, hicksPitOffset } from './landmarks/hicks-pit.js';
+import { krachLawnOffset, isKrachLawnRing, isKrachLawnPolygon, isKrachStairOrRampSurface, isKrachStructureTreeExclusion } from './landmarks/krach-lawn.js';
 import { stewartPmuHillLift } from './landmarks/stewart-pmu-hill.js';
 import { isStewartPmuCourtyardSurface, isStewartPmuHardscape, stewartPmuCourtyardLift } from './landmarks/stewart-pmu-courtyard.js';
 import { isPmuEntranceSurface, pmuEntranceLift } from './landmarks/pmu-entrance.js';
@@ -137,11 +139,11 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     const i=Math.floor(sx),j=Math.floor(sz),u=sx-i,v=sz-j,p=j*w+i;
     return ((samples[p]*(1-u)+samples[p+1]*u)*(1-v)+(samples[p+w]*(1-u)+samples[p+w+1]*u)*v)*.01;
   }
-  const worldBaseGround=(x,z)=>blendEastBridgeApproachY(x,z,carveEastRailroadTrenchY(x,z,airportGround(x,z,baseGround(x,z))),baseGround);
+  const worldBaseGround=(x,z)=>blendEastBridgeApproachY(x,z,carveEastRailroadTrenchY(x,z,airportGround(x,z,baseGround(x,z)+krachLawnOffset(x,z))),baseGround);
   const roadGround=(x,z)=>{
     const bridgeY=eastBridgeDeckY(x,z);
     if(bridgeY!==null)return bridgeY-0.282;
-    return blendEastBridgeApproachY(x,z,carveEastRailroadTrenchY(x,z,airportGround(x,z,baseGround(x,z)+pmuDrivewayLift(x,z))),baseGround);
+    return blendEastBridgeApproachY(x,z,carveEastRailroadTrenchY(x,z,airportGround(x,z,baseGround(x,z)+pmuDrivewayLift(x,z)+krachLawnOffset(x,z))),baseGround);
   };
   const areas=data.areas.map(([type,r])=>[type,r.map(meters)]);
   function distToEdge(x,z,ring){
@@ -164,7 +166,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     const bridgeY=eastBridgeDeckY(x,z);
     if(bridgeY!==null)return bridgeY;
     const tLift=terraceLift(x,z);
-    const y=baseGround(x,z)+(tLift>0?tLift:earthworks.groundLift(x,z))+mseeEmbankmentLift(x,z)+lawsonEmbankmentLift(x,z)+potterPlazaLift(x,z)+caryQuadLift(x,z)+unionTerraceOffset(x,z)+pmuDrivewayLift(x,z)+hicksPitOffset(x,z)+stewartPmuHillLift(x,z)+stewartPmuCourtyardLift(x,z)+pmuEntranceLift(x,z)+dsigPatioOffset(x,z)+slayterStageLift(x,z);
+    const y=baseGround(x,z)+(tLift>0?tLift:earthworks.groundLift(x,z))+mseeEmbankmentLift(x,z)+lawsonEmbankmentLift(x,z)+potterPlazaLift(x,z)+caryQuadLift(x,z)+unionTerraceOffset(x,z)+pmuDrivewayLift(x,z)+hicksPitOffset(x,z)+krachLawnOffset(x,z)+stewartPmuHillLift(x,z)+stewartPmuCourtyardLift(x,z)+pmuEntranceLift(x,z)+dsigPatioOffset(x,z)+slayterStageLift(x,z);
     return stateStreetTowersGroundY(x,z,blendEastBridgeApproachY(x,z,carveEastRailroadTrenchY(x,z,airportGround(x,z,y)),baseGround));
   }
   const snowCover={value:0};
@@ -184,7 +186,9 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     const colors=new Float32Array(position.count*3);
     for(let i=0;i<position.count;i++){
       const x=position.getX(i),z=position.getZ(i);
-      let ty=blendEastBridgeApproachY(x,z,carveEastRailroadTrenchY(x,z,airportGround(x,z,samples[(row+Math.floor(i/(cols+1)))*w+col+i%(cols+1)]*.01+dsigPatioOffset(x,z))),baseGround);
+      const kOff=krachLawnOffset(x,z);
+      const kSink=kOff<-0.04&&x>-656&&x<-564&&z>42.5&&z<87.5?-0.14:0;
+      let ty=blendEastBridgeApproachY(x,z,carveEastRailroadTrenchY(x,z,airportGround(x,z,samples[(row+Math.floor(i/(cols+1)))*w+col+i%(cols+1)]*.01+dsigPatioOffset(x,z)+kOff+kSink)),baseGround);
       if(wabashRiverRing&&x>=1135&&inRing(x,z,wabashRiverRing)){
         const dBank=distToEdge(x,z,wabashRiverRing);
         ty=T.MathUtils.lerp(ty,wabashWaterY(z)-2.45,T.MathUtils.smoothstep(dBank,0,11));
@@ -294,11 +298,11 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
   const preBuildingAt=(x,z)=>preBldgGrid.get(cell(x,z,24))?.find(b=>x>=b.box[0]&&x<=b.box[2]&&z>=b.box[1]&&z<=b.box[3]&&inRing(x,z,b.ring)&&!b.holes.some(h=>inRing(x,z,h)));
   const lawnCurbs=createCampusLawnCurbs(areas,roads,worldBaseGround,inRing,{
     terraceRings,
-    isSculptedRing:earthworks.isSculptedRing,
+    isSculptedRing:r=>earthworks.isSculptedRing(r)||isKrachLawnPolygon(r),
     isGolfArea:(type,ring)=>!!classifyGolfArea(type,ring),
     isCentennialPlanter,
     isPavedLandcover,
-    isExcludedHardscape:(x,z)=>isStewartPmuHardscape(x,z)||isUnionTerraceSurface(x,z)||isHicksPitSurface(x,z)||isChaunceyPodiumZone(x,z)||isCircleKForecourt(x,z)||isPmuEntranceSurface(x,z),
+    isExcludedHardscape:(x,z)=>isStewartPmuHardscape(x,z)||isUnionTerraceSurface(x,z)||isHicksPitSurface(x,z)||isKrachStairOrRampSurface('footway',x,z)||isChaunceyPodiumZone(x,z)||isCircleKForecourt(x,z)||isPmuEntranceSurface(x,z),
     buildingAt:preBuildingAt,
   });
   // Deduplicate overlapping parking polygons (skip smaller lot whose centroid & >=60% vertices lie inside a larger lot)
@@ -368,12 +372,13 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     const triBuckets=largePoly?new Map():null;
     const singleBucket={coords:[],colors:hasVertColors?[]:null};
     const edgeGrass=new T.Color('#4d5b44'), crownGrass=new T.Color('#667452'), vGrass=new T.Color();
-    const isDetailed=isTerrace||isSculpted||!!golfKind;
+    const isKrachLawn=!isTerrace&&!isSculpted&&isKrachLawnRing(type,[minX,minZ,maxX,maxZ]);
+    const isDetailed=isTerrace||isSculpted||!!golfKind||isKrachLawn;
     const isHighArea=highAreaTypes.has(type);
     const flatYOff=isHighArea?.22:isContainedLawn?.225:type==='garden'?.145:type==='park'?.095:.125;
     const curvUp=isHighArea?.035:isContainedLawn?.045:.06;
     const curvDown=type==='parking'?.03:.08;
-    let maxEdgeSq=isTerrace?terraceSpec.maxEdge**2:isSculpted?ewSpec.maxEdge**2:golfKind?(golfKind==='fairway'?14**2:10**2):type==='parking'?24**2:isContainedLawn?14**2:30**2;
+    let maxEdgeSq=isTerrace?terraceSpec.maxEdge**2:isSculpted?ewSpec.maxEdge**2:isKrachLawn?4.2**2:golfKind?(golfKind==='fairway'?14**2:10**2):type==='parking'?24**2:isContainedLawn?14**2:30**2;
     if(checkPits)maxEdgeSq=Math.min(maxEdgeSq,6**2);
     function triangle(a,b,c,depth=0){
       const d=(u,v)=>(u[0]-v[0])**2+(u[1]-v[1])**2;
@@ -454,7 +459,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     for(let i=0;i<f.count;i+=3)triangle(xy(i),xy(i+1),xy(i+2));
     const isCoreCampusPark=type==='park'&&areaCx>-1100&&areaCx<700&&areaCz>-600&&areaCz<850;
     const isEastMuddyWater=type==='water'&&maxX>=900;
-    const areaSurf=(type==='water'&&!isEastMuddyWater||golfKind==='creek')?7:type==='parking'?1:(isTerrace||isSculpted||isContainedLawn||golfKind||isCoreCampusPark||greenProtectedTypes.has(type))?-1:0;
+    const areaSurf=(type==='water'&&!isEastMuddyWater||golfKind==='creek')?7:type==='parking'?1:(isTerrace||isSculpted||isContainedLawn||isKrachLawn||golfKind||isCoreCampusPark||greenProtectedTypes.has(type))?-1:0;
     const emitAreaBucket=(bKey,bucket)=>{
       if(!bucket.coords.length)return;
       const mesh=new T.BufferGeometry();
@@ -950,7 +955,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
       const tx=dx/rawLen, tz=dz/rawLen, nx=tz, nz=-tx;
       const mx=(ax+bx)*.5, mz=(az+bz)*.5;
       const inGumballAlley=mx>440.0&&mx<444.2&&mz>461.5&&mz<502.5;
-      const skipVis=(narrow&&(inGumballAlley||isUnionTerraceSurface(mx,mz)||isHicksPitSurface(mx,mz)||isStewartPmuCourtyardSurface(type,mx,mz)||isPmuEntranceSurface(type,mx,mz)))||
+      const skipVis=(narrow&&(inGumballAlley||isUnionTerraceSurface(mx,mz)||isHicksPitSurface(mx,mz)||isKrachStairOrRampSurface(type,mx,mz)||isStewartPmuCourtyardSurface(type,mx,mz)||isPmuEntranceSurface(type,mx,mz)))||
         (type==='cycleway'&&isPmuGrantIslandCycleway(mx,mz))||
         (type==='footway'&&isDuplicateCycleFootway(ax,az,bx,bz))||
         isSuppressedEastBridgeSegment(type,name,ax,az,bx,bz);
@@ -1170,7 +1175,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     return false;
   }
   const treePoints=data.trees.map(meters)
-    .filter(([x,z])=>Math.hypot(x+10,z-22)>7&&Math.hypot(x-585.9,z-779.8)>1.5&&Math.hypot(x-519.9,z-503.1)>2.0&&Math.hypot(x-620.5,z-623.1)>1.5&&Math.hypot(x-610.9,z-616.3)>1.5&&Math.hypot(x+155.1,z+195.1)>2&&Math.hypot(x+190.4,z+276.8)>2.5&&Math.hypot(x+195.9,z+268.3)>2.5&&Math.hypot(x+764,z-761.5)>18&&Math.hypot(x-67.8,z-717.6)>2.5&&!isWinifredParkerPrunedTree(x,z)&&!isStewartPmuHardscape(x,z)&&!buildingAt(x,z)&&!nearPath(streetSegments,x,z,0)&&!nearPath(cycleSegments,x,z,0))
+    .filter(([x,z])=>Math.hypot(x+10,z-22)>7&&Math.hypot(x-585.9,z-779.8)>1.5&&Math.hypot(x-519.9,z-503.1)>2.0&&Math.hypot(x-620.5,z-623.1)>1.5&&Math.hypot(x-610.9,z-616.3)>1.5&&Math.hypot(x+155.1,z+195.1)>2&&Math.hypot(x+190.4,z+276.8)>2.5&&Math.hypot(x+195.9,z+268.3)>2.5&&Math.hypot(x+764,z-761.5)>18&&Math.hypot(x-67.8,z-717.6)>2.5&&!isWinifredParkerPrunedTree(x,z)&&!isStewartPmuHardscape(x,z)&&!isKrachStructureTreeExclusion(x,z)&&!buildingAt(x,z)&&!nearPath(streetSegments,x,z,0)&&!nearPath(cycleSegments,x,z,0))
     .map(([x,z])=>{
       if(Math.hypot(x-401.9,z-505.4)<1.5)return [399.8,505.9];
       if(Math.hypot(x+20.9,z-159.3)<1.2)return [-30.2,155.8];
@@ -1235,7 +1240,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     if(Math.hypot(x-.8,z+4.7)<18.5||Math.hypot(x+10,z-22)<9)return true; // Engineering Fountain
     if(Math.hypot(x+173,z-397.1)<13||Math.hypot(x+76.3,z-367.5)<8||Math.hypot(x+65.3,z-367.5)<7)return true; // Loeb & John Purdue fountains
     if(Math.hypot(x+10.75,z-274.40)<6.0)return true; // Lion Head Fountain plaza (SE of Stanley Coulter Hall)
-    if(Math.hypot(x+237.2,z+294.2)<11||Math.hypot(x-56.9,z-321.6)<9||Math.hypot(x-162.8,z-310.7)<13)return true; // Gateway, Block P, Clapping Circle
+    if(Math.hypot(x+237.2,z+294.2)<11||Math.hypot(x-56.9,z-321.6)<9||Math.hypot(x-162.8,z-310.7)<26.5)return true; // Gateway, Block P, Clapping Circle & curated hammock mounds
     if(x>-198&&x<-163&&z>-291&&z<-260)return true; // Neil Armstrong Hall Kirk Plaza, Statue & Apollo 11 Moon Footprints walk
     if(isCircleKForecourt(x,z))return true; // Circle K Northwestern & Stadium gas station forecourt
     if(isHaasPlazaTreeExclusion(x,z))return true; // Felix Haas Hall east plaza, Memorial Steps & banked planter
@@ -1415,6 +1420,11 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     [166.2,477.8], // SE lawn shade tree between diagonal walk & State St
   ]){
     tryPlantTree(tx,tz,4.6,1.8,1.35);
+  }
+  // 4c) Curated Clapping Circle / Academy Park 6-mound shade tree grove (18 mature deciduous trees arranged in hammock-ready trunk pairs)
+  for(const [tx,tz] of CLAPPING_CIRCLE_GROVE_TREES){
+    indexTree(tx,tz);
+    treePoints.push([tx,tz]);
   }
   // 5) Lush multi-tier Wabash River riparian forest belt (both banks + North & South Ponds) & riverfront trail shade trees
   for(const [type,ring] of areas){

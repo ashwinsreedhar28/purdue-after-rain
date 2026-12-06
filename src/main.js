@@ -36,6 +36,7 @@ import { buildUnionTerraces } from './landmarks/union-terraces.js';
 import { buildUnionGateway, unionGatewayLandmarks } from './landmarks/union-gateway.js';
 import { buildPmuEastPorteCochere } from './landmarks/pmu-east-portecochere.js';
 import { buildHicksPit } from './landmarks/hicks-pit.js';
+import { buildKrachLawn } from './landmarks/krach-lawn.js';
 import { buildStewartPmuHill } from './landmarks/stewart-pmu-hill.js';
 import { buildStewartPmuCourtyard } from './landmarks/stewart-pmu-courtyard.js';
 import { buildPmuEntrance } from './landmarks/pmu-entrance.js';
@@ -284,6 +285,7 @@ async function boot(){
   const lazyUnionGateway=lazy.register({name:'unionGateway',x:220,z:412,radius:310,build:s=>buildUnionGateway(s,world,finishMaterial)});
   const lazyPmuPorteCochere=lazy.register({name:'pmuPorteCochere',x:255,z:412,radius:310,build:s=>buildPmuEastPorteCochere(s,world,finishMaterial)});
   const lazyHicksPit=lazy.register({name:'hicksPit',x:97,z:450,radius:310,build:s=>buildHicksPit(s,world,finishMaterial)});
+  const lazyKrachLawn=lazy.register({name:'krachLawn',x:-610,z:65,radius:320,build:s=>buildKrachLawn(s,world,finishMaterial)});
   const lazyStewartPmuHill=lazy.register({name:'stewartPmuHill',x:155,z:415,radius:310,build:s=>buildStewartPmuHill(s,world,finishMaterial)});
   const lazyStewartPmuCourtyard=lazy.register({name:'stewartPmuCourtyard',x:155,z:405,radius:310,build:s=>buildStewartPmuCourtyard(s,world,finishMaterial)});
   const lazyPmuEntrance=lazy.register({name:'pmuEntrance',x:220,z:412,radius:310,build:s=>buildPmuEntrance(s,world,finishMaterial)});
@@ -2648,7 +2650,7 @@ async function boot(){
     squirrels.update(runtime,position,playing&&!story?.active&&!indoors,reducedMotion);
     fountainRun.update(dt,runtime,position,velocity,grounded,{playing,indoors,bus:Boolean(bus),storyActive:Boolean(story?.active),soundEnabled:soundSetting.checked,worldNotice,guide});
     deliveries.update(dt,position,playing&&!indoors);
-    traffic.update(runtime,evening);updateMall(dt);updateSinningerPond(dt);updateMonuments(dt);lionInteract.updateEffects(dt);view(dt);neighborhood.update(clock,runtime,camera.position,position,ampmArrest===null?null:runtime-ampmArrest,dt,yaw,canUseFootball(),worldNotice);woodStreetFootball.update(dt,runtime,camera.position,position,yaw,canUseFootball(),worldNotice);
+    traffic.update(runtime,evening);updateMall(dt);updateSinningerPond(dt);updateMonuments(dt);lionInteract.updateEffects(dt);view(dt);neighborhood.update(clock,runtime,camera.position,position,ampmArrest===null?null:runtime-ampmArrest,dt,yaw,canUseFootball(),worldNotice,weather);woodStreetFootball.update(dt,runtime,camera.position,position,yaw,canUseFootball(),worldNotice);
     if(playing&&woodStreetFootball.dieStatus(position).active)syncDieHud();
     if(playing&&neighborhood.sports.status(position).active)syncSportsHud();
     lazy.updateProximity(camera.position.x,camera.position.z,{maxBuilds:touch?1:2});

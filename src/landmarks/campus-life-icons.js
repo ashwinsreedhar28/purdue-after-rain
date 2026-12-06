@@ -757,10 +757,10 @@ function buildUnionClubHotel(scene, b, material, world) {
 // 2. JERRY S. RAWLS HALL (117396593) — 2003 Modern Business School Flagship
 //    East side of Grant St Skywalk (docking seamlessly at x ≈ 301.1, z = 540.2..544.5)
 // ============================================================================
-function buildRawlsHall(scene, b, material) {
+function buildRawlsHall(scene, b, material, world) {
   const m = landmarkBuilder(scene, b, material);
   const wallTop = 15.85;
-  const base = -1.6;
+  const base = -2.2;
 
   // Main warm Purdue brick mass + bold Indiana limestone ground plinth
   m.footprint(wallTop - 2.25, P.rawlsBrick, 1, 2.25);
@@ -780,10 +780,13 @@ function buildRawlsHall(scene, b, material) {
     const isGrantWestMain = nx < -0.85 && mz > 530.0 && mz < 545.0 && span > 12; // e14: Grant St atrium + skywalk tie-in!
     const isGrantWestSouth = nx < -0.85 && mz > 547.0 && span > 14; // e17: south Grant St wing
     const isAngledSouth = nz > 0.8 && span > 30; // e05: angled south facade
+    const isPierceEast = nx > 0.85 && mx > 375.0 && span > 12; // e08: East Pierce St entrance facing Harry's Chocolate Shop!
 
     // Horizontal Indiana limestone belt courses & upper stone frieze
-    wall.box(span + 0.14, 0.24, 0.30, 0, 2.28, 0.08, P.stoneLight, 3);
-    if (!isGrantWestMain) {
+    if (!isPierceEast) {
+      wall.box(span + 0.14, 0.24, 0.30, 0, 2.28, 0.08, P.stoneLight, 3);
+    }
+    if (!isGrantWestMain && !isPierceEast) {
       wall.box(span + 0.14, 0.22, 0.26, 0, 6.05, 0.07, P.stoneLight, 3);
       wall.box(span + 0.14, 0.22, 0.26, 0, 9.85, 0.07, P.stoneLight, 3);
     }
@@ -901,6 +904,125 @@ function buildRawlsHall(scene, b, material) {
       // Prominent State Street "RAWLS HALL" limestone fascia sign over the atrium bays
       const [sx, sz] = wall.worldPoint(span * 0.22, 0.28);
       signPlacements.push({ x: sx + b.x, y: 15.48, z: sz + b.z, w: 7.4, h: 0.66, angle: wall.angle });
+      return;
+    }
+
+    // East Pierce Street Entrance (e08, 15.0m, directly facing Harry's Chocolate Shop across Pierce St!)
+    // Terrain slopes downhill east along State St, so sample world.ground() directly to ground the
+    // entry vestibule, limestone threshold plaza, adaptive steps, canopy & full-height atrium bay.
+    if (isPierceEast) {
+      const [wxC, wzC] = wall.worldPoint(0, 0.25);
+      const [wxO, wzO] = wall.worldPoint(0, 2.55);
+      const [wxL, wzL] = wall.worldPoint(-3.8, 1.80);
+      const [wxR, wzR] = wall.worldPoint(3.8, 1.80);
+      const gWall = world ? world.ground(wxC + b.x, wzC + b.z) - b.y : 0;
+      const gOut = world ? world.ground(wxO + b.x, wzO + b.z) - b.y : 0;
+      const gLeft = world ? world.ground(wxL + b.x, wzL + b.z) - b.y : gWall;
+      const gRight = world ? world.ground(wxR + b.x, wzR + b.z) - b.y : gWall;
+      const gMin = Math.min(gWall, gOut, gLeft, gRight);
+      // Lift threshold landing cleanly above the raised OSM entry footway ribbon (~+0.22m) as a crisp 1-step limestone plinth
+      const doorY = Math.max(gWall, gOut, gLeft, gRight) + 0.30;
+      const pierBot = Math.min(base, gMin - 0.85);
+      const pierH = 15.30 - pierBot;
+      const pierMidY = (15.30 + pierBot) * 0.5;
+
+      // Split horizontal limestone belt courses onto the flanking brick wings (stopping flush at center piers)
+      for (const side of [-1, 1]) {
+        const wu = side * 5.58;
+        wall.box(3.75, 0.24, 0.30, wu, 2.28, 0.08, P.stoneLight, 3);
+        wall.box(3.75, 0.22, 0.26, wu, 6.05, 0.07, P.stoneLight, 3);
+        wall.box(3.75, 0.22, 0.26, wu, 9.85, 0.07, P.stoneLight, 3);
+        // Corner limestone pilasters & rhythmic 4-story flanking wing windows
+        wall.box(0.74, pierH, 0.56, side * (span * 0.5 - 0.36), pierMidY, 0.22, P.stoneLight, 3);
+        for (let f = 0; f < 4; f++) {
+          const fy = 3.9 + f * 3.15;
+          const warm = (f + (side > 0 ? 1 : 0)) % 2 === 0;
+          wall.quad(2.35, 1.92, wu, fy, 0.09, warm ? P.glassWarmA : P.glassCoolA, warm ? 5 : 6);
+          wall.quad(0.08, 1.92, wu, fy, 0.12, P.steelDark, 0);
+          wall.box(2.52, 0.16, 0.24, wu, fy - 1.02, 0.11, P.stoneLight, 3);
+        }
+      }
+
+      // Two monumental Indiana limestone piers framing the central east glass atrium & doorway
+      for (const side of [-1, 1]) {
+        const pu = side * 3.55;
+        wall.box(0.86, pierH, 0.78, pu, pierMidY, 0.34, P.stoneLight, 3);
+        // Warm architectural wall sconce on each limestone entrance pier
+        wall.box(0.22, 0.48, 0.22, pu, doorY + 2.48, 0.79, P.steelDark, 0);
+        wall.quad(0.14, 0.34, pu, doorY + 2.48, 0.91, '#ffe3a8', 5);
+      }
+
+      // Grounded Indiana limestone entry landing plaza, skirt & adaptive front steps
+      const landingSkirt = Math.max(0.75, doorY - (gMin - 0.85));
+      wall.box(7.8, landingSkirt, 2.05, 0, doorY - landingSkirt * 0.5, 1.02, P.stoneMid, 3);
+      wall.box(7.92, 0.12, 2.12, 0, doorY - 0.06, 1.04, P.stoneLight, 3);
+      // Dark commercial walk-off mat centered in front of the double doors
+      wall.box(3.30, 0.03, 0.92, 0, doorY + 0.015, 0.96, '#24282d', 0);
+
+      const drop = doorY - gOut;
+      if (drop > 0.14 && drop < 1.8) {
+        const steps = Math.min(4, Math.max(1, Math.round(drop / 0.17)));
+        for (let s = 0; s < steps; s++) {
+          const sy = doorY - ((s + 1) / (steps + 1)) * drop;
+          const sh = Math.max(0.32, sy - (gMin - 0.75));
+          wall.box(6.6, sh, 0.38, 0, sy - sh * 0.5, 2.05 + 0.19 + s * 0.36, P.stoneLight, 3);
+        }
+      }
+
+      // Low flanking Indiana limestone cheek planters with trimmed evergreens + sleek dark-bronze bollards
+      for (const side of [-1, 1]) {
+        const plU = side * 4.25;
+        const plH = 0.62 + Math.max(0, doorY - gMin);
+        wall.box(1.15, plH, 1.90, plU, doorY + 0.62 - plH * 0.5, 0.98, P.stoneMid, 3);
+        wall.box(1.24, 0.12, 2.00, plU, doorY + 0.64, 0.98, P.stoneLight, 3);
+        wall.box(0.86, 0.44, 1.56, plU, doorY + 0.88, 0.98, '#385034', 0);
+        // Dark-bronze architectural bollard flanking the entry walk (keeping center wide open)
+        wall.cyl(0.085, 0.095, 0.96, 10, side * 2.85, doorY + 0.48, 1.86, P.steelDark, 0);
+        wall.cyl(0.088, 0.088, 0.08, 10, side * 2.85, doorY + 0.86, 1.86, '#ffe2a6', 5);
+      }
+
+      // Recessed dark-bronze glazed storefront vestibule & twin commercial double glass doors
+      const vestH = 3.92;
+      const vestMidY = doorY + vestH * 0.5;
+      wall.box(6.32, vestH + 0.10, 0.36, 0, vestMidY, 0.18, P.steelDark, 0);
+      // Warm glowing interior atrium lobby glass behind the commercial doors & sidelights
+      wall.quad(6.04, vestH - 0.12, 0, vestMidY, 0.37, P.glassWarmB, 5);
+      // Commercial transom bar (y = doorY + 2.66), bottom kickplates & vertical bronze door/sidelight stiles
+      wall.box(6.14, 0.14, 0.10, 0, doorY + 2.66, 0.38, P.steelDark, 0);
+      wall.box(6.14, 0.24, 0.10, 0, doorY + 0.12, 0.38, P.steelDark, 0);
+      for (const mu of [-3.02, -1.48, 0, 1.48, 3.02]) {
+        wall.box(0.11, vestH, 0.11, mu, vestMidY, 0.38, P.steelDark, 0);
+      }
+      // Subtle upper transom vertical mullions
+      for (const tu of [-2.25, -0.74, 0.74, 2.25]) {
+        wall.quad(0.07, vestH - 2.66, tu, doorY + 2.66 + (vestH - 2.66) * 0.5, 0.39, P.steelDark, 0);
+      }
+      // Commercial door push-bar rails & brushed stainless pull handles on the center double doors
+      wall.quad(2.86, 0.08, 0, doorY + 1.06, 0.40, '#aeb6be', 0);
+      for (const s of [-1, 1]) {
+        wall.box(0.055, 0.56, 0.09, s * 0.18, doorY + 1.24, 0.43, '#dce3ea', 0);
+      }
+
+      // Cantilevered dark-steel & warm-soffit Rawls Hall entrance canopy (stays well clear of Pierce St sidewalk)
+      const canopyY = doorY + 4.04;
+      wall.box(8.4, 0.32, 2.55, 0, canopyY, 1.32, P.steelDark, 0);
+      wall.box(8.52, 0.09, 2.62, 0, canopyY + 0.18, 1.35, P.steelMid, 2);
+      wall.box(6.8, 0.05, 1.72, 0, canopyY - 0.17, 1.30, P.glassWarmB, 5);
+      // Exposed steel tie-rod struts anchoring canopy corners cleanly back to the limestone piers
+      for (const side of [-1, 1]) {
+        wall.box(0.12, 0.12, 2.35, side * 3.55, canopyY + 0.52, 1.28, P.steelDark, 0);
+        wall.box(0.14, 0.48, 0.18, side * 3.55, canopyY + 0.34, 2.38, P.steelDark, 0);
+      }
+
+      // Full-height vertical glass atrium curtain wall rising directly above the entrance canopy
+      const atriumBot = canopyY + 0.24;
+      addCurtainBay(0, 6.2, atriumBot, 14.90, 2);
+
+      // Eye-level canopy header "RAWLS HALL" sign + upper limestone frieze "RAWLS HALL" sign facing Harry's!
+      const [cxSign, czSign] = wall.worldPoint(0, 2.63);
+      signPlacements.push({ x: cxSign + b.x, y: canopyY + 0.02, z: czSign + b.z, w: 4.5, h: 0.38, angle: wall.angle });
+      const [uxSign, uzSign] = wall.worldPoint(0, 0.28);
+      signPlacements.push({ x: uxSign + b.x, y: 15.48, z: uzSign + b.z, w: 6.4, h: 0.64, angle: wall.angle });
       return;
     }
 

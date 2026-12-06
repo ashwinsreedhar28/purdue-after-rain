@@ -121,8 +121,9 @@ function classifyArea(type, ring, box, area, engineeringTerraces) {
     const nearVoss = cx > -795 && cx < -685 && cz > 730 && cz < 805;
     const skipStewartPmuArea = type === 'grass' && cx > 140 && cx < 218 && cz > 460 && cz < 495; // area #838 (overlaps stewartPmuHillLift & walkways)
     const skipNorthQuadArea = type === 'grass' && cx > -120 && cx < -70 && cz > -405 && cz < -315; // area #1105 (traversed by active walkways/roads)
+    const skipKrachLawn = type === 'grass' && minX >= -662 && maxX <= -558 && minZ >= 37 && maxZ <= 92 && (maxX - minX) > 70 && (maxZ - minZ) > 38; // area #432 (Krach Lawn sunken bowl in krach-lawn.js)
     const skipMcCormickWoods = type === 'wood' && cx < -1240 && cz < -710 && area > 50000; // area #318 (McCormick Woods roads/trails)
-    if (nearBell || nearFountain || nearClapping || nearVoss || skipStewartPmuArea || skipNorthQuadArea || skipMcCormickWoods) return null;
+    if (nearBell || nearFountain || nearClapping || nearVoss || skipStewartPmuArea || skipNorthQuadArea || skipKrachLawn || skipMcCormickWoods) return null;
     // Stronger hills near Horticulture / Slayter / Chauncey / Wabash bluffs, gentler crowns on central malls.
     const centralCampus = cx > -220 && cx < 260 && cz > -140 && cz < 440;
     const bluffOrNorth = cx > 420 || cz < -260 || cz > 640 || cx < -520;
