@@ -420,6 +420,7 @@ async function boot(){
   const position=avatar.model.position, velocity=new T.Vector3();
   const phiStairs=$('#phi-stairs'), phiDoor=$('#phi-door'), phiEntry=$('#phi-entry'), phiForm=$('#phi-entry-form');
   const walcDoor=$('#walc-test-door'), walcFade=$('#walc-crossing');
+  const walcCouchActions=$('#walc-couch-actions');
   let walcCrossing=null;
   const fraternityDialog=$('#fraternity-challenge'), fraternityForm=$('#fraternity-answers');
   let challenger=null;
@@ -736,7 +737,10 @@ async function boot(){
     if(room===phi)phi.enter();
     else phi.hide();
     if(room===walc)walc.enter();
-    else walc.hide();
+    else{
+      walc.hide();
+      walcCouchActions.hidden=true;
+    }
     store.model.visible=room===store;
     document.body.classList.toggle('inside',indoors);
     document.body.classList.toggle('inside-phi',room===phi);
@@ -1305,6 +1309,13 @@ async function boot(){
     if(t===1)finishWalcCrossing();
   }
   walcDoor.addEventListener('click',useWalcDoor);
+  function respondToWalcCouchNpc(report){
+    if(indoorRoom!==walc||walcCrossing||!walc.respondToCouchNpc(position,report))return;
+    walcCouchActions.hidden=true;
+    if(report)worldNotice('Reported to WALC staff.');
+  }
+  $('#walc-couch-report').addEventListener('click',()=>respondToWalcCouchNpc(true));
+  $('#walc-couch-away').addEventListener('click',()=>respondToWalcCouchNpc(false));
   function changePhiFloor(stair){
     if(indoorRoom!==phi||!stair)return;
     const {at:[x,z],look:[targetX,targetZ]}=phi.useStair(stair);
@@ -2505,6 +2516,7 @@ async function boot(){
     phiDoor.firstChild.textContent=indoors?'Leave Phi Delta Theta ':'Enter Phi Delta Theta ';
     walcDoor.hidden=Boolean(walcCrossing)||(indoorRoom!==walc&&!nearDoor(walc));
     walcDoor.firstElementChild.textContent=indoors?'Leave WALC':'Enter WALC';
+    walcCouchActions.hidden=indoorRoom!==walc||Boolean(walcCrossing)||!walc.nearCouchNpc(position);
     storeDoor.hidden=!nearDoor(store);
     storeDoor.firstChild.textContent=indoors?'Leave AM:PM ':'Enter AM:PM ';
     checkoutButton.hidden=!canCheckout();
