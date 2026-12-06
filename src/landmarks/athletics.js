@@ -13,18 +13,64 @@ export const ROSS_ADE_BOWL_ID = 8706157;
 export const ROSS_ADE_PAVILION_ID = 1193765873;
 export const ROSS_ADE_SOUTH_ID = 1122575972;
 export const TYLER_TRENT_GATE_ID = 1095763315;
-// Walkable +0.34m stair tread elevation lift along the open-air Tyler Trent Student Gate grand staircase
-export function tylerTrentStairLift(x, z) {
-  const dx = x - (-289.2), dz = z - (-586.6);
-  const u = dx * 0.9956 + dz * (-0.0937);
-  const v = dx * 0.0937 + dz * 0.9956;
-  if (Math.abs(u) > 4.2 || v < -20.4 || v > 27.0) return 0;
-  const edgeU = Math.max(0, Math.min(1, (4.2 - Math.abs(u)) / 0.75));
-  const edgeV = Math.min(
-    Math.max(0, Math.min(1, (v - (-20.4)) / 0.8)),
-    Math.max(0, Math.min(1, (27.0 - v) / 0.8))
-  );
-  return 0.34 * edgeU * edgeV;
+export const TYLER_TRENT_CONCOURSE_Y = 12.95; // True elevated 2nd-floor Ross-Ade concourse deck (+5.3m / 17.4ft above John R. Wooden Dr at 7.65m)
+const TT_OX = -289.2, TT_OZ = -586.6;
+const TT_UX = 0.9956, TT_UZ = -0.0937;
+const TT_VX = 0.0937, TT_VZ = 0.9956;
+export const TYLER_TRENT_FLIGHTS = [
+  { vStart: 26.6,  vEnd: 19.8,  yStart: 4.25, yEnd: 5.05, steps: 8,  goldAccent: false }, // Lower plaza flight 1
+  { vStart: 17.4,  vEnd: 10.6,  yStart: 5.05, yEnd: 5.85, steps: 8,  goldAccent: false }, // Lower plaza flight 2
+  { vStart: 8.2,   vEnd: 2.0,   yStart: 5.85, yEnd: 6.55, steps: 7,  goldAccent: false }, // Archway approach flight 3
+  { vStart: -2.0,  vEnd: -10.0, yStart: 6.55, yEnd: 9.75, steps: 17, goldAccent: true },  // Grand 2nd-floor stair flight 1 (+3.20m)
+  { vStart: -12.4, vEnd: -20.4, yStart: 9.75, yEnd: TYLER_TRENT_CONCOURSE_Y, steps: 17, goldAccent: true }, // Grand 2nd-floor stair flight 2 (+3.20m -> 2nd floor!)
+];
+export function tylerTrentProfileY(v) {
+  if (v <= -20.4) return TYLER_TRENT_CONCOURSE_Y;
+  if (v >= 26.6) return 4.25;
+  for (const fl of TYLER_TRENT_FLIGHTS) {
+    if (v <= fl.vStart && v >= fl.vEnd) {
+      const t = (fl.vStart - v) / (fl.vStart - fl.vEnd);
+      return fl.yStart + (fl.yEnd - fl.yStart) * t;
+    }
+  }
+  if (v < 19.8 && v > 17.4) return 5.05;
+  if (v < 10.6 && v > 8.2) return 5.85;
+  if (v < 2.0 && v > -2.0) return 6.55;
+  if (v < -10.0 && v > -12.4) return 9.75;
+  return 4.25;
+}
+// Exact walkable surface elevation for the Tyler Trent Student Gate grand staircase climbing to the 2nd-floor concourse deck
+export function tylerTrentGroundY(x, z, rawY) {
+  const dx = x - TT_OX, dz = z - TT_OZ;
+  const u = dx * TT_UX + dz * TT_UZ;
+  const v = dx * TT_VX + dz * TT_VZ;
+  // Elevated 2nd-floor stadium concourse deck at top of stairs (v = -28.8..-20.4, u = -9.4..+5.1)
+  if (v >= -28.8 && v < -20.4 && u >= -9.4 && u <= 5.1) {
+    return Math.max(rawY, TYLER_TRENT_CONCOURSE_Y);
+  }
+  // Open-air grand staircase corridor rising continuously from Mackey Plaza through the T2 archway to the 2nd floor
+  if (Math.abs(u) <= 3.65 && v >= -20.4 && v <= 26.6) {
+    return Math.max(rawY, tylerTrentProfileY(v));
+  }
+  // Smooth entry apron blending into John R. Wooden / Mackey Plaza ground
+  if (Math.abs(u) <= 3.65 && v > 26.6 && v <= 27.8) {
+    const t = (v - 26.6) / 1.2;
+    return Math.max(rawY, 4.25 * (1 - t) + rawY * t);
+  }
+  return rawY;
+}
+// Suppress raw OSM flat step/pedestrian ribbons directly inside the 3D staircase & 2nd-floor concourse footprint
+export function isTylerTrentStairWay(type, points) {
+  if (!points || points.length < 2) return false;
+  if (type !== 'steps' && type !== 'footway' && type !== 'path' && type !== 'pedestrian') return false;
+  let inside = 0;
+  for (const [x, z] of points) {
+    const dx = x - TT_OX, dz = z - TT_OZ;
+    const u = dx * TT_UX + dz * TT_UZ;
+    const v = dx * TT_VX + dz * TT_VZ;
+    if (u >= -10.8 && u <= 5.6 && v >= -28.6 && v <= 27.6) inside++;
+  }
+  return inside * 2 >= points.length;
 }
 export const ROSS_ADE_CONCOURSE_IDS = [
   1095763307, // NW concourse pavilion (west)
@@ -53,6 +99,7 @@ export const athleticsHeights = {
   [ROSS_ADE_BOWL_ID]: 23.0,
   [ROSS_ADE_PAVILION_ID]: 33.8,
   [ROSS_ADE_SOUTH_ID]: 29.5,
+  [1095763314]: 11.6,
   [FOOTBALL_COMPLEX_ID]: 21.5,
   [LAMBERT_ID]: 19.0,
   [BREES_ID]: 18.5,
@@ -602,7 +649,8 @@ function buildRossAde(scene, world, material, glowMaterials) {
     if (!pb || !Array.isArray(pb.ring) || pb.ring.length < 3) continue;
     const baseY = pb.y - 1.6;
     const isCenterGate = pavId === 1095763313;
-    const pavH = isCenterGate ? 5.8 : 7.4;
+    const isSouthConcoursePav = pavId === 1095763314;
+    const pavH = isCenterGate ? 5.8 : isSouthConcoursePav ? 11.6 : 7.4;
     const topY = pb.y + pavH;
     // Main red-brick concourse pavilion body + limestone plinth + parapet coping + white TPO roof
     m.extrude(pb.ring, baseY, (pb.y + 1.25) - baseY, P.limestone, 3);
@@ -660,19 +708,22 @@ function buildRossAde(scene, world, material, glowMaterials) {
     }
   }
 
-  // --- A2b. TYLER TRENT STUDENT GATE (FORMER GATE E) & GRAND SE APPROACH STAIRS (1095763315) ---
-  // Authentic walk-through brick, steel, Indiana-limestone & Old Gold memorial student entrance
+  // --- A2b. TYLER TRENT STUDENT GATE (FORMER GATE E) & 2ND-FLOOR CONCOURSE GRAND STAIRCASE (1095763315) ---
+  // Authentic monumental open-air brick, steel, Indiana-limestone & Old Gold student entrance
   // at the SE corner of Ross-Ade Stadium along John R. Wooden Dr, dedicated Sept. 7, 2019 in
-  // honor of Purdue superfan Tyler Trent ("T2").
-  const gateOx = -289.2, gateOz = -586.6;
-  // Local axes: +u points ENE toward John R. Wooden Dr, +v points SSE down the grand stairs
-  const gUx = 0.9956, gUz = -0.0937;
-  const gVx = 0.0937, gVz = 0.9956;
+  // honor of Purdue superfan Tyler Trent ("T2"). Students climb the lower plaza steps through the
+  // iconic T2 archway and then ascend a steep 2-story concrete & Old Gold grand staircase (+5.3m)
+  // directly onto the elevated 2nd-floor Ross-Ade Stadium concourse deck (y = 22.95m).
+  const gateOx = TT_OX, gateOz = TT_OZ;
+  const gUx = TT_UX, gUz = TT_UZ;
+  const gVx = TT_VX, gVz = TT_VZ;
   const gateYaw = Math.atan2(gVx, gVz); // ~+0.0938 rad (front face points SSE directly toward Mackey Plaza)
   const gXZ = (u, v) => [gateOx + u * gUx + v * gVx, gateOz + u * gUz + v * gVz];
-  const gGnd = (u, v) => {
-    const [wx, wz] = gXZ(u, v);
-    return world.ground(wx, wz) - tylerTrentStairLift(wx, wz);
+  // True natural earth elevation beneath the elevated staircase & 2nd-floor concourse deck
+  // (exact match to DEM baseGround: 4.14m at v=+28 -> 6.02m at v=0 -> 7.36m at v=-20 -> 7.84m at v=-28)
+  const gEarth = (u, v) => {
+    const t = Math.max(0, Math.min(1, (28 - v) / 56));
+    return 4.14 + t * 3.70;
   };
   const gBox = (w, h, d, u, y, v, color, finish = 0, extraYaw = 0) => {
     const [wx, wz] = gXZ(u, v);
@@ -688,100 +739,258 @@ function buildRossAde(scene, world, material, glowMaterials) {
     glowParts.push(nonIdx);
   };
 
-  // 1) Grand Monumental Open-Air Student Staircase (v = 26.4 -> -17.8: 5 flights + 4 landings rising
-  //    continuously from Mackey/John R. Wooden plaza straight THROUGH the open-air Tyler Trent Gate
-  //    archway up into the elevated Ross-Ade Stadium student concourse under the open sky!)
-  const stairFlights = [
-    { vStart: 26.4, vEnd: 19.2, steps: 9, goldAccent: false },  // Lower plaza flight
-    { vStart: 16.4, vEnd: 9.6,  steps: 9, goldAccent: false },  // Mid approach flight
-    { vStart: 6.8,  vEnd: 1.0,  steps: 8, goldAccent: false },  // Archway approach flight
-    { vStart: -2.4, vEnd: -9.2, steps: 9, goldAccent: true },   // Upper stadium flight 1 (inside gate)
-    { vStart: -11.6, vEnd: -17.8, steps: 8, goldAccent: true }, // Upper stadium flight 2 -> concourse
-  ];
-  for (const fl of stairFlights) {
+  // 1) Grand Open-Air Student Staircase climbing continuously from Mackey Plaza (14.55m) through
+  //    the Tyler Trent Gate archway (17.65m) all the way up to the 2nd-Floor Concourse Deck (22.95m)!
+  for (const fl of TYLER_TRENT_FLIGHTS) {
     const stepLen = (fl.vStart - fl.vEnd) / fl.steps;
+    const stepRise = (fl.yEnd - fl.yStart) / fl.steps;
     for (let s = 0; s < fl.steps; s++) {
       const vc = fl.vStart - (s + 0.5) * stepLen;
-      const gL = gGnd(-3.0, vc), gC = gGnd(0, vc), gR = gGnd(3.0, vc);
-      const treadTop = Math.max(gL, gC, gR) + 0.34;
-      const treadBot = Math.min(gL, gC, gR) - 0.55;
-      const th = Math.max(0.55, treadTop - treadBot);
-      gBox(6.75, th, stepLen + 0.18, 0, treadBot + th * 0.5, vc, P.concrete, 4);
-      // Crisp anti-slip nosing along front edge of each tread (Old Gold riser stripe on upper stadium flights!)
-      gBox(6.70, 0.045, 0.08, 0, treadTop + 0.008, vc + stepLen * 0.48, fl.goldAccent && s % 2 === 0 ? P.gold : P.steel, fl.goldAccent && s % 2 === 0 ? 3 : 0);
+      const treadTop = fl.yStart + (s + 1) * stepRise;
+      // Solid monolithic concrete step block extending cleanly down to earth/structural soffit (zero gaps!)
+      const earthY = Math.min(gEarth(-3.4, vc), gEarth(0, vc), gEarth(3.4, vc)) - 0.85;
+      const treadBot = fl.goldAccent ? Math.max(earthY, treadTop - 1.35) : earthY;
+      const th = Math.max(0.45, treadTop - treadBot);
+      gBox(6.95, th, stepLen + 0.08, 0, treadBot + th * 0.5, vc, P.concrete, 4);
+      // Crisp vertical riser contrast face + anti-slip nosing along front edge of every step
+      if (fl.goldAccent) {
+        // Bold Purdue Old Gold & charcoal riser accents proud on the vertical face of the steep 2nd-floor climb
+        gBox(6.90, stepRise * 0.62, 0.05, 0, treadTop - stepRise * 0.50, vc + stepLen * 0.515, s % 2 === 0 ? P.gold : P.black, s % 2 === 0 ? 3 : 0);
+        gBox(6.92, 0.04, 0.07, 0, treadTop + 0.008, vc + stepLen * 0.48, P.steel, 0);
+      } else {
+        gBox(6.90, 0.04, 0.07, 0, treadTop + 0.008, vc + stepLen * 0.47, P.steel, 0);
+      }
+    }
+    // Solid brick-and-concrete structural undercroft wall beneath the steep upper 2nd-floor flights
+    if (fl.goldAccent) {
+      const stepsU = 6;
+      const segV = (fl.vStart - fl.vEnd) / stepsU;
+      for (let ui = 0; ui < stepsU; ui++) {
+        const vMid = fl.vStart - (ui + 0.5) * segV;
+        const deckY = tylerTrentProfileY(vMid);
+        const soffitY = deckY - 0.85;
+        const botY = gEarth(0, vMid) - 0.90;
+        if (soffitY > botY + 0.2) {
+          // Solid structural undercroft core + flanking brick blind-arcade walls down to street earth
+          gBox(6.65, soffitY - botY, segV + 0.12, 0, (soffitY + botY) * 0.5, vMid, P.brickDeep, 1);
+          // Indiana-limestone base plinth wrapping the exposed outer stair-tower flanks
+          const plTop = botY + 1.95;
+          if (plTop < soffitY) {
+            gBox(7.25, plTop - botY, segV + 0.14, 0, (plTop + botY) * 0.5, vMid, P.limestone, 3);
+          }
+        }
+      }
     }
   }
-  // Wide brushed-concrete intermediate landings, open gateway threshold, and upper concourse welcome landing
-  for (const [v0, v1, w] of [[19.3, 16.3, 6.85], [9.7, 6.7, 6.85], [1.2, -2.5, 8.2], [-9.1, -11.7, 6.85], [-17.7, -20.0, 8.0]]) {
-    const vc = (v0 + v1) * 0.5;
-    const len = v0 - v1;
-    const gL = gGnd(-w * 0.45, vc), gC = gGnd(0, vc), gR = gGnd(w * 0.45, vc);
-    const top = Math.max(gL, gC, gR) + 0.34;
-    const bot = Math.min(gL, gC, gR) - 0.55;
-    gBox(w, top - bot, len + 0.22, 0, (top + bot) * 0.5, vc, P.limestone, 4);
+
+  // Wide brushed-limestone intermediate landings, archway threshold plaza, and elevated mid-story landing
+  const stairLandings = [
+    { v0: 19.85, v1: 17.35, w: 7.05, y: 5.05, elevated: false },
+    { v0: 10.65, v1: 8.15,  w: 7.05, y: 5.85, elevated: false },
+    { v0: 2.05,  v1: -2.05, w: 8.60, y: 6.55, elevated: false }, // Archway threshold plaza
+    { v0: -9.95, v1: -12.45, w: 7.15, y: 9.75, elevated: true }, // Elevated mid-story overlook landing (+3.0m above street)
+  ];
+  for (const ld of stairLandings) {
+    const vc = (ld.v0 + ld.v1) * 0.5;
+    const len = ld.v0 - ld.v1;
+    const bot = Math.min(gEarth(-3.4, vc), gEarth(3.4, vc)) - 0.90;
+    if (ld.elevated) {
+      // Concrete deck slab + deep red-brick & limestone supporting undercroft pier block
+      gBox(ld.w, 0.52, len + 0.18, 0, ld.y - 0.26, vc, P.limestone, 4);
+      gBox(ld.w - 0.25, ld.y - 0.52 - bot, len + 0.12, 0, (ld.y - 0.52 + bot) * 0.5, vc, P.brick, 1);
+      gBox(ld.w + 0.12, 1.35, len + 0.18, 0, bot + 0.68, vc, P.limestone, 3);
+    } else {
+      gBox(ld.w, ld.y - bot, len + 0.18, 0, (ld.y + bot) * 0.5, vc, P.limestone, 4);
+    }
   }
-  // Slope-following stepped Indiana-limestone cheek walls flanking the full open-air staircase (v = 26.6 -> -18.4)
-  const cheekSegs = 14;
+
+  // Flanking Indiana-limestone & red-brick cheek/parapet walls rising steeply with the 2nd-floor staircase
   for (const side of [-1, 1]) {
-    const uWall = side * 3.65;
-    for (let si = 0; si < cheekSegs; si++) {
-      const vA = 26.6 - (si / cheekSegs) * 45.0;
-      const vB = 26.6 - ((si + 1) / cheekSegs) * 45.0;
+    const uWall = side * 3.78;
+    // Lower approach stepped limestone cheek walls (v = 26.6 -> 1.4)
+    for (let si = 0; si < 8; si++) {
+      const vA = 26.6 - (si / 8) * 25.2;
+      const vB = 26.6 - ((si + 1) / 8) * 25.2;
       const vc = (vA + vB) * 0.5;
-      // Leave clean opening right where the monumental brick gate piers sit at v = 0.0
-      if (Math.abs(vc) < 1.35) continue;
-      const segL = Math.abs(vA - vB) + 0.14;
-      const gy = gGnd(uWall, vc);
-      const wTop = gy + 1.12;
-      const wBot = gy - 0.80;
-      gBox(0.54, wTop - wBot, segL, uWall, (wTop + wBot) * 0.5, vc, P.limestone, 3);
-      gBox(0.66, 0.14, segL + 0.08, uWall, wTop + 0.07, vc, P.stoneTrim, 3);
+      const segL = Math.abs(vA - vB) + 0.12;
+      const sy = tylerTrentProfileY(vc);
+      const wTop = sy + 1.05;
+      const wBot = gEarth(uWall, vc) - 0.85;
+      gBox(0.64, wTop - wBot, segL, uWall, (wTop + wBot) * 0.5, vc, P.limestone, 3);
+      gBox(0.76, 0.14, segL + 0.08, uWall, wTop + 0.07, vc, P.stoneTrim, 3);
     }
-    // Red-brick & limestone illuminated stair piers at bottom, mid-landings & upper concourse entry
-    for (const vp of [26.6, 17.8, 8.2, -10.4, -18.4]) {
-      const gy = gGnd(uWall, vp);
-      const pTop = gy + 1.72;
-      const pBot = gy - 0.80;
-      gBox(0.92, pTop - pBot, 0.92, uWall, (pTop + pBot) * 0.5, vp, P.brickDeep, 1);
-      gBox(1.08, 0.18, 1.08, uWall, pTop + 0.09, vp, P.limestone, 3);
-      // Warm glowing bronze bollard lantern atop each staircase pier
+    // Upper 2nd-floor grand-stair tower red-brick & limestone parapet walls (v = -1.6 -> -20.4)
+    for (let si = 0; si < 10; si++) {
+      const vA = -1.6 - (si / 10) * 18.8;
+      const vB = -1.6 - ((si + 1) / 10) * 18.8;
+      const vc = (vA + vB) * 0.5;
+      const segL = Math.abs(vA - vB) + 0.14;
+      const sy = tylerTrentProfileY(vc);
+      const wTop = sy + 1.18;
+      const wBot = gEarth(uWall, vc) - 0.85;
+      // Full-height brick stair-tower side wall + limestone coping cap + gold accent band
+      gBox(0.68, wTop - wBot, segL, uWall, (wTop + wBot) * 0.5, vc, P.brick, 1);
+      gBox(0.80, 0.18, segL + 0.08, uWall, wTop + 0.09, vc, P.limestone, 3);
+      gBox(0.74, 0.12, segL + 0.04, uWall, sy - 0.18, vc, P.gold, 3);
+    }
+    // Illuminated brick-and-limestone lantern piers at plaza foot, mid-landings, elevated landing & 2nd-floor stairhead
+    for (const vp of [26.4, 18.6, 9.4, -11.2, -20.4]) {
+      const sy = tylerTrentProfileY(vp);
+      const pTop = sy + 1.72;
+      const pBot = gEarth(uWall, vp) - 0.85;
+      gBox(0.96, pTop - pBot, 0.96, uWall, (pTop + pBot) * 0.5, vp, P.brickDeep, 1);
+      gBox(1.12, 0.18, 1.12, uWall, pTop + 0.09, vp, P.limestone, 3);
       gBox(0.32, 0.30, 0.32, uWall, pTop + 0.33, vp, P.steel, 0);
       gGlow(0.24, 0.22, 0.24, uWall, pTop + 0.33, vp);
       gBox(0.40, 0.08, 0.40, uWall, pTop + 0.50, vp, P.bronze, 0);
     }
   }
-  // Brushed-steel tubular handrails (center divider + flanking edges) following exact terrain pitch
-  for (const fl of stairFlights) {
-    const y0 = gGnd(0, fl.vStart) + 1.24;
-    const y1 = gGnd(0, fl.vEnd) + 1.24;
+
+  // Brushed-steel triple handrails following the EXACT true rise-over-run pitch of all 5 flights!
+  for (const fl of TYLER_TRENT_FLIGHTS) {
+    const y0 = fl.yStart + 0.98;
+    const y1 = fl.yEnd + 0.98;
     const run = fl.vStart - fl.vEnd;
     const rise = y1 - y0;
     const len = Math.hypot(run, rise);
     const pitch = Math.atan2(rise, run);
     const vm = (fl.vStart + fl.vEnd) * 0.5;
     const ym = (y0 + y1) * 0.5;
-    for (const uRail of [-3.18, 0, 3.18]) {
+    for (const uRail of [-3.22, 0, 3.22]) {
       const [rx, rz] = gXZ(uRail, vm);
       const rg = new T.BoxGeometry(0.08, 0.08, len);
       rg.rotateX(pitch);
       rg.rotateY(gateYaw);
       rg.translate(rx, ym, rz);
       m.add(rg, P.steel, 0);
-      for (const vp of [fl.vStart - 0.25, vm, fl.vEnd + 0.25]) {
-        const py = gGnd(uRail, vp);
-        gBox(0.07, 1.02, 0.07, uRail, py + 0.74, vp, P.steel, 0);
+      // Lower mid-bar rail on steep upper 2nd-floor flights
+      if (fl.goldAccent) {
+        const rg2 = new T.BoxGeometry(0.05, 0.05, len);
+        rg2.rotateX(pitch);
+        rg2.rotateY(gateYaw);
+        rg2.translate(rx, ym - 0.34, rz);
+        m.add(rg2, P.steel, 0);
+      }
+      const postCount = fl.goldAccent ? 4 : 3;
+      for (let pi = 0; pi < postCount; pi++) {
+        const frac = postCount === 1 ? 0.5 : pi / (postCount - 1);
+        const vp = fl.vStart - 0.25 - frac * (run - 0.50);
+        const py = tylerTrentProfileY(vp);
+        gBox(0.07, 1.02, 0.07, uRail, py + 0.49, vp, P.steel, 0);
       }
     }
   }
 
-  // 2) Monumental Walk-Through TYLER TRENT STUDENT GATE Brick & Steel Archway (v = 0.0)
-  const gTop = Math.max(gGnd(-4.4, 0), gGnd(0, 0), gGnd(4.4, 0));
+  // 1b) ELEVATED 2ND-FLOOR ROSS-ADE STADIUM CONCOURSE DECK (v = -20.4 -> -28.8, u = -9.6..+5.4, y = 22.95m!)
+  const deckY = TYLER_TRENT_CONCOURSE_Y;
+  const deckV0 = -20.4, deckV1 = -28.8;
+  const deckVc = (deckV0 + deckV1) * 0.5; // -24.6
+  const deckLen = deckV0 - deckV1;        // 8.4m
+  const deckU0 = -9.6, deckU1 = 5.4;
+  const deckUc = (deckU0 + deckU1) * 0.5; // -2.1
+  const deckW = deckU1 - deckU0;          // 15.0m
+  const deckEarth = gEarth(deckUc, deckVc) - 0.85;
+  // Thick brushed-concrete 2nd-floor concourse deck slab + structural fascia girder + Old Gold frieze band
+  gBox(deckW, 0.62, deckLen + 0.2, deckUc, deckY - 0.31, deckVc, P.concrete, 4);
+  gBox(deckW + 0.24, 0.34, deckLen + 0.34, deckUc, deckY - 0.14, deckVc, P.limestone, 3);
+  gBox(deckW + 0.28, 0.16, deckLen + 0.38, deckUc, deckY - 0.44, deckVc, P.gold, 3);
+  // 2-story monumental red-brick & Indiana-limestone supporting arcade columns & cross-beams down to ground
+  for (const uc of [-8.8, -4.4, 0.2, 4.75]) {
+    for (const vc of [-20.9, -24.6, -28.2]) {
+      const cBot = gEarth(uc, vc) - 0.85;
+      const cTop = deckY - 0.58;
+      gBox(1.18, cTop - cBot, 1.18, uc, (cTop + cBot) * 0.5, vc, P.brickDeep, 1);
+      gBox(1.36, 1.45, 1.36, uc, cBot + 0.72, vc, P.limestone, 3);
+      gBox(1.34, 0.28, 1.34, uc, cTop - 0.14, vc, P.limestone, 3);
+    }
+  }
+  // Structural longitudinal concrete beams tying the arcade columns under the 2nd-floor deck
+  for (const uc of [-4.4, 0.2, 4.75]) {
+    gBox(0.68, 0.72, deckLen, uc, deckY - 0.96, deckVc, P.concrete, 4);
+  }
+  // Recessed dark masonry concourse service core beneath the inner half of the deck (ground floor undercroft)
+  gBox(9.2, deckY - 0.62 - deckEarth, deckLen - 0.8, -4.4, (deckY - 0.62 + deckEarth) * 0.5, deckVc, P.brick, 1);
+  // Warm under-deck soffit downlights illuminating the street-level arcade
+  for (const vc of [-22.6, -26.4]) {
+    gGlow(0.45, 0.08, 0.45, 2.5, deckY - 0.64, vc);
+  }
+
+  // Perimeter 2nd-floor concourse balcony guardrails (1.18m tall) overlooking John R. Wooden Dr & stairhead
+  // East balcony railing (u = +5.22, v = -20.4..-28.6)
+  gBox(0.28, 0.26, deckLen, 5.22, deckY + 0.13, deckVc, P.limestone, 3);
+  gBox(0.10, 0.08, deckLen, 5.22, deckY + 1.16, deckVc, P.steel, 0);
+  gBox(0.06, 0.05, deckLen, 5.22, deckY + 0.72, deckVc, P.steel, 0);
+  for (let vi = 0; vi <= 7; vi++) {
+    const vp = deckV0 - (vi / 7) * deckLen;
+    gBox(0.07, 1.16, 0.07, 5.22, deckY + 0.58, vp, P.steel, 0);
+  }
+  // South balcony railings flanking the stairhead (u = -9.4..-3.85 and u = +3.85..+5.25 at v = -20.45)
+  for (const [ua, ub] of [[-9.4, -3.85], [3.85, 5.25]]) {
+    const uw = ub - ua, uMid = (ua + ub) * 0.5;
+    gBox(uw, 0.26, 0.28, uMid, deckY + 0.13, -20.45, P.limestone, 3);
+    gBox(uw, 0.08, 0.10, uMid, deckY + 1.16, -20.45, P.steel, 0);
+    gBox(uw, 0.05, 0.06, uMid, deckY + 0.72, -20.45, P.steel, 0);
+    const posts = Math.max(2, Math.round(uw / 1.3));
+    for (let pi = 0; pi <= posts; pi++) {
+      gBox(0.07, 1.16, 0.07, ua + (pi / posts) * uw, deckY + 0.58, -20.45, P.steel, 0);
+    }
+  }
+  // Tall 2nd-floor stadium concourse lamp posts lighting the upper deck at dusk/night
+  for (const [lu, lv] of [[4.85, -21.0], [4.85, -27.8], [-4.2, -20.9]]) {
+    gBox(0.16, 4.1, 0.16, lu, deckY + 2.05, lv, P.black, 0);
+    gBox(0.44, 0.14, 0.44, lu, deckY + 4.15, lv, P.bronze, 0);
+    gGlow(0.36, 0.26, 0.36, lu, deckY + 3.96, lv);
+  }
+
+  // West 2nd-floor Ross-Ade Stadium Concourse Entry Portal (u = -8.65, OPEN walk-through framed by twin brick piers + overhead header!)
+  for (const pv of [-21.15, -28.05]) {
+    gBox(1.25, 4.95, 1.35, -8.95, deckY + 2.48, pv, P.brickDeep, 1);
+    gBox(1.42, 0.34, 1.52, -8.95, deckY + 5.02, pv, P.limestone, 3);
+  }
+  gBox(1.25, 1.15, 8.2, -8.95, deckY + 4.38, deckVc, P.brickDeep, 1);
+  gBox(1.42, 0.38, 8.4, -8.95, deckY + 5.10, deckVc, P.limestone, 3);
+  gBox(0.32, 0.92, 6.2, -8.32, deckY + 4.25, deckVc, P.black, 0);
+  gBox(0.36, 0.12, 6.4, -8.30, deckY + 4.76, deckVc, P.gold, 3);
+  const concoursePortalBanner = makeBannerMesh(
+    (ctx, w, h) => {
+      ctx.fillStyle = '#15181d';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#cfb991';
+      ctx.fillRect(0, 0, w, 10);
+      ctx.fillRect(0, h - 10, w, 10);
+      ctx.fillStyle = '#e5cc96';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '900 44px Georgia, serif';
+      ctx.fillText('2ND FLOOR CONCOURSE · STUDENT SECTIONS', w / 2, h * 0.52, w - 40);
+    },
+    768,
+    128,
+    5.8,
+    0.82,
+    { emissive: true, emissiveIntensity: 0.32, name: 'Ross-Ade 2nd Floor Concourse Portal Sign' }
+  );
+  if (concoursePortalBanner) {
+    const [bx, bz] = gXZ(-8.12, deckVc);
+    concoursePortalBanner.mesh.position.set(bx, deckY + 4.25, bz);
+    concoursePortalBanner.mesh.rotation.y = gateYaw + Math.PI * 0.5;
+    group.add(concoursePortalBanner.mesh);
+    glowMaterials.push({ mat: concoursePortalBanner.mat, day: 0.16, night: 0.85 });
+  }
+  // 2nd-floor concession awning & glazed storefront angled (-0.154 rad) flush against Pavilion 1095763314 south brick wall
+  gBox(6.4, 0.26, 1.30, -3.4, deckY + 3.45, -28.55, P.black, 0, -0.154);
+  gBox(6.5, 0.10, 1.38, -3.4, deckY + 3.60, -28.55, P.gold, 3, -0.154);
+  gBox(5.2, 2.85, 0.28, -3.4, deckY + 1.45, -29.08, P.glassDark, 6, -0.154);
+  gGlow(4.6, 0.12, 0.32, -3.4, deckY + 3.28, -28.62, -0.154);
+
+  // 2) Monumental Walk-Through TYLER TRENT STUDENT GATE Brick & Steel Archway (v = 0.0, seated on archway plaza y = 6.55m)
+  const gTop = 6.55;
   const pierU = 4.45;
-  const pierH = 8.1;
-  const archClearY = gTop + 5.10; // 5.10m walkable headroom under the archway!
+  const pierH = 8.95;
+  const archClearY = gTop + 5.85; // 5.85m tall unobstructed portal framing the steep 2nd-floor staircase rising to y = 12.95m behind it!
   for (const side of [-1, 1]) {
     const uP = side * pierU;
-    const py = gGnd(uP, 0);
+    const py = gEarth(uP, 0);
     // Heavy dressed Indiana-limestone plinth grounded 1.3m deep into slope
     const plTop = gTop + 1.55;
     const plBot = py - 1.3;
@@ -965,13 +1174,12 @@ function buildRossAde(scene, world, material, glowMaterials) {
     }
   }
 
-  // 3) Open-Air Threshold Ticket-Scanner Stanchions at v = -1.6 (open sky overhead — NO covered tunnel!)
-  // Wide 3.5m clear center walkthrough leading straight up the upper open-air stadium staircase into the concourse.
+  // 3) Open-Air Threshold Ticket-Scanner Stanchions at v = -1.4 (seated flush on the archway threshold plaza at y = 6.55m)
   for (const uStan of [-3.05, -1.85, 1.85, 3.05]) {
-    const sy = gGnd(uStan, -1.6);
-    gBox(0.24, 1.38, 0.52, uStan, sy + 0.69, -1.6, P.black, 0);
-    gBox(0.28, 0.10, 0.56, uStan, sy + 1.40, -1.6, P.gold, 3);
-    gGlow(0.16, 0.06, 0.16, uStan, sy + 1.46, -1.6);
+    const sy = 6.55;
+    gBox(0.24, 1.38, 0.52, uStan, sy + 0.69, -1.4, P.black, 0);
+    gBox(0.28, 0.10, 0.56, uStan, sy + 1.40, -1.4, P.gold, 3);
+    gGlow(0.16, 0.06, 0.16, uStan, sy + 1.46, -1.4);
   }
 
   // --- A3. MASSIVE 160-FOOT AMERICA250 FLAGPOLE AT SE CORNER OF ROSS-ADE STADIUM ---
