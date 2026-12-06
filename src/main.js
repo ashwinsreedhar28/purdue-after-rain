@@ -1523,7 +1523,7 @@ async function boot(){
   function challengeFraternity(greeter){
     if(!greeter||!canSpeakNearby()||story?.active||policeChase||special.driving()||
       flyable.flying()||parachute.active()||document.querySelector('dialog[open]'))return;
-    $('#fraternity-name').textContent=greeter.name;
+    $('#fraternity-name').textContent=greeter.displayName;
     fraternityForm.reset();
     open(fraternityDialog);
     if(!fraternityDialog.open)return;
@@ -1536,13 +1536,13 @@ async function boot(){
     event.preventDefault();
     if(!challenger)return;
     const askedToEnter=event.submitter?.value==='ask-to-enter';
-    if(!askedToEnter&&fiveBrotherNames(new FormData(fraternityForm).getAll('brother')))worldNotice('The greeter lets you pass.');
+    if(!askedToEnter&&fiveBrotherNames(new FormData(fraternityForm).getAll('brother')))worldNotice('The pledge lets you pass.');
     else{
       challenger.punchAt=runtime;
       health=Math.max(1,health-18);
       lastHeat=runtime;
       impact=.55;
-      worldNotice('The greeter punched you.');
+      worldNotice(challenger.displayName+': “Fuck off”');
     }
     challenger=null;
     fraternityDialog.close();
