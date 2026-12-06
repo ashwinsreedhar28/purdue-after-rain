@@ -42,6 +42,7 @@ export const nwChapterLandmarks = [
 const DS_CX = 375.2, DS_CZ = 203.25;
 const DS_UX = 0.6324, DS_UZ = 0.7746; // NW -> SE along front wall
 const DS_NX = 0.7746, DS_NZ = -0.6324; // NE outward toward Northwestern Ave
+export const deltaSigmaPhiFront={name:'Delta Sigma Phi',x:DS_CX,z:DS_CZ,nx:DS_NX,nz:DS_NZ};
 
 // Walkable ground depression for Delta Sigma Phi's 1-floor-down sunken front patio courtyard
 // (smoothly recessed -1.35 m below sidewalk/yard level inside the curved cedar "Delta Sig" fence,

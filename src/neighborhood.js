@@ -226,6 +226,37 @@ function earhartLuke(scene, world) {
   return { nearby, report, update };
 }
 
+function modelPhi(scene,world){
+  const x=104.7,z=513.9;
+  const actor=person('#505d82','#b98f6f',9);
+  const bubble=npcLabel('Model Phi',['DOOOOOOOOOD']);
+  const group=new T.Group();
+  group.name='Model Phi';
+  actor.model.scale.set(1.35,.77,1.60);
+  bubble.position.y=1.56;
+  group.add(actor.model,bubble);
+  group.visible=false;
+  group.position.set(x,world.ground(x,z)+.30,z);
+  scene.add(group);
+  let leavingAt=null;
+  function nearby(player){
+    return leavingAt===null&&group.position.distanceToSquared(player)<9**2;
+  }
+  function update(time,camera,player){
+    const elapsed=leavingAt===null?0:time-leavingAt;
+    const walking=leavingAt!==null&&elapsed>0;
+    if(walking){
+      const walkX=x-Math.min(elapsed,3.4)*2.75;
+      group.position.set(walkX,world.ground(walkX,z)+.30,z);
+      group.rotation.y=-Math.PI/2;
+    }else if(nearby(player))group.rotation.y=Math.atan2(player.x-x,player.z-z);
+    group.visible=elapsed<3.4&&group.position.distanceToSquared(camera)<50**2;
+    bubble.visible=group.visible&&(nearby(player)||(walking&&elapsed<1.7));
+    if(group.visible)actor.pose(elapsed*2.75,walking,false,0,0,time);
+  }
+  return {nearby,update,ignore:time=>{leavingAt=time;},departed:()=>leavingAt!==null};
+}
+
 function dance(scene,world){
   const {x,z}=parkCenter;
   const crowd=new T.Group();crowd.name='Tommy Johnston Neighborhood Park cookout';scene.add(crowd);
@@ -880,6 +911,7 @@ export function neighborhoodScenes(scene,world,material){
   const grill=barbecue(scene,world,material);
   const police=policeScene(scene,world);
   const luke=earhartLuke(scene,world);
+  const phi=modelPhi(scene,world);
   const ampm=ampmCharacters(scene,world);
   const sleeper=ampmSleeper(scene,world);
   const rawls=rawlsSmokers(scene,world);
@@ -918,6 +950,7 @@ export function neighborhoodScenes(scene,world,material){
     const elapsed=arrest?Math.min(t-start,23.4):0;
     police(arrest,elapsed);
     luke.update(t,camera,player);
+    phi.update(t,camera,player);
     const nearRawls=Math.hypot(camera.x-rawlsLawnCenter.x,camera.z-rawlsLawnCenter.z)<115;
     rawls.update(t,nearRawls);
     const nearChiller=Math.hypot(camera.x-chillerImSpot.x,camera.z-chillerImSpot.z)<115;
@@ -969,5 +1002,5 @@ export function neighborhoodScenes(scene,world,material){
     }
     return closest;
   }
-  return {update,nearby,state:()=>state,ampm,ampmSleeper:sleeper,earhartLuke:luke,sports};
+  return {update,nearby,state:()=>state,ampm,ampmSleeper:sleeper,earhartLuke:luke,modelPhi:phi,sports};
 }

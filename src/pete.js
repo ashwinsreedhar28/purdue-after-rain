@@ -329,8 +329,32 @@ export function peteEncounter(scene, world, plan, events, random = Math.random) 
   function marker() {
     return model.visible?point:null;
   }
+  function warmRender(renderer,camera){
+    if(renderer.getContext().isContextLost())return;
+    const savedPosition=point.clone(), wasVisible=model.visible;
+    const scissor=renderer.getScissor(new T.Vector4()), wasScissored=renderer.getScissorTest();
+    const size=renderer.getSize(new T.Vector2());
+    try{
+      // Use the real scene and canvas so lighting and output match the chase pass.
+      camera.getWorldDirection(point).multiplyScalar(7).add(camera.position);
+      point.y-=2;
+      model.visible=true;
+      renderer.setScissor(Math.floor(size.x/2),Math.floor(size.y/2),1,1);
+      renderer.setScissorTest(true);
+      renderer.render(scene,camera);
+    }finally{
+      model.visible=wasVisible;
+      point.copy(savedPosition);
+      renderer.setScissor(scissor);
+      renderer.setScissorTest(wasScissored);
+    }
+  }
+  async function prepareRender(renderer,camera){
+    await renderer.compileAsync(model,camera,scene);
+    warmRender(renderer,camera);
+  }
   return {
-    begin,ambushChase,update,reset,marker,snowHit,setDifficulty,
+    begin,ambushChase,update,reset,marker,snowHit,setDifficulty,prepareRender,warmRender,
     get difficulty(){return difficulty;},
     get phase(){return phase;},
     get stunned(){return stunLeft>0;},

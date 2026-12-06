@@ -68,6 +68,10 @@ npx wrangler@4.170.0 deploy
 
 The public address is `purdueafterrain.com` (also reachable via `purdue-after-rain.kim3649.workers.dev`). The original Worker, `rapid-shape-820d`, owns the same multiplayer room and redirects visits to the public address. Routine game updates use `wrangler.jsonc`. To deploy changes to the redirect or room server, use `npx wrangler@4.170.0 deploy --config wrangler.legacy.jsonc`. The assets in `dist/` can still be uploaded to a static host for solo play. The Cloudflare Free plan includes a quota for the multiplayer room. [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/)
 
+GitHub Actions checks pull requests and pushes to `main` with the development and production browser suites. For production, it deploys the tested build to the shared Worker and verifies the bundle at both public addresses. The deploy job needs the `CLOUDFLARE_DEPLOY_ENABLED=true` repository variable, plus the `CLOUDFLARE_ACCOUNT_ID` variable and `CLOUDFLARE_API_TOKEN` secret in the `purdue-production` environment.
+
+The **Check Ashwin's fork** workflow opens a pull request when the fork has new commits. For an Actions-created pull request, use **Approve workflows to run** if GitHub asks. Review the changes, wait for the checks, and select **Create a merge commit** so the sync can recognize the merged fork commits. GitHub Actions then rechecks the merged code before deploying. Keep Story Mode updates on `story-preview`.
+
 ## Build and check
 
 ```sh

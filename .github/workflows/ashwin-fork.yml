@@ -1,0 +1,40 @@
+name: Check Ashwin's fork
+
+on:
+  schedule:
+    - cron: '23 */4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: check-ashwin-fork
+  cancel-in-progress: false
+
+jobs:
+  open-review:
+    if: github.ref == 'refs/heads/main' && github.repository == 'joonyeoup/purdue-after-rain'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Open a review pull request when the fork is ahead
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head=ashwinsreedhar28:main
+          endpoint="repos/$GITHUB_REPOSITORY"
+          ahead=$(gh api "$endpoint/compare/main...$head" --jq .ahead_by)
+          if [[ "$ahead" == 0 ]]; then
+            echo "Ashwin's fork has no new commits."
+            exit 0
+          fi
+          if [[ -n "$(gh api --method GET "$endpoint/pulls" -f state=open -f "head=$head" -f base=main --jq '.[].html_url')" ]]; then
+            echo "An Ashwin pull request is already open."
+            exit 0
+          fi
+          gh api --method POST "$endpoint/pulls" \
+            -f "head=$head" -f base=main -f "title=Sync Ashwin's campus updates" \
+            -f "body=Review the fork changes and run the release checks before merging. Keep Story Mode on story-preview." \
+            --jq .html_url

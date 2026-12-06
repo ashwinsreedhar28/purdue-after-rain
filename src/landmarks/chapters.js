@@ -19,6 +19,7 @@ const chapters=[
     roofs:[[-495.4,-481.3,-125.8,-101.5,5.5,0],[-501.4,-476.0,-102.15,-89.0,5.25,1]]},
 ];
 export const chapterIds=chapters.map(chapter=>chapter.id);
+export const chapterFronts=chapters.map(({name,front:[x,z],face:[nx,nz]})=>({name,x,z,nx,nz}));
 
 function face(builder,building,x,z,angle){
   const cos=Math.cos(angle),sin=Math.sin(angle);

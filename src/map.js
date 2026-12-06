@@ -481,6 +481,12 @@ export function campusMap(world, landmarks, shops, guide, actions) {
       c.fillText(text, box.x + 6, box.y + height / 2);
     }
   }
+  const onlineLegend=$('#map-online-players'), mapDialog=$('#map');
+  let mapPlayers=[];
+  function peerMarker(ctx,x,y,r){
+    dot(ctx,x,y,r+1.5,'#221c37');
+    dot(ctx,x,y,r,'#d7b8ff');
+  }
   function renderFull(position = player) {
     player = position;
     const baseCanvas = ensureBase();
@@ -513,6 +519,7 @@ export function campusMap(world, landmarks, shops, guide, actions) {
       dot(c, lx, ly, 5.4, '#182022');
       dot(c, lx, ly, 3.9, '#dfc085');
     }
+    for(const [x,z] of mapPlayers)peerMarker(c,X(x),Y(z),5);
     // Player location beacon with soft gold ring
     const plx = X(player.x), ply = Y(player.z);
     dot(c, plx, ply, 10.5, 'rgba(212, 183, 130, 0.28)');
@@ -834,6 +841,8 @@ export function campusMap(world, landmarks, shops, guide, actions) {
   full.addEventListener('lostpointercapture', clearMapPointer);
   function open(position, encounter, special = null, bigDrum = null) {
     player = position; threat = encounter; train = special; drum = bigDrum;
+    mapPlayers=actions.onlinePositions();
+    onlineLegend.hidden=!mapPlayers.length;
     locatePete.hidden = !threat;
     if (selected) select(selected, false); else renderFull();
   }
@@ -841,6 +850,12 @@ export function campusMap(world, landmarks, shops, guide, actions) {
   // Reusable mini-map projection tuple to avoid per-frame allocations
   const miniPt = [0, 0];
   function renderMini(player, yaw, buses, activeLine = [], hunter = null, special = null, bigDrum = null) {
+    const peers=actions.onlinePositions();
+    if(peers.length!==mapPlayers.length||peers.some(([x,z],i)=>x!==mapPlayers[i][0]||z!==mapPlayers[i][1])){
+      mapPlayers=peers;
+      onlineLegend.hidden=!peers.length;
+      if(mapDialog.open)renderFull(player);
+    }
     const baseCanvas = ensureBase();
     const s = mini.width, half = s / 2;
     mc.fillStyle = '#182120'; mc.fillRect(0, 0, s, s);
@@ -869,6 +884,10 @@ export function campusMap(world, landmarks, shops, guide, actions) {
       dot(mc, pt[0], pt[1], 2.7, '#dfc085');
     }
     customPins.drawMini(mc, project, half, yaw, selected);
+    for(const [x,z] of peers){
+      const [px,pz]=project(x,z);
+      if(Math.hypot(px,pz)<=half-4)peerMarker(mc,px,pz,3.1);
+    }
 
     // Crisp glowing CityBus icons
     for (let i = 0; i < buses.length; i++) {

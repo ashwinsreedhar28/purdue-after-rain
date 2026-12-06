@@ -36,6 +36,7 @@
   <button id="ignite-button" type="button" hidden>Ignite <kbd>B</kbd></button>
   <button id="ampm-door" type="button" hidden>Enter AM:PM <kbd>I</kbd></button>
   <button id="ampm-checkout" type="button" hidden>Checkout <kbd>E</kbd></button>
+  <button id="phi-stairs" type="button" hidden><span>Use stairs</span> <kbd>E</kbd></button>
   <button id="phi-door" type="button" hidden>Enter Phi Delta Theta <kbd>I</kbd></button>
   <button id="football-join" type="button" hidden>Join football catch <kbd>F</kbd></button>
   <button id="football-throw" type="button" hidden>Throw football <kbd>X</kbd></button>
@@ -45,6 +46,7 @@
   <button id="special-boost" type="button" hidden>🔥 Boost <kbd>Shift</kbd></button>
   <button id="fly-plane" type="button" hidden>Fly Aircraft <kbd>E</kbd></button>
   <button id="drum-hit" type="button" hidden>🥁 Hit World’s Largest Drum <kbd>H</kbd></button>
+  <button id="im-join" type="button" hidden>Play intramurals</button>
 </div>
 <aside id="landmark-card" aria-live="polite" hidden><div class="landmark-card-head"><strong id="landmark-card-title"></strong><span id="landmark-card-year"></span><button id="landmark-card-close" type="button" aria-label="Dismiss landmark card">×</button></div><p id="landmark-card-body"></p></aside>
 <div id="passport-toast" role="status" aria-live="polite" hidden></div>
@@ -55,6 +57,10 @@
 <div id="earhart-luke-actions" role="group" aria-label="Luke outside Earhart Hall" hidden>
   <button id="earhart-report" type="button">Report to your RA</button>
   <button id="earhart-talk" type="button">Talk to Luke <kbd>C</kbd></button>
+</div>
+<div id="model-phi-actions" role="group" aria-label="Model Phi outside Phi Delta Theta" hidden>
+  <button id="model-phi-ignore" type="button">Ignore</button>
+  <button id="model-phi-talk" type="button">Talk to Model Phi <kbd>C</kbd></button>
 </div>
 <button id="ampm-sleeper-btn" type="button" hidden>Talk to sleeping man <kbd>C</kbd></button>
 <button id="info-kiosk" type="button" hidden><span id="info-kiosk-name">Campus Information</span> · Open Map <kbd>E</kbd></button>
@@ -94,7 +100,7 @@
     <button id="sports-leave" type="button">Leave Game <kbd>F</kbd></button>
   </div>
 </aside>
-<div id="controls"><span><kbd>W A S D</kbd> Move</span><span><kbd>CLICK / DRAG</kbd> Look</span><span><kbd>SHIFT</kbd> Run</span><span><kbd>SPACE</kbd> <span id="jump-hint">Jump</span><span id="brake-hint">Brake</span></span><span id="web-hint"><kbd>HOLD Q</kbd> Web</span><span><kbd>E</kbd> Bus / Train</span><span><kbd>R</kbd> Scooter</span><span><kbd>F</kbd> POV</span><span><kbd>O</kbd> Photo</span><span id="throw-hint" hidden><kbd>X</kbd> Throw snowball</span></div>
+<div id="controls"><span><kbd>W A S D</kbd> Move</span><span><kbd>CLICK / DRAG</kbd> Look</span><span><kbd>SHIFT</kbd> Run</span><span><kbd>SPACE</kbd> <span id="jump-hint">Jump</span><span id="brake-hint">Brake</span></span><span id="web-hint"><kbd>HOLD Q</kbd> Web</span><span id="transit-hint"><kbd>E</kbd> Bus / Train</span><span id="stairs-hint"><kbd>E</kbd> Stairs</span><span><kbd>R</kbd> Scooter</span><span><kbd>F</kbd> POV</span><span><kbd>O</kbd> Photo</span><span id="throw-hint" hidden><kbd>X</kbd> Throw snowball</span></div>
 <details id="emote-menu">
   <summary>Emotes</summary>
   <div>
@@ -162,7 +168,9 @@
 <label>Purdue Pete difficulty<select id="pete-difficulty"><option value="normal">Normal</option><option value="hard">Hard (faster + leaps)</option></select></label>
 <button id="pete-toggle" type="button">Remove Purdue Pete</button>
 <label>Game audio<input id="pete-sound" type="checkbox" checked></label>
-<button id="reset">Return to Engineering Mall</button></dialog>
+<button id="reset">Return to Engineering Mall</button>
+<div class="settings-project"><a href="https://github.com/joonyeoup/purdue-after-rain" target="_blank" rel="noopener">View on GitHub</a></div>
+</dialog>
 <dialog id="character-dialog" aria-labelledby="character-heading">
   <div class="dialog-head">
     <h2 id="character-heading">Character Studio</h2>
@@ -231,6 +239,10 @@
   <button id="student-reply" type="button">How are you getting through it?</button>
   <button id="student-report-luke" type="button" hidden>Report to your RA</button>
   <button id="student-give-ampm" type="button" hidden>Give item from AM:PM</button>
+  <div id="phi-resident-requests" role="group" aria-label="Ask for a favor" hidden>
+    <button type="button" data-phi-request="room">Can you clean my room?</button>
+    <button type="button" data-phi-request="plates">Can you bring my plates down to the cafeteria?</button>
+  </div>
 </dialog>
 <!-- story-dev -->
 <dialog id="story-setup" aria-labelledby="story-setup-heading">
@@ -324,7 +336,44 @@
   <button id="ampm-retry" class="primary" type="button" autofocus>Return to Engineering Mall</button>
   </div>
 </dialog>
-<dialog id="map"><div class="dialog-head"><h2>Campus map</h2><button data-close>Close</button></div>
+<dialog id="im-match" aria-labelledby="im-title">
+  <div class="dialog-head"><h2 id="im-title">Intramurals</h2><button data-close type="button">Leave court</button></div>
+  <div class="im-scoreboard">
+    <span>You <span class="im-player-key">●</span></span>
+    <strong id="im-score" aria-label="Match score">0 – 0</strong>
+    <span><span class="im-opponent-key">●</span> Opponent</span>
+  </div>
+  <canvas id="im-court" width="660" height="390" tabindex="0" aria-label="Intramural court. Move with WASD or arrow keys and press Space to act."></canvas>
+  <div id="im-status" role="status"></div>
+  <p id="im-guide"></p>
+  <p class="im-keyboard"><kbd>W A S D</kbd> or arrows to move · <kbd>Space</kbd> to act</p>
+  <div class="im-controls">
+    <div class="im-directions" role="group" aria-label="Move player">
+      <button data-im-move="ArrowLeft" type="button" aria-label="Move left">←</button>
+      <button data-im-move="ArrowUp" type="button" aria-label="Move up">↑</button>
+      <button data-im-move="ArrowDown" type="button" aria-label="Move down">↓</button>
+      <button data-im-move="ArrowRight" type="button" aria-label="Move right">→</button>
+    </div>
+    <button id="im-action" class="primary" type="button">Act</button>
+    <button id="im-replay" type="button" hidden>Play again</button>
+  </div>
+</dialog>
+<dialog id="fraternity-challenge" aria-labelledby="fraternity-question">
+  <p id="fraternity-name"></p>
+  <h2 id="fraternity-question">Name 5 brothers you know squid</h2>
+  <form id="fraternity-answers" autocomplete="off">
+    <label>First name <input name="brother" maxlength="50"></label>
+    <label>Second name <input name="brother" maxlength="50"></label>
+    <label>Third name <input name="brother" maxlength="50"></label>
+    <label>Fourth name <input name="brother" maxlength="50"></label>
+    <label>Fifth name <input name="brother" maxlength="50"></label>
+    <div class="fraternity-actions">
+      <button type="submit" class="primary">Answer</button>
+      <button type="submit" name="challenge-action" value="ask-to-enter">I don’t know anyone, can I go in?</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="map"><div class="dialog-head"><h2>Campus map</h2><span id="map-online-players" hidden>● Other players</span><button data-close>Close</button></div>
 <div class="map-body">
   <div class="map-stage">
     <canvas id="fullmap" width="1200" height="960" aria-label="Campus map with building names and walking route"></canvas>
@@ -342,5 +391,15 @@
     </div>
   </div>
 </div></dialog>
-<footer><span>Unofficial campus simulation</span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></footer>
+<footer>
+  <nav class="footer-connect" aria-label="Connect with the creators">
+    <span>Want to connect?</span>
+    <a href="https://joonyeoup.github.io/" target="_blank" rel="noopener">Personal site</a>
+    <a href="https://x.com/wnsduq67" aria-label="@wnsduq67 on X" target="_blank" rel="noopener">@wnsduq67</a>
+    <a href="https://x.com/jitcoinowner" aria-label="@jitcoinowner on X" target="_blank" rel="noopener">@jitcoinowner</a>
+    <a href="https://github.com/joonyeoup/purdue-after-rain" target="_blank" rel="noopener">GitHub</a>
+  </nav>
+  <span>Unofficial campus simulation</span>
+  <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+</footer>
 <script type="module" src="./src/main.js"></script></body></html>

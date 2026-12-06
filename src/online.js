@@ -122,6 +122,8 @@ export function onlineCampus(scene, events) {
         events.effects(message);
       } else if (type === 'throw') {
         events.toss(value,angle,lift,id,(whoseTime()-at)/1000);
+      } else if (type === 'im-state' || type === 'im-wait' || type === 'im-end') {
+        events.im(message);
       }
     };
 
@@ -129,6 +131,7 @@ export function onlineCampus(scene, events) {
       if (socket !== link) return;
       localId = null;
       socket = null;
+      events.im(['im-end','Online connection lost']);
       for (const id of peers.keys()) remove(id);
       if (!enabled) return;
       if (event.code === 1013) {
@@ -232,11 +235,17 @@ export function onlineCampus(scene, events) {
     socket.send(JSON.stringify(packet));
     return true;
   }
+  function sendIm(packet){
+    return sendEffect(['im',...packet]);
+  }
   function setProfile(next) {
     localProfile = normalizeProfile(next);
     sendLocalProfile();
   }
   const peerName = (id, mine = false) => mine ? localProfile.name : (peerProfiles.get(id)?.name || '');
   const peerEmotes=()=>[...peers.values()].map(peer=>peer.emote);
-  return { setEnabled, setProfile, peerName, update, toss, hit, chat, sendEffect, whoseTime, peerEmotes, get connected(){return localId!==null; }, get enabled(){return enabled;}, get count(){return localId ? 1 + peers.size : 0;} };
+  function mapPositions(){
+    return localId ? Array.from(peers.values(),({target})=>[target.x,target.z]) : [];
+  }
+  return { setEnabled, setProfile, peerName, update, toss, hit, chat, sendEffect, sendIm, whoseTime, peerEmotes, mapPositions, get connected(){return localId!==null; }, get enabled(){return enabled;}, get count(){return localId ? 1 + peers.size : 0;} };
 }

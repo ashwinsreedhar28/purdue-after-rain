@@ -13,7 +13,9 @@ const strikeRotation = new T.Quaternion().setFromRotationMatrix(
   new T.Matrix4().makeBasis(strikeNormal, strikeHandle, new T.Vector3().crossVectors(strikeNormal, strikeHandle))
 );
 const unit = new T.SphereGeometry(1, 18, 12);
-const material = new T.MeshStandardMaterial({ vertexColors: true, roughness: .78, metalness: .06 });
+const material = new T.MeshStandardMaterial({
+  vertexColors: true, roughness: .78, metalness: .06, emissive: '#a76935', emissiveIntensity: .23,
+});
 material.onBeforeCompile = shader => {
   const varying = 'varying vec3 peteSurface;';
   shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\n' + varying)
@@ -25,6 +27,10 @@ material.onBeforeCompile = shader => {
       float patina = sin(p.x*15.0+p.y*9.0)*sin(p.z*19.0-p.y*23.0);
       float detail = 1.0-smoothstep(.003,.021,length(fwidth(p)));
       diffuseColor.rgb *= .95 + patina*.065 + grain*.075*detail;
+    `)
+    .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      // Keep the warm glow on Pete's face and gold trim without adding a scene light.
+      totalEmissiveRadiance *= diffuseColor.rgb;
     `);
 };
 const hatMaterial = new T.MeshStandardMaterial({ vertexColors: true, roughness: .30, metalness: .38 });
@@ -202,9 +208,6 @@ export function makePete(scene) {
     return { hip, knee };
   }
   const left = leg(-1), right = leg(1);
-  const light = new T.PointLight('#ffe0c2', 4.0, 9, 2);
-  light.position.set(0, 3.05, 1.55);
-  model.add(light);
   const shadow = new T.Mesh(new T.CircleGeometry(1, 18),
     new T.MeshBasicMaterial({ color: '#13151b', transparent: true, opacity: .30, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2;

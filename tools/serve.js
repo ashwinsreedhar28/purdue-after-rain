@@ -15,6 +15,11 @@ const server = createServer((req,res) => {
   } catch { res.writeHead(404).end('Not found'); }
 });
 const testClock = Number(process.env.CAMPUS_TEST_TIME);
-const started = Date.now();
-attachRoom(server,Number.isFinite(testClock)?()=>testClock+Date.now()-started:Date.now);
+// Start the test weather window when the room is first used.
+let roomStarted;
+attachRoom(server,Number.isFinite(testClock)?()=>{
+  const now=Date.now();
+  roomStarted??=now;
+  return testClock+now-roomStarted;
+}:Date.now);
 server.listen(port,'127.0.0.1',() => console.log('http://127.0.0.1:'+port));

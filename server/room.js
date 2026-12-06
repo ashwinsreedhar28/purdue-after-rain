@@ -28,7 +28,7 @@ export function openRoom(player, others, send, now = Date.now()) {
   if (profiles.length) send(['profiles', profiles]);
 }
 
-export function roomMessage(text, player, broadcast, now = Date.now(), send = ()=>{}, effects = null) {
+export function roomMessage(text, player, broadcast, now = Date.now(), send = ()=>{}, effects = null, sports = null) {
   if (now - player.windowAt >= 1000) {
     player.windowAt = now;
     player.requests = 0;
@@ -37,6 +37,7 @@ export function roomMessage(text, player, broadcast, now = Date.now(), send = ()
   let message;
   try { message = JSON.parse(text); } catch { return false; }
   if (!Array.isArray(message)) return false;
+  if (message[0] === 'im') return sports?.handle(message,player,now)??false;
   if (message[0] === 'pose' && (message.length === 8 || message.length === 9) && now - player.poseAt >= 142) {
     const [,x,y,z,heading,speed,mount,coat,emote=0] = message;
     if (!limited(x,-3600,1900) || !limited(z,-1400,2600) || !limited(y,-150,600) ||
