@@ -36,7 +36,7 @@ import { centralCoreIds, centralCoreHeights } from './landmarks/central-core.js'
 import { engineeringIconIds, engineeringIconHeights, belowArmstrongAwning, lawsonEmbankmentLift } from './landmarks/engineering-icons.js';
 import { northwesternStadiumIds, northwesternStadiumHeights, isCircleKForecourt } from './landmarks/northwestern-stadium.js';
 import { campusLifeIds, campusLifeHeights, caryQuadLift } from './landmarks/campus-life-icons.js';
-import { athleticsIds, athleticsHeights } from './landmarks/athletics.js';
+import { athleticsIds, athleticsHeights, TYLER_TRENT_GATE_ID } from './landmarks/athletics.js';
 import { riverfrontIds, riverfrontHeights } from './landmarks/riverfront.js';
 import { eastBridgeDeckY, carveEastRailroadTrenchY, clampTerrainBelowEastBridges, blendEastBridgeApproachY, isSuppressedEastBridgeWay, isSuppressedEastBridgeSegment, overlapsEastBridgeAABB, isInsideEastBridgeFootprint, ALL_EAST_BRIDGE_SPANS, projectOntoSpan, lafayetteRailX } from './landmarks/east-bridges.js';
 import { wabashLandingIds, wabashLandingHeights } from './landmarks/wabash-landing.js';
@@ -565,7 +565,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     const record={id,name:id===GATEWAY_ID?'Dudley & Lambertus Hall':name,ring,holes,box,x,z,y,top};
     if(procInfo)proceduralMeta.push({b:record,...procInfo});
     buildings.push(record);
-    if(id===parkShelterId)continue;
+    if(id===parkShelterId||id===TYLER_TRENT_GATE_ID)continue;
     for(let i=Math.floor(box[0]/24);i<=Math.floor(box[2]/24);i++)
       for(let j=Math.floor(box[1]/24);j<=Math.floor(box[3]/24);j++)addTo(collision,i+','+j,record);
   }

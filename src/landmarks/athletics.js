@@ -11,6 +11,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 export const ROSS_ADE_BOWL_ID = 8706157;
 export const ROSS_ADE_PAVILION_ID = 1193765873;
 export const ROSS_ADE_SOUTH_ID = 1122575972;
+export const TYLER_TRENT_GATE_ID = 1095763315;
 export const ROSS_ADE_CONCOURSE_IDS = [
   1095763307, // NW concourse pavilion (west)
   1095763308, // NW concourse pavilion (north)
@@ -18,7 +19,7 @@ export const ROSS_ADE_CONCOURSE_IDS = [
   1095763312, // East north concourse pavilion (Gate B/C)
   1095763313, // East center gate pavilion
   1095763314, // East south concourse pavilion (Gate C/D)
-  1095763315, // SE entry & concourse pavilion
+  TYLER_TRENT_GATE_ID, // SE Tyler Trent Student Gate (formerly Gate E)
 ];
 export const FOOTBALL_COMPLEX_ID = 128488700;
 export const LAMBERT_ID = 128488701;
@@ -54,6 +55,16 @@ export const athleticsLandmarks = [
     '850 Steven Beering Dr.',
     [-392.0, -650.0],
     [-372.0, -572.0],
+  ],
+  [
+    'Tyler Trent Student Gate',
+    'Tyler Trent Student Gate',
+    -289.2,
+    -586.6,
+    [-286.5, -556.5, 0.10],
+    'John R. Wooden Dr. (Ross-Ade Stadium SE)',
+    [-286.8, -560.0],
+    [-289.5, -590.0],
   ],
   [
     'Lambert Fieldhouse',
@@ -563,26 +574,36 @@ function buildRossAde(scene, world, material, glowMaterials) {
 
     // South bowl end-cap brick wall connecting inner edge to outer facade (closes hollow side profile)
     const capCenter = side < 0 ? -55.4 : 54.0;
-    lbox(43.0, 12.5, 2.2, capCenter, sSouth + 1.2, 5.5, P.brick, 1);
-    lbox(43.4, 0.6, 2.6, capCenter, sSouth + 1.2, 12.0, P.limestone, 3);
-    // Stepped angled top coping along south end wall
-    const gCap = new T.BoxGeometry(44.5, 1.4, 2.4);
+    lbox(43.0, 12.2, 2.2, capCenter, sSouth + 1.2, 5.4, P.brick, 1);
+    lbox(43.6, 0.72, 2.75, capCenter, sSouth + 1.2, 11.75, P.limestone, 3);
+    lbox(43.4, 0.42, 2.55, capCenter, sSouth + 1.2, 6.2, P.stoneTrim, 3);
+    lbox(43.2, 0.36, 2.48, capCenter, sSouth + 1.2, 11.15, P.black, 0);
+    lbox(43.2, 0.16, 2.52, capCenter, sSouth + 1.2, 11.38, P.gold, 3);
+    // Rhythmic architectural brick pilasters & limestone piers breaking up the south end-cap masonry wall
+    for (let pe = -18.0; pe <= 18.0; pe += 9.0) {
+      lbox(1.35, 12.4, 2.65, capCenter + pe, sSouth + 1.25, 5.5, P.brickDeep, 1);
+      lbox(1.65, 0.48, 2.95, capCenter + pe, sSouth + 1.25, 11.95, P.limestone, 3);
+    }
+    // Crisp concrete fascia cap seated cleanly atop the sloped bowl underside edge (above the brick wall)
+    const gCap = new T.BoxGeometry(24.0, 0.85, 2.2);
     gCap.rotateZ(side < 0 ? -0.44 : 0.44);
     gCap.rotateY(fieldYaw);
-    const [cwx, cwy, cwz] = pt(capCenter, sSouth + 1.2, 12.6);
+    const [cwx, cwy, cwz] = pt(capCenter + (side < 0 ? -8.5 : 8.5), sSouth + 1.0, 16.5);
     gCap.translate(cwx, cwy, cwz);
-    m.add(gCap, P.limestone, 3);
+    m.add(gCap, P.concrete, 4);
   }
 
-  // --- A2. EAST & NW PERIMETER STADIUM CONCOURSE PAVILIONS (1095763307..1095763315) ---
-  // Replaces 7 generic procedural office boxes with authentic 1-to-2-story Purdue red-brick,
-  // Indiana-limestone, white-TPO-roof concession/restroom/gate pavilions + SE entry stairs!
+  // --- A2. EAST & NW PERIMETER STADIUM CONCOURSE PAVILIONS (1095763307..1095763314) ---
+  // Replaces 6 generic procedural office boxes with authentic 1-to-2-story Purdue red-brick,
+  // Indiana-limestone, white-TPO-roof concession/restroom/gate pavilions (1095763315 is built
+  // below as the dedicated open-air walk-through Tyler Trent Student Gate).
   for (const pavId of ROSS_ADE_CONCOURSE_IDS) {
+    if (pavId === TYLER_TRENT_GATE_ID) continue;
     const pb = world.buildings.find((item) => item.id === pavId);
     if (!pb || !Array.isArray(pb.ring) || pb.ring.length < 3) continue;
     const baseY = pb.y - 1.6;
     const isCenterGate = pavId === 1095763313;
-    const pavH = isCenterGate ? 5.8 : pavId === 1095763315 ? 6.6 : 7.4;
+    const pavH = isCenterGate ? 5.8 : 7.4;
     const topY = pb.y + pavH;
     // Main red-brick concourse pavilion body + limestone plinth + parapet coping + white TPO roof
     m.extrude(pb.ring, baseY, (pb.y + 1.25) - baseY, P.limestone, 3);
@@ -626,7 +647,8 @@ function buildRossAde(scene, world, material, glowMaterials) {
   }
 
   // East-side wrought-iron stadium perimeter security gates spanning the breezeways between pavilions
-  for (const sGate of [-62.0, -16.5, 10.5, 56.5]) {
+  // (skip sGate = 56.5 so the north exit of the walk-through Tyler Trent Student Gate opens cleanly to the concourse!)
+  for (const sGate of [-62.0, -16.5, 10.5]) {
     const [gx, gz] = worldXZ(87.2, sGate);
     const gy = world.ground(gx, gz);
     m.box(0.32, 3.4, 9.6, gx, gy + 1.7, gz, P.black, 0, fieldYaw);
@@ -639,18 +661,364 @@ function buildRossAde(scene, world, material, glowMaterials) {
     }
   }
 
-  // Grand SE concrete stadium entry staircase & retaining walls descending to John R. Wooden Dr
-  for (let step = 0; step < 12; step++) {
-    const t = step / 11;
-    const sx = -289.5 + t * 3.4;
-    const sz = -584.5 + t * 23.0;
-    const sy = world.ground(sx, sz);
-    m.box(5.6, 0.45, 2.1, sx, sy + 0.12, sz, P.concrete, 4, 0.14);
+  // --- A2b. TYLER TRENT STUDENT GATE (FORMER GATE E) & GRAND SE APPROACH STAIRS (1095763315) ---
+  // Authentic walk-through brick, steel, Indiana-limestone & Old Gold memorial student entrance
+  // at the SE corner of Ross-Ade Stadium along John R. Wooden Dr, dedicated Sept. 7, 2019 in
+  // honor of Purdue superfan Tyler Trent ("T2").
+  const gateOx = -289.2, gateOz = -586.6;
+  // Local axes: +u points ENE toward John R. Wooden Dr, +v points SSE down the grand stairs
+  const gUx = 0.9956, gUz = -0.0937;
+  const gVx = 0.0937, gVz = 0.9956;
+  const gateYaw = Math.atan2(gVx, gVz); // ~+0.0938 rad (front face points SSE directly toward Mackey Plaza)
+  const gXZ = (u, v) => [gateOx + u * gUx + v * gVx, gateOz + u * gUz + v * gVz];
+  const gGnd = (u, v) => {
+    const [wx, wz] = gXZ(u, v);
+    return world.ground(wx, wz);
+  };
+  const gBox = (w, h, d, u, y, v, color, finish = 0, extraYaw = 0) => {
+    const [wx, wz] = gXZ(u, v);
+    m.box(w, h, d, wx, y, wz, color, finish, gateYaw + extraYaw);
+  };
+  const gGlow = (w, h, d, u, y, v, extraYaw = 0) => {
+    const [wx, wz] = gXZ(u, v);
+    const g = new T.BoxGeometry(w, h, d);
+    g.rotateY(gateYaw + extraYaw);
+    g.translate(wx, y, wz);
+    const nonIdx = g.toNonIndexed();
+    g.dispose();
+    glowParts.push(nonIdx);
+  };
+
+  // 1) Grand Monumental Terraced SE Student Approach Stairs (v = 26.6 -> 0.8, 3 clean flights + 2 landings)
+  // Every tread sits at +0.34m above ground (cleanly above the 0.289m OSM steps ribbon) and drops -0.55m into terrain!
+  const stairFlights = [
+    { vStart: 26.4, vEnd: 19.2, steps: 9 },  // Lower flight from Mackey/John R. Wooden plaza
+    { vStart: 16.4, vEnd: 9.6, steps: 9 },   // Middle flight
+    { vStart: 6.8, vEnd: 1.0, steps: 8 },    // Upper flight rising into Tyler Trent Gate threshold
+  ];
+  for (const fl of stairFlights) {
+    const stepLen = (fl.vStart - fl.vEnd) / fl.steps;
+    for (let s = 0; s < fl.steps; s++) {
+      const vc = fl.vStart - (s + 0.5) * stepLen;
+      const gL = gGnd(-3.0, vc), gC = gGnd(0, vc), gR = gGnd(3.0, vc);
+      const treadTop = Math.max(gL, gC, gR) + 0.34;
+      const treadBot = Math.min(gL, gC, gR) - 0.55;
+      const th = Math.max(0.55, treadTop - treadBot);
+      gBox(6.75, th, stepLen + 0.18, 0, treadBot + th * 0.5, vc, P.concrete, 4);
+      // Dark bronze/steel anti-slip step nosing accent along the front edge of each tread
+      gBox(6.70, 0.045, 0.08, 0, treadTop + 0.008, vc + stepLen * 0.48, P.steel, 0);
+    }
   }
-  for (const sideOff of [-3.0, 3.0]) {
-    const wx = -287.8 + sideOff, wz = -573.0;
-    const wy = world.ground(wx, wz);
-    m.box(0.45, 1.55, 24.0, wx, wy + 0.45, wz, P.limestone, 3, 0.14);
+  // Wide brushed-concrete intermediate landings & upper entry welcome apron (flush above OSM ribbon)
+  for (const [v0, v1, w] of [[19.3, 16.3, 6.85], [9.7, 6.7, 6.85], [1.2, -1.6, 8.2]]) {
+    const vc = (v0 + v1) * 0.5;
+    const len = v0 - v1;
+    const gL = gGnd(-w * 0.45, vc), gC = gGnd(0, vc), gR = gGnd(w * 0.45, vc);
+    const top = Math.max(gL, gC, gR) + 0.34;
+    const bot = Math.min(gL, gC, gR) - 0.55;
+    gBox(w, top - bot, len + 0.22, 0, (top + bot) * 0.5, vc, P.limestone, 4);
+  }
+  // Slope-following stepped Indiana-limestone cheek walls along both sides of the SE staircase (zero floating/buried ends!)
+  const cheekSegs = 8;
+  for (const side of [-1, 1]) {
+    const uWall = side * 3.65;
+    for (let si = 0; si < cheekSegs; si++) {
+      const vA = 26.6 - (si / cheekSegs) * 25.4;
+      const vB = 26.6 - ((si + 1) / cheekSegs) * 25.4;
+      const vc = (vA + vB) * 0.5;
+      const segL = Math.abs(vA - vB) + 0.14;
+      const gy = gGnd(uWall, vc);
+      const wTop = gy + 1.12;
+      const wBot = gy - 0.80;
+      gBox(0.54, wTop - wBot, segL, uWall, (wTop + wBot) * 0.5, vc, P.limestone, 3);
+      gBox(0.66, 0.14, segL + 0.08, uWall, wTop + 0.07, vc, P.stoneTrim, 3);
+    }
+    // Red-brick & limestone illuminated stair piers at bottom (v=26.6) & mid-landings (v=17.8 & v=8.2)
+    for (const vp of [26.6, 17.8, 8.2]) {
+      const gy = gGnd(uWall, vp);
+      const pTop = gy + 1.72;
+      const pBot = gy - 0.80;
+      gBox(0.92, pTop - pBot, 0.92, uWall, (pTop + pBot) * 0.5, vp, P.brickDeep, 1);
+      gBox(1.08, 0.18, 1.08, uWall, pTop + 0.09, vp, P.limestone, 3);
+      // Warm glowing bronze bollard lantern atop each staircase pier
+      gBox(0.32, 0.30, 0.32, uWall, pTop + 0.33, vp, P.steel, 0);
+      gGlow(0.24, 0.22, 0.24, uWall, pTop + 0.33, vp);
+      gBox(0.40, 0.08, 0.40, uWall, pTop + 0.50, vp, P.bronze, 0);
+    }
+  }
+  // Brushed-steel tubular handrails (center divider + flanking edges) following exact terrain pitch
+  for (const fl of stairFlights) {
+    const y0 = gGnd(0, fl.vStart) + 1.24;
+    const y1 = gGnd(0, fl.vEnd) + 1.24;
+    const run = fl.vStart - fl.vEnd;
+    const rise = y1 - y0;
+    const len = Math.hypot(run, rise);
+    const pitch = Math.atan2(rise, run);
+    const vm = (fl.vStart + fl.vEnd) * 0.5;
+    const ym = (y0 + y1) * 0.5;
+    for (const uRail of [-3.18, 0, 3.18]) {
+      const [rx, rz] = gXZ(uRail, vm);
+      const rg = new T.BoxGeometry(0.08, 0.08, len);
+      rg.rotateX(pitch);
+      rg.rotateY(gateYaw);
+      rg.translate(rx, ym, rz);
+      m.add(rg, P.steel, 0);
+      for (const vp of [fl.vStart - 0.25, vm, fl.vEnd + 0.25]) {
+        const py = gGnd(uRail, vp);
+        gBox(0.07, 1.02, 0.07, uRail, py + 0.74, vp, P.steel, 0);
+      }
+    }
+  }
+
+  // 2) Monumental Walk-Through TYLER TRENT STUDENT GATE Brick & Steel Archway (v = 0.0)
+  const gTop = Math.max(gGnd(-4.4, 0), gGnd(0, 0), gGnd(4.4, 0));
+  const pierU = 4.45;
+  const pierH = 8.1;
+  const archClearY = gTop + 5.10; // 5.10m walkable headroom under the archway!
+  for (const side of [-1, 1]) {
+    const uP = side * pierU;
+    const py = gGnd(uP, 0);
+    // Heavy dressed Indiana-limestone plinth grounded 1.3m deep into slope
+    const plTop = gTop + 1.55;
+    const plBot = py - 1.3;
+    gBox(2.32, plTop - plBot, 2.32, uP, (plTop + plBot) * 0.5, 0, P.limestone, 3);
+    gBox(2.44, 0.22, 2.44, uP, plTop + 0.11, 0, P.stoneTrim, 3);
+    // Tall Purdue red-brick gate pier shaft + corner pilasters + Old Gold inlay bands
+    const shaftTop = gTop + pierH;
+    gBox(1.96, shaftTop - plTop, 1.96, uP, (shaftTop + plTop) * 0.5, 0, P.brick, 1);
+    for (const cu of [-0.92, 0.92]) {
+      for (const cv of [-0.92, 0.92]) {
+        gBox(0.28, shaftTop - plTop - 0.2, 0.28, uP + cu, (shaftTop + plTop) * 0.5, cv, P.brickDeep, 1);
+      }
+    }
+    gBox(2.08, 0.24, 2.08, uP, archClearY, 0, P.gold, 3);
+    // Stepped Indiana-limestone pier cornice & pyramid monument cap
+    gBox(2.40, 0.48, 2.40, uP, shaftTop + 0.24, 0, P.limestone, 3);
+    gBox(2.00, 0.34, 2.00, uP, shaftTop + 0.65, 0, P.stoneTrim, 3);
+    gBox(1.25, 0.22, 1.25, uP, shaftTop + 0.92, 0, P.bronze, 0);
+    // Bronze architectural sconce uplights on south & inner pier faces
+    gBox(0.26, 0.48, 0.22, uP, gTop + 3.75, 1.06, P.bronze, 0);
+    gGlow(0.18, 0.32, 0.14, uP, gTop + 3.75, 1.12);
+    // Cast-bronze memorial plaque backing frame on south front face of each gate pier
+    gBox(1.28, 1.56, 0.12, uP, gTop + 2.45, 1.03, P.bronze, 0);
+  }
+
+  // Overhead structural black-steel & brick archway header + sculpted circular arch ribs
+  gBox(pierU * 2 + 1.8, 1.85, 1.85, 0, archClearY + 1.02, 0, P.black, 0);
+  gBox(pierU * 2 + 2.2, 0.34, 2.15, 0, archClearY + 2.04, 0, P.limestone, 3);
+  gBox(pierU * 2 + 2.0, 0.20, 2.02, 0, archClearY + 0.08, 0, P.gold, 3);
+  // Sculpted segmented steel & Old Gold arch curving gracefully above the 6.9m clear student portal
+  const archSpan = 3.55;
+  const archSegs = 10;
+  for (let ai = 0; ai < archSegs; ai++) {
+    const a0 = (ai / archSegs) * Math.PI;
+    const a1 = ((ai + 1) / archSegs) * Math.PI;
+    const am = (a0 + a1) * 0.5;
+    const uA = Math.cos(am) * archSpan;
+    const yA = archClearY + 1.95 + Math.sin(am) * 1.40;
+    const segW = Math.hypot((Math.cos(a1) - Math.cos(a0)) * archSpan, (Math.sin(a1) - Math.sin(a0)) * 1.40) + 0.14;
+    const tilt = Math.atan2((Math.sin(a1) - Math.sin(a0)) * 1.40, (Math.cos(a1) - Math.cos(a0)) * archSpan);
+    const [ax, az] = gXZ(uA, 0);
+    const ag = new T.BoxGeometry(segW, 0.34, 0.56);
+    ag.rotateZ(tilt);
+    ag.rotateY(gateYaw);
+    ag.translate(ax, yA, az);
+    m.add(ag, P.steel, 0);
+    // Inner Purdue Old Gold arch trim bar
+    const gg = new T.BoxGeometry(segW, 0.14, 0.64);
+    gg.rotateZ(tilt);
+    gg.rotateY(gateYaw);
+    gg.translate(ax, yA - 0.18, az);
+    m.add(gg, P.gold, 3);
+  }
+  // Central crowning charcoal-and-gold T2 medallion plinth seated proudly ABOVE & in front of the arch peak!
+  const medY = archClearY + 3.65;
+  gBox(1.88, 1.88, 0.72, 0, medY, 0.08, P.black, 0);
+  gBox(2.02, 0.14, 0.78, 0, medY + 0.98, 0.08, P.gold, 3);
+  gBox(2.02, 0.14, 0.78, 0, medY - 0.98, 0.08, P.gold, 3);
+  // Warm archway soffit downlights illuminating the student walk-through threshold
+  for (const lu of [-2.4, 0, 2.4]) {
+    gGlow(0.45, 0.08, 0.45, lu, archClearY - 0.06, 0);
+  }
+
+  // Crisp illuminated "TYLER TRENT STUDENT GATE" archway signage sized cleanly (6.72m) inside the 6.94m clear pier span!
+  const drawTrentArchSign = (ctx, w, h) => {
+    ctx.fillStyle = '#15181d';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#cfb991';
+    ctx.fillRect(0, 0, w, 14);
+    ctx.fillRect(0, h - 14, w, 14);
+    ctx.strokeStyle = '#9b8358';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(14, 20, w - 28, h - 40);
+    ctx.fillStyle = '#e5cc96';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '900 58px Georgia, "Times New Roman", serif';
+    ctx.fillText('TYLER TRENT STUDENT GATE', w / 2, h * 0.43, w - 64);
+    ctx.fillStyle = '#f2eadb';
+    ctx.font = '700 28px "Helvetica Neue", Arial, sans-serif';
+    ctx.fillText('ROSS-ADE STADIUM   ·   FOREVER OUR CAPTAIN   ·   T2', w / 2, h * 0.76, w - 64);
+  };
+  const trentGateFront = makeBannerMesh(drawTrentArchSign, 1024, 224, 6.72, 1.56, {
+    emissive: true,
+    emissiveIntensity: 0.34,
+    name: 'Tyler Trent Student Gate Sign (South)',
+  });
+  if (trentGateFront) {
+    const [sx, sz] = gXZ(0, 0.98);
+    trentGateFront.mesh.position.set(sx, archClearY + 1.02, sz);
+    trentGateFront.mesh.rotation.y = gateYaw;
+    group.add(trentGateFront.mesh);
+    glowMaterials.push({ mat: trentGateFront.mat, day: 0.16, night: 0.85 });
+  }
+  const trentGateBack = makeBannerMesh(drawTrentArchSign, 1024, 224, 6.72, 1.56, {
+    emissive: true,
+    emissiveIntensity: 0.25,
+    name: 'Tyler Trent Student Gate Sign (North)',
+  });
+  if (trentGateBack) {
+    const [sx, sz] = gXZ(0, -0.98);
+    trentGateBack.mesh.position.set(sx, archClearY + 1.02, sz);
+    trentGateBack.mesh.rotation.y = gateYaw + Math.PI;
+    group.add(trentGateBack.mesh);
+    glowMaterials.push({ mat: trentGateBack.mat, day: 0.12, night: 0.75 });
+  }
+  // Signature "T2" Gold Medallion Badge crowning the archway peak (front & back faces proud of arch rib!)
+  const drawT2Crest = (ctx, w, h) => {
+    ctx.fillStyle = '#15181d';
+    ctx.fillRect(0, 0, w, h);
+    ctx.beginPath();
+    ctx.arc(w / 2, h / 2, w * 0.43, 0, Math.PI * 2);
+    ctx.fillStyle = '#1c2026';
+    ctx.fill();
+    ctx.lineWidth = 14;
+    ctx.strokeStyle = '#dfc68c';
+    ctx.stroke();
+    ctx.fillStyle = '#dfc68c';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '900 124px Georgia, "Times New Roman", serif';
+    ctx.fillText('T2', w / 2, h * 0.52);
+  };
+  const t2CrestFront = makeBannerMesh(drawT2Crest, 256, 256, 1.70, 1.70, {
+    emissive: true,
+    emissiveIntensity: 0.36,
+    name: 'Tyler Trent T2 Crest (South)',
+  });
+  if (t2CrestFront) {
+    const [mx, mz] = gXZ(0, 0.48);
+    t2CrestFront.mesh.position.set(mx, medY, mz);
+    t2CrestFront.mesh.rotation.y = gateYaw;
+    group.add(t2CrestFront.mesh);
+    glowMaterials.push({ mat: t2CrestFront.mat, day: 0.18, night: 0.90 });
+  }
+  const t2CrestBack = makeBannerMesh(drawT2Crest, 256, 256, 1.70, 1.70, {
+    emissive: true,
+    emissiveIntensity: 0.28,
+    name: 'Tyler Trent T2 Crest (North)',
+  });
+  if (t2CrestBack) {
+    const [mx, mz] = gXZ(0, -0.32);
+    t2CrestBack.mesh.position.set(mx, medY, mz);
+    t2CrestBack.mesh.rotation.y = gateYaw + Math.PI;
+    group.add(t2CrestBack.mesh);
+    glowMaterials.push({ mat: t2CrestBack.mat, day: 0.14, night: 0.80 });
+  }
+  // Commemorative bronze memorial plaques on both flanking brick piers (with crisp margin padding)
+  const plaqueTexts = [
+    [-pierU, ['TYLER TRENT', '1998 – 2019', 'FOREVER OUR', 'CAPTAIN', 'T2']],
+    [pierU, ['TYLER TRENT', 'STUDENT GATE', 'DEDICATED', 'SEPT. 7, 2019', 'BOILER UP!']],
+  ];
+  for (const [uP, lines] of plaqueTexts) {
+    const pl = makeBannerMesh(
+      (ctx, w, h) => {
+        ctx.fillStyle = '#231e18';
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = '#cfb991';
+        ctx.lineWidth = 10;
+        ctx.strokeRect(12, 12, w - 24, h - 24);
+        ctx.fillStyle = '#e6ce97';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        lines.forEach((line, idx) => {
+          ctx.font = idx === 0 || idx === 4 ? '900 26px Georgia, serif' : '700 22px "Helvetica Neue", Arial, sans-serif';
+          ctx.fillText(line, w / 2, 56 + idx * 52, w - 44);
+        });
+      },
+      256,
+      320,
+      1.16,
+      1.42,
+      { emissive: true, emissiveIntensity: 0.16, name: 'Tyler Trent Memorial Plaque' }
+    );
+    if (pl) {
+      const [px, pz] = gXZ(uP, 1.11);
+      pl.mesh.position.set(px, gTop + 2.45, pz);
+      pl.mesh.rotation.y = gateYaw;
+      group.add(pl.mesh);
+      glowMaterials.push({ mat: pl.mat, day: 0.08, night: 0.55 });
+    }
+  }
+
+  // 3) Open-Air Covered Concourse Arcade & Flanking Student Ticket/Security Booths (v = -1.2..-17.8)
+  // Wide 5.8m clear walkable central promenade from the archway straight into the East Bowl concourse,
+  // stopping cleanly at v = -17.8 with a 2m sunlit breezeway before pavilion 1095763314!
+  const gNorth = Math.max(gGnd(-4.4, -17.6), gGnd(0, -17.6), gGnd(4.4, -17.6));
+  const canopyY = gNorth + 4.95; // Clear overhead rain canopy (>4.9m above highest north point)
+  // Cantilevered steel, dark-trim & white-TPO stadium gate canopy roof
+  gBox(10.6, 0.42, 16.8, 0, canopyY, -9.6, P.steel, 0);
+  gBox(10.8, 0.16, 17.0, 0, canopyY + 0.24, -9.6, '#dadad5', 2);
+  gBox(10.9, 0.18, 17.1, 0, canopyY - 0.14, -9.6, P.gold, 3);
+  // Warm overhead canopy ceiling downlights lighting the open student concourse at dusk/night
+  for (const lv of [-4.2, -9.6, -15.0]) {
+    gGlow(2.8, 0.08, 0.35, 0, canopyY - 0.24, lv);
+  }
+  // Flanking West & East brick/glass ticket & student-ID check kiosks (set outside u = ±3.6 so center stays wide open!)
+  for (const side of [-1, 1]) {
+    const uCol = side * 4.55;
+    for (const cv of [-4.8, -10.2, -15.4, -17.6]) {
+      const gy = gGnd(uCol, cv);
+      const bTop = gy + 1.45;
+      gBox(0.92, bTop - (gy - 1.0), 0.92, uCol, (bTop + gy - 1.0) * 0.5, cv, P.brickDeep, 1);
+      gBox(1.04, 0.16, 1.04, uCol, bTop + 0.08, cv, P.limestone, 3);
+      gBox(0.36, canopyY - bTop, 0.36, uCol, (canopyY + bTop) * 0.5, cv, P.steel, 0);
+    }
+    // Sleek glazed ticket/security booth tucked neatly between u = ±3.6..±5.3, v = -5.8..-14.4
+    const uBooth = side * 4.45;
+    const by = Math.min(gGnd(uBooth, -5.8), gGnd(uBooth, -14.4));
+    const bMidY = gGnd(uBooth, -10.1);
+    const kTop = bMidY + 3.65;
+    gBox(1.72, (bMidY + 1.15) - (by - 1.2), 8.6, uBooth, ((bMidY + 1.15) + (by - 1.2)) * 0.5, -10.1, P.brick, 1);
+    gBox(1.84, 0.18, 8.8, uBooth, bMidY + 1.22, -10.1, P.limestone, 3);
+    gBox(1.56, kTop - (bMidY + 1.28), 8.2, uBooth, (kTop + bMidY + 1.28) * 0.5, -10.1, P.glassWarm, 5);
+    gBox(1.88, 0.32, 8.9, uBooth, kTop + 0.16, -10.1, P.black, 0);
+    gBox(1.92, 0.12, 8.95, uBooth, kTop + 0.36, -10.1, P.gold, 3);
+  }
+  // Sleek game-day ticket-scanner / security walk-through stanchions at threshold (v = -2.4), wide open 2.6m center aisle!
+  for (const uStan of [-2.85, -1.55, 1.55, 2.85]) {
+    const sy = gGnd(uStan, -2.4);
+    gBox(0.24, 1.38, 0.52, uStan, sy + 0.69, -2.4, P.black, 0);
+    gBox(0.28, 0.10, 0.56, uStan, sy + 1.40, -2.4, P.gold, 3);
+    gGlow(0.16, 0.06, 0.16, uStan, sy + 1.46, -2.4);
+  }
+  // North concourse exit frieze beam welcoming students into the stadium bowl (sized 6.8m clear inside columns!)
+  gBox(10.2, 0.95, 0.65, 0, canopyY - 0.55, -17.6, P.black, 0);
+  gBox(10.3, 0.14, 0.72, 0, canopyY - 1.04, -17.6, P.gold, 3);
+  const northExitSign = makeBannerMesh(
+    drawFriezeSign('BOILER UP!  ·  STUDENT SECTION', '#15181d', '#e5cc96', '#cfb991'),
+    768,
+    112,
+    6.8,
+    0.82,
+    { emissive: true, emissiveIntensity: 0.24, name: 'Ross-Ade Student Section Frieze' }
+  );
+  if (northExitSign) {
+    const [nx, nz] = gXZ(0, -17.98);
+    northExitSign.mesh.position.set(nx, canopyY - 0.55, nz);
+    northExitSign.mesh.rotation.y = gateYaw + Math.PI;
+    group.add(northExitSign.mesh);
+    glowMaterials.push({ mat: northExitSign.mat, day: 0.12, night: 0.72 });
   }
 
   // --- A3. MASSIVE 160-FOOT AMERICA250 FLAGPOLE AT SE CORNER OF ROSS-ADE STADIUM ---
@@ -952,19 +1320,20 @@ function buildRossAde(scene, world, material, glowMaterials) {
     glowMaterials.push({ mat: pavSign.mat, day: 0.1, night: 0.65 });
   }
 
-  const trentSign = makeBannerMesh(
-    drawFriezeSign('TYLER TRENT STUDENT ENTRANCE', '#23262b', '#cfb991', '#d4cbb8'),
+  const southEntSign = makeBannerMesh(
+    drawFriezeSign('ROSS-ADE STADIUM  ·  SOUTH ENTRANCE', '#23262b', '#cfb991', '#d4cbb8'),
     768,
     112,
     20.0,
     1.6,
-    { name: 'Tyler Trent Student Entrance Sign' }
+    { emissive: true, emissiveIntensity: 0.18, name: 'Ross-Ade South Entrance Sign' }
   );
-  if (trentSign) {
+  if (southEntSign) {
     const [tx, ty, tz] = pt(seE, 94.6, 11.9);
-    trentSign.mesh.position.set(tx, ty, tz);
-    trentSign.mesh.rotation.y = fieldYaw;
-    group.add(trentSign.mesh);
+    southEntSign.mesh.position.set(tx, ty, tz);
+    southEntSign.mesh.rotation.y = fieldYaw;
+    group.add(southEntSign.mesh);
+    glowMaterials.push({ mat: southEntSign.mat, day: 0.08, night: 0.62 });
   }
 
   // --- D. AUTHENTIC ROSS-ADE STADIUM LED SPORTS LIGHTING SYSTEM ---
