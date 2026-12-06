@@ -40,7 +40,7 @@ import { engineeringIconIds, engineeringIconHeights, belowArmstrongAwning, lawso
 import { northwesternStadiumIds, northwesternStadiumHeights, isCircleKForecourt } from './landmarks/northwestern-stadium.js';
 import { campusLifeIds, campusLifeHeights, caryQuadLift } from './landmarks/campus-life-icons.js';
 import { shreveEntranceLift } from './landmarks/campus.js';
-import { athleticsIds, athleticsHeights, TYLER_TRENT_GATE_ID } from './landmarks/athletics.js';
+import { athleticsIds, athleticsHeights, TYLER_TRENT_GATE_ID, tylerTrentStairLift } from './landmarks/athletics.js';
 import { riverfrontIds, riverfrontHeights } from './landmarks/riverfront.js';
 import { eastBridgeDeckY, carveEastRailroadTrenchY, clampTerrainBelowEastBridges, blendEastBridgeApproachY, isSuppressedEastBridgeWay, isSuppressedEastBridgeSegment, overlapsEastBridgeAABB, isInsideEastBridgeFootprint, ALL_EAST_BRIDGE_SPANS, projectOntoSpan, lafayetteRailX } from './landmarks/east-bridges.js';
 import { wabashLandingIds, wabashLandingHeights } from './landmarks/wabash-landing.js';
@@ -168,7 +168,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     const bridgeY=eastBridgeDeckY(x,z);
     if(bridgeY!==null)return bridgeY;
     const tLift=terraceLift(x,z);
-    const y0=baseGround(x,z)+(tLift>0?tLift:earthworks.groundLift(x,z))+mseeEmbankmentLift(x,z)+lawsonEmbankmentLift(x,z)+potterPlazaLift(x,z)+caryQuadLift(x,z)+unionTerraceOffset(x,z)+pmuDrivewayLift(x,z)+hicksPitOffset(x,z)+wlplPitOffset(x,z)+krachLawnOffset(x,z)+stewartPmuHillLift(x,z)+stewartPmuCourtyardLift(x,z)+pmuEntranceLift(x,z)+dsigPatioOffset(x,z)+slayterStageLift(x,z);
+    const y0=baseGround(x,z)+(tLift>0?tLift:earthworks.groundLift(x,z))+mseeEmbankmentLift(x,z)+lawsonEmbankmentLift(x,z)+potterPlazaLift(x,z)+caryQuadLift(x,z)+unionTerraceOffset(x,z)+pmuDrivewayLift(x,z)+hicksPitOffset(x,z)+wlplPitOffset(x,z)+krachLawnOffset(x,z)+stewartPmuHillLift(x,z)+stewartPmuCourtyardLift(x,z)+pmuEntranceLift(x,z)+dsigPatioOffset(x,z)+slayterStageLift(x,z)+tylerTrentStairLift(x,z);
     const y=y0+shreveEntranceLift(x,z,y0);
     return stateStreetTowersGroundY(x,z,blendEastBridgeApproachY(x,z,carveEastRailroadTrenchY(x,z,airportGround(x,z,y)),baseGround));
   }

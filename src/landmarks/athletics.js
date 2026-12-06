@@ -13,6 +13,19 @@ export const ROSS_ADE_BOWL_ID = 8706157;
 export const ROSS_ADE_PAVILION_ID = 1193765873;
 export const ROSS_ADE_SOUTH_ID = 1122575972;
 export const TYLER_TRENT_GATE_ID = 1095763315;
+// Walkable +0.34m stair tread elevation lift along the open-air Tyler Trent Student Gate grand staircase
+export function tylerTrentStairLift(x, z) {
+  const dx = x - (-289.2), dz = z - (-586.6);
+  const u = dx * 0.9956 + dz * (-0.0937);
+  const v = dx * 0.0937 + dz * 0.9956;
+  if (Math.abs(u) > 4.2 || v < -20.4 || v > 27.0) return 0;
+  const edgeU = Math.max(0, Math.min(1, (4.2 - Math.abs(u)) / 0.75));
+  const edgeV = Math.min(
+    Math.max(0, Math.min(1, (v - (-20.4)) / 0.8)),
+    Math.max(0, Math.min(1, (27.0 - v) / 0.8))
+  );
+  return 0.34 * edgeU * edgeV;
+}
 export const ROSS_ADE_CONCOURSE_IDS = [
   1095763307, // NW concourse pavilion (west)
   1095763308, // NW concourse pavilion (north)
@@ -659,7 +672,7 @@ function buildRossAde(scene, world, material, glowMaterials) {
   const gXZ = (u, v) => [gateOx + u * gUx + v * gVx, gateOz + u * gUz + v * gVz];
   const gGnd = (u, v) => {
     const [wx, wz] = gXZ(u, v);
-    return world.ground(wx, wz);
+    return world.ground(wx, wz) - tylerTrentStairLift(wx, wz);
   };
   const gBox = (w, h, d, u, y, v, color, finish = 0, extraYaw = 0) => {
     const [wx, wz] = gXZ(u, v);
@@ -675,12 +688,15 @@ function buildRossAde(scene, world, material, glowMaterials) {
     glowParts.push(nonIdx);
   };
 
-  // 1) Grand Monumental Terraced SE Student Approach Stairs (v = 26.6 -> 0.8, 3 clean flights + 2 landings)
-  // Every tread sits at +0.34m above ground (cleanly above the 0.289m OSM steps ribbon) and drops -0.55m into terrain!
+  // 1) Grand Monumental Open-Air Student Staircase (v = 26.4 -> -17.8: 5 flights + 4 landings rising
+  //    continuously from Mackey/John R. Wooden plaza straight THROUGH the open-air Tyler Trent Gate
+  //    archway up into the elevated Ross-Ade Stadium student concourse under the open sky!)
   const stairFlights = [
-    { vStart: 26.4, vEnd: 19.2, steps: 9 },  // Lower flight from Mackey/John R. Wooden plaza
-    { vStart: 16.4, vEnd: 9.6, steps: 9 },   // Middle flight
-    { vStart: 6.8, vEnd: 1.0, steps: 8 },    // Upper flight rising into Tyler Trent Gate threshold
+    { vStart: 26.4, vEnd: 19.2, steps: 9, goldAccent: false },  // Lower plaza flight
+    { vStart: 16.4, vEnd: 9.6,  steps: 9, goldAccent: false },  // Mid approach flight
+    { vStart: 6.8,  vEnd: 1.0,  steps: 8, goldAccent: false },  // Archway approach flight
+    { vStart: -2.4, vEnd: -9.2, steps: 9, goldAccent: true },   // Upper stadium flight 1 (inside gate)
+    { vStart: -11.6, vEnd: -17.8, steps: 8, goldAccent: true }, // Upper stadium flight 2 -> concourse
   ];
   for (const fl of stairFlights) {
     const stepLen = (fl.vStart - fl.vEnd) / fl.steps;
@@ -691,12 +707,12 @@ function buildRossAde(scene, world, material, glowMaterials) {
       const treadBot = Math.min(gL, gC, gR) - 0.55;
       const th = Math.max(0.55, treadTop - treadBot);
       gBox(6.75, th, stepLen + 0.18, 0, treadBot + th * 0.5, vc, P.concrete, 4);
-      // Dark bronze/steel anti-slip step nosing accent along the front edge of each tread
-      gBox(6.70, 0.045, 0.08, 0, treadTop + 0.008, vc + stepLen * 0.48, P.steel, 0);
+      // Crisp anti-slip nosing along front edge of each tread (Old Gold riser stripe on upper stadium flights!)
+      gBox(6.70, 0.045, 0.08, 0, treadTop + 0.008, vc + stepLen * 0.48, fl.goldAccent && s % 2 === 0 ? P.gold : P.steel, fl.goldAccent && s % 2 === 0 ? 3 : 0);
     }
   }
-  // Wide brushed-concrete intermediate landings & upper entry welcome apron (flush above OSM ribbon)
-  for (const [v0, v1, w] of [[19.3, 16.3, 6.85], [9.7, 6.7, 6.85], [1.2, -1.6, 8.2]]) {
+  // Wide brushed-concrete intermediate landings, open gateway threshold, and upper concourse welcome landing
+  for (const [v0, v1, w] of [[19.3, 16.3, 6.85], [9.7, 6.7, 6.85], [1.2, -2.5, 8.2], [-9.1, -11.7, 6.85], [-17.7, -20.0, 8.0]]) {
     const vc = (v0 + v1) * 0.5;
     const len = v0 - v1;
     const gL = gGnd(-w * 0.45, vc), gC = gGnd(0, vc), gR = gGnd(w * 0.45, vc);
@@ -704,14 +720,16 @@ function buildRossAde(scene, world, material, glowMaterials) {
     const bot = Math.min(gL, gC, gR) - 0.55;
     gBox(w, top - bot, len + 0.22, 0, (top + bot) * 0.5, vc, P.limestone, 4);
   }
-  // Slope-following stepped Indiana-limestone cheek walls along both sides of the SE staircase (zero floating/buried ends!)
-  const cheekSegs = 8;
+  // Slope-following stepped Indiana-limestone cheek walls flanking the full open-air staircase (v = 26.6 -> -18.4)
+  const cheekSegs = 14;
   for (const side of [-1, 1]) {
     const uWall = side * 3.65;
     for (let si = 0; si < cheekSegs; si++) {
-      const vA = 26.6 - (si / cheekSegs) * 25.4;
-      const vB = 26.6 - ((si + 1) / cheekSegs) * 25.4;
+      const vA = 26.6 - (si / cheekSegs) * 45.0;
+      const vB = 26.6 - ((si + 1) / cheekSegs) * 45.0;
       const vc = (vA + vB) * 0.5;
+      // Leave clean opening right where the monumental brick gate piers sit at v = 0.0
+      if (Math.abs(vc) < 1.35) continue;
       const segL = Math.abs(vA - vB) + 0.14;
       const gy = gGnd(uWall, vc);
       const wTop = gy + 1.12;
@@ -719,8 +737,8 @@ function buildRossAde(scene, world, material, glowMaterials) {
       gBox(0.54, wTop - wBot, segL, uWall, (wTop + wBot) * 0.5, vc, P.limestone, 3);
       gBox(0.66, 0.14, segL + 0.08, uWall, wTop + 0.07, vc, P.stoneTrim, 3);
     }
-    // Red-brick & limestone illuminated stair piers at bottom (v=26.6) & mid-landings (v=17.8 & v=8.2)
-    for (const vp of [26.6, 17.8, 8.2]) {
+    // Red-brick & limestone illuminated stair piers at bottom, mid-landings & upper concourse entry
+    for (const vp of [26.6, 17.8, 8.2, -10.4, -18.4]) {
       const gy = gGnd(uWall, vp);
       const pTop = gy + 1.72;
       const pBot = gy - 0.80;
@@ -947,64 +965,13 @@ function buildRossAde(scene, world, material, glowMaterials) {
     }
   }
 
-  // 3) Open-Air Covered Concourse Arcade & Flanking Student Ticket/Security Booths (v = -1.2..-17.8)
-  // Wide 5.8m clear walkable central promenade from the archway straight into the East Bowl concourse,
-  // stopping cleanly at v = -17.8 with a 2m sunlit breezeway before pavilion 1095763314!
-  const gNorth = Math.max(gGnd(-4.4, -17.6), gGnd(0, -17.6), gGnd(4.4, -17.6));
-  const canopyY = gNorth + 4.95; // Clear overhead rain canopy (>4.9m above highest north point)
-  // Cantilevered steel, dark-trim & white-TPO stadium gate canopy roof
-  gBox(10.6, 0.42, 16.8, 0, canopyY, -9.6, P.steel, 0);
-  gBox(10.8, 0.16, 17.0, 0, canopyY + 0.24, -9.6, '#dadad5', 2);
-  gBox(10.9, 0.18, 17.1, 0, canopyY - 0.14, -9.6, P.gold, 3);
-  // Warm overhead canopy ceiling downlights lighting the open student concourse at dusk/night
-  for (const lv of [-4.2, -9.6, -15.0]) {
-    gGlow(2.8, 0.08, 0.35, 0, canopyY - 0.24, lv);
-  }
-  // Flanking West & East brick/glass ticket & student-ID check kiosks (set outside u = ±3.6 so center stays wide open!)
-  for (const side of [-1, 1]) {
-    const uCol = side * 4.55;
-    for (const cv of [-4.8, -10.2, -15.4, -17.6]) {
-      const gy = gGnd(uCol, cv);
-      const bTop = gy + 1.45;
-      gBox(0.92, bTop - (gy - 1.0), 0.92, uCol, (bTop + gy - 1.0) * 0.5, cv, P.brickDeep, 1);
-      gBox(1.04, 0.16, 1.04, uCol, bTop + 0.08, cv, P.limestone, 3);
-      gBox(0.36, canopyY - bTop, 0.36, uCol, (canopyY + bTop) * 0.5, cv, P.steel, 0);
-    }
-    // Sleek glazed ticket/security booth tucked neatly between u = ±3.6..±5.3, v = -5.8..-14.4
-    const uBooth = side * 4.45;
-    const by = Math.min(gGnd(uBooth, -5.8), gGnd(uBooth, -14.4));
-    const bMidY = gGnd(uBooth, -10.1);
-    const kTop = bMidY + 3.65;
-    gBox(1.72, (bMidY + 1.15) - (by - 1.2), 8.6, uBooth, ((bMidY + 1.15) + (by - 1.2)) * 0.5, -10.1, P.brick, 1);
-    gBox(1.84, 0.18, 8.8, uBooth, bMidY + 1.22, -10.1, P.limestone, 3);
-    gBox(1.56, kTop - (bMidY + 1.28), 8.2, uBooth, (kTop + bMidY + 1.28) * 0.5, -10.1, P.glassWarm, 5);
-    gBox(1.88, 0.32, 8.9, uBooth, kTop + 0.16, -10.1, P.black, 0);
-    gBox(1.92, 0.12, 8.95, uBooth, kTop + 0.36, -10.1, P.gold, 3);
-  }
-  // Sleek game-day ticket-scanner / security walk-through stanchions at threshold (v = -2.4), wide open 2.6m center aisle!
-  for (const uStan of [-2.85, -1.55, 1.55, 2.85]) {
-    const sy = gGnd(uStan, -2.4);
-    gBox(0.24, 1.38, 0.52, uStan, sy + 0.69, -2.4, P.black, 0);
-    gBox(0.28, 0.10, 0.56, uStan, sy + 1.40, -2.4, P.gold, 3);
-    gGlow(0.16, 0.06, 0.16, uStan, sy + 1.46, -2.4);
-  }
-  // North concourse exit frieze beam welcoming students into the stadium bowl (sized 6.8m clear inside columns!)
-  gBox(10.2, 0.95, 0.65, 0, canopyY - 0.55, -17.6, P.black, 0);
-  gBox(10.3, 0.14, 0.72, 0, canopyY - 1.04, -17.6, P.gold, 3);
-  const northExitSign = makeBannerMesh(
-    drawFriezeSign('BOILER UP!  ·  STUDENT SECTION', '#15181d', '#e5cc96', '#cfb991'),
-    768,
-    112,
-    6.8,
-    0.82,
-    { emissive: true, emissiveIntensity: 0.24, name: 'Ross-Ade Student Section Frieze' }
-  );
-  if (northExitSign) {
-    const [nx, nz] = gXZ(0, -17.98);
-    northExitSign.mesh.position.set(nx, canopyY - 0.55, nz);
-    northExitSign.mesh.rotation.y = gateYaw + Math.PI;
-    group.add(northExitSign.mesh);
-    glowMaterials.push({ mat: northExitSign.mat, day: 0.12, night: 0.72 });
+  // 3) Open-Air Threshold Ticket-Scanner Stanchions at v = -1.6 (open sky overhead — NO covered tunnel!)
+  // Wide 3.5m clear center walkthrough leading straight up the upper open-air stadium staircase into the concourse.
+  for (const uStan of [-3.05, -1.85, 1.85, 3.05]) {
+    const sy = gGnd(uStan, -1.6);
+    gBox(0.24, 1.38, 0.52, uStan, sy + 0.69, -1.6, P.black, 0);
+    gBox(0.28, 0.10, 0.56, uStan, sy + 1.40, -1.6, P.gold, 3);
+    gGlow(0.16, 0.06, 0.16, uStan, sy + 1.46, -1.6);
   }
 
   // --- A3. MASSIVE 160-FOOT AMERICA250 FLAGPOLE AT SE CORNER OF ROSS-ADE STADIUM ---
