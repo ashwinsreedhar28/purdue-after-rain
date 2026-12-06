@@ -25,7 +25,8 @@ import { potterPlazaLift } from './landmarks/potter-plaza.js';
 import { GATEWAY_ID, GATEWAY_HEIGHT, KNOY_ID, KNOY_HEIGHT } from './landmarks/grissom-potter-plaza.js';
 import { isUnionTerracePit, isUnionTerraceSurface, unionTerraceOffset } from './landmarks/union-terraces.js';
 import { pmuDrivewayLift, belowPmuPorteCochere, isPmuGrantIslandCycleway } from './landmarks/pmu-east-portecochere.js';
-import { isInHicksPit, isHicksPitSurface, hicksPitOffset } from './landmarks/hicks-pit.js';
+import { isInHicksPit, isHicksPitSurface, hicksPitOffset, hicksRampLift, isHicksPitTreeExclusion } from './landmarks/hicks-pit.js';
+import { WLPL_ID, isInWlplPit, isWlplPitSurface, wlplPitOffset, isWlplTreeExclusion } from './landmarks/wl-public-library.js';
 import { krachLawnOffset, isKrachLawnRing, isKrachLawnPolygon, isKrachStairOrRampSurface, isKrachStructureTreeExclusion } from './landmarks/krach-lawn.js';
 import { stewartPmuHillLift } from './landmarks/stewart-pmu-hill.js';
 import { isStewartPmuCourtyardSurface, isStewartPmuHardscape, stewartPmuCourtyardLift } from './landmarks/stewart-pmu-courtyard.js';
@@ -38,6 +39,7 @@ import { centralCoreIds, centralCoreHeights } from './landmarks/central-core.js'
 import { engineeringIconIds, engineeringIconHeights, belowArmstrongAwning, lawsonEmbankmentLift } from './landmarks/engineering-icons.js';
 import { northwesternStadiumIds, northwesternStadiumHeights, isCircleKForecourt } from './landmarks/northwestern-stadium.js';
 import { campusLifeIds, campusLifeHeights, caryQuadLift } from './landmarks/campus-life-icons.js';
+import { shreveEntranceLift } from './landmarks/campus.js';
 import { athleticsIds, athleticsHeights, TYLER_TRENT_GATE_ID } from './landmarks/athletics.js';
 import { riverfrontIds, riverfrontHeights } from './landmarks/riverfront.js';
 import { eastBridgeDeckY, carveEastRailroadTrenchY, clampTerrainBelowEastBridges, blendEastBridgeApproachY, isSuppressedEastBridgeWay, isSuppressedEastBridgeSegment, overlapsEastBridgeAABB, isInsideEastBridgeFootprint, ALL_EAST_BRIDGE_SPANS, projectOntoSpan, lafayetteRailX } from './landmarks/east-bridges.js';
@@ -143,7 +145,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
   const roadGround=(x,z)=>{
     const bridgeY=eastBridgeDeckY(x,z);
     if(bridgeY!==null)return bridgeY-0.282;
-    return blendEastBridgeApproachY(x,z,carveEastRailroadTrenchY(x,z,airportGround(x,z,baseGround(x,z)+pmuDrivewayLift(x,z)+krachLawnOffset(x,z))),baseGround);
+    return blendEastBridgeApproachY(x,z,carveEastRailroadTrenchY(x,z,airportGround(x,z,baseGround(x,z)+pmuDrivewayLift(x,z)+hicksRampLift(x,z)+krachLawnOffset(x,z))),baseGround);
   };
   const areas=data.areas.map(([type,r])=>[type,r.map(meters)]);
   function distToEdge(x,z,ring){
@@ -166,7 +168,8 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     const bridgeY=eastBridgeDeckY(x,z);
     if(bridgeY!==null)return bridgeY;
     const tLift=terraceLift(x,z);
-    const y=baseGround(x,z)+(tLift>0?tLift:earthworks.groundLift(x,z))+mseeEmbankmentLift(x,z)+lawsonEmbankmentLift(x,z)+potterPlazaLift(x,z)+caryQuadLift(x,z)+unionTerraceOffset(x,z)+pmuDrivewayLift(x,z)+hicksPitOffset(x,z)+krachLawnOffset(x,z)+stewartPmuHillLift(x,z)+stewartPmuCourtyardLift(x,z)+pmuEntranceLift(x,z)+dsigPatioOffset(x,z)+slayterStageLift(x,z);
+    const y0=baseGround(x,z)+(tLift>0?tLift:earthworks.groundLift(x,z))+mseeEmbankmentLift(x,z)+lawsonEmbankmentLift(x,z)+potterPlazaLift(x,z)+caryQuadLift(x,z)+unionTerraceOffset(x,z)+pmuDrivewayLift(x,z)+hicksPitOffset(x,z)+wlplPitOffset(x,z)+krachLawnOffset(x,z)+stewartPmuHillLift(x,z)+stewartPmuCourtyardLift(x,z)+pmuEntranceLift(x,z)+dsigPatioOffset(x,z)+slayterStageLift(x,z);
+    const y=y0+shreveEntranceLift(x,z,y0);
     return stateStreetTowersGroundY(x,z,blendEastBridgeApproachY(x,z,carveEastRailroadTrenchY(x,z,airportGround(x,z,y)),baseGround));
   }
   const snowCover={value:0};
@@ -188,7 +191,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
       const x=position.getX(i),z=position.getZ(i);
       const kOff=krachLawnOffset(x,z);
       const kSink=kOff<-0.04&&x>-656&&x<-564&&z>42.5&&z<87.5?-0.14:0;
-      let ty=blendEastBridgeApproachY(x,z,carveEastRailroadTrenchY(x,z,airportGround(x,z,samples[(row+Math.floor(i/(cols+1)))*w+col+i%(cols+1)]*.01+dsigPatioOffset(x,z)+kOff+kSink)),baseGround);
+      let ty=blendEastBridgeApproachY(x,z,carveEastRailroadTrenchY(x,z,airportGround(x,z,samples[(row+Math.floor(i/(cols+1)))*w+col+i%(cols+1)]*.01+dsigPatioOffset(x,z)+hicksRampLift(x,z)+kOff+kSink)),baseGround);
       if(wabashRiverRing&&x>=1135&&inRing(x,z,wabashRiverRing)){
         const dBank=distToEdge(x,z,wabashRiverRing);
         ty=T.MathUtils.lerp(ty,wabashWaterY(z)-2.45,T.MathUtils.smoothstep(dBank,0,11));
@@ -204,14 +207,15 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     terrain.setAttribute('aPathUV',new T.BufferAttribute(new Float32Array(tCount*3),3));
     const overPmuPit=tx+cols*2.5>=172&&tx-cols*2.5<=258&&tz+rows*2.5>=440&&tz-rows*2.5<=461;
     const overHicksPit=tx+cols*2.5>=22&&tx-cols*2.5<=123&&tz+rows*2.5>=465&&tz-rows*2.5<=491;
+    const overWlplPit=tx+cols*2.5>=521&&tx-cols*2.5<=548&&tz+rows*2.5>=400&&tz-rows*2.5<=412;
     const overDsigPit=tx+cols*2.5>=360&&tx-cols*2.5<=384&&tz+rows*2.5>=184&&tz-rows*2.5<=206;
-    if(overPmuPit||overHicksPit||overDsigPit){
+    if(overPmuPit||overHicksPit||overWlplPit||overDsigPit){
       const idx=terrain.index.array, keep=[];
       for(let t=0;t<idx.length;t+=3){
         const a=idx[t],b=idx[t+1],c=idx[t+2];
         const cx=(position.getX(a)+position.getX(b)+position.getX(c))/3;
         const cz=(position.getZ(a)+position.getZ(b)+position.getZ(c))/3;
-        if((!overPmuPit||!isUnionTerracePit(cx,cz))&&(!overHicksPit||!isInHicksPit(cx,cz))&&(!overDsigPit||!isInDsigPatio(cx,cz)))keep.push(a,b,c);
+        if((!overPmuPit||!isUnionTerracePit(cx,cz))&&(!overHicksPit||!isInHicksPit(cx,cz))&&(!overWlplPit||!isInWlplPit(cx,cz))&&(!overDsigPit||!isInDsigPatio(cx,cz)))keep.push(a,b,c);
       }
       terrain.setIndex(keep);
     }
@@ -302,7 +306,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     isGolfArea:(type,ring)=>!!classifyGolfArea(type,ring),
     isCentennialPlanter,
     isPavedLandcover,
-    isExcludedHardscape:(x,z)=>isStewartPmuHardscape(x,z)||isUnionTerraceSurface(x,z)||isHicksPitSurface(x,z)||isKrachStairOrRampSurface('footway',x,z)||isChaunceyPodiumZone(x,z)||isCircleKForecourt(x,z)||isPmuEntranceSurface(x,z),
+    isExcludedHardscape:(x,z)=>isStewartPmuHardscape(x,z)||isUnionTerraceSurface(x,z)||isHicksPitSurface(x,z)||isWlplPitSurface(x,z)||isKrachStairOrRampSurface('footway',x,z)||isChaunceyPodiumZone(x,z)||isCircleKForecourt(x,z)||isPmuEntranceSurface(x,z),
     buildingAt:preBuildingAt,
   });
   // Deduplicate overlapping parking polygons (skip smaller lot whose centroid & >=60% vertices lie inside a larger lot)
@@ -347,6 +351,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     const largePoly=Math.max(maxX-minX,maxZ-minZ)>180;
     const overPmuPit=maxX>=172&&minX<=258&&maxZ>=440&&minZ<=461;
     const overHicksPit=maxX>=22&&minX<=123&&maxZ>=465&&minZ<=491;
+    const overWlplPit=maxX>=521&&minX<=548&&maxZ>=400&&minZ<=412;
     const overDsigPit=maxX>=360&&minX<=384&&maxZ>=184&&minZ<=206;
     // Skip redundant east-riverbank landuse=grass overlay (areas[1231]) spanning Columbia & South bridge bluffs:
     // terrainChunks already renders smooth 5m green grass here without coarse ear-clipped slivers stabbing bridge barriers!
@@ -355,7 +360,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     // eliminates Trolley Line Trail spill & ravine slivers while freeing geometry memory.
     if(type==='park'&&minZ<-1500&&maxX>1100)continue;
     const overEastBridge=type!=='water'&&maxX>=1185&&minX<=1565&&maxZ>=340&&minZ<=1265;
-    const checkPits=overPmuPit||overHicksPit||overDsigPit;
+    const checkPits=overPmuPit||overHicksPit||overWlplPit||overDsigPit;
     const terraceSpec=terraceByRing.get(ring)||null;
     const isTerrace=!!terraceSpec;
     const isSculpted=!isTerrace&&earthworks.isSculptedRing(ring);
@@ -420,7 +425,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
       }
       if(checkPits||overEastBridge){
         const tcx=(a[0]+b[0]+c[0])/3, tcz=(a[1]+b[1]+c[1])/3;
-        if(checkPits&&((overPmuPit&&isUnionTerracePit(tcx,tcz))||(overHicksPit&&isInHicksPit(tcx,tcz))||(overDsigPit&&isInDsigPatio(tcx,tcz))))return;
+        if(checkPits&&((overPmuPit&&isUnionTerracePit(tcx,tcz))||(overHicksPit&&isInHicksPit(tcx,tcz))||(overWlplPit&&isInWlplPit(tcx,tcz))||(overDsigPit&&isInDsigPatio(tcx,tcz))))return;
         if(overEastBridge&&(isInsideEastBridgeFootprint(tcx,tcz,2.8)||isInsideEastBridgeFootprint(a[0],a[1],1.2)||isInsideEastBridgeFootprint(b[0],b[1],1.2)||isInsideEastBridgeFootprint(c[0],c[1],1.2)))return;
       }
       let bucket=singleBucket;
@@ -531,7 +536,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     301832273:9.0,301832276:7.5,283274993:8.0,159752235:8.2,117146486:10.8,[SLAYTER_ID]:SLAYTER_HEIGHT,13928949:11.5,...airportBuildingHeights,
   };
   const custom=new Set([parkShelterId,saintTomsId,UNIVERSITY_CHURCH_ID,...NW_CHAPTER_IDS,...Object.keys(laboratoryHeights).map(Number),...academicIds,...chapterIds,...woodStreetIds,...skybridgeIds,...centralCoreIds,...engineeringIconIds,...northwesternStadiumIds,...campusLifeIds,...standaloneRestaurantIds,...athleticsIds,...riverfrontIds,...wabashLandingIds,...lafayetteIds,...diningCourtIds,...residenceHallIds,...discoveryParkIds,...golfCourseIds,...airportBuildingIds,MATH_ID,EVER_ID,...mcdonaldBranches.map(branch=>branch.id),COREC_ID,HICKS_ID,STEWART_ID,WALC_ID,EDGE_ID,VERVE_ID,HI_VINE_ID,GATEWAY_ID,KNOY_ID,SLAYTER_ID,301837711,128488704,117396592,74144839,195521218,116427236,230052563,-3001]);
-  const bespokeCanopySkipIds=new Set([117146490,74340895,158307862,158307860,117147170,158307858,604071163,843163261,116427239,71497514,116427224,116427226,116427249,302408404,301838019,860916350,1040689750]);
+  const bespokeCanopySkipIds=new Set([117146490,74340895,158307862,158307860,117147170,158307858,604071163,843163261,116427239,71497514,116427224,116427226,116427249,302408404,301838019,860916350,1040689750,WLPL_ID]);
   const shopPlacePts=data.places.filter(([, , ,t,shop])=>shop||t==='restaurant'||t==='cafe'||t==='fast_food'||t==='bar'||t==='pub'||t==='convenience'||t==='supermarket').map(([,x,z])=>[x/10,z/10]);
   const demolishedNwSet=new Set(DEMOLISHED_NW_IDS);
   const dinerIds=new Set(mcdonaldBranches.map(branch=>branch.id));
@@ -556,7 +561,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
         ? (pitched?gable(ring,top-rise,top):null)??(style.hip?hippedRoof(shape,ring,top-rise,rise):null)
         : null;
       const wallTop=roof?top-rise:top;
-      const bottom=id===117146490?levels[0]-2.3:levels[0]-.5;
+      const bottom=id===117146490?levels[0]-2.3:id===WLPL_ID?levels[0]-3.2:levels[0]-.5;
       const geometry=new T.ExtrudeGeometry(shape,{depth:wallTop-bottom,bevelEnabled:false})
         .rotateX(-Math.PI/2).translate(0,bottom,0);
       const key=cell(x,z,250);
@@ -955,7 +960,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
       const tx=dx/rawLen, tz=dz/rawLen, nx=tz, nz=-tx;
       const mx=(ax+bx)*.5, mz=(az+bz)*.5;
       const inGumballAlley=mx>440.0&&mx<444.2&&mz>461.5&&mz<502.5;
-      const skipVis=(narrow&&(inGumballAlley||isUnionTerraceSurface(mx,mz)||isHicksPitSurface(mx,mz)||isKrachStairOrRampSurface(type,mx,mz)||isStewartPmuCourtyardSurface(type,mx,mz)||isPmuEntranceSurface(type,mx,mz)))||
+      const skipVis=(narrow&&(inGumballAlley||isUnionTerraceSurface(mx,mz)||isHicksPitSurface(mx,mz)||isWlplPitSurface(mx,mz)||isKrachStairOrRampSurface(type,mx,mz)||isStewartPmuCourtyardSurface(type,mx,mz)||isPmuEntranceSurface(type,mx,mz)))||
         (type==='cycleway'&&isPmuGrantIslandCycleway(mx,mz))||
         (type==='footway'&&isDuplicateCycleFootway(ax,az,bx,bz))||
         isSuppressedEastBridgeSegment(type,name,ax,az,bx,bz);
@@ -1175,7 +1180,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     return false;
   }
   const treePoints=data.trees.map(meters)
-    .filter(([x,z])=>Math.hypot(x+10,z-22)>7&&Math.hypot(x-585.9,z-779.8)>1.5&&Math.hypot(x-519.9,z-503.1)>2.0&&Math.hypot(x-620.5,z-623.1)>1.5&&Math.hypot(x-610.9,z-616.3)>1.5&&Math.hypot(x+155.1,z+195.1)>2&&Math.hypot(x+190.4,z+276.8)>2.5&&Math.hypot(x+195.9,z+268.3)>2.5&&Math.hypot(x+764,z-761.5)>18&&Math.hypot(x-67.8,z-717.6)>2.5&&!isWinifredParkerPrunedTree(x,z)&&!isStewartPmuHardscape(x,z)&&!isKrachStructureTreeExclusion(x,z)&&!buildingAt(x,z)&&!nearPath(streetSegments,x,z,0)&&!nearPath(cycleSegments,x,z,0))
+    .filter(([x,z])=>Math.hypot(x+10,z-22)>7&&Math.hypot(x-585.9,z-779.8)>1.5&&Math.hypot(x-519.9,z-503.1)>2.0&&Math.hypot(x-620.5,z-623.1)>1.5&&Math.hypot(x-610.9,z-616.3)>1.5&&Math.hypot(x+155.1,z+195.1)>2&&Math.hypot(x+190.4,z+276.8)>2.5&&Math.hypot(x+195.9,z+268.3)>2.5&&Math.hypot(x+764,z-761.5)>18&&Math.hypot(x-67.8,z-717.6)>2.5&&!isWinifredParkerPrunedTree(x,z)&&!isStewartPmuHardscape(x,z)&&!isKrachStructureTreeExclusion(x,z)&&!isWlplTreeExclusion(x,z)&&!isHicksPitTreeExclusion(x,z)&&!buildingAt(x,z)&&!nearPath(streetSegments,x,z,0)&&!nearPath(cycleSegments,x,z,0))
     .map(([x,z])=>{
       if(Math.hypot(x-401.9,z-505.4)<1.5)return [399.8,505.9];
       if(Math.hypot(x+20.9,z-159.3)<1.2)return [-30.2,155.8];
@@ -1252,6 +1257,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     if(isSlayterBowlTreeExclusion(x,z))return true; // Slayter Hill amphitheater sledding bowl & stage plaza
     if(x>-661&&x<-561&&z>38&&z<91)return true; // Krach Lawn open central grass (preserve real OSM perimeter trees)
     if(x>172&&x<290&&z>430&&z<472)return true; // PMU Union Terraces & PURDUE topiary hedge
+    if(isHicksPitTreeExclusion(x,z))return true; // Hicks Undergraduate Library sunken pit, overlook, guardrails & widened east ramp
     if(isStewartPmuHardscape(x,z))return true; // 2025 Stewart-PMU Courtyard concrete & brick bike lane
     if(x>273&&x<292&&z>372&&z<450)return true; // PMU East driveway, porte-cochere & flush Grant St bike-path island
     if(x>264&&x<284&&z>480&&z<502)return true; // Purdue University Gateway Arch (State & Grant)

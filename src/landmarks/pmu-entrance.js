@@ -389,12 +389,17 @@ export function buildPmuEntrance(scene, world, material) {
   }
 
   // =========================================================================
-  // 5. PMU NORTH ENTRANCE STEPS (OSM 3062 steps: x=190.3, z=338.4..341.2)
+  // 5. PMU NORTH ENTRANCE STEPS, GLAZED PORTAL & PITCHED AWNING
+  //    (OSM 3062 steps: x=190.35, z=338.45..341.30, facing Clapping Circle / Academy Park)
   // =========================================================================
   {
     const nx = 190.35;
     const nGrade = baseWalkY(nx, 338.2);
     const nTop = nGrade + 0.80;
+    const wallZ = 341.12;
+    const frontZ = 338.54;
+
+    // Top limestone landing & 5 walkable limestone risers
     slab(shell, 187.85, 192.85, 340.15, 341.30, nTop, 1.10, limestoneLight, 3);
     const nRisers = 5;
     const ndz = (338.45 - 340.15) / nRisers;
@@ -405,18 +410,122 @@ export function buildPmuEntrance(scene, world, material) {
       const h = Math.max(0.20, top - nGrade + 0.30);
       shell.box(4.20, h, Math.abs(ndz) + 0.04, nx, top - h * 0.5, mz, i % 2 ? limestone : coping, 3);
     }
+
+    // Limestone cheek walls with coping caps & bronze stair handrails
     const spanZ = 338.45 - 340.15, spanY = nGrade - nTop;
     const rLen = Math.hypot(spanZ, spanY), rPitch = Math.atan2(spanY, Math.abs(spanZ));
+    const cheekCapTop = nGrade + 0.99;
     for (const side of [-1, 1]) {
       const sx = nx + side * 2.26;
-      shell.box(0.36, 1.05, 1.85, sx, nGrade + 0.42, 339.32, limestone, 3);
+      shell.box(0.36, 1.05, 1.88, sx, nGrade + 0.42, 339.32, limestone, 3);
+      shell.box(0.44, 0.09, 1.98, sx, cheekCapTop - 0.045, 339.32, coping, 3);
       const rx = nx + side * 2.02;
       detail.add(new T.BoxGeometry(0.046, 0.046, rLen).rotateX(-rPitch).translate(rx, (nTop + nGrade) * 0.5 + 0.88, 339.30), bronze, 0);
       detail.box(0.044, 0.90, 0.044, rx, nGrade + 0.45, 338.55, bronze, 0);
       detail.box(0.044, 0.90, 0.044, rx, nTop + 0.45, 340.05, bronze, 0);
     }
-    shell.box(3.40, 3.10, 0.28, nx, nTop + 1.55, 341.12, limestoneLight, 3);
-    shell.box(2.55, 2.55, 0.14, nx, nTop + 1.28, 341.04, glassWarm, 5);
+
+    // Indiana limestone portal surround + recessed bronze glazed double doors & transom
+    // Keep front faces strictly staggered in Z (surround 341.02 -> glass 340.95 -> bronze frame 340.90) for zero Z-fighting
+    shell.box(3.64, 3.16, 0.24, nx, nTop + 1.58, wallZ + 0.02, limestoneLight, 3);
+    shell.box(3.80, 0.20, 0.34, nx, nTop + 3.18, wallZ - 0.03, coping, 3);
+    shell.box(2.74, 2.84, 0.06, nx, nTop + 1.44, wallZ - 0.14, glassWarm, 5);
+    // Dark-bronze door jambs, stiles, transom bar, kickplates & mullions
+    detail.box(2.86, 0.10, 0.10, nx, nTop + 2.86, wallZ - 0.17, bronze, 0);
+    detail.box(2.82, 0.10, 0.10, nx, nTop + 2.18, wallZ - 0.17, bronze, 0);
+    detail.box(2.82, 0.16, 0.10, nx, nTop + 0.08, wallZ - 0.17, bronze, 0);
+    for (const dx of [-1.37, -0.68, 0, 0.68, 1.37]) {
+      detail.box(dx === 0 ? 0.08 : 0.075, 2.84, 0.10, nx + dx, nTop + 1.44, wallZ - 0.17, bronze, 0);
+    }
+    // Horizontal door mid-rails & brushed-brass pull handles on the double doors
+    detail.box(1.36, 0.06, 0.10, nx, nTop + 1.04, wallZ - 0.17, bronze, 0);
+    for (const side of [-1, 1]) {
+      detail.box(0.032, 0.42, 0.055, nx + side * 0.13, nTop + 1.12, wallZ - 0.24, brass, 0);
+      // Flanking warm architectural wall sconces on portal piers
+      const scx = nx + side * 1.58;
+      detail.box(0.14, 0.36, 0.08, scx, nTop + 2.12, wallZ - 0.14, iron, 0);
+      detail.box(0.11, 0.22, 0.12, scx, nTop + 2.12, wallZ - 0.20, opalWhite, 5);
+      detail.box(0.16, 0.04, 0.15, scx, nTop + 2.25, wallZ - 0.19, iron, 0);
+    }
+
+    // Pitched dark-charcoal/bronze PMU North Entrance Awning (anchored cleanly below 2nd-floor sills)
+    const awnW = 4.86;
+    const awnD = wallZ - frontZ; // 2.58m projection over landing & steps
+    const backTopY = nTop + 3.56;
+    const frontEaveY = nTop + 2.94;
+    const valanceBotY = nTop + 2.66;
+    const awnRise = backTopY - frontEaveY; // 0.78m
+    const slopeLen = Math.hypot(awnD, awnRise);
+    const slopePitch = Math.atan2(awnRise, awnD);
+    const awnMidZ = (wallZ + frontZ) * 0.5;
+    const awnMidY = (backTopY + frontEaveY) * 0.5;
+    const awnFabric = '#1e2227';
+    const awnTrim = '#15181c';
+    const soffitCream = '#d6cfc2';
+
+    // Wall flashing ledger anchored into PMU stone spandrel
+    shell.box(awnW + 0.08, 0.14, 0.16, nx, backTopY + 0.02, wallZ - 0.04, awnTrim, 0);
+    // Sloped pitched canopy roof (rotateX(-slopePitch) raises +Z wall edge and lowers -Z north front edge)
+    shell.add(
+      new T.BoxGeometry(awnW, 0.09, slopeLen + 0.06).rotateX(-slopePitch).translate(nx, awnMidY, awnMidZ),
+      awnFabric, 0
+    );
+    // Standing-seam awning ribs along the pitched slope
+    for (const dx of [-2.36, -1.18, 0, 1.18, 2.36]) {
+      detail.add(
+        new T.BoxGeometry(0.055, 0.055, slopeLen + 0.06).rotateX(-slopePitch).translate(nx + dx, awnMidY + 0.055, awnMidZ),
+        awnTrim, 0
+      );
+    }
+
+    // Closed triangular side cheeks + side valances so canopy is solid from every angle
+    const wedgeShape = new T.Shape();
+    wedgeShape.moveTo(0, 0);          // (frontZ, frontEaveY)
+    wedgeShape.lineTo(awnD, 0);       // (wallZ, frontEaveY)
+    wedgeShape.lineTo(awnD, awnRise); // (wallZ, backTopY)
+    wedgeShape.closePath();
+    const wedgeGeoBase = new T.ExtrudeGeometry(wedgeShape, { depth: 0.07, bevelEnabled: false });
+    // Map local (+x -> +Z toward wall, +y -> +Y up, +z depth -> -X thickness) via rotateY(-PI/2)
+    wedgeGeoBase.rotateY(-Math.PI / 2);
+    for (const side of [-1, 1]) {
+      const sideX = nx + side * (awnW * 0.5 - 0.035);
+      shell.add(wedgeGeoBase.clone().translate(sideX + 0.035, frontEaveY, frontZ), awnFabric, 0);
+      // Side valance skirt & thin Old Gold lower hem trim
+      shell.box(0.07, frontEaveY - valanceBotY, awnD, sideX, (frontEaveY + valanceBotY) * 0.5, awnMidZ, awnFabric, 0);
+      detail.box(0.08, 0.036, awnD + 0.02, sideX, valanceBotY + 0.04, awnMidZ, brass, 0);
+    }
+    wedgeGeoBase.dispose();
+
+    // Front valance fascia, eave gutter trim & subtle Purdue Old Gold lower trim line
+    shell.box(awnW + 0.02, frontEaveY - valanceBotY, 0.075, nx, (frontEaveY + valanceBotY) * 0.5, frontZ, awnFabric, 0);
+    detail.box(awnW + 0.08, 0.065, 0.11, nx, frontEaveY + 0.015, frontZ - 0.01, awnTrim, 0);
+    detail.box(awnW + 0.04, 0.038, 0.085, nx, valanceBotY + 0.04, frontZ - 0.006, brass, 0);
+
+    // Warm cream underside soffit ceiling + 2 glowing recessed downlights
+    shell.box(awnW - 0.16, 0.05, awnD - 0.14, nx, frontEaveY - 0.04, awnMidZ, soffitCream, 3);
+    for (const dx of [-1.05, 1.05]) {
+      detail.box(0.28, 0.035, 0.28, nx + dx, frontEaveY - 0.07, awnMidZ + 0.12, awnTrim, 0);
+      detail.box(0.20, 0.03, 0.20, nx + dx, frontEaveY - 0.08, awnMidZ + 0.12, opalWhite, 5);
+    }
+
+    // Twin slender dark-iron/bronze canopy corner columns grounded on the cheek-wall limestone caps
+    const postZ = frontZ + 0.12;
+    const postTopY = frontEaveY - 0.04;
+    const postH = postTopY - cheekCapTop;
+    detail.box(4.62, 0.085, 0.085, nx, postTopY - 0.04, postZ, awnTrim, 0);
+    for (const side of [-1, 1]) {
+      const px = nx + side * 2.26;
+      // Moulded bronze column base plate & capital collar
+      detail.box(0.18, 0.08, 0.18, px, cheekCapTop + 0.04, postZ, bronze, 0);
+      detail.box(0.095, postH, 0.095, px, cheekCapTop + postH * 0.5, postZ, awnTrim, 0);
+      detail.box(0.16, 0.07, 0.16, px, postTopY - 0.04, postZ, bronze, 0);
+      // Side horizontal tie-beam back to wall + decorative diagonal corner knee brace
+      detail.box(0.08, 0.08, awnD - 0.14, px, postTopY - 0.04, awnMidZ + 0.06, awnTrim, 0);
+      detail.add(
+        new T.BoxGeometry(0.055, 0.56, 0.055).rotateZ(side * 0.78).translate(px - side * 0.20, postTopY - 0.22, postZ),
+        awnTrim, 0
+      );
+    }
   }
 
   // =========================================================================

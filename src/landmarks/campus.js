@@ -80,9 +80,56 @@ function clipX(ring, boundary, keepEast) {
   return clipped;
 }
 
+const SHREVE_DECK_Y = 0.10;
+
+export function shreveEntranceLift(x, z, baseY) {
+  if (x < -992.6 || x > -899.4 || z < 166.5 || z > 230.4) return 0;
+  // North Lobby elevated terrace deck (x: -976.6..-915.4, z: 169.8..175.2)
+  if (x >= -976.6 && x <= -915.4 && z >= 169.8 && z <= 175.2) {
+    return Math.max(0, SHREVE_DECK_Y - baseY);
+  }
+  // West Main Staircase (x: -974.1..-967.7, z: 167.0..169.8)
+  if (x >= -974.1 && x <= -967.7 && z >= 167.0 && z < 169.8) {
+    const t = (z - 167.0) / 2.8;
+    return Math.max(0, (SHREVE_DECK_Y - baseY) * t);
+  }
+  // East Main Staircase (x: -924.2..-917.8, z: 167.0..169.8)
+  if (x >= -924.2 && x <= -917.8 && z >= 167.0 && z < 169.8) {
+    const t = (z - 167.0) / 2.8;
+    return Math.max(0, (SHREVE_DECK_Y - baseY) * t);
+  }
+  // Center-East Terrace Steps (x: -938.8..-935.2, z: 166.8..169.8)
+  if (x >= -938.8 && x <= -935.2 && z >= 166.8 && z < 169.8) {
+    const t = (z - 166.8) / 3.0;
+    return Math.max(0, (SHREVE_DECK_Y - baseY) * t);
+  }
+  // West Tower NW Side Entrance & Steps (-989.1, 173.6, facing -X)
+  if (x >= -992.4 && x <= -988.8 && z >= 171.6 && z <= 175.6) {
+    if (x >= -990.5) return 0.62;
+    return ((x - (-992.4)) / 1.9) * 0.62;
+  }
+  // West Tower SW Side Entrance & Steps (-989.0, 228.1, facing -X)
+  if (x >= -992.2 && x <= -988.7 && z >= 226.1 && z <= 230.1) {
+    if (x >= -990.3) return 0.62;
+    return ((x - (-992.2)) / 1.9) * 0.62;
+  }
+  // East Tower NE Side Entrance & Steps (-903.1, 172.8, facing +X)
+  if (x >= -903.4 && x <= -899.8 && z >= 170.8 && z <= 174.8) {
+    if (x <= -901.7) return 0.62;
+    return (((-899.8) - x) / 1.9) * 0.62;
+  }
+  // East Tower SE Side Entrance & Steps (-902.9, 227.6, facing +X)
+  if (x >= -903.2 && x <= -899.6 && z >= 225.6 && z <= 229.6) {
+    if (x <= -901.5) return 0.62;
+    return (((-899.6) - x) / 1.9) * 0.62;
+  }
+  return 0;
+}
+
 function buildShreve(scene,world,b,masonry) {
   const m = model(masonry);
   const low=-976.7, high=-915.4, y=b.y;
+  const bronze='#2b2e33', gold='#cfa85c', stoneHi='#cbc3b2', nosing='#2e3136', railCol='#35383e';
   m.extrusion(b.ring,y-1.1,3.4,'#8c8b82');
   m.extrusion(clipX(b.ring,low,false),y+2.3,20.5,brick);
   m.extrusion(clipX(b.ring,high,true),y+2.3,20.5,'#7c5c54');
@@ -91,11 +138,19 @@ function buildShreve(scene,world,b,masonry) {
     m.box(x,y+22.9,200.4,12.75,.45,74.35,'#a19e90');
     m.box(x,y+24.2,197,8.5,2.5,22,'#74787a');
     for (const side of [-1,1]) {
+      const isOuter = (x < -940 && side === -1) || (x > -940 && side === 1);
       for (let i=0;i<18;i++) {
         const z=166+i*4;
         const face=x+side*6.36, angle=side*Math.PI/2;
-        m.panel(face,y+12.1,z,1.08,19.42,stone,angle);
+        const nearSideEntry = isOuter && (Math.abs(z - 173.2) < 2.45 || Math.abs(z - 227.8) < 2.45);
+        if (nearSideEntry) {
+          // Start vertical stone rib cleanly above the side-entrance canopy (level 1+)
+          m.panel(face,y+13.5,z,1.08,16.6,stone,angle);
+        } else {
+          m.panel(face,y+12.1,z,1.08,19.42,stone,angle);
+        }
         for(let level=0;level<7;level++) {
+          if (nearSideEntry && level === 0) continue;
           const yy=y+3.7+level*2.8;
           const lit = (i + level * 5) % 5 === 0;
           m.panel(face+side*.02,yy+.09,z,.79,1.9,lit ? ((i+level)%2 ? warmGlass : warmGlassSoft) : glass,angle);
@@ -104,70 +159,246 @@ function buildShreve(scene,world,b,masonry) {
       }
     }
   }
-  for (let i=0;i<15;i++) {
-    const x=-975.1+i*4;
-    const z=174.2;
-    if (Math.abs(x - (-945.8)) >= 3.2) m.box(x,y+4.85,z-.58,.48,6.05,1.25,stone);
-    if (Math.abs((x+1.9) - (-945.8)) >= 2.8) m.box(x+1.9,y+2.15,z-.4,3.2,2.6,.18,i%3===0?warmGlassSoft:glass);
-    m.box(x+1.9,y+5.11,z-.41,3.2,2.2,.18,i%3===1?warmGlass:glass);
-    m.box(x+1.9,y+4.08,z-.49,3.2,.18,.24,stone);
-  }
-  m.box(-946.3,y+7.98,173.4,61.8,.45,2.8,'#969188');
-  // North main entrance canopy & grounded double-door vestibule flush on e[23] (z = 173.75)
-  const entryX=-945.8, entryZ=173.75;
-  const gWall=world.ground(entryX,entryZ-.35), gOut=world.ground(entryX,entryZ-3.4);
-  const gMin=Math.min(gWall,gOut), doorY=Math.max(gWall,gOut)+.06;
-  const padSkirt=Math.max(.65,doorY-(gMin-.75));
-  const bronze='#2b2e33', gold='#cfa85c', stoneHi='#cbc3b2';
-  // Grounded limestone landing pad + dark walk-off mat (replaces broken 4-tier solid wall!)
-  m.box(entryX,doorY-padSkirt*.5,entryZ-1.55,8.6,padSkirt,3.1,stone);
-  m.box(entryX,doorY+.02,entryZ-.65,4.2,.04,.95,'#25282c');
-  const drop=doorY-gOut;
-  if (drop>.18&&drop<1.6) {
-    const steps=Math.min(3,Math.max(1,Math.round(drop/.17)));
-    for (let s=0;s<steps;s++) {
-      const sy=doorY-((s+1)/(steps+1))*drop;
-      const sh=Math.max(.30,sy-(gMin-.60));
-      m.box(entryX,sy-sh*.5,entryZ-3.1-s*.42-.21,7.8,sh,.44,stoneHi);
+
+  // =========================================================================
+  // NORTH LOBBY FACADE — REAL SHREVE HALL ELEVATED TERRACE + DUAL SYMMETRIC
+  // MAIN ENTRANCES WITH GRAND STEPS ON EITHER SIDE + CENTER LOUNGE CURTAIN WALL
+  // =========================================================================
+  const deckY = SHREVE_DECK_Y;
+  const skirtBot = -1.65;
+  const deckH = deckY - skirtBot;
+  // Continuous full-width elevated Indiana-limestone terrace deck across North Lobby (x: -976.6..-915.4, z: 169.8..175.0)
+  m.box(-946.0, skirtBot + deckH * 0.5, 172.4, 61.2, deckH, 5.2, stone);
+  m.box(-946.0, deckY - 0.05, 172.4, 61.3, 0.12, 5.28, stoneHi); // crisp limestone coping edge
+
+  // Helper: architectural North staircase with stepped cheek walls, anti-slip nosings & triple dark-bronze handrails
+  function addNorthStairs(cx, width, zBot, zTop, gBot) {
+    const rise = Math.max(0.35, deckY - gBot);
+    const nSteps = Math.max(3, Math.min(7, Math.round(rise / 0.175)));
+    const run = zTop - zBot;
+    const tread = run / nSteps;
+    for (let s = 0; s < nSteps; s++) {
+      const sy = gBot + ((s + 1) / (nSteps + 1)) * rise;
+      const sh = Math.max(0.35, sy - (gBot - 0.65));
+      const sz = zBot + (s + 0.5) * tread;
+      m.box(cx, sy - sh * 0.5, sz, width, sh, tread + 0.04, stoneHi);
+      m.box(cx, sy + 0.015, sz - tread * 0.44, width, 0.03, 0.06, nosing);
     }
-    const rLen=steps*.42+.35;
-    for (const side of [-1,1]) {
-      const rx=entryX+side*3.65;
-      m.box(rx,doorY+.45,entryZ-3.05,.06,.90,.06,bronze);
-      m.box(rx,gOut+.45,entryZ-3.05-rLen,.06,.90,.06,bronze);
-      m.box(rx,(doorY+gOut)*.5+.88,entryZ-3.05-rLen*.5,.055,.055,rLen,bronze);
+    // Flanking stepped limestone cheek walls
+    const cheekW = 0.42;
+    for (const side of [-1, 1]) {
+      const kx = cx + side * (width * 0.5 + cheekW * 0.5);
+      // Upper cheek block at terrace height
+      const uh = (deckY + 0.48) - (gBot - 0.65);
+      m.box(kx, (gBot - 0.65) + uh * 0.5, zTop - 0.25, cheekW, uh, 0.72, stone);
+      m.box(kx, deckY + 0.50, zTop - 0.25, cheekW + 0.06, 0.08, 0.78, stoneHi);
+      // Mid stepped cheek block
+      const midY = (deckY + gBot) * 0.5 + 0.42;
+      const mh = midY - (gBot - 0.65);
+      m.box(kx, (gBot - 0.65) + mh * 0.5, (zBot + zTop) * 0.5, cheekW, mh, run * 0.52, stone);
+      m.box(kx, midY + 0.03, (zBot + zTop) * 0.5, cheekW + 0.05, 0.07, run * 0.54, stoneHi);
+      // Lower cheek pier at foot of stairs
+      const lh = (gBot + 0.56) - (gBot - 0.65);
+      m.box(kx, (gBot - 0.65) + lh * 0.5, zBot + 0.30, cheekW, lh, 0.65, stone);
+      m.box(kx, gBot + 0.58, zBot + 0.30, cheekW + 0.06, 0.08, 0.70, stoneHi);
+    }
+    // Continuous tilted dark-bronze tubular handrails (outer left, center divider for wide flights, outer right)
+    const railOffsets = width >= 5.0 ? [-width * 0.47, 0, width * 0.47] : [-width * 0.45, width * 0.45];
+    const slopeAngle = Math.atan2(rise, run);
+    const railLen = Math.hypot(run + 0.16, rise);
+    for (const ro of railOffsets) {
+      const rx = cx + ro;
+      m.box(rx, deckY + 0.46, zTop + 0.05, 0.055, 0.92, 0.055, railCol);
+      m.box(rx, gBot + 0.46, zBot - 0.05, 0.055, 0.92, 0.055, railCol);
+      m.add(new T.BoxGeometry(0.055, 0.055, railLen).toNonIndexed().rotateX(-slopeAngle).translate(rx, (deckY + gBot) * 0.5 + 0.90, (zBot + zTop) * 0.5), railCol);
+      m.add(new T.BoxGeometry(0.038, 0.038, railLen).toNonIndexed().rotateX(-slopeAngle).translate(rx, (deckY + gBot) * 0.5 + 0.50, (zBot + zTop) * 0.5), railCol);
     }
   }
-  // Projecting bronze & gold-trimmed canopy + warm soffit glow + slope-grounded columns
-  const canopyY=doorY+3.72;
-  m.box(entryX,canopyY,entryZ-1.65,9.4,.42,3.3,bronze);
-  m.box(entryX,canopyY+.25,entryZ-1.68,9.6,.09,3.4,gold);
-  m.box(entryX,canopyY-.22,entryZ-1.60,7.8,.06,2.2,warmGlass);
-  for (const side of [-1,1]) {
-    const px=entryX+side*4.15, pz=entryZ-2.95;
-    const pGround=world.ground(px,pz);
-    const pBot=Math.min(doorY,pGround)-.75;
-    const pH=Math.max(1.0,(canopyY-.21)-pBot);
-    m.box(px,pBot+pH*.5,pz,.36,pH,.36,stoneHi);
-    m.box(px,Math.max(doorY,pGround)+.12,pz,.50,.28,.50,stone);
+
+  // Grand West Steps (-970.9, z: 167.0..169.8, matching OSM road#501)
+  addNorthStairs(-970.9, 6.2, 167.0, 169.8, world.ground(-970.9, 166.2));
+  // Grand East Steps (-921.0, z: 167.0..169.8, matching OSM road#508)
+  addNorthStairs(-921.0, 6.2, 167.0, 169.8, world.ground(-921.0, 166.2));
+  // Center-East Terrace Steps (-937.0, z: 166.8..169.8, matching OSM road#499)
+  addNorthStairs(-937.0, 3.2, 166.8, 169.8, world.ground(-937.0, 166.0));
+
+  // Terrace front dark-bronze guardrails along the drop edge (z = 169.92) between staircases
+  for (const [rx0, rx1] of [[-967.2, -939.1], [-934.9, -924.7]]) {
+    const rw = rx1 - rx0, rcx = (rx0 + rx1) * 0.5;
+    m.box(rcx, deckY + 0.92, 169.92, rw, 0.055, 0.055, railCol);
+    m.box(rcx, deckY + 0.50, 169.92, rw, 0.04, 0.04, railCol);
+    const posts = Math.max(2, Math.round(rw / 2.6));
+    for (let p = 0; p <= posts; p++) {
+      const px = rx0 + (p / posts) * rw;
+      m.box(px, deckY + 0.46, 169.92, 0.055, 0.92, 0.055, railCol);
+    }
   }
-  // Recessed bronze portal surround, double glass doors + sidelights + crash bars + sconces
-  const openW=4.2, openH=2.92;
-  m.box(entryX-openW*.5-.16,doorY+openH*.5,entryZ-.18,.32,openH+.28,.36,bronze);
-  m.box(entryX+openW*.5+.16,doorY+openH*.5,entryZ-.18,.32,openH+.28,.36,bronze);
-  m.box(entryX,doorY+openH+.15,entryZ-.20,openW+.76,.30,.42,stoneHi);
-  m.panel(entryX,doorY+openH*.5,entryZ-.18,openW,openH,warmGlass,Math.PI);
-  m.panel(entryX,doorY+openH*.5,entryZ-.21,.09,openH,bronze,Math.PI);
-  m.panel(entryX,doorY+2.20,entryZ-.21,openW,.095,bronze,Math.PI);
-  m.panel(entryX,doorY+.14,entryZ-.21,openW,.28,bronze,Math.PI);
-  for (const side of [-1,1]) {
-    m.panel(entryX+side*1.20,doorY+openH*.5,entryZ-.21,.085,openH,bronze,Math.PI);
-    m.panel(entryX+side*.60,doorY+1.06,entryZ-.23,.92,.055,stoneHi,Math.PI);
-    m.panel(entryX+side*.17,doorY+1.10,entryZ-.235,.055,.52,stoneHi,Math.PI);
-    // Flanking warm wall sconces
-    m.box(entryX+side*(openW*.5+.18),doorY+2.08,entryZ-.38,.14,.34,.14,bronze);
-    m.panel(entryX+side*(openW*.5+.18),doorY+2.08,entryZ-.46,.10,.22,'#ffe2a6',Math.PI);
+
+  // Helper: Grand North Main Entrance Vestibule + Projecting Bronze/Gold Canopy + Upper Glazing
+  function addNorthMainEntrance(entryX, wallZ) {
+    const openW = 4.6, openH = 2.95;
+    // Recessed bronze portal surround & lintel flush on wallZ
+    m.box(entryX - openW * 0.5 - 0.18, deckY + openH * 0.5, wallZ - 0.18, 0.36, openH + 0.28, 0.38, bronze);
+    m.box(entryX + openW * 0.5 + 0.18, deckY + openH * 0.5, wallZ - 0.18, 0.36, openH + 0.28, 0.38, bronze);
+    m.box(entryX, deckY + openH + 0.16, wallZ - 0.20, openW + 0.80, 0.32, 0.44, stoneHi);
+    // Warm glowing double glass doors + flanking sidelights + dark walk-off mat
+    m.box(entryX, deckY + 0.02, wallZ - 0.72, 4.4, 0.04, 1.05, '#25282c');
+    m.panel(entryX, deckY + openH * 0.5, wallZ - 0.18, openW, openH, warmGlass, Math.PI);
+    m.panel(entryX, deckY + openH * 0.5, wallZ - 0.21, 0.09, openH, bronze, Math.PI);
+    m.panel(entryX, deckY + 2.22, wallZ - 0.21, openW, 0.095, bronze, Math.PI);
+    m.panel(entryX, deckY + 0.14, wallZ - 0.21, openW, 0.28, bronze, Math.PI);
+    for (const side of [-1, 1]) {
+      m.panel(entryX + side * 1.25, deckY + openH * 0.5, wallZ - 0.21, 0.085, openH, bronze, Math.PI);
+      m.panel(entryX + side * 0.62, deckY + 1.06, wallZ - 0.23, 0.96, 0.055, stoneHi, Math.PI);
+      m.panel(entryX + side * 0.17, deckY + 1.10, wallZ - 0.235, 0.055, 0.52, stoneHi, Math.PI);
+      // Flanking warm architectural sconces
+      m.box(entryX + side * (openW * 0.5 + 0.20), deckY + 2.10, wallZ - 0.38, 0.14, 0.34, 0.14, bronze);
+      m.panel(entryX + side * (openW * 0.5 + 0.20), deckY + 2.10, wallZ - 0.46, 0.10, 0.22, '#ffe2a6', Math.PI);
+    }
+    // Projecting dark-bronze & Old Gold canopy + glowing soffit + twin limestone columns on terrace
+    const canopyY = deckY + 3.68;
+    m.box(entryX, canopyY, wallZ - 1.65, 7.8, 0.42, 3.3, bronze);
+    m.box(entryX, canopyY + 0.25, wallZ - 1.68, 8.0, 0.09, 3.4, gold);
+    m.box(entryX, canopyY - 0.22, wallZ - 1.60, 6.4, 0.06, 2.2, warmGlass);
+    for (const side of [-1, 1]) {
+      const px = entryX + side * 3.35, pz = wallZ - 2.95;
+      const pH = (canopyY - 0.21) - deckY;
+      m.box(px, deckY + pH * 0.5, pz, 0.36, pH, 0.36, stoneHi);
+      m.box(px, deckY + 0.14, pz, 0.50, 0.28, 0.50, stone);
+    }
+    // Second-floor glazed lobby band cleanly above the canopy inside each recessed bay
+    for (const ox of [-2.4, 0, 2.4]) {
+      m.box(entryX + ox, y + 5.65, wallZ - 0.14, 2.15, 2.10, 0.16, ox === 0 ? warmGlass : warmGlassSoft);
+    }
+    for (const ox of [-3.6, -1.2, 1.2, 3.6]) {
+      m.box(entryX + ox, y + 5.65, wallZ - 0.22, 0.34, 2.55, 0.36, stone);
+    }
+    return canopyY;
   }
+
+  const westCanopyY = addNorthMainEntrance(-970.9, 174.9);
+  const eastCanopyY = addNorthMainEntrance(-921.0, 174.7);
+
+  // Center 2-Story Lounge Curtain Wall flush on z = 173.8 (x: -965.6..-934.6)
+  // Full-height rhythmic vertical Indiana-limestone fins + warm mullioned 2-story lounge glazing!
+  const loungeZ = 173.8;
+  m.box(-950.1, deckY + 0.32, loungeZ - 0.14, 30.8, 0.64, 0.30, stone); // clean limestone base plinth
+  for (let i = 0; i <= 7; i++) {
+    const px = -964.6 + i * 4.14;
+    m.box(px, y + 4.35, loungeZ - 0.38, 0.48, 7.10, 0.86, stone);
+    if (i < 7) {
+      const bx = px + 2.07;
+      // Ground-floor warm lounge window with bronze center mullion
+      m.box(bx, deckY + 2.05, loungeZ - 0.10, 3.55, 2.80, 0.16, i % 2 === 0 ? warmGlassSoft : warmGlass);
+      m.box(bx, deckY + 2.05, loungeZ - 0.20, 0.08, 2.80, 0.10, bronze);
+      m.box(bx, deckY + 2.95, loungeZ - 0.20, 3.55, 0.08, 0.10, bronze);
+      // Horizontal limestone spandrel band aligned with entry canopies
+      m.box(bx, deckY + 3.68, loungeZ - 0.24, 3.66, 0.42, 0.36, stoneHi);
+      // Second-floor lounge window with bronze center mullion
+      m.box(bx, y + 5.65, loungeZ - 0.10, 3.55, 2.25, 0.16, i % 3 === 1 ? glass : warmGlassSoft);
+      m.box(bx, y + 5.65, loungeZ - 0.20, 0.08, 2.25, 0.10, bronze);
+    }
+  }
+
+  // Center-East Accessible Vestibule at OSM entrance (-932.1, 173.7) beside stairwell bump-out (-930.3..-926.8, z = 172.1)
+  {
+    const ax = -932.1, az = 173.7;
+    m.box(ax - 1.52, deckY + 1.40, az - 0.16, 0.28, 2.80, 0.32, bronze);
+    m.box(ax + 1.52, deckY + 1.40, az - 0.16, 0.28, 2.80, 0.32, bronze);
+    m.box(ax, deckY + 2.92, az - 0.18, 3.38, 0.26, 0.36, stoneHi);
+    m.box(ax, deckY + 3.30, az - 0.85, 3.8, 0.28, 1.7, bronze);
+    m.box(ax, deckY + 3.47, az - 0.87, 3.9, 0.06, 1.75, gold);
+    m.box(ax, deckY + 3.14, az - 0.82, 3.1, 0.05, 1.2, warmGlass);
+    m.panel(ax, deckY + 1.40, az - 0.17, 2.8, 2.75, warmGlass, Math.PI);
+    m.panel(ax, deckY + 1.40, az - 0.20, 0.08, 2.75, bronze, Math.PI);
+    m.panel(ax, deckY + 2.12, az - 0.20, 2.8, 0.085, bronze, Math.PI);
+    for (const side of [-1, 1]) {
+      m.panel(ax + side * 0.16, deckY + 1.06, az - 0.22, 0.05, 0.48, stoneHi, Math.PI);
+    }
+    // Limestone corner accent pilasters on the projecting stairwell bump-out (-930.3..-926.8, z = 172.1)
+    m.box(-930.2, y + 4.35, 172.02, 0.40, 7.10, 0.34, stoneHi);
+    m.box(-926.9, y + 4.35, 172.02, 0.40, 7.10, 0.34, stoneHi);
+    m.box(-928.55, y + 5.65, 172.04, 2.2, 2.2, 0.16, warmGlassSoft);
+  }
+
+  // Continuous deep cantilevered limestone roof cornice across North Lobby
+  m.box(-946.2, y + 7.98, 173.25, 61.8, 0.52, 3.2, '#969188');
+  m.box(-946.2, y + 8.27, 171.66, 61.9, 0.10, 0.18, stoneHi);
+
+  // =========================================================================
+  // ALL 4 TOWER SIDE ENTRANCES (WEST NW/SW ON MACARTHUR DR + EAST NE/SE)
+  // Each with real steps, stepped cheek walls, handrails, canopy & glass doors!
+  // =========================================================================
+  function addTowerSideEntrance(wallX, entryZ, dirX) {
+    const angle = dirX > 0 ? Math.PI / 2 : -Math.PI / 2;
+    const gOut = world.ground(wallX + dirX * 3.6, entryZ);
+    const landY = gOut + 0.62;
+    const padD = 1.50, padW = 4.5, stairRun = 1.90, stairW = 3.5;
+    const skirtH = Math.max(0.70, landY - (gOut - 0.85));
+    // Grounded elevated limestone landing pad flush against tower wall
+    m.box(wallX + dirX * (padD * 0.5), landY - skirtH * 0.5, entryZ, padD, skirtH, padW, stone);
+    m.box(wallX + dirX * (padD * 0.5), landY - 0.04, entryZ, padD + 0.06, 0.09, padW + 0.06, stoneHi);
+    m.box(wallX + dirX * 0.62, landY + 0.02, entryZ, 0.90, 0.04, 3.0, '#25282c');
+    // 4 crisp limestone steps descending outward along dirX
+    const nSteps = 4;
+    const tread = stairRun / nSteps;
+    for (let s = 0; s < nSteps; s++) {
+      const sy = landY - ((s + 1) / (nSteps + 1)) * 0.62;
+      const sh = Math.max(0.35, sy - (gOut - 0.65));
+      const sx = wallX + dirX * (padD + (s + 0.5) * tread);
+      m.box(sx, sy - sh * 0.5, entryZ, tread + 0.04, sh, stairW, stoneHi);
+      m.box(sx + dirX * (tread * 0.44), sy + 0.015, entryZ, 0.06, 0.03, stairW, nosing);
+    }
+    // Flanking stepped cheek walls + dark-bronze tubular handrails
+    const cheekW = 0.36;
+    for (const side of [-1, 1]) {
+      const kz = entryZ + side * (stairW * 0.5 + cheekW * 0.5);
+      const uh = (landY + 0.44) - (gOut - 0.65);
+      m.box(wallX + dirX * (padD - 0.10), (gOut - 0.65) + uh * 0.5, kz, 0.62, uh, cheekW, stone);
+      const lh = (gOut + 0.52) - (gOut - 0.65);
+      m.box(wallX + dirX * (padD + stairRun - 0.25), (gOut - 0.65) + lh * 0.5, kz, 0.62, lh, cheekW, stone);
+      const mh = ((landY + gOut) * 0.5 + 0.38) - (gOut - 0.65);
+      m.box(wallX + dirX * (padD + stairRun * 0.5), (gOut - 0.65) + mh * 0.5, kz, stairRun, mh, cheekW, stone);
+      // Continuous tilted dark-bronze handrails
+      const rz = entryZ + side * (stairW * 0.45);
+      const sideSlope = Math.atan2(0.62, stairRun);
+      const sideLen = Math.hypot(stairRun + 0.14, 0.62);
+      m.box(wallX + dirX * (padD - 0.05), landY + 0.46, rz, 0.05, 0.92, 0.05, railCol);
+      m.box(wallX + dirX * (padD + stairRun + 0.05), gOut + 0.46, rz, 0.05, 0.92, 0.05, railCol);
+      m.add(new T.BoxGeometry(sideLen, 0.05, 0.05).toNonIndexed().rotateZ(-dirX * sideSlope).translate(wallX + dirX * (padD + stairRun * 0.5), (landY + gOut) * 0.5 + 0.90, rz), railCol);
+      m.add(new T.BoxGeometry(sideLen, 0.036, 0.036).toNonIndexed().rotateZ(-dirX * sideSlope).translate(wallX + dirX * (padD + stairRun * 0.5), (landY + gOut) * 0.5 + 0.50, rz), railCol);
+    }
+    // Recessed bronze double-door frame + glowing vestibule glass + push bars + sconces
+    const openW = 2.9, openH = 2.72;
+    m.box(wallX + dirX * 0.16, landY + openH * 0.5, entryZ - openW * 0.5 - 0.16, 0.34, openH + 0.24, 0.32, bronze);
+    m.box(wallX + dirX * 0.16, landY + openH * 0.5, entryZ + openW * 0.5 + 0.16, 0.34, openH + 0.24, 0.32, bronze);
+    m.box(wallX + dirX * 0.18, landY + openH + 0.14, entryZ, 0.40, 0.28, openW + 0.72, stoneHi);
+    m.panel(wallX + dirX * 0.18, landY + openH * 0.5, entryZ, openW, openH, warmGlass, angle);
+    m.panel(wallX + dirX * 0.21, landY + openH * 0.5, entryZ, 0.085, openH, bronze, angle);
+    m.panel(wallX + dirX * 0.21, landY + 2.12, entryZ, openW, 0.09, bronze, angle);
+    m.panel(wallX + dirX * 0.21, landY + 0.14, entryZ, openW, 0.28, bronze, angle);
+    for (const side of [-1, 1]) {
+      m.panel(wallX + dirX * 0.23, landY + 1.04, entryZ + side * 0.72, 1.08, 0.055, stoneHi, angle);
+      m.panel(wallX + dirX * 0.235, landY + 1.08, entryZ + side * 0.17, 0.05, 0.48, stoneHi, angle);
+      m.box(wallX + dirX * 0.34, landY + 2.02, entryZ + side * (openW * 0.5 + 0.18), 0.14, 0.32, 0.14, bronze);
+      m.panel(wallX + dirX * 0.42, landY + 2.02, entryZ + side * (openW * 0.5 + 0.18), 0.10, 0.20, '#ffe2a6', angle);
+    }
+    // Projecting bronze & Old Gold rain canopy + warm glowing soffit + slender support posts
+    const canY = landY + 3.12;
+    m.box(wallX + dirX * 1.02, canY, entryZ, 2.05, 0.32, 4.9, bronze);
+    m.box(wallX + dirX * 1.04, canY + 0.20, entryZ, 2.12, 0.07, 5.0, gold);
+    m.box(wallX + dirX * 0.98, canY - 0.17, entryZ, 1.50, 0.05, 3.8, warmGlass);
+    for (const side of [-1, 1]) {
+      const pz = entryZ + side * 2.02;
+      const colH = (canY - 0.16) - landY;
+      m.box(wallX + dirX * 1.38, landY + colH * 0.5, pz, 0.24, colH, 0.24, stoneHi);
+    }
+  }
+
+  addTowerSideEntrance(-989.1, 173.6, -1); // West Tower NW (MacArthur Dr)
+  addTowerSideEntrance(-989.0, 228.1, -1); // West Tower SW (MacArthur Dr)
+  addTowerSideEntrance(-903.1, 172.8,  1); // East Tower NE (Meredith/3rd St)
+  addTowerSideEntrance(-902.9, 227.6,  1); // East Tower SE (Meredith/Earhart)
 
   // Grounded South Courtyard Entrance flush on e[7] (x = -945.9, z = 230.05) facing Earhart Hall!
   const sX=-945.9, sZ=230.05;
@@ -189,9 +420,14 @@ function buildShreve(scene,world,b,masonry) {
 
   m.finish(scene,'Shreve Hall');
   sign(scene,'SHREVE HALL',-983.2,y+11,163.59,7,1.4,Math.PI);
-  sign(scene,'SHREVE HALL',entryX,canopyY+.01,entryZ-3.33,8.4,.48,Math.PI,{
-    background:'#23262b',foreground:'#f2e8d4',font:'700 50px Georgia, serif',canvasWidth:1024,
+  sign(scene,'SHREVE HALL',-950.1,y+7.98,171.62,8.6,.46,Math.PI,{
+    background:'#23262b',foreground:'#f2e8d4',font:'700 48px Georgia, serif',canvasWidth:1024,
   });
+  for (const [sx, sz, cy] of [[-970.9, 174.9, westCanopyY], [-921.0, 174.7, eastCanopyY]]) {
+    sign(scene,'SHREVE HALL',sx,cy+.01,sz-3.33,7.2,.42,Math.PI,{
+      background:'#23262b',foreground:'#f2e8d4',font:'700 46px Georgia, serif',canvasWidth:1024,
+    });
+  }
 }
 
 function pitchedRoof(m,x,y,z,width,depth,rise,roofColor,gableColor,angle=0) {

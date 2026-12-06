@@ -36,6 +36,7 @@ import { buildUnionTerraces } from './landmarks/union-terraces.js';
 import { buildUnionGateway, unionGatewayLandmarks } from './landmarks/union-gateway.js';
 import { buildPmuEastPorteCochere } from './landmarks/pmu-east-portecochere.js';
 import { buildHicksPit } from './landmarks/hicks-pit.js';
+import { buildWlPublicLibrary } from './landmarks/wl-public-library.js';
 import { buildKrachLawn } from './landmarks/krach-lawn.js';
 import { buildStewartPmuHill } from './landmarks/stewart-pmu-hill.js';
 import { buildStewartPmuCourtyard } from './landmarks/stewart-pmu-courtyard.js';
@@ -143,6 +144,7 @@ const landmarks=[
   ['Campus Edge on Pierce','Campus Edge',401,625,[389,581,.46],'134 Pierce St.',[397,646]],
   ['RISE on Chauncey','Rise on Chauncey',580,639,[541,634,.45],'100 S. Chauncey Ave.',[570,642]],
   ['Hicks Undergraduate Library','Hicks Undergraduate Library (HIKS)',96.8,450.2,[72,450.2,.01],null,null,[84,450.2]],
+  ['West Lafayette Public Library','West Lafayette Public Library',529.3,381.4,[499.0,411.5,.06],'208 W. Columbia St.',null,[535.5,406.8]],
   ['Stewart Center','Stewart Center (STEW)',94.4,388.7,[10.1,395.6,.11],null,null,[28.5,396]],
   ['CoRec','France A. Córdova Recreational Sports Center',-735.9,15,[-642,15,.17],'355 N. Martin Jischke Drive',[-675.2,.4],[-686,19.62]],
   ['Neil Armstrong Statue','Neil Armstrong Statue',monuments.armstrong.x,monuments.armstrong.z,[-182.8,-272.2,.14]],
@@ -285,6 +287,7 @@ async function boot(){
   const lazyUnionGateway=lazy.register({name:'unionGateway',x:220,z:412,radius:310,build:s=>buildUnionGateway(s,world,finishMaterial)});
   const lazyPmuPorteCochere=lazy.register({name:'pmuPorteCochere',x:255,z:412,radius:310,build:s=>buildPmuEastPorteCochere(s,world,finishMaterial)});
   const lazyHicksPit=lazy.register({name:'hicksPit',x:97,z:450,radius:310,build:s=>buildHicksPit(s,world,finishMaterial)});
+  const lazyWlPublicLibrary=lazy.register({name:'wlPublicLibrary',x:529,z:390,radius:310,build:s=>buildWlPublicLibrary(s,world,finishMaterial)});
   const lazyKrachLawn=lazy.register({name:'krachLawn',x:-610,z:65,radius:320,build:s=>buildKrachLawn(s,world,finishMaterial)});
   const lazyStewartPmuHill=lazy.register({name:'stewartPmuHill',x:155,z:415,radius:310,build:s=>buildStewartPmuHill(s,world,finishMaterial)});
   const lazyStewartPmuCourtyard=lazy.register({name:'stewartPmuCourtyard',x:155,z:405,radius:310,build:s=>buildStewartPmuCourtyard(s,world,finishMaterial)});

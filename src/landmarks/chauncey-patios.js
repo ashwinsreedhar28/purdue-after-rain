@@ -21,9 +21,9 @@ import { isStoreOpen } from '../store-hours.js';
 // (0 draw calls & 0 tris at Engineering Fountain, Bell Tower, WALC, PMU, and Mackey).
 
 function tierRangeSq(tier) {
-  if (tier === 0 || tier === 'Low') return 150 * 150;
+  if (tier === 0 || tier === 'Low') return 165 * 165;
   if (tier === 2 || tier === 'High') return 260 * 260;
-  return 195 * 195;
+  return 205 * 205;
 }
 
 function makeCollector() {
@@ -232,8 +232,10 @@ export function buildChaunceyPatios(scene, world) {
   const noodlesPatronCol = makeCollector();
   const viennaPatronCol = makeCollector();
   const viennaAfternoonPatronCol = makeCollector();
+  const pandaPatronCol = makeCollector();
   const noodlesBulbCol = makeCollector();
   const viennaBulbCol = makeCollector();
+  const pandaBulbCol = makeCollector();
   const southStGlowCol = makeCollector();
   const viennaSmokers = [];
 
@@ -352,6 +354,18 @@ export function buildChaunceyPatios(scene, world) {
       staticCol.cyl(0.042, 0.036, 0.095, 6, x + 0.14, y + 0.815, z - 0.05, '#7e3b38');
       staticCol.cyl(0.095, 0.085, 0.022, 7, x + 0.03, y + 0.78, z + 0.12, '#efe7d6');
       staticCol.box(0.08, 0.04, 0.07, x + 0.03, y + 0.808, z + 0.12, '#c8924d');
+    } else if (items === 'panda') {
+      // White Panda Express clamshell plate + orange chicken & chow mein
+      staticCol.box(0.22, 0.045, 0.16, x - 0.11, y + 0.79, z + 0.06, '#f5f2ea', 0, 0.18);
+      staticCol.box(0.09, 0.022, 0.08, x - 0.15, y + 0.818, z + 0.05, '#d96c27', 0, 0.18);
+      staticCol.box(0.09, 0.020, 0.08, x - 0.06, y + 0.816, z + 0.07, '#cfa052', 0, 0.18);
+      // Iconic red-and-white folded takeout box
+      staticCol.box(0.095, 0.105, 0.085, x + 0.11, y + 0.82, z - 0.08, '#f6f2e9', 0, -0.24);
+      staticCol.box(0.098, 0.032, 0.088, x + 0.11, y + 0.822, z - 0.08, '#c2252c', 0, -0.24);
+      // Red Panda Express fountain cup + white lid & straw
+      staticCol.cyl(0.042, 0.033, 0.135, 6, x + 0.14, y + 0.835, z + 0.11, '#b52028');
+      staticCol.cyl(0.045, 0.045, 0.014, 6, x + 0.14, y + 0.905, z + 0.11, '#f5f2ea');
+      staticCol.cyl(0.006, 0.006, 0.075, 4, x + 0.14, y + 0.945, z + 0.11, '#d83238', 0.12, 0, 0);
     }
     if (ashtray) {
       staticCol.cyl(0.056, 0.048, 0.024, 8, x - 0.19, y + 0.78, z - 0.13, '#3c3a39');
@@ -1200,6 +1214,101 @@ export function buildChaunceyPatios(scene, world) {
     }
   }
 
+  // =========================================================================
+  // 6. PANDA EXPRESS OUTDOOR SEATING (138 Northwestern Ave, Building 71497488)
+  //    A. W Columbia St north sidewalk patio terrace (x 505.8..514.5, z 420.0..423.0)
+  //       leaving a 2.3m clear public walkway along the W Columbia St curb (z 417.7..420.0),
+  //       with dark ornamental steel rail, crimson Panda umbrellas, warm dusk festoon bulbs,
+  //       planters, trash receptacle, takeout boxes/bowls & seated diners.
+  //    B. Two compact Northwestern Ave sidewalk 2-tops flanking the red entrance tower
+  //       (z 428.05 north window bay & z 437.55 south window bay, clear of the doorway & curb).
+  // =========================================================================
+  {
+    // A. Slope-following concrete accent pad flush against Panda's W Columbia St facade
+    const pYW = groundAt(506.00, 421.55);
+    const pYE = groundAt(514.30, 421.55);
+    const pYM = (pYW + pYE) * 0.5;
+    const pSlopeZ = Math.atan2(pYE - pYW, 8.30);
+    staticCol.box(8.85, 0.26, 3.05, 510.15, pYM - 0.115, 421.55, '#beb8ae', 0, 0, pSlopeZ);
+
+    // Low black ornamental steel perimeter railing along the north edge + short side returns
+    staticCol.railSpan(506.00, 420.05, 514.30, 420.05, groundAt, 0.90, '#1f2328', true);
+    staticCol.railSpan(506.00, 420.05, 506.00, 421.30, groundAt, 0.90, '#1f2328', true);
+    staticCol.railSpan(514.30, 420.05, 514.30, 421.30, groundAt, 0.90, '#1f2328', true);
+
+    // Corner planters & dark-steel tray/trash bin framing the terrace against the north wall
+    addPlanterBox(505.95, 422.58, 0.72, 0.44, 0.54, '#36383c', '#456a41', '#d9483b');
+    addPlanterBox(514.35, 422.58, 0.72, 0.44, 0.54, '#36383c', '#456a41', '#e8b948');
+    const trY = groundAt(513.55, 422.68);
+    staticCol.box(0.50, 0.94, 0.48, 513.55, trY + 0.47, 422.68, '#282b2f');
+    staticCol.box(0.54, 0.08, 0.52, 513.55, trY + 0.96, 422.68, '#a8222a');
+
+    // 3 outdoor dining tables along the W Columbia St patio (2 crimson umbrellas flanking center sign)
+    addCafeTable(507.25, 421.38, {
+      round: false, size: 0.84, topColor: '#36393e', rimColor: '#1f2226',
+      umbrella: '#b52028', umbrellaTrim: '#f5eee0',
+      items: 'panda',
+      patronTarget: pandaPatronCol,
+      chairs: [
+        { ang: -Math.PI * 0.5, seat: '#8c2429', patron: { jacket: '#c9a65d', skin: '#d8a688', pants: '#2f3742', hair: '#2a1f1a' } },
+        { ang: Math.PI * 0.5, seat: '#8c2429', patron: { jacket: '#394c60', skin: '#b58468', pants: '#2c3138', hair: '#1d1918' } },
+        { ang: Math.PI, seat: '#8c2429' },
+      ],
+    });
+    addCafeTable(510.15, 421.38, {
+      round: true, radius: 0.45, topColor: '#36393e', rimColor: '#1f2226',
+      items: 'panda',
+      patronTarget: pandaPatronCol,
+      chairs: [
+        { ang: -Math.PI * 0.5, seat: '#8c2429', patron: { jacket: '#7d3a3f', skin: '#dfb092', pants: '#343c47', hair: '#4a3022' } },
+        { ang: Math.PI * 0.5, seat: '#8c2429', patron: { jacket: '#4d6552', skin: '#c99779', pants: '#2d333b', hair: '#241d19' } },
+        { ang: Math.PI, seat: '#8c2429' },
+      ],
+    });
+    addCafeTable(513.05, 421.38, {
+      round: false, size: 0.84, topColor: '#36393e', rimColor: '#1f2226',
+      umbrella: '#b52028', umbrellaTrim: '#f5eee0',
+      items: 'panda',
+      patronTarget: pandaPatronCol,
+      chairs: [
+        { ang: -Math.PI * 0.5, seat: '#8c2429', patron: { jacket: '#2e343c', skin: '#9a684e', pants: '#454a52', hair: '#1c1918' } },
+        { ang: Math.PI * 0.5, seat: '#8c2429' },
+        { ang: Math.PI, seat: '#8c2429' },
+      ],
+    });
+
+    // Slender black patio string-light posts + warm golden festoon lights above the north railing
+    for (const [px, pz] of [[506.02, 420.08], [510.15, 420.08], [514.28, 420.08]]) {
+      const py = groundAt(px, pz);
+      staticCol.cyl(0.030, 0.034, 3.05, 5, px, py + 1.525, pz, '#22262b');
+    }
+    addStringLights(pandaBulbCol, 506.02, 420.08, 510.15, 420.08, 3.00, 0.22, 6);
+    addStringLights(pandaBulbCol, 510.15, 420.08, 514.28, 420.08, 3.00, 0.22, 6);
+    addStringLights(pandaBulbCol, 506.02, 420.08, 506.02, 423.02, 3.00, 0.16, 4);
+    addStringLights(pandaBulbCol, 514.28, 420.08, 514.28, 423.02, 3.00, 0.16, 4);
+
+    // B. Two compact sidewalk café 2-tops flanking Panda Express's Northwestern Ave entrance
+    //    (positioned clear of the doorway regulars at z 428.5..435.5 and >2.3m clear of the curb)
+    addCafeTable(500.85, 426.75, {
+      round: true, radius: 0.41, topColor: '#36393e', rimColor: '#1f2226',
+      items: 'panda',
+      patronTarget: pandaPatronCol,
+      chairs: [
+        { ang: 0.0, seat: '#8c2429', patron: { jacket: '#5a6e82', skin: '#d6a485', pants: '#323942', hair: '#2c221e' } },
+        { ang: Math.PI, seat: '#8c2429' },
+      ],
+    });
+    addCafeTable(500.85, 437.55, {
+      round: true, radius: 0.41, topColor: '#36393e', rimColor: '#1f2226',
+      items: 'panda',
+      patronTarget: pandaPatronCol,
+      chairs: [
+        { ang: 0.0, seat: '#8c2429' },
+        { ang: Math.PI, seat: '#8c2429', patron: { jacket: '#b88c52', skin: '#c49375', pants: '#2f353d', hair: '#38271e' } },
+      ],
+    });
+  }
+
   // Build final merged meshes (strictly distance-culled outside Chauncey)
   const staticGeo = staticCol.merge();
   const staticMat = new T.MeshLambertMaterial({ vertexColors: true });
@@ -1224,6 +1333,11 @@ export function buildChaunceyPatios(scene, world) {
   viennaAfternoonPatronMesh.receiveShadow = true;
   group.add(viennaAfternoonPatronMesh);
 
+  const pandaPatronMesh = new T.Mesh(pandaPatronCol.merge(), patronMat);
+  pandaPatronMesh.castShadow = false;
+  pandaPatronMesh.receiveShadow = true;
+  group.add(pandaPatronMesh);
+
   const noodlesBulbMat = new T.MeshBasicMaterial({ color: '#ffd991', vertexColors: true });
   const noodlesBulbMesh = new T.Mesh(noodlesBulbCol.merge(), noodlesBulbMat);
   group.add(noodlesBulbMesh);
@@ -1231,6 +1345,10 @@ export function buildChaunceyPatios(scene, world) {
   const viennaBulbMat = new T.MeshBasicMaterial({ color: '#ffd991', vertexColors: true });
   const viennaBulbMesh = new T.Mesh(viennaBulbCol.merge(), viennaBulbMat);
   group.add(viennaBulbMesh);
+
+  const pandaBulbMat = new T.MeshBasicMaterial({ color: '#ffd991', vertexColors: true });
+  const pandaBulbMesh = new T.Mesh(pandaBulbCol.merge(), pandaBulbMat);
+  group.add(pandaBulbMesh);
 
   const southStGlowGeo = southStGlowCol.merge();
   const southStGlowMat = new T.MeshBasicMaterial({ color: '#ffffff', vertexColors: true });
@@ -1274,9 +1392,9 @@ export function buildChaunceyPatios(scene, world) {
 
   scene.add(group);
 
-  // Midpoint between Vienna (522, 504) and Noodles (600, 510)
-  const anchorX = 566.0;
-  const anchorZ = 509.0;
+  // Centroid covering Panda Express (510, 421), Vienna (522, 504), and Noodles (600, 510)
+  const anchorX = 550.0;
+  const anchorZ = 478.0;
   const viennaX = 522.0;
   const viennaZ = 504.0;
   const dummy = new T.Object3D();
@@ -1303,17 +1421,20 @@ export function buildChaunceyPatios(scene, world) {
     const h = ((Number.isFinite(hour) ? hour : 13) % 24 + 24) % 24;
     const noodlesOpen = isStoreOpen('Noodles & Company', h);
     const viennaOpen = isStoreOpen('Vienna Coffee House & Bakery', h);
+    const pandaOpen = isStoreOpen('Panda Express', h);
     // Vienna patio rush & hangout smokers populate from 2:00 PM straight through night (14:00–01:00)
     const viennaAfternoonToNight = h >= 14.0 || h < 1.0;
 
     noodlesPatronMesh.visible = !badWeather && noodlesOpen;
     viennaPatronMesh.visible = !viennaSevereWeather && (viennaOpen || viennaAfternoonToNight);
     viennaAfternoonPatronMesh.visible = !viennaSevereWeather && viennaAfternoonToNight;
+    pandaPatronMesh.visible = !badWeather && pandaOpen;
 
     // Warm festoon café bulbs glow at golden hour / evening while each patio is active
     const dusk = h >= 17.0 || h < 6.5;
     noodlesBulbMesh.visible = dusk && noodlesOpen;
     viennaBulbMesh.visible = dusk && (viennaOpen || viennaAfternoonToNight);
+    pandaBulbMesh.visible = dusk && pandaOpen;
     if (southStGlowMesh) {
       southStGlowMesh.visible = true;
       const g = dusk ? 1.0 : 0.72;
@@ -1323,6 +1444,7 @@ export function buildChaunceyPatios(scene, world) {
       const intensity = h >= 19.0 || h < 5.5 ? 1.0 : 0.82;
       noodlesBulbMat.color.setRGB(1.0 * intensity, 0.85 * intensity, 0.56 * intensity);
       viennaBulbMat.color.setRGB(1.0 * intensity, 0.85 * intensity, 0.56 * intensity);
+      pandaBulbMat.color.setRGB(1.0 * intensity, 0.85 * intensity, 0.56 * intensity);
     }
 
     // Vienna seated smokers active from 2:00 PM through night (14:00–01:00)

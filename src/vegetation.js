@@ -5,6 +5,7 @@ import { isChaunceyPodiumZone } from './landmarks/chauncey-podiums.js';
 import { isStewartPmuHardscape } from './landmarks/stewart-pmu-courtyard.js';
 import { isUnionTerracePit, isUnionTerraceSurface } from './landmarks/union-terraces.js';
 import { isInHicksPit, isHicksPitSurface } from './landmarks/hicks-pit.js';
+import { isInWlplPit, isWlplPitSurface, isWlplTreeExclusion } from './landmarks/wl-public-library.js';
 import { isKrachStructureTreeExclusion } from './landmarks/krach-lawn.js';
 import { isInDsigPatio, isNwChapterTreeExclusion, KD_ID, DSIG_ID } from './landmarks/nw-chapters.js';
 import { isPmuEntranceSurface } from './landmarks/pmu-entrance.js';
@@ -19,7 +20,13 @@ import { PROCEDURAL_DORM_PORTALS } from './landmarks/residence-halls.js';
 const DORM_ENTRANCE_CLEAR_ZONES=[
   [-960.4,338.2],  // Earhart Dining Court South canopy (removes pine tree inside canopy!)
   [-945.65,273.0], // Earhart Hall North main entrance
-  [-945.8,171.8],  // Shreve Hall North main entrance
+  [-970.9,171.2],  // Shreve Hall North-West main entrance & steps
+  [-921.0,171.2],  // Shreve Hall North-East main entrance & steps
+  [-932.1,171.0],  // Shreve Hall North Center-East accessible entrance
+  [-991.0,173.6],  // Shreve Hall West Tower NW side entrance
+  [-991.0,228.1],  // Shreve Hall West Tower SW side entrance
+  [-901.0,172.8],  // Shreve Hall East Tower NE side entrance
+  [-901.0,227.6],  // Shreve Hall East Tower SE side entrance
   [-945.9,231.5],  // Shreve Hall South courtyard entrance
   [-585.8,-68.5],  // Wiley Hall South main entrance
   [-578.5,-124.5], // Wiley Hall North link entrance
@@ -813,6 +820,7 @@ export function vegetation(scene,world,library){
     if(x<-1000&&z>1050)return true;                      // KLAF Airport approach & airfield
     if(isUnionTerracePit(x,z)||isUnionTerraceSurface(x,z))return true;
     if(isInHicksPit(x,z)||isHicksPitSurface(x,z))return true;
+    if(isInWlplPit(x,z)||isWlplPitSurface(x,z)||isWlplTreeExclusion(x,z))return true;
     if(isKrachStructureTreeExclusion(x,z))return true;
     if(isInDsigPatio(x,z)||isNwChapterTreeExclusion(x,z))return true;
     if(isPmuEntranceSurface('footway',x,z))return true;

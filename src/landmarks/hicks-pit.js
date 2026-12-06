@@ -39,6 +39,54 @@ function clamp01(t) {
   return t < 0 ? 0 : t > 1 ? 1 : t;
 }
 
+function smoothstep01(t) {
+  const c = clamp01(t);
+  return c * c * (3 - 2 * c);
+}
+
+// Smooth steeper profile for the widened Hicks East Ramp (x: 117.2..123.2, z: 489.0 -> 470.8 -> 458.0):
+// - Flush (0 m) with State St sidewalk at z >= 489.0
+// - Slight -0.04 m lower foot transition at z = 486.8, then climbs smoothly to +0.42 m at z = 470.8
+//   (~0.97 m total rise over 16.0 m = ~6.1% authentic ramp grade, nearly 2x steeper than raw 3.2% DEM)
+// - Tapers linearly from +0.42 m at z = 470.8 down to 0 m at z = 457.8 (-0.0323 m/m), exactly canceling
+//   baseGround's +0.032 m/m northward rise for a level upper landing plaza with zero hump or step.
+export function hicksRampLift(x, z) {
+  if (x < 106.0 || x > 133.5 || z < 457.8 || z > 489.2) return 0;
+  let zLift = 0;
+  if (z >= 486.8) {
+    zLift = -0.04 * (1 - smoothstep01((z - 486.8) / 2.4));
+  } else if (z >= 470.8) {
+    const t = (486.8 - z) / 16.0; // 0 at ramp foot -> 1 at ramp top
+    zLift = -0.04 + 0.46 * smoothstep01(t);
+  } else {
+    // Upper Hicks/Stewart landing plateau: taper offset down to 0 as baseGround rises north
+    zLift = 0.42 * clamp01((z - 457.8) / 13.0);
+  }
+  if (Math.abs(zLift) < 0.0005) return 0;
+
+  let xEnv = 1;
+  if (z >= 469.55) {
+    // On the ramp corridor itself: full lift between parapets (117.1..123.3), sharp east taper outside wall
+    if (x < 117.1) return 0;
+    if (x > 123.3) xEnv = 1 - smoothstep01((x - 123.3) / 1.1);
+  } else {
+    // North of the pit wall: smoothly feather west onto road#2788 (106.5..117.1) & east onto plaza (123.3..133.0)
+    if (x < 117.1) xEnv = smoothstep01((x - 106.5) / 10.6);
+    else if (x > 123.3) xEnv = 1 - smoothstep01((x - 123.3) / 9.7);
+  }
+  return zLift * xEnv;
+}
+
+// Exclude misplaced OSM and procedural trees inside the Hicks sunken pit, on the brick semicircular
+// overlook (tree#3580), right along the iron pit guardrails, and inside the widened east ramp corridor.
+export function isHicksPitTreeExclusion(x, z) {
+  // Main sunken pit, overlook, guardrails & widened east ramp (x: 62..125, z: 467.2..489.4)
+  if (x >= 62.0 && x <= 125.0 && z >= 467.2 && z <= 489.4) return true;
+  // West double-tiered light-well trench & north/south guardrails (x: 21.5..62.0, z: 473.2..488.8)
+  if (x >= 21.5 && x < 62.0 && z >= 473.2 && z <= 488.8) return true;
+  return false;
+}
+
 function inOverlook(x, z) {
   if (x < 88.0 || x > 97.4 || z < 481.25 || z > 489.1) return false;
   if (z >= OV_CZ) return true;
@@ -62,44 +110,48 @@ export function isInHicksPit(cx, cz) {
 }
 
 // Suppress redundant flat OSM footway/steps ribbons strictly inside the sunken pit, semicircular overlook
-// (footway 3320), and west trench — while preserving State St sidewalk (road 3080), upper Hicks walkway
-// (road 2788 at z ~ 465), and the east ramped bridge (footway 2808 at x ~ 119.7).
+// (footway 3320), west trench, and widened east ramp (footway 2808) — while preserving State St sidewalk
+// (road 3080/3329 at z ~ 489.7) and upper Hicks walkway (road 2788 at z ~ 465).
 export function isHicksPitSurface(x, z) {
   // Semicircular brick overlook (road 3320: x 88..97.4, z 481.3..489.1; road 3080 runs along z ~ 488.9..489.1)
   if (x >= 87.5 && x <= 97.9 && z >= 481.0 && z <= 488.55) return true;
   // Main sunken pit interior & east descending stairs
-  if (x >= 64.0 && x <= 118.2 && z >= 469.5 && z <= 488.0) return true;
+  if (x >= 64.0 && x <= 117.2 && z >= 469.5 && z <= 488.0) return true;
+  // Widened east ramp (suppress narrow 3.3 m OSM road#2808 so our 6.0 m concrete ramp deck renders cleanly)
+  if (x >= 117.2 && x <= 123.3 && z >= 466.0 && z <= 488.9) return true;
   // West double-tiered light-well trench (keeps road 3080 sidewalk at z >= 487.2)
   if (x >= 24.0 && x < 64.0 && z >= 475.5 && z <= 486.9) return true;
   return false;
 }
 
 // Walkable ground elevation offset integrated into world.ground(x, z):
-// - 0 on surrounding campus, upper east bridge (footway 2808, x ~ 119.7), and semicircular overlook
-// - Smooth linear ramp down the east descending concrete pit stairs (x: 111.5..118.2, z: 485..488.2)
-// - -3.2 m on main sunken pit floor (x: 64..118.2, z: 469.5..487.5)
+// - Smooth steeper ramp lift on the widened east ramp (x: 117.2..123.2) & seamless upper landing blend
+// - Smooth linear ramp down the east descending concrete pit stairs (x: 110.5..117.2, z: 485..488.2)
+// - -3.2 m on main sunken pit floor (x: 64..117.2, z: 469.5..487.5)
 // - -2.0 m in west double-tiered vegetated trench (x: 24..64, z: 475.5..486.8)
 export function hicksPitOffset(x, z) {
-  if (x < 24.0 || x > 118.2 || z < 469.5 || z > 488.2) return 0;
+  const ramp = hicksRampLift(x, z);
+  if (x < 24.0 || x > 117.2 || z < 469.5 || z > 488.2) return ramp;
 
   // West double-tiered sunken light-well trench
   if (x < 64.0) {
-    return (z >= 475.5 && z <= 486.8) ? HICKS_TRENCH_DROP : 0;
+    return (z >= 475.5 && z <= 486.8) ? HICKS_TRENCH_DROP : ramp;
   }
 
   // Semicircular brick overlook projects over the pit at upper sidewalk grade
   if (inOverlook(x, z)) return 0;
 
-  // East descending concrete pit stairs (top flush w/ east bridge at x=118.2 -> pit floor at x=111.5)
-  if (x >= 111.5 && z >= 485.0 && z <= 488.2) {
-    const t = clamp01((118.2 - x) / (118.2 - 111.5));
-    return HICKS_PIT_DROP * t;
+  // East descending concrete pit stairs (top flush w/ widened east ramp at x=117.2 -> pit floor at x=110.5)
+  if (x >= 110.5 && z >= 485.0 && z <= 488.2) {
+    const t = clamp01((117.2 - x) / (117.2 - 110.5));
+    const topOff = hicksRampLift(117.2, z);
+    return topOff + (HICKS_PIT_DROP - topOff) * t;
   }
 
   // Main sunken pit floor
   if (z <= 487.5) return HICKS_PIT_DROP;
 
-  return 0;
+  return ramp;
 }
 
 export function buildHicksPit(scene, world, finishMaterial) {
@@ -109,7 +161,7 @@ export function buildHicksPit(scene, world, finishMaterial) {
 
   // Reference upper street/terrace grade (baseGround without our sunken pit drop)
   const baseAt = (x, z) => world.ground(x, z) - hicksPitOffset(x, z);
-  const upperY = (x, z) => baseAt(x, z) + 0.28;
+  const upperY = (x, z) => baseAt(x, z) + hicksRampLift(x, z) + 0.28;
   const pitY = (x, z) => baseAt(x, z) + 0.26 + HICKS_PIT_DROP;
   const trenchY = (x, z) => baseAt(x, z) + 0.22 + HICKS_TRENCH_DROP;
 
@@ -176,8 +228,8 @@ export function buildHicksPit(scene, world, finishMaterial) {
   }
 
   // Watertight sloped collar with selective outer vertical skirts (bitmask: 1=N, 2=S, 4=W, 8=E)
-  function terrainCollar(x0, x1, z0, z1, yOff, color, finish = 4, skirtMask = 15, skirtDepth = 0.55) {
-    const topFn = (x, z) => baseAt(x, z) + yOff;
+  function terrainCollar(x0, x1, z0, z1, yOff, color, finish = 4, skirtMask = 15, skirtDepth = 0.65, useRamp = false) {
+    const topFn = (x, z) => baseAt(x, z) + (useRamp ? hicksRampLift(x, z) : 0) + yOff;
     slopedSurface(x0, x1, z0, z1, topFn, color, finish);
     const y00 = topFn(x0, z0), y10 = topFn(x1, z0), y11 = topFn(x1, z1), y01 = topFn(x0, z1);
     const d00 = y00 - skirtDepth, d10 = y10 - skirtDepth, d11 = y11 - skirtDepth, d01 = y01 - skirtDepth;
@@ -250,8 +302,10 @@ export function buildHicksPit(scene, world, finishMaterial) {
   // =========================================================================
   // 1. WATERTIGHT 5M TERRAIN-GRID COLLARS & UPPER SIDEWALK / TERRACE APRONS
   // =========================================================================
-  // North upper Hicks terrace collar sealing terrain edge z = 465.6 (top +0.262 tucked 2.4 cm under footway 2788)
-  terrainCollar(62.0, 118.3, 465.45, 469.58, 0.262, apronConcrete, 4, 1 | 4);
+  // North upper Hicks terrace collar sealing terrain edge z = 465.6 (subdivided on east end to follow smooth ramp-top rise)
+  terrainCollar(62.0, 106.5, 465.45, 469.58, 0.262, apronConcrete, 4, 1 | 4, 0.65, true);
+  terrainCollar(106.5, 112.0, 465.45, 469.58, 0.262, apronConcrete, 4, 1, 0.65, true);
+  terrainCollar(112.0, 117.25, 465.45, 469.58, 0.262, apronConcrete, 4, 1, 0.65, true);
   // Transition corner upper lawn collar between west trench (z=475.6) and main pit west wall (x=64.0)
   terrainCollar(62.0, 64.15, 469.50, 475.70, 0.18, turf, 0, 4);
   // West end turf/concrete collar sealing terrain edge x = 22.2 (z: 475.6..490.6)
@@ -267,40 +321,39 @@ export function buildHicksPit(scene, world, finishMaterial) {
   // Main pit south sidewalk west of overlook (x: 64.0..88.1)
   terrainCollar(64.0, 88.1, 487.15, 489.95, 0.260, apronConcrete, 4, 0);
   terrainCollar(64.0, 88.1, 489.90, 490.85, 0.19, turf, 0, 2);
-  // Main pit south sidewalk behind overlook & east planting curb (x: 88.0..111.6)
-  terrainCollar(88.0, 111.6, 488.30, 489.95, 0.260, apronConcrete, 4, 0);
-  terrainCollar(88.0, 111.6, 489.90, 490.85, 0.19, turf, 0, 2);
-  // South sidewalk behind east descending stairs (x: 111.5..118.3)
-  terrainCollar(111.5, 118.3, 488.15, 489.95, 0.260, apronConcrete, 4, 0);
-  terrainCollar(111.5, 118.3, 489.90, 490.85, 0.19, turf, 0, 2);
-  // East turf apron outside east ramped bridge sealing terrain edge x = 122.2
-  terrainCollar(121.05, 122.45, 465.45, 490.85, 0.18, turf, 0, 1 | 2 | 8);
+  // Main pit south sidewalk behind overlook & east planting curb (x: 88.0..110.6)
+  terrainCollar(88.0, 110.6, 488.30, 489.95, 0.260, apronConcrete, 4, 0);
+  terrainCollar(88.0, 110.6, 489.90, 490.85, 0.19, turf, 0, 2);
+  // South sidewalk behind east descending stairs (x: 110.5..117.3)
+  terrainCollar(110.5, 117.3, 488.15, 489.95, 0.260, apronConcrete, 4, 0);
+  terrainCollar(110.5, 117.3, 489.90, 490.85, 0.19, turf, 0, 2);
 
   // =========================================================================
   // 2. MAIN SUNKEN PIT FLOOR, CONCRETE LOWER LANDING & MULCH PLANTER BEDS
   // =========================================================================
-  slopedSurface(64.0, 118.2, 469.45, 474.65, pitY, concrete, 4);
-  slopedSurface(105.0, 118.2, 474.60, 487.55, pitY, concrete, 4);
-  slopedSurface(64.0, 105.05, 474.60, 487.55, (x, z) => pitY(x, z) + 0.03, mulch, 0);
+  slopedSurface(64.0, 117.2, 469.45, 474.65, pitY, concrete, 4);
+  slopedSurface(104.2, 117.2, 474.60, 487.55, pitY, concrete, 4);
+  slopedSurface(64.0, 104.25, 474.60, 487.55, (x, z) => pitY(x, z) + 0.03, mulch, 0);
 
   // Low concrete border curb framing the pit mulch bed
   const curbNorthY = pitY(84.5, 474.6);
-  wallRibbonX(64.0, 105.1, 474.62, 0.20, curbNorthY + 0.12, curbNorthY + 0.12, curbNorthY - 0.02, curbNorthY - 0.02, concreteDark, 4);
-  const curbEY0 = pitY(105.0, 474.6), curbEY1 = pitY(105.0, 487.2);
-  quad([104.92, curbEY0 + 0.12, 474.6], [104.92, curbEY1 + 0.12, 487.2], [105.12, curbEY1 + 0.12, 487.2], [105.12, curbEY0 + 0.12, 474.6], concreteDark, 4);
-  quad([105.12, curbEY0 - 0.02, 474.6], [105.12, curbEY0 + 0.12, 474.6], [105.12, curbEY1 + 0.12, 487.2], [105.12, curbEY1 - 0.02, 487.2], concreteDark, 4);
+  wallRibbonX(64.0, 104.3, 474.62, 0.20, curbNorthY + 0.12, curbNorthY + 0.12, curbNorthY - 0.02, curbNorthY - 0.02, concreteDark, 4);
+  const curbEY0 = pitY(104.2, 474.6), curbEY1 = pitY(104.2, 487.2);
+  quad([104.12, curbEY0 + 0.12, 474.6], [104.12, curbEY1 + 0.12, 487.2], [104.32, curbEY1 + 0.12, 487.2], [104.32, curbEY0 + 0.12, 474.6], concreteDark, 4);
+  quad([104.32, curbEY0 - 0.02, 474.6], [104.32, curbEY0 + 0.12, 474.6], [104.32, curbEY1 + 0.12, 487.2], [104.32, curbEY1 - 0.02, 487.2], concreteDark, 4);
 
-  // Pit-rooted evergreens & understory shrubs in the west/central mulch beds (complementing OSM trees 4338, 4339, 4340)
-  pitConifer(73.2, 479.8, pitY(73.2, 479.8) + 0.03, 5.6, 1.85);
-  pitConifer(82.4, 477.8, pitY(82.4, 477.8) + 0.03, 4.9, 1.60);
-  shrub(68.2, 482.6, pitY(68.2, 482.6) + 0.03, 0.95, 0.55, 0.85, 0);
-  shrub(78.2, 483.5, pitY(78.2, 483.5) + 0.03, 0.88, 0.50, 0.80, 1);
-  shrub(101.6, 481.2, pitY(101.6, 481.2) + 0.03, 0.92, 0.52, 0.84, 2);
+  // Pit-rooted evergreens & understory shrubs centered cleanly inside the deep mulch bed (>= 4.5 m clear of all railings & windows)
+  pitConifer(73.2, 479.8, pitY(73.2, 479.8) + 0.03, 4.6, 1.45);
+  pitConifer(82.4, 478.0, pitY(82.4, 478.0) + 0.03, 4.2, 1.35);
+  pitConifer(99.2, 478.2, pitY(99.2, 478.2) + 0.03, 4.4, 1.35);
+  shrub(68.2, 482.4, pitY(68.2, 482.4) + 0.03, 0.90, 0.52, 0.82, 0);
+  shrub(78.2, 483.2, pitY(78.2, 483.2) + 0.03, 0.85, 0.48, 0.78, 1);
+  shrub(100.6, 482.2, pitY(100.6, 482.2) + 0.03, 0.88, 0.50, 0.80, 2);
 
   // =========================================================================
   // 3. NORTH RETAINING WALL, RECESSED BASEMENT WINDOW BAND & 3-RAIL GUARDRAIL
   // =========================================================================
-  const nRimY = upperY(91.0, 469.5);
+  const nRimY = baseAt(91.0, 469.5) + 0.28;
   const nFloorY = pitY(91.0, 469.5);
   const wallH = nRimY - nFloorY;
   const winBotY = nFloorY + 0.62;
@@ -339,26 +392,33 @@ export function buildHicksPit(scene, world, finishMaterial) {
   }
 
   // Shadowed horizontal overhang soffit + tall vertical red-brick upper retaining fascia + limestone coping
-  b.box(54.2, 0.16, 0.90, 91.1, soffitY + 0.08, 469.18, soffitShade, 4);
+  b.box(53.2, 0.16, 0.90, 90.6, soffitY + 0.08, 469.18, soffitShade, 4);
   const fasciaH = Math.max(0.45, nRimY + 0.08 - soffitY);
-  b.box(54.3, fasciaH, 0.52, 91.1, soffitY + fasciaH * 0.5, 469.36, brick, 1);
-  b.box(54.4, 0.11, 0.62, 91.1, nRimY + 0.10, 469.36, limestone, 3);
+  b.box(42.6, fasciaH, 0.52, 85.2, soffitY + fasciaH * 0.5, 469.36, brick, 1);
+  b.box(42.7, 0.11, 0.62, 85.2, nRimY + 0.10, 469.36, limestone, 3);
+  // Sloped east end of north retaining fascia & coping rising cleanly with the ramp-top feather (x: 106.5..117.2)
+  const nRimE0 = upperY(106.5, 469.42), nRimE1 = upperY(117.2, 469.42);
+  wallRibbonX(106.5, 117.25, 469.36, 0.52, nRimE0 + 0.08, nRimE1 + 0.08, soffitY, soffitY, brick, 1);
+  wallRibbonX(106.5, 117.25, 469.36, 0.62, nRimE0 + 0.15, nRimE1 + 0.15, nRimE0 + 0.05, nRimE1 + 0.05, limestone, 3);
 
-  // Full-height red-brick flanking & intermediate piers framing the recessed underground window bays
-  for (const [px0, px1] of [[63.9, 66.85], [81.95, 84.05], [97.95, 100.05], [115.15, 118.25]]) {
-    b.box(px1 - px0, wallH + 0.28, 0.86, (px0 + px1) * 0.5, nFloorY + wallH * 0.5 - 0.08, 469.18, brick, 1);
+  // Full-height red-brick flanking & intermediate piers framing the recessed underground window bays (flush under limestone coping)
+  for (const [px0, px1] of [[63.9, 66.85], [81.95, 84.05], [97.95, 100.05], [115.15, 117.25]]) {
+    const pierTop = upperY(px0, 469.36) + 0.03;
+    const pH = pierTop - (nFloorY - 0.12);
+    b.box(px1 - px0, pH, 0.86, (px0 + px1) * 0.5, (nFloorY - 0.12) + pH * 0.5, 469.18, brick, 1);
   }
 
   // Warm-amber exterior wall sconces near east stairs (north-east pier & east retaining wall)
   const sconceY = nFloorY + 2.08;
-  b.box(0.18, 0.06, 0.22, 116.6, sconceY + 0.15, 469.72, bronze, 0);
-  b.box(0.16, 0.24, 0.16, 116.6, sconceY, 469.75, sconceAmber, 5);
-  const stairSconceY = pitY(117.8, 483.8) + 2.05;
-  b.box(0.22, 0.06, 0.18, 118.08, stairSconceY + 0.15, 483.8, bronze, 0);
-  b.box(0.16, 0.24, 0.16, 118.04, stairSconceY, 483.8, sconceAmber, 5);
+  b.box(0.18, 0.06, 0.22, 116.1, sconceY + 0.15, 469.72, bronze, 0);
+  b.box(0.16, 0.24, 0.16, 116.1, sconceY, 469.75, sconceAmber, 5);
+  const stairSconceY = pitY(116.8, 483.8) + 2.05;
+  b.box(0.22, 0.06, 0.18, 117.08, stairSconceY + 0.15, 483.8, bronze, 0);
+  b.box(0.16, 0.24, 0.16, 117.04, stairSconceY, 483.8, sconceAmber, 5);
 
-  // Continuous 3-rail dark bronze guardrail along upper Hicks terrace rim (x: 64.0..118.2, z = 469.42)
-  railX(64.0, 118.2, 469.42, nRimY + 0.14, nRimY + 0.14, 3, 5.4);
+  // Continuous 3-rail dark bronze guardrail along upper Hicks terrace rim (x: 64.0..117.2, z = 469.42)
+  railX(64.0, 106.5, 469.42, nRimY + 0.14, nRimY + 0.14, 3, 5.4, true);
+  railX(106.5, 117.2, 469.42, nRimE0 + 0.15, nRimE1 + 0.15, 3, 5.4);
 
   // =========================================================================
   // 4. SEMICIRCULAR BRICK-PAVED OVERLOOK (x: 88..97.4, z: 481.3..489.1)
@@ -442,48 +502,95 @@ export function buildHicksPit(scene, world, finishMaterial) {
   wallRibbonX(64.0, 88.0, 487.22, 0.54, swRimY + 0.15, swRimY + 0.15, swRimY + 0.05, swRimY + 0.05, limestone, 3);
   railX(64.0, 88.0, 487.18, swRimY + 0.15, swRimY + 0.15, 4, 4.8);
 
-  // South retaining wall + low mulched planting curb east of overlook (x: 97.4..112.5)
-  const seRimY = upperY(104.5, 487.2);
-  const seBotY = pitY(104.5, 487.2) - 0.25;
-  wallRibbonX(97.4, 111.55, 487.22, 0.44, seRimY + 0.06, seRimY + 0.06, seBotY, seBotY, brick, 1);
-  // Low limestone-capped brick planting curb bed (x: 97.4..111.6, z: 487.2..488.35) + mulch & shrubs
-  b.box(14.2, 0.34, 1.18, 104.5, seRimY + 0.17, 487.78, brickAlt, 1);
-  b.box(14.3, 0.08, 1.24, 104.5, seRimY + 0.36, 487.78, limestone, 3);
-  quad([97.7, seRimY + 0.41, 487.38], [97.7, seRimY + 0.41, 488.18], [111.3, seRimY + 0.41, 488.18], [111.3, seRimY + 0.41, 487.38], mulch, 0);
-  railX(97.4, 111.55, 487.26, seRimY + 0.40, seRimY + 0.40, 4, 4.7);
+  // South retaining wall + low mulched planting curb east of overlook (x: 97.4..110.55)
+  const seRimY = upperY(104.0, 487.2);
+  const seBotY = pitY(104.0, 487.2) - 0.25;
+  wallRibbonX(97.4, 110.55, 487.22, 0.44, seRimY + 0.06, seRimY + 0.06, seBotY, seBotY, brick, 1);
+  // Low limestone-capped brick planting curb bed (x: 97.4..110.6, z: 487.2..488.35) + mulch & shrubs
+  b.box(13.2, 0.34, 1.18, 104.0, seRimY + 0.17, 487.78, brickAlt, 1);
+  b.box(13.3, 0.08, 1.24, 104.0, seRimY + 0.36, 487.78, limestone, 3);
+  quad([97.7, seRimY + 0.41, 487.38], [97.7, seRimY + 0.41, 488.18], [110.3, seRimY + 0.41, 488.18], [110.3, seRimY + 0.41, 487.38], mulch, 0);
+  railX(97.4, 110.55, 487.26, seRimY + 0.40, seRimY + 0.40, 4, 4.4);
   for (let i = 0; i < 3; i++) {
-    shrub(100.0 + i * 4.4, 487.78, seRimY + 0.40, 0.56, 0.34, 0.38, i);
+    shrub(99.8 + i * 4.1, 487.78, seRimY + 0.40, 0.54, 0.32, 0.36, i);
   }
 
   // =========================================================================
-  // 6. EAST RAMPED BRICK-PARAPET BRIDGE (x ~ 119.7) & EAST CONCRETE PIT STAIRS
+  // 6. WIDENED & STEEPER EAST RAMPED BRICK-PARAPET BRIDGE (x: 117.2..123.2, 5.28 m clear!)
+  //    & EAST CONCRETE PIT STAIRS (x: 110.5..117.2)
   // =========================================================================
-  // East ramped bridge deck (x: 118.2..121.2, z: 465.45..490.85 — carries OSM footway 2808)
-  terrainCollar(118.18, 121.15, 465.45, 490.85, 0.262, apronConcrete, 4, 1 | 2);
-  // Solid vertical brick retaining wall beneath west edge of east bridge (-X normal facing west into pit)
-  const eWallTopN = upperY(118.2, 469.5), eWallTopS = upperY(118.2, 485.0);
-  const eWallBot = pitY(118.2, 485.0) - 0.25;
-  quad([118.20, eWallBot, 469.5], [118.20, eWallBot, 485.0], [118.20, eWallTopS + 0.08, 485.0], [118.20, eWallTopN + 0.08, 469.5], brick, 1);
+  // Subdivided watertight concrete ramp deck following the steeper ~6.1% hicksRampLift profile
+  // North apron (z: 465.45..469.4) tapers smoothly into road#2788's curved corner (x <= 121.8) with a flush turf wedge on the east corner
+  const rampTopFn = (x, z) => baseAt(x, z) + hicksRampLift(x, z) + 0.270;
+  quad(
+    [117.15, rampTopFn(117.15, 465.45), 465.45],
+    [117.15, rampTopFn(117.15, 469.40), 469.40],
+    [123.25, rampTopFn(123.25, 469.40), 469.40],
+    [121.65, rampTopFn(121.65, 465.45), 465.45],
+    apronConcrete, 4
+  );
+  // Diagonal east skirt along tapered apron edge (121.65,465.45) -> (123.25,469.40) + flush turf wedge filling the NE grass corner
+  quad(
+    [121.65, rampTopFn(121.65, 465.45), 465.45],
+    [123.25, rampTopFn(123.25, 469.40), 469.40],
+    [123.25, rampTopFn(123.25, 469.40) - 0.75, 469.40],
+    [121.65, rampTopFn(121.65, 465.45) - 0.75, 465.45],
+    apronConcrete, 4
+  );
+  const turfCornerFn = (x, z) => baseAt(x, z) + hicksRampLift(x, z) + 0.16;
+  quad(
+    [121.65, turfCornerFn(121.65, 465.45), 465.45],
+    [123.25, turfCornerFn(123.25, 469.40), 469.40],
+    [124.40, turfCornerFn(124.40, 469.40), 469.40],
+    [124.40, turfCornerFn(124.40, 465.45), 465.45],
+    turf, 0
+  );
+  const rampZStops = [469.4, 471.0, 475.0, 479.0, 483.0, 486.8, 489.0, 490.85];
+  for (let i = 0; i < rampZStops.length - 1; i++) {
+    const z0 = rampZStops[i], z1 = rampZStops[i + 1];
+    const mask = (i === rampZStops.length - 2 ? 2 : 0) | 8;
+    terrainCollar(117.15, 123.25, z0, z1, 0.270, apronConcrete, 4, mask, 0.85, true);
+  }
+  // Solid vertical brick retaining wall beneath west edge of widened east ramp (-X normal facing west into pit)
+  const eWallStops = [469.4, 471.0, 475.0, 479.0, 483.0, 485.0];
+  const eWallBot = pitY(117.2, 485.0) - 0.25;
+  for (let i = 0; i < eWallStops.length - 1; i++) {
+    const z0 = eWallStops[i], z1 = eWallStops[i + 1];
+    const y0 = upperY(117.2, z0) + 0.08, y1 = upperY(117.2, z1) + 0.08;
+    quad([117.20, eWallBot, z0], [117.20, eWallBot, z1], [117.20, y1, z1], [117.20, y0, z0], brick, 1);
+  }
 
-  // Sloped red-brick parapet walls & limestone coping flanking east bridge (x = 118.38 & x = 120.98)
-  function bridgeParapet(px, z0, z1) {
-    const y0 = upperY(px, z0), y1 = upperY(px, z1);
-    const spanZ = z1 - z0, spanY = y1 - y0;
-    const len = Math.hypot(spanZ, spanY);
-    const pitch = -Math.atan2(spanY, spanZ);
-    const my = (y0 + y1) * 0.5, mz = (z0 + z1) * 0.5;
-    b.add(new T.BoxGeometry(0.36, 0.92, len).rotateX(pitch).translate(px, my + 0.44, mz), brick, 1);
-    b.add(new T.BoxGeometry(0.44, 0.10, len + 0.08).rotateX(pitch).translate(px, my + 0.94, mz), limestone, 3);
-    for (const [ez, ey] of [[z0, y0], [z1, y1]]) {
-      b.box(0.46, 1.02, 0.46, px, ey + 0.49, ez, brickWarm, 1);
-      b.box(0.54, 0.11, 0.54, px, ey + 1.04, ez, limestone, 3);
+  // Piecewise-sloped red-brick parapet walls & limestone coping hugging the steeper ramp curve with zero underside gap
+  function bridgeParapet(px, zPts) {
+    const halfW = 0.19, capHalfW = 0.23;
+    for (let i = 0; i < zPts.length - 1; i++) {
+      const z0 = zPts[i], z1 = zPts[i + 1];
+      const y0 = upperY(px, z0), y1 = upperY(px, z1);
+      const yBot0 = baseAt(px, z0) - 0.25, yBot1 = baseAt(px, z1) - 0.25;
+      const yTop0 = y0 + 0.90, yTop1 = y1 + 0.90;
+      const yCap0 = yTop0 + 0.10, yCap1 = yTop1 + 0.10;
+      // Brick wall body (top + east + west faces)
+      quad([px - halfW, yTop0, z0], [px - halfW, yTop1, z1], [px + halfW, yTop1, z1], [px + halfW, yTop0, z0], brick, 1);
+      quad([px + halfW, yBot0, z0], [px + halfW, yTop0, z0], [px + halfW, yTop1, z1], [px + halfW, yBot1, z1], brick, 1);
+      quad([px - halfW, yBot1, z1], [px - halfW, yTop1, z1], [px - halfW, yTop0, z0], [px - halfW, yBot0, z0], brick, 1);
+      // Indiana limestone coping cap (top + east + west faces)
+      quad([px - capHalfW, yCap0, z0], [px - capHalfW, yCap1, z1], [px + capHalfW, yCap1, z1], [px + capHalfW, yCap0, z0], limestone, 3);
+      quad([px + capHalfW, yTop0, z0], [px + capHalfW, yCap0, z0], [px + capHalfW, yCap1, z1], [px + capHalfW, yTop1, z1], limestone, 3);
+      quad([px - capHalfW, yTop1, z1], [px - capHalfW, yCap1, z1], [px - capHalfW, yCap0, z0], [px - capHalfW, yTop0, z0], limestone, 3);
+    }
+    for (const ez of [zPts[0], zPts[zPts.length - 1]]) {
+      const ey = upperY(px, ez);
+      const eBot = baseAt(px, ez) - 0.28;
+      const pierH = ey + 1.02 - eBot;
+      b.box(0.48, pierH, 0.48, px, eBot + pierH * 0.5, ez, brickWarm, 1);
+      b.box(0.56, 0.11, 0.56, px, ey + 1.05, ez, limestone, 3);
     }
   }
-  bridgeParapet(118.38, 469.4, 484.85); // West parapet stops cleanly at east stair entry
-  bridgeParapet(120.98, 469.4, 488.60); // Continuous east parapet
+  bridgeParapet(117.38, [469.4, 471.0, 475.0, 479.0, 483.0, 484.85]); // West parapet stops cleanly at east stair entry
+  bridgeParapet(123.02, [469.4, 471.0, 475.0, 479.0, 483.0, 486.8, 488.60]); // Continuous east parapet
 
-  // East descending concrete pit stairs (x: 111.5..118.2, z: 485.0..488.2) — lean continuous tread+riser quads
-  const stXTop = 118.2, stXBot = 111.5;
+  // East descending concrete pit stairs (x: 110.5..117.2, z: 485.0..488.2) — lean continuous tread+riser quads
+  const stXTop = 117.2, stXBot = 110.5;
   const stZ0 = 485.0, stZ1 = 488.2, stCZ = (stZ0 + stZ1) * 0.5;
   const stYTop = upperY(stXTop, stCZ);
   const stYBot = pitY(stXBot, stCZ);
@@ -505,10 +612,10 @@ export function buildHicksPit(scene, world, finishMaterial) {
   quad([stXTop, stYBot - 0.12, stZ0], [stXBot, stYBot - 0.12, stZ0], [stXBot, stYBot, stZ0], [stXTop, stYTop, stZ0], concreteDark, 4);
 
   // Solid concrete south stair retaining wall (z = 488.35) + limestone coping + 4-rail sidewalk guardrail
-  const stSouthTop = upperY(114.8, 488.25);
-  wallRibbonX(111.5, 118.3, 488.35, 0.40, stSouthTop + 0.06, stSouthTop + 0.06, stYBot - 0.18, stYBot - 0.18, concreteDark, 4);
-  wallRibbonX(111.5, 118.3, 488.35, 0.48, stSouthTop + 0.14, stSouthTop + 0.14, stSouthTop + 0.05, stSouthTop + 0.05, limestone, 3);
-  railX(111.5, 118.2, 488.35, stSouthTop + 0.14, stSouthTop + 0.14, 4, 3.4);
+  const stSouthTop = upperY(113.8, 488.25);
+  wallRibbonX(110.5, 117.3, 488.35, 0.40, stSouthTop + 0.06, stSouthTop + 0.06, stYBot - 0.18, stYBot - 0.18, concreteDark, 4);
+  wallRibbonX(110.5, 117.3, 488.35, 0.48, stSouthTop + 0.14, stSouthTop + 0.14, stSouthTop + 0.05, stSouthTop + 0.05, limestone, 3);
+  railX(110.5, 117.2, 488.35, stSouthTop + 0.14, stSouthTop + 0.14, 4, 3.4);
 
   // Sloped concrete wing curb along open north edge of stairs
   const stSpanX = stXBot - stXTop, stSpanY = stYBot - stYTop;
@@ -557,10 +664,14 @@ export function buildHicksPit(scene, world, finishMaterial) {
     terrainCollar(x0 - 0.02, x1 + 0.02, 474.85, 475.62, 0.14, turf, 0, 1, 0.48);
     railX(x0, x1, 475.46, ny0 + 0.19, ny1 + 0.19, 3, 5.0, !isLast);
 
-    // Sunken light-well shrubs & shaded foliage clumps complementing OSM trees (3956, 3959)
-    const sx = x0 + 3.4, sz = 479.8 + (i % 2) * 2.2;
-    shrub(sx, sz, trenchY(sx, sz), 1.05, 0.56, 0.95, i);
-    shrub(x0 + 7.4, 483.0 - (i % 2) * 2.0, trenchY(x0 + 7.4, 482.0), 0.90, 0.48, 0.82, i + 1);
+    // Sunken light-well shrubs & compact centered evergreens (clear of both north & south fences)
+    const sx = x0 + 3.4, sz = 480.4 + (i % 2) * 1.4;
+    shrub(sx, sz, trenchY(sx, sz), 0.95, 0.52, 0.88, i);
+    shrub(x0 + 7.4, 482.2 - (i % 2) * 1.4, trenchY(x0 + 7.4, 481.6), 0.85, 0.46, 0.78, i + 1);
+    if (i === 1 || i === 2) {
+      const cx = x0 + 5.2, cz = 481.1;
+      pitConifer(cx, cz, trenchY(cx, cz), 3.4 + (i % 2) * 0.25, 1.15);
+    }
   }
 
   // West end retaining wall sealing trench at x = 24.0 (z: 475.5..486.8) + 3-rail bronze guardrail
@@ -574,8 +685,11 @@ export function buildHicksPit(scene, world, finishMaterial) {
   // Junction retaining walls at x = 64.0 separating west trench (-2.0 m) from main pit (-3.2 m)
   const stepTopY = trenchY(64.0, 481.0) + 0.18;
   const stepBotY = pitY(64.0, 487.2) - 0.25;
-  b.box(0.46, stepTopY - stepBotY, 11.85, 64.0, (stepTopY + stepBotY) * 0.5, 481.35, brickAlt, 1);
-  b.box(0.54, 0.09, 11.90, 64.0, stepTopY + 0.04, 481.35, limestone, 3);
+  b.box(0.56, stepTopY - stepBotY, 12.15, 64.0, (stepTopY + stepBotY) * 0.5, 481.45, brickAlt, 1);
+  b.box(0.64, 0.09, 12.20, 64.0, stepTopY + 0.04, 481.45, limestone, 3);
+  // Full-height vertical seal pier closing the south-wall step transition at x = 64.0, z = 487.0
+  const swJuncTop = upperY(64.0, 487.0) + 0.15;
+  b.box(0.56, swJuncTop - stepBotY, 0.72, 64.0, (swJuncTop + stepBotY) * 0.5, 487.02, concreteDark, 4);
   // Full-height brick wing wall (z: 469.5..475.5) closing the north-west notch of the main pit
   const wingTopN = upperY(64.0, 469.5), wingTopS = upperY(64.0, 475.5);
   const wingBot = pitY(64.0, 475.5) - 0.25;
