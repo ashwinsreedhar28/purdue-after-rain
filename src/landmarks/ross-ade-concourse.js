@@ -758,7 +758,258 @@ export function buildRossAdeUpgrades(group, world, material, glowMaterials, ctx)
   placeSign(group, glowMaterials, wayfinderSign, pt, 70.72, 61.8, cRh + 4.10, Math.PI * 0.5, 0.24, 0.90);
 
   // =========================================================================
-  // 8. GPU-INSTANCED BOILERMAKER STUDENT SECTION CROWD (2 DRAW CALLS TOTAL!)
+  // 7b. ROHRMAN FIELD BIG TEN GAMEDAY SIDELINES (TEAM BENCHES, TENTS, GATORADE, CHAINS & PLAY CLOCKS)
+  // =========================================================================
+  const fieldRh = 0.28; // Flush with Rohrman Field sideline apron surface
+  const benchSilver = '#cdd3da';
+  const gatoradeOrange = '#eb5e1a';
+  const woodBench = '#8d6240';
+
+  // Helper: realistic heated aluminum football sideline bench with A-frame steel legs (+ padded Purdue backrest on Home side)
+  const addTeamBench = (eB, sCenter, len, isHome) => {
+    const faceSign = isHome ? 1 : -1; // Home (-e) faces +e; Visitor (+e) faces -e
+    // Raised brushed-aluminum seat plank
+    lbox(0.54, 0.08, len, eB, sCenter, fieldRh + 0.48, benchSilver, 0);
+    // Steel A-frame support legs & horizontal cross-braces
+    const legCount = 4;
+    for (let li = 0; li < legCount; li++) {
+      const sl = sCenter - len * 0.42 + (li / (legCount - 1)) * (len * 0.84);
+      lbox(0.46, 0.46, 0.08, eB, sl, fieldRh + 0.23, P.steel, 0);
+      lbox(0.62, 0.06, 0.14, eB, sl, fieldRh + 0.03, P.black, 0);
+    }
+    // Under-seat heated blower duct box
+    lbox(0.28, 0.18, len * 0.82, eB - faceSign * 0.06, sCenter, fieldRh + 0.30, P.black, 0);
+    // Padded backrest & rear helmet/gear rack on Purdue Home sideline (and sleek dark rail on Visitor side)
+    if (isHome) {
+      lbox(0.10, 0.42, len - 0.15, eB - faceSign * 0.26, sCenter, fieldRh + 0.74, P.black, 0);
+      lbox(0.13, 0.09, len - 0.10, eB - faceSign * 0.26, sCenter, fieldRh + 0.97, P.gold, 3);
+      lbox(0.32, 0.05, len - 0.30, eB - faceSign * 0.48, sCenter, fieldRh + 0.56, P.steelLight, 0);
+    } else {
+      lbox(0.08, 0.34, len - 0.20, eB - faceSign * 0.26, sCenter, fieldRh + 0.70, P.steel, 0);
+    }
+  };
+
+  // Helper: sideline hydration / Gatorade folding table with orange & gold 10-gallon coolers
+  const addHydrationTable = (eT, sT, isHome) => {
+    const faceSign = isHome ? 1 : -1;
+    // Draped folding table
+    lbox(0.86, 0.78, 2.65, eT, sT, fieldRh + 0.39, P.black, 0);
+    lbox(0.90, 0.08, 2.72, eT, sT, fieldRh + 0.80, isHome ? P.gold : benchSilver, isHome ? 3 : 0);
+    // Two 10-gallon cylindrical Gatorade coolers + lids + cup sleeve stack
+    for (const ds of [-0.72, 0.18]) {
+      const [cx2, cy2, cz2] = pt(eT, sT + ds, fieldRh + 1.12);
+      m.cyl(0.24, 0.24, 0.56, cx2, cy2, cz2, gatoradeOrange, 0, 10);
+      m.cyl(0.26, 0.26, 0.08, cx2, cy2 + 0.31, cz2, '#f2f2ee', 0, 10);
+      lbox(0.10, 0.06, 0.06, eT + faceSign * 0.24, sT + ds, fieldRh + 0.94, '#f2f2ee', 0);
+    }
+    // White cup dispenser tower & sideline towel bin
+    const [kx, ky, kz] = pt(eT, sT + 0.92, fieldRh + 1.02);
+    m.cyl(0.09, 0.09, 0.36, kx, ky, kz, '#f4f4f0', 0, 8);
+  };
+
+  // Helper: authentic open-frame 4-post pop-up sideline medical & coach tent (walkable underneath!)
+  const addSidelineTent = (eC, sC, isHome) => {
+    const w = 3.5, d = 3.8, h = 2.65;
+    for (const de of [-w * 0.46, w * 0.46]) {
+      for (const ds of [-d * 0.46, d * 0.46]) {
+        lbox(0.09, h, 0.09, eC + de, sC + ds, fieldRh + h * 0.5, '#e8eaee', 0);
+      }
+    }
+    // Canopy fascia valance + pitched roof crown
+    lbox(w + 0.16, 0.38, d + 0.16, eC, sC, fieldRh + h + 0.08, P.black, 0);
+    lbox(w + 0.22, 0.10, d + 0.22, eC, sC, fieldRh + h - 0.12, isHome ? P.gold : '#d8dde3', isHome ? 3 : 0);
+    lbox(w * 0.62, 0.36, d * 0.62, eC, sC, fieldRh + h + 0.42, P.black, 0);
+    // Folding exam table & bench inside tent
+    lbox(0.85, 0.72, 2.1, eC, sC, fieldRh + 0.36, '#e6e8ec', 0);
+  };
+
+  // West Purdue Home Sideline (e = -28.6) & East Visitor Sideline (e = +27.4)
+  for (const isHome of [true, false]) {
+    const eBench = isHome ? -28.6 : 27.4;
+    const eTent = isHome ? -29.8 : 28.6;
+    const faceSign = isHome ? 1 : -1;
+    for (const sB of [-24.0, -10.0, 10.0, 24.0]) {
+      addTeamBench(eBench, sB, 9.2, isHome);
+    }
+    for (const sH of [-17.0, 17.0]) {
+      addHydrationTable(eBench - faceSign * 0.55, sH, isHome);
+    }
+    addSidelineTent(eTent, 33.5, isHome);
+    // Midfield Broadcast TV Camera Cart & Coach Headset Box (s = 0)
+    lbox(1.15, 0.92, 2.2, eTent, 0.0, fieldRh + 0.46, P.black, 0);
+    lbox(1.22, 0.10, 2.28, eTent, 0.0, fieldRh + 0.94, isHome ? P.gold : P.steelLight, isHome ? 3 : 0);
+    lbox(0.45, 0.32, 0.65, eTent + faceSign * 0.2, 0.0, fieldRh + 1.52, P.steel, 0);
+    lbox(0.08, 0.58, 0.08, eTent + faceSign * 0.2, 0.0, fieldRh + 1.22, P.black, 0);
+  }
+
+  // Official Sideline Yard-Line Padded Distance Markers (G, 10..50..10, G) along BOTH sidelines
+  for (const eMark of [-25.6, 24.8]) {
+    for (let sY = -45.5; sY <= 45.6; sY += 9.1) {
+      lbox(0.34, 0.46, 0.48, eMark, sY, fieldRh + 0.23, P.black, 0);
+      lbox(0.38, 0.10, 0.50, eMark, sY, fieldRh + 0.47, P.gold, 3);
+    }
+  }
+  // Fluorescent Orange Down Box ("1") & Twin 10-Yard Chain Crew Target Poles (East sideline, 30-to-40 yd line)
+  for (const [sPole, isDownBox] of [[-14.2, true], [-14.2, false], [-5.1, false]]) {
+    const ePole = isDownBox ? 25.4 : 25.7;
+    const [px2, py2, pz2] = pt(ePole, sPole, fieldRh + 1.25);
+    m.cyl(0.035, 0.035, 2.5, px2, py2, pz2, '#f2f2ee', 0, 6);
+    if (isDownBox) {
+      lbox(0.14, 0.56, 0.46, ePole, sPole, fieldRh + 2.38, P.black, 0);
+      lbox(0.17, 0.42, 0.34, ePole, sPole, fieldRh + 2.38, gatoradeOrange, 0);
+    } else {
+      const [ox, oy, oz] = pt(ePole, sPole, fieldRh + 2.38);
+      m.cyl(0.24, 0.24, 0.10, ox, oy, oz, gatoradeOrange, 0, 10);
+    }
+  }
+
+  // Padded Purdue Black & Gold Protective Wraps around both NCAA Goalpost Bases (North s=-54.8, South s=+54.8)
+  for (const sGoal of [-54.8, 54.8]) {
+    const [gx2, gy2, gz2] = pt(-0.7, sGoal, fieldRh + 1.15);
+    m.cyl(0.32, 0.34, 2.3, gx2, gy2, gz2, P.black, 0, 10);
+    m.cyl(0.35, 0.35, 0.34, gx2, gy2 + 0.65, gz2, P.gold, 3, 10);
+    m.cyl(0.35, 0.35, 0.34, gx2, gy2 - 0.65, gz2, P.gold, 3, 10);
+  }
+
+  // Twin Glowing Digital End-Zone Play Clocks ("25") at North & South End Zones
+  const makePlayClock = (name) => makeCanvasSign(
+    (c2, w, h) => {
+      c2.fillStyle = '#0c0e12';
+      c2.fillRect(0, 0, w, h);
+      c2.strokeStyle = '#cfb991';
+      c2.lineWidth = 10;
+      c2.strokeRect(6, 6, w - 12, h - 12);
+      c2.fillStyle = '#ffb238';
+      c2.textAlign = 'center';
+      c2.textBaseline = 'middle';
+      c2.font = '900 118px monospace';
+      c2.fillText('25', w / 2, h * 0.54);
+    },
+    192,
+    160,
+    1.85,
+    1.50,
+    { emissive: true, emissiveIntensity: 0.62, name }
+  );
+  // North Play Clock mounted on steel pedestal behind North endzone wall (s = -78.2, facing south)
+  lbox(0.26, 2.2, 0.26, -0.7, -79.4, 2.4, P.black, 0);
+  lbox(2.1, 1.72, 0.42, -0.7, -79.4, 4.35, P.black, 0);
+  placeSign(group, glowMaterials, makePlayClock('North End Zone Play Clock'), pt, -0.7, -79.16, 4.35, 0, 0.48, 1.0);
+  // South Play Clock mounted proudly above front field wall east of Rail Yard center (e = 13.8, s = 60.4, facing north)
+  lbox(2.1, 1.72, 0.42, 13.8, 60.45, 3.25, P.black, 0);
+  placeSign(group, glowMaterials, makePlayClock('South End Zone Play Clock'), pt, 13.8, 60.20, 3.25, Math.PI, 0.48, 1.0);
+
+  // Field Retaining Wall Spirit Dasher Boards along West & East Lower Field Walls (s = -34, 0, +34)
+  const makeDasherSign = (line1, line2, name) => makeCanvasSign(
+    (c2, w, h) => {
+      c2.fillStyle = '#14171d';
+      c2.fillRect(0, 0, w, h);
+      c2.fillStyle = '#cfb991';
+      c2.fillRect(0, 0, w, 12);
+      c2.fillRect(0, h - 12, w, 12);
+      c2.fillStyle = '#e5cc96';
+      c2.textAlign = 'center';
+      c2.textBaseline = 'middle';
+      c2.font = '900 54px Georgia, serif';
+      c2.fillText(line1, w / 2, h * 0.42, w - 40);
+      c2.fillStyle = '#f3eee4';
+      c2.font = '800 24px "Helvetica Neue", Arial, sans-serif';
+      c2.fillText(line2, w / 2, h * 0.78, w - 40);
+    },
+    768,
+    128,
+    18.0,
+    1.65,
+    { emissive: true, emissiveIntensity: 0.24, name }
+  );
+  const dasherConfigs = [
+    [-32.58, -32.0, Math.PI * 0.5, 'BOILER UP!', 'PURDUE BOILERMAKER FOOTBALL', 'West Dasher N'],
+    [-32.58,   0.0, Math.PI * 0.5, 'ROSS-ADE STADIUM', 'ESTABLISHED 1924  ·  HOME OF THE BOILERMAKERS', 'West Dasher Mid'],
+    [-32.58,  32.0, Math.PI * 0.5, 'HAMMER DOWN!', 'PURDUE ATHLETICS  ·  BIG TEN', 'West Dasher S'],
+    [ 31.18, -32.0, -Math.PI * 0.5, 'HAIL PURDUE!', 'PURDUE STUDENT SECTION  ·  BOILER UP!', 'East Dasher N'],
+    [ 31.18,   0.0, -Math.PI * 0.5, 'ROSS-ADE STADIUM', 'ESTABLISHED 1924  ·  ROHRMAN FIELD', 'East Dasher Mid'],
+    [ 31.18,  32.0, -Math.PI * 0.5, 'BOILER UP!', 'HAMMER DOWN!  ·  PURDUE FOOTBALL', 'East Dasher S'],
+  ];
+  for (const [de, ds, dyaw, t1, t2, nm] of dasherConfigs) {
+    placeSign(group, glowMaterials, makeDasherSign(t1, t2, nm), pt, de, ds, 1.15, dyaw, 0.16, 0.78);
+  }
+
+  // =========================================================================
+  // 7c. 2ND-FLOOR CONCOURSE BENCHES, PICNIC TABLES, HIGH-TOP PUB TABLES & BINS
+  // =========================================================================
+  // 6 Slatted Wood & Black-Steel Concourse Spectator Benches along East 2nd-Floor Concourse (facing walkway)
+  for (const sb of [-40.0, -22.5, -3.5, 15.5, 34.5, 51.0]) {
+    lbox(0.58, 0.08, 2.4, 79.55, sb, cRh + 0.46, woodBench, 0);
+    lbox(0.09, 0.42, 2.4, 79.82, sb, cRh + 0.74, woodBench, 0);
+    for (const ds of [-0.95, 0.95]) {
+      lbox(0.56, 0.46, 0.08, 79.55, sb + ds, cRh + 0.23, P.black, 0);
+      lbox(0.08, 0.52, 0.08, 79.82, sb + ds, cRh + 0.70, P.black, 0);
+    }
+  }
+  // 4 Purdue Black & Gold Concourse Trash/Recycling Bins near concessions & vomitories
+  for (const sb of [-34.0, -7.0, 20.0, 48.0]) {
+    lbox(0.56, 0.92, 0.56, 79.65, sb, cRh + 0.46, P.black, 0);
+    lbox(0.60, 0.10, 0.60, 79.65, sb, cRh + 0.95, P.gold, 3);
+  }
+  // 5 High-Top Stadium Pub Tables along the SE Concourse Overlook (overlooking 160-ft Flagpole & Mackey Plaza!)
+  for (let pe = 48.0; pe <= 68.0; pe += 5.0) {
+    const [tx2, ty2, tz2] = pt(pe, 64.5, cRh);
+    m.cyl(0.32, 0.36, 0.06, tx2, ty2 + 0.03, tz2, P.black, 0, 10);
+    m.cyl(0.06, 0.06, 1.04, tx2, ty2 + 0.55, tz2, P.steel, 0, 8);
+    m.cyl(0.52, 0.52, 0.07, tx2, ty2 + 1.08, tz2, P.black, 0, 12);
+    m.cyl(0.55, 0.55, 0.04, tx2, ty2 + 1.08, tz2, P.gold, 3, 12);
+  }
+  // 4 Heavy-Duty Concourse Picnic Tables along the wide-open SE & SW Concourse Overlooks (open sky, zero scoreboard overhang!)
+  for (const [pe, ps] of [[42.0, 62.0], [50.0, 60.4], [60.0, 60.4], [-44.0, 62.0]]) {
+    const py = cRh;
+    lbox(2.2, 0.08, 0.88, pe, ps, py + 0.76, woodBench, 0);
+    lbox(2.2, 0.07, 0.34, pe, ps - 0.67, py + 0.46, woodBench, 0);
+    lbox(2.2, 0.07, 0.34, pe, ps + 0.67, py + 0.46, woodBench, 0);
+    for (const de of [-0.82, 0.82]) {
+      lbox(0.08, 0.76, 1.56, pe + de, ps, py + 0.38, P.black, 0);
+    }
+  }
+
+  // =========================================================================
+  // 7d. GPU-INSTANCED STADIUM BLEACHER BENCH SUPPORT PEDESTALS (1 DRAW CALL!)
+  // =========================================================================
+  const legTransforms = [];
+  for (const sideSign of [-1, 1]) {
+    for (let t = 0; t < TIERS; t++) {
+      if (t === 4) continue;
+      const eCenter = sideSign < 0 ? -34.2 - (t + 0.5) * STEP_W : 32.6 + (t + 0.5) * STEP_W;
+      const yTop = 2.2 + (t + 1) * STEP_H;
+      for (let sub = 0; sub < 3; sub++) {
+        const eRow = eCenter + sideSign * (sub - 1) * 1.18;
+        const rowFloor = yTop + (sub - 1) * 0.46;
+        for (let sL = -46.0; sL <= 53.0; sL += 5.5) {
+          if (sideSign > 0 && (t === 5 || t === 6) && EAST_VOMITORIES.some((v) => Math.abs(sL - v.s) < 3.0)) continue;
+          legTransforms.push(pt(eRow, sL, rowFloor + 0.21));
+        }
+      }
+    }
+  }
+  if (legTransforms.length > 0) {
+    const legGeo = new T.BoxGeometry(0.32, 0.40, 0.08);
+    const legMat = new T.MeshStandardMaterial({ color: '#2b3038', roughness: 0.65, metalness: 0.35 });
+    const legInst = new T.InstancedMesh(legGeo, legMat, legTransforms.length);
+    legInst.name = 'Ross-Ade Bleacher Bench Pedestals';
+    legInst.matrixAutoUpdate = false;
+    const ld = new T.Object3D();
+    ld.rotation.set(0, ROSS_ADE_YAW, 0);
+    for (let i = 0; i < legTransforms.length; i++) {
+      const [lx, ly, lz] = legTransforms[i];
+      ld.position.set(lx, ly, lz);
+      ld.updateMatrix();
+      legInst.setMatrixAt(i, ld.matrix);
+    }
+    legInst.instanceMatrix.needsUpdate = true;
+    legInst.updateMatrix();
+    group.add(legInst);
+  }
+
+  // =========================================================================
+  // 8. GPU-INSTANCED BOILERMAKER STADIUM CROWD (3 DRAW CALLS TOTAL!)
   // =========================================================================
   const fanSpots = [];
   let seed = 1869;
@@ -766,21 +1017,63 @@ export function buildRossAdeUpgrades(group, world, material, glowMaterials, ctx)
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-  // East Student Section stands (s: -18 .. +52, tiers t: 0..9 — energetic Gold & Black section striping!)
+  // East Student Section stands (s: -18 .. +52, tiers t: 0..9 — energetic Gold & Black section striping on multi-row bleachers!)
   for (let t = 0; t <= 9; t++) {
-    const eSeat = 32.6 + (t + 0.45) * STEP_W;
-    const yRh = 2.2 + (t + 1) * STEP_H + 0.25;
-    for (let s = -16; s <= 52; s += 1.75) {
-      if (EAST_VOMITORIES.some((v) => Math.abs(s - v.s) < 2.4)) continue;
-      if (rand() > 0.66) continue;
-      const stripeGold = Math.floor((s + 24) / 14) % 2 === 0;
+    if (t === 4) continue;
+    const eCenter = 32.6 + (t + 0.5) * STEP_W;
+    const yTop = 2.2 + (t + 1) * STEP_H;
+    for (const sub of [0, 2]) {
+      const eSeat = eCenter + (sub - 1) * 1.18;
+      const yRh = yTop + (sub - 1) * 0.46 + 0.20;
+      for (let s = -16; s <= 52; s += 2.35) {
+        if (EAST_VOMITORIES.some((v) => Math.abs(s - v.s) < 2.8)) continue;
+        if (rand() > 0.48) continue;
+        const stripeGold = Math.floor((s + 24) / 14) % 2 === 0;
+        fanSpots.push({
+          e: eSeat + (rand() - 0.5) * 0.22,
+          s: s + (rand() - 0.5) * 0.45,
+          rh: yRh,
+          yaw: ROSS_ADE_YAW - Math.PI * 0.5 + (rand() - 0.5) * 0.28,
+          gold: stripeGold ? rand() < 0.84 : rand() < 0.22,
+        });
+      }
+    }
+  }
+  // West Home Chairback stands (tasteful gameday Boilermaker crowd along lower-to-mid home sideline!)
+  for (let t = 0; t <= 6; t++) {
+    if (t === 4) continue;
+    const eCenter = -34.2 - (t + 0.5) * STEP_W;
+    const yTop = 2.2 + (t + 1) * STEP_H;
+    const eSeat = eCenter;
+    const yRh = yTop + 0.20;
+    for (let s = -38; s <= 44; s += 3.2) {
+      if (rand() > 0.36) continue;
       fanSpots.push({
-        e: eSeat + (rand() - 0.5) * 0.45,
-        s: s + (rand() - 0.5) * 0.45,
+        e: eSeat + (rand() - 0.5) * 0.28,
+        s: s + (rand() - 0.5) * 0.55,
         rh: yRh,
-        yaw: ROSS_ADE_YAW - Math.PI * 0.5 + (rand() - 0.5) * 0.28,
-        gold: stripeGold ? rand() < 0.84 : rand() < 0.22,
+        yaw: ROSS_ADE_YAW + Math.PI * 0.5 + (rand() - 0.5) * 0.28,
+        gold: rand() < 0.58,
       });
+    }
+  }
+  // North End Zone All-American Marching Band & Alumni bleachers
+  for (let seg = 3; seg <= 8; seg++) {
+    const am = Math.PI + ((seg + 0.5) / 12) * Math.PI;
+    for (let t = 0; t <= 3; t++) {
+      const rMid = R_INNER + (t + 0.5) * ((R_OUTER - R_INNER) / TIERS);
+      const yRh = 2.2 + (t + 1) * STEP_H + 0.22;
+      for (let k = -2; k <= 2; k++) {
+        if (rand() > 0.55) continue;
+        const a = am + k * 0.045;
+        fanSpots.push({
+          e: NORTH_CENTER_E + Math.cos(a) * rMid,
+          s: S_CURVE + Math.sin(a) * rMid,
+          rh: yRh,
+          yaw: ROSS_ADE_YAW - (a - Math.PI * 1.5),
+          gold: rand() < 0.72,
+        });
+      }
     }
   }
   // Full 9-Tier South End Zone Safe-Standing Student Section under the Monster Jumbotron!

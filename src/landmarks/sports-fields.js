@@ -1391,16 +1391,8 @@ export function buildSportsFields(scene, world) {
         addFootballGoalpost(clusters.rossAde.props, world, gx, gz, -ux * dir, -uz * dir);
       }
       addPylons(clusters.rossAde.props, world, rect);
-      // Team sideline bench areas & heated tents on East & West aprons
-      for (const side of [-1, 1]) {
-        const sx = cx + vx * (lenV * 0.5 + 3.8) * side;
-        const sz = cz + vz * (lenV * 0.5 + 3.8) * side;
-        const sy = world.ground(sx, sz) + 0.25;
-        clusters.rossAde.props.box(0.65, 0.52, 24.0, sx, sy + 0.26, sz, '#c8cfd6', yawU);
-        // Purdue Old Gold & Black medical/coach canopy tent
-        clusters.rossAde.props.box(3.0, 2.5, 4.2, sx + vx * side * 2.2, sy + 1.3, sz + vz * side * 2.2, '#23262b', yawU);
-        clusters.rossAde.props.box(3.2, 0.35, 4.4, sx + vx * side * 2.2, sy + 2.65, sz + vz * side * 2.2, '#cfb991', yawU);
-      }
+      // Detailed heated team benches, 4-post medical tents, Gatorade tables, yard markers & chain crew
+      // are built inside ross-ade-concourse.js so Rohrman Field sidelines match the upgraded stadium bowl.
       continue;
     }
 

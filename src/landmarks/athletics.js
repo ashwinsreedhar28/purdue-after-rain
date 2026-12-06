@@ -452,29 +452,55 @@ function buildRossAde(scene, world, material, glowMaterials) {
   lbox(1.1, 2.3, sideLen, 31.8, sideMid, 0.95, P.brickDeep, 1);
   lbox(1.3, 0.32, sideLen + 0.6, 31.8, sideMid, 2.15, P.gold, 3);
 
-  // West & East stepped risers
+  // West & East stepped risers with REAL 3-row-per-tier aluminum bleacher benches & West Home chairbacks!
+  const benchSilver = '#cdd3da';
+  const addBleacherTier = (eCenter, sStart, sEnd, yTop, sideSign, t) => {
+    const sLen = sEnd - sStart;
+    const sMid = (sStart + sEnd) * 0.5;
+    const stepW = 3.85;
+    const riserH = t === tiers - 1 ? 3.2 : 2.35;
+    const yMid = yTop - riserH * 0.5;
+    // Solid stepped concrete riser deck
+    lbox(stepW + 0.25, riserH, sLen, eCenter, sMid, yMid, P.concrete, 4);
+    // Mid-bowl walkway tier (t=4) stays open concrete promenade with gold front fascia lip
+    if (t === 4) {
+      lbox(0.24, 0.22, sLen - 0.3, eCenter - sideSign * (stepW * 0.46), sMid, yTop + 0.10, P.gold, 3);
+      return;
+    }
+    // 3 real stepped bleacher bench rows per 3.85m tier (30+ visible rows up each sideline!)
+    const isWestHomeChairback = sideSign < 0 && t <= 6 && sLen > 40;
+    for (let sub = 0; sub < 3; sub++) {
+      // Inner-to-outer offset across the 3.85m concrete tread
+      const offsetOut = (sub - 1) * 1.18;
+      const eRow = eCenter + sideSign * offsetOut;
+      const rowFloor = yTop + (sub - 1) * 0.46;
+      // Stepped concrete sub-riser beneath rows 1 & 2
+      if (sub > 0) {
+        lbox(1.16, 0.46 * sub, sLen - 0.2, eRow, sMid, yTop + 0.23 * sub - 0.46, P.concreteDark, 4);
+      }
+      // Raised aluminum or Purdue Gold/Black bleacher seat plank (floating +0.38m above footwell!)
+      const plankCol = isWestHomeChairback
+        ? P.black
+        : (t % 3 === 0 && sub === 1) ? P.gold : benchSilver;
+      const plankFin = isWestHomeChairback ? 0 : (plankCol === P.gold ? 3 : 0);
+      lbox(0.40, 0.08, sLen - 0.5, eRow, sMid, rowFloor + 0.42, plankCol, plankFin);
+      // Contoured backrest rail on West Home chairback sections (s = -32..+32)
+      if (isWestHomeChairback) {
+        lbox(0.10, 0.38, Math.min(64.0, sLen - 1.2), eRow + sideSign * 0.20, sMid, rowFloor + 0.66, P.black, 0);
+        lbox(0.12, 0.07, Math.min(64.0, sLen - 1.2), eRow + sideSign * 0.20, sMid, rowFloor + 0.87, P.gold, 3);
+      }
+    }
+  };
+
   for (let t = 0; t < tiers; t++) {
-    const frac = t / (tiers - 1);
     const stepW = 3.85;
     const stepH = 1.82;
     const yTop = 2.2 + (t + 1) * stepH;
     const eWest = -34.2 - (t + 0.5) * stepW;
     const eEast = 32.6 + (t + 0.5) * stepW;
-    // Lower riser base sits on preceding tier or descends to ground on outer rings
-    const riserH = t === tiers - 1 ? 3.2 : 2.35;
-    const yMid = yTop - riserH * 0.5;
-    // Alternate Boilermaker concrete, Old Gold upper/lower bands, and charcoal seating rows
-    const seatCol =
-      t === 4 || t === 5
-        ? P.concrete
-        : t % 2 === 0
-          ? P.gold
-          : P.black;
-    const seatFin = t === 4 || t === 5 ? 4 : 0;
 
     // West sideline tier
-    lbox(stepW + 0.25, riserH, sideLen, eWest, sideMid, yMid, P.concrete, 4);
-    lbox(stepW * 0.72, 0.34, sideLen - 0.6, eWest + 0.25, sideMid, yTop + 0.12, seatCol, seatFin);
+    addBleacherTier(eWest, sCurve, sSouth, yTop, -1, t);
 
     // East sideline tier (carve clean walk-through openings at t=5..6 for the 5 real Student Section vomitories!)
     if (t === 5 || t === 6) {
@@ -487,35 +513,44 @@ function buildRossAde(scene, world, material, glowMaterials) {
         [46.8, sSouth],
       ];
       for (const [sA, sB] of eastSegs) {
-        const sLen = sB - sA;
-        const sMid = (sA + sB) * 0.5;
-        lbox(stepW + 0.25, riserH, sLen, eEast, sMid, yMid, P.concrete, 4);
-        lbox(stepW * 0.72, 0.34, Math.max(0.5, sLen - 0.3), eEast - 0.25, sMid, yTop + 0.12, seatCol, seatFin);
+        addBleacherTier(eEast, sA, sB, yTop, 1, t);
       }
     } else {
-      lbox(stepW + 0.25, riserH, sideLen, eEast, sideMid, yMid, P.concrete, 4);
-      lbox(stepW * 0.72, 0.34, sideLen - 0.6, eEast - 0.25, sideMid, yTop + 0.12, seatCol, seatFin);
+      addBleacherTier(eEast, sCurve, sSouth, yTop, 1, t);
     }
   }
 
-  // Mid-bowl concourse vomitory portals + vertical aisle stair bands along West & East
+  // Mid-bowl concourse vomitory portals + vertical aisle stair bands & steel center handrails along West & East
   for (let s = -40; s <= 48; s += 14.5) {
     // West vomitory dark portals at mid-tier (t=4) — East side now uses the 5 real open walk-through vomitories!
     lbox(1.6, 2.5, 4.4, -50.6, s, 11.4, P.black, 0);
     lbox(1.9, 0.45, 5.2, -50.4, s, 12.8, P.limestone, 3);
-    // Crisp concrete stair aisles running up the stands (angled strips)
+    // Crisp concrete stair aisles running up the stands + steel center handrail on every aisle!
     for (const side of [-1, 1]) {
       const eMid = side < 0 ? -55.0 : 53.5;
-      const g = new T.BoxGeometry(43.0, 0.28, 1.35);
+      const g = new T.BoxGeometry(43.0, 0.34, 1.45);
       g.rotateZ(side < 0 ? -0.44 : 0.44);
       g.rotateY(fieldYaw);
-      const [wx, wy, wz] = pt(eMid, s + 7.2, 12.4);
+      const [wx, wy, wz] = pt(eMid, s + 7.2, 12.65);
       g.translate(wx, wy, wz);
       m.add(g, P.limestone, 4);
+      // Black steel center handrail climbing the entire aisle
+      const gRail = new T.BoxGeometry(42.5, 0.08, 0.08);
+      gRail.rotateZ(side < 0 ? -0.44 : 0.44);
+      gRail.rotateY(fieldYaw);
+      const [rx, ry, rz] = pt(eMid, s + 7.2, 13.68);
+      gRail.translate(rx, ry, rz);
+      m.add(gRail, P.steel, 0);
+      // Vertical handrail stanchions along the aisle
+      for (let ti = 0; ti <= 10; ti += 2) {
+        const eP = side < 0 ? -34.2 - (ti + 0.5) * 3.85 : 32.6 + (ti + 0.5) * 3.85;
+        const yP = 2.2 + (ti + 1) * 1.82;
+        lbox(0.08, 1.02, 0.08, eP, s + 7.2, yP + 0.58, P.steel, 0);
+      }
     }
   }
 
-  // North Horseshoe Curved Bowl (12 radial segments sweeping from West to East)
+  // North Horseshoe Curved Bowl (12 radial segments sweeping from West to East, each with 2 real aluminum bleacher rows per tier!)
   const curveSegs = 12;
   const northCenterE = -0.7;
   const rInner = 32.5;
@@ -533,7 +568,7 @@ function buildRossAde(scene, world, material, glowMaterials) {
     lbox(chordIn, 2.3, 1.1, weIn, wsIn, 0.95, P.brickDeep, 1, segYaw);
     lbox(chordIn + 0.2, 0.32, 1.3, weIn, wsIn, 2.15, P.gold, 3, segYaw);
 
-    // 11 stepped tiers around the north horseshoe curve
+    // 11 stepped tiers around the north horseshoe curve with raised aluminum & gold bleacher bench planks!
     for (let t = 0; t < tiers; t++) {
       const rMid = rInner + (t + 0.5) * dr;
       const chord = 2 * rMid * Math.sin(Math.PI / (2 * curveSegs)) + 0.55;
@@ -541,10 +576,18 @@ function buildRossAde(scene, world, material, glowMaterials) {
       const riserH = t === tiers - 1 ? 3.2 : 2.35;
       const ce = northCenterE + Math.cos(am) * rMid;
       const cs = sCurve + Math.sin(am) * rMid;
-      const seatCol =
-        t === 4 || t === 5 ? P.concrete : t % 2 === 0 ? P.gold : P.black;
       lbox(chord, riserH, dr + 0.35, ce, cs, yTop - riserH * 0.5, P.concrete, 4, segYaw);
-      lbox(chord * 0.96, 0.32, dr * 0.72, ce, cs, yTop + 0.12, seatCol, t === 4 || t === 5 ? 4 : 0, segYaw);
+      if (t !== 4) {
+        for (const sub of [-0.95, 0.85]) {
+          const rBench = rMid + sub;
+          const bChord = 2 * rBench * Math.sin(Math.PI / (2 * curveSegs)) - 0.15;
+          const be = northCenterE + Math.cos(am) * rBench;
+          const bs = sCurve + Math.sin(am) * rBench;
+          const bY = yTop + (sub > 0 ? 0.42 : 0.0) + 0.38;
+          const bCol = (t % 3 === 0 && sub > 0) ? P.gold : benchSilver;
+          lbox(bChord, 0.08, 0.42, be, bs, bY, bCol, bCol === P.gold ? 3 : 0, segYaw);
+        }
+      }
     }
 
     // Outer exterior horseshoe brick facade wall dropping cleanly into sloped hillside
