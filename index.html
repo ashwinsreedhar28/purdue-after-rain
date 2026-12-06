@@ -4,14 +4,15 @@
 <link rel="canonical" href="https://purdueafterrain.com/">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Purdue After Rain"><meta property="og:title" content="Purdue After Rain — Playable 3D Purdue Campus"><meta property="og:description" content="Explore Purdue University's West Lafayette campus, State Street, Ross-Ade, and Purdue Airport (KLAF) in 3D — drive the Boilermaker Special, fly planes, skydive, and play online."><meta property="og:url" content="https://purdueafterrain.com/">
 <meta name="twitter:card" content="summary"><meta name="twitter:title" content="Purdue After Rain — Playable 3D Purdue Campus"><meta name="twitter:description" content="Explore Purdue's West Lafayette campus and Purdue Airport (KLAF) in a free playable 3D browser world.">
-<title>Purdue After Rain</title><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23151a20'/%3E%3Crect x='4' y='4' width='56' height='56' rx='11' fill='none' stroke='%23cfb991' stroke-width='3'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Georgia,serif' font-weight='900' font-size='40' fill='%23cfb991'%3EP%3C/text%3E%3C/svg%3E"><link rel="stylesheet" href="./src/style.css"><!-- story-dev --><link rel="stylesheet" href="./src/story.css"><!-- /story-dev -->
+<title>Purdue After Rain</title><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23151a20'/%3E%3Crect x='4' y='4' width='56' height='56' rx='11' fill='none' stroke='%23cfb991' stroke-width='3'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Georgia,serif' font-weight='700' font-size='40' fill='%23cfb991'%3EP%3C/text%3E%3C/svg%3E"><link rel="stylesheet" href="./src/style.css"><!-- story-dev --><link rel="stylesheet" href="./src/story.css"><!-- /story-dev -->
 <style>body{margin:0;background:#151a20;color:#eee} [hidden]{display:none!important}</style>
 <script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script></head>
 <body>
 <canvas id="scene" aria-label="Three-dimensional campus"></canvas>
+<div id="walc-crossing" aria-hidden="true" hidden></div>
 <header><div class="wordmark"><span class="mark" aria-hidden="true">P</span><div>PURDUE AFTER RAIN<small>WEST LAFAYETTE, INDIANA</small></div></div><div class="toolbar"><button id="time-quick" type="button" title="Cycle time of day (Day · Sunset · Night · Auto)">☀ Day</button><button id="photo-button" type="button" hidden title="Freeze-frame Photo Mode (O)">Photo <kbd>O</kbd></button><button id="passport-button" type="button" hidden title="Campus Passport &amp; Purdue milestones">Passport</button><button id="character-button" type="button" title="Customize your Boilermaker">Avatar</button><!-- story-dev --><button id="story-button" hidden>Journal <kbd>L</kbd></button><!-- /story-dev --><button id="chat-button" type="button" hidden>Chat <kbd>T</kbd></button><button id="map-button">Map <kbd>M</kbd></button><button id="settings-button">Settings</button></div></header>
 <main id="title">
-<div class="tag"><span></span> CAMPUS EXPLORER</div>
+<div class="tag"><span></span>Unofficial fan-made campus simulator</div>
 <h1>Purdue<br><em>After Rain</em></h1>
 <p>Cross campus on foot, swing above State Street, or catch the bus down to the Levee.</p>
 <label class="major-choice" for="title-major">Your major<select id="title-major"></select></label>
@@ -38,6 +39,7 @@
   <button id="ampm-checkout" type="button" hidden>Checkout <kbd>E</kbd></button>
   <button id="phi-stairs" type="button" hidden><span>Use stairs</span> <kbd>E</kbd></button>
   <button id="phi-door" type="button" hidden>Enter Phi Delta Theta <kbd>I</kbd></button>
+  <button id="walc-test-door" type="button" hidden><span>Enter WALC</span> <kbd>I</kbd></button>
   <button id="football-join" type="button" hidden>Join football catch <kbd>F</kbd></button>
   <button id="football-throw" type="button" hidden>Throw football <kbd>X</kbd></button>
   <button id="die-play" type="button" hidden>Play Beer Die vs Mark &amp; Kirby <kbd>G</kbd></button>
@@ -61,6 +63,10 @@
 <div id="model-phi-actions" role="group" aria-label="Model Phi outside Phi Delta Theta" hidden>
   <button id="model-phi-ignore" type="button">Ignore</button>
   <button id="model-phi-talk" type="button">Talk to Model Phi <kbd>C</kbd></button>
+</div>
+<div id="walc-couch-actions" role="group" aria-label="WALC couch encounter" hidden>
+  <button id="walc-couch-report" type="button">Report</button>
+  <button id="walc-couch-away" type="button">Walk away</button>
 </div>
 <button id="ampm-sleeper-btn" type="button" hidden>Talk to sleeping man <kbd>C</kbd></button>
 <button id="info-kiosk" type="button" hidden><span id="info-kiosk-name">Campus Information</span> · Open Map <kbd>E</kbd></button>
@@ -399,7 +405,7 @@
     <a href="https://x.com/jitcoinowner" aria-label="@jitcoinowner on X" target="_blank" rel="noopener">@jitcoinowner</a>
     <a href="https://github.com/joonyeoup/purdue-after-rain" target="_blank" rel="noopener">GitHub</a>
   </nav>
-  <span>Unofficial campus simulation</span>
+  <span>Unofficial fan-made campus simulator</span>
   <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
 </footer>
 <script type="module" src="./src/main.js"></script></body></html>

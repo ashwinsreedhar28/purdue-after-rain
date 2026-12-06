@@ -962,9 +962,9 @@ export function customPerson(initialProfile = DEFAULT_PROFILE, options = {}) {
   let sharedLegGeo = null;
   let sharedArmGeo = null;
   let nameBadge = null;
-  let low = 0;
   let lastDist = 0;
   let sprintBlend = 0;
+  let stairBlend = 0;
 
   function disposeSegmentGeos() {
     torsoMesh.geometry?.dispose?.();
@@ -1024,8 +1024,6 @@ export function customPerson(initialProfile = DEFAULT_PROFILE, options = {}) {
   };
 
   function height(amount) {
-    if (amount === low) return;
-    low = amount;
     torso.position.y = -amount * 0.38;
     torso.position.z = amount * 0.10;
     for (let i = 0; i < 2; i++) {
@@ -1035,13 +1033,16 @@ export function customPerson(initialProfile = DEFAULT_PROFILE, options = {}) {
     }
   }
 
-  function pose(distance, moving, air = false, crouch = 0, action = 0, elapsed = 0) {
+  function pose(distance, moving, air = false, crouch = 0, action = 0, elapsed = 0, stairMotion = 0) {
     height(crouch);
     const delta = Math.abs(distance - lastDist);
     lastDist = distance;
     const rawSprint = moving && !air && crouch < 0.2 && delta > 0.001 && delta < 1
       ? T.MathUtils.clamp((delta - 0.095) / 0.095, 0, 1) : 0;
     sprintBlend += (rawSprint - sprintBlend) * 0.22;
+    stairBlend += ((moving && !air ? stairMotion : 0) - stairBlend) * 0.3;
+    const climbing = Math.max(0, stairBlend);
+    const descending = Math.max(0, -stairBlend);
 
     const strideAmp = (0.48 + sprintBlend * 0.22) - crouch * 0.18;
     const phase = distance * (4.6 - sprintBlend * 0.45);
@@ -1053,6 +1054,7 @@ export function customPerson(initialProfile = DEFAULT_PROFILE, options = {}) {
     torso.position.y = -crouch * 0.38 + bob;
     torso.position.z = crouch * 0.10;
     torso.rotation.x = air ? 0.18 : moving ? (0.045 + sprintBlend * 0.15) * (1 - crouch * 0.4) + crouch * 0.22 : crouch * 0.24;
+    torso.rotation.x += climbing * 0.23 - descending * 0.11;
     torso.rotation.y = air ? 0 : moving ? -stride * (0.09 + sprintBlend * 0.07) : 0;
     torso.rotation.z = air ? 0 : moving ? stride * 0.028 : 0;
 
@@ -1064,8 +1066,10 @@ export function customPerson(initialProfile = DEFAULT_PROFILE, options = {}) {
         shoulder.rotation.x = i === 0 ? -1.45 : -0.78;
         shoulder.rotation.z = i === 0 ? -0.18 : 0.18;
       } else {
-        hip.rotation.x = step - crouch * 0.34;
-        shoulder.rotation.x = -step * (0.86 + sprintBlend * 0.24);
+        const swing = Math.max(0, -step);
+        hip.rotation.x = step - crouch * 0.34 - swing * climbing * 0.7 + step * descending * 0.22;
+        hip.scale.y *= 1 - swing * (climbing * 0.37 + descending * 0.20);
+        shoulder.rotation.x = -step * (0.86 + sprintBlend * 0.24) - descending * 0.23;
         shoulder.rotation.z = moving ? (i === 0 ? -0.055 : 0.055) : (i === 0 ? -0.04 : 0.04);
       }
     }

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { drawGoldP } from './gold-p.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Birck Boilermaker Golf Complex — Ackerman-Allen Course (wrapping Tower Acres on the NW)
@@ -420,30 +421,14 @@ function createGolfSignMaterial() {
   return new T.MeshLambertMaterial({ map: tex });
 }
 
-// High-DPI transparent CanvasTexture for the Purdue Water Tower Motion "P" logo
-function createWaterTowerLogoMaterial() {
+// High-DPI transparent CanvasTexture for the water tower’s gold P
+function createWaterTowerLetterMaterial() {
   const c = document.createElement('canvas');
   c.width = 512; c.height = 256;
   const ctx = c.getContext('2d');
   ctx.clearRect(0, 0, 512, 256);
 
-  // Stylized Purdue Motion "P" (italicized slanted block P in Old Gold with thick Black outline)
-  ctx.save();
-  ctx.translate(256, 128);
-  ctx.transform(1, 0, -0.24, 1, 0, 0);
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = '900 185px Impact, "Arial Black", sans-serif';
-  ctx.lineJoin = 'round';
-  ctx.lineWidth = 22;
-  ctx.strokeStyle = '#181818';
-  ctx.strokeText('P', 0, 8);
-  ctx.fillStyle = '#cfb991';
-  ctx.fillText('P', 0, 8);
-  ctx.lineWidth = 5;
-  ctx.strokeStyle = '#f3e5c3';
-  ctx.strokeText('P', 0, 8);
-  ctx.restore();
+  drawGoldP(ctx, 256, 136, 185);
 
   const tex = new T.CanvasTexture(c);
   tex.colorSpace = T.SRGBColorSpace;
@@ -487,7 +472,7 @@ function makeGlowCross(x, y, z, size) {
 // Build the iconic Purdue University Water Tower at (-924.8, -577.2):
 // Real 1960 1.5-million-gallon CB&I radial-cone elevated tank — 142 ft (43.3 m) tall × 92 ft (28.0 m) wide
 // on 12 battered tubular steel columns + central riser, X-bracing, rooftop safety rail, adjacent NE pump house,
-// perimeter chain-link fence, 3 Motion "P" logos, and authentic FAA flashing red apex beacon + 4 steady red side markers.
+// perimeter chain-link fence, 3 gold letters, and authentic FAA flashing red apex beacon + 4 steady red side markers.
 // (Authentic night lighting: un-floodlit white tank silhouette topped by a live-flashing FAA L-864 red beacon!)
 function buildWaterTower(world, finishMaterial) {
   const group = new T.Group();
@@ -658,8 +643,8 @@ function buildWaterTower(world, finishMaterial) {
   const towerMesh = batch.finishMesh(finishMaterial, 'Purdue Water Tower Structure', true);
   if (towerMesh) group.add(towerMesh);
 
-  // 3 Curved Purdue Motion "P" logos wrapping the cylindrical belly wall (South toward Slayter/Tower Dr, ENE toward Mackey/Ross-Ade, WNW toward Golf/Cherry Ln)
-  const logoMat = createWaterTowerLogoMaterial();
+  // 3 Curved gold letters wrapping the cylindrical belly wall (South toward Slayter/Tower Dr, ENE toward Mackey/Ross-Ade, WNW toward Golf/Cherry Ln)
+  const logoMat = createWaterTowerLetterMaterial();
   const logoParts = [];
   const logoMidY = (tankBellyBot + tankBellyTop) * 0.5;
   for (const rotY of [0.02, Math.PI * 0.68, Math.PI * 1.35]) {

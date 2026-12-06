@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { drawGoldP } from './gold-p.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { landmarkBuilder } from '../landmark-builder.js';
 import { enhanceCharacterMaterial } from '../character-lighting.js';
@@ -274,7 +275,7 @@ function makeGroundMural(world, cx, cz, width, depth, yaw, canvasW, canvasH, dra
 // Satellite- & Purdue.edu-verified 3rd Street Pedestrian Corridor pavement murals:
 // 1. East Gateway between Lawson CS & University St Parking Garage ("PURDUE UNIVERSITY" + iconic campus badges)
 // 2. Mid-block 3rd St branding banner ("EVERY GIANT LEAP STARTS WITH ONE SMALL STEP")
-// 3. Large Purdue Motion "P" street mural at 3rd St Mall & Waldron St (immediately west of University St Parking Garage)
+// 3. Large gold P street mural at 3rd St Mall & Waldron St (immediately west of University St Parking Garage)
 // 4. West Gateway "PURDUE UNIVERSITY" stencil at 3rd St Mall & Martin Jischke Dr (beside the piano corner)
 function buildThirdStreetMurals(scene, world) {
   const eastGroup = new T.Group();
@@ -413,29 +414,13 @@ function buildThirdStreetMurals(scene, world) {
   );
   if (midBanner) eastGroup.add(midBanner);
 
-  // 3. Giant Painted Purdue Motion "P" Intersection Street Mural at 3rd St Mall & Waldron St (-349.8, 148.0)
-  // Directly verified pixel-for-pixel on Esri aerial immediately west of University Street Parking Garage!
+  // 3. Painted gold P at the intersection at 3rd St Mall & Waldron St (-349.8, 148.0)
   const waldronP = makeGroundMural(
     world, -349.8, 148.0, 12.2, 9.2, 0.02, 512, 384,
     (ctx, w, h) => {
-      ctx.save();
-      ctx.translate(w * 0.5, h * 0.52);
-      ctx.transform(1, 0, -0.26, 1, 0, 0);
-      ctx.font = '900 300px Georgia, serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.lineJoin = 'miter';
-      ctx.lineWidth = 34;
-      ctx.strokeStyle = 'rgba(235, 230, 218, 0.92)';
-      ctx.strokeText('P', 0, 8);
-      ctx.lineWidth = 14;
-      ctx.strokeStyle = 'rgba(24, 26, 30, 0.92)';
-      ctx.strokeText('P', 0, 8);
-      ctx.fillStyle = 'rgba(196, 163, 88, 0.92)';
-      ctx.fillText('P', 0, 8);
-      ctx.restore();
+      drawGoldP(ctx, w * 0.5, h * 0.52 + 8, 300);
     },
-    '3rd Street & Waldron Motion P Street Mural'
+    '3rd Street & Waldron Gold P Street Mural'
   );
   if (waldronP) eastGroup.add(waldronP);
 
@@ -732,7 +717,7 @@ export function buildThirdStreetPlaza(scene, world, finishMaterial) {
     child.updateMatrix();
   }
 
-  // 4. Verified 3rd Street pavement murals (Lawson/Parking Garage East Gateway + Giant Leap banner + Waldron Motion P + West Gateway)
+  // 4. Verified 3rd Street pavement murals (Lawson/Parking Garage East Gateway + Giant Leap banner + Waldron gold P + West Gateway)
   const murals = buildThirdStreetMurals(scene, world);
 
   // 5. Animated Purdue student seated at the outdoor corner piano playing it!

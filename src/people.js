@@ -166,7 +166,7 @@ function part(group, geo, mat, x, y, z) {
 
 export const jacketColors = ['#d4b782', '#8a5963', '#79949d'];
 
-export function person(jacket, skin = '#ac765b', styleSeed) {
+export function person(jacket, skin = '#ac765b', styleSeed, { backpack = true } = {}) {
   const model = new T.Group();
   const coat = enhanceCharacterMaterial(new T.MeshLambertMaterial({ color: jacket }));
   const tone = enhanceCharacterMaterial(new T.MeshLambertMaterial({ color: skin }));
@@ -182,7 +182,7 @@ export function person(jacket, skin = '#ac765b', styleSeed) {
   part(torso, chestGeometry, coat, 0, 0, 0);
   part(torso, headGeometry, tone, 0, 1.65, .025);
   part(torso, headGeo, detailMaterial, 0, 0, 0);
-  part(torso, packGeo, detailMaterial, 0, 0, 0);
+  if (backpack) part(torso, packGeo, detailMaterial, 0, 0, 0);
 
   const pivots = [];
   let low = 0;
