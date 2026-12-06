@@ -2,6 +2,7 @@ import { ampmDoorPoint, buildAmpmInterior } from './landmarks/ampm-interior.js';
 import { campusFires } from './bonfires.js';
 import { paintEditor, sprayPaint } from './spray-paint.js';
 import { buildPhiInterior } from './landmarks/phi-interior.js';
+import { buildWalcInteriorTest } from './landmarks/walc-interior-test.js';
 import { buildPhiGrounds } from './landmarks/phi-grounds.js';
 import { crouchFlag, punchFlag, waveFlag, emoteDuration } from './emotes.js';
 import { majors, majorById, undeclared } from './majors.js';
@@ -132,7 +133,7 @@ const landmarks=[
   ['Shreve Hall','Shreve Hall',-947.8,204.5],
   ['Target','Target',479.3,499.2],
   ['Neon Cactus','Neon Cactus',1129,584.7],
-  ['WALC','Wilmeth Active Learning Center (WALC)',48,130,[2,135,.12]],
+  ['WALC','Wilmeth Active Learning Center (WALC)',48,130,[20.75,135,.12],null,null,[31,135]],
   ['Earhart Hall','Earhart Hall',-947.4,304.5,[-939,351,-.04]],
   ['Cary Quadrangle','Cary Quadrangle South (CQS)',-344,-363.5,[-349,-316,.10]],
   ['Windsor Halls','Windsor Halls',-607.2,220.5],
@@ -345,6 +346,7 @@ async function boot(){
   const squirrels=campusSquirrels(scene,world);
   const deliveries=deliveryRobots(scene,world);
   const phi=buildPhiInterior(scene,finishMaterial);
+  const walc=buildWalcInteriorTest(scene,finishMaterial);
   const store=buildAmpmInterior(scene,finishMaterial);
   const paint=sprayPaint(scene,paintable,[phi.model,store.model]);
   const fountainRun=createFountainRun(scene,world);
@@ -417,6 +419,8 @@ async function boot(){
   const map=campusMap(world,poi,shops,guide,{walk:follow,visit:travel,onlinePositions:()=>online.mapPositions()});
   const position=avatar.model.position, velocity=new T.Vector3();
   const phiStairs=$('#phi-stairs'), phiDoor=$('#phi-door'), phiEntry=$('#phi-entry'), phiForm=$('#phi-entry-form');
+  const walcDoor=$('#walc-test-door'), walcFade=$('#walc-crossing');
+  let walcCrossing=null;
   const fraternityDialog=$('#fraternity-challenge'), fraternityForm=$('#fraternity-answers');
   let challenger=null;
   const storeDoor=$('#ampm-door'), checkoutButton=$('#ampm-checkout'), shopDialog=$('#ampm-shop');
@@ -731,6 +735,8 @@ async function boot(){
     indoors=room!==null;
     if(room===phi)phi.enter();
     else phi.hide();
+    if(room===walc)walc.enter();
+    else walc.hide();
     store.model.visible=room===store;
     document.body.classList.toggle('inside',indoors);
     document.body.classList.toggle('inside-phi',room===phi);
@@ -752,6 +758,7 @@ async function boot(){
     return null;
   }
   function travel(p){
+    finishWalcCrossing();
     setIndoors(null);
     neighborhood.ampm.resetChase();policeChase=false;
     health=100;lastHeat=-Infinity;
@@ -786,7 +793,7 @@ async function boot(){
   }
   $('#nav-stop').addEventListener('click',()=>{fountainRun.clearGuideOwnership();guide.clear();nextHud=0;});
   function blocked(x,z,y){
-    if(indoorRoom)return indoorRoom.blocked(x,z);
+    if(indoorRoom)return indoorRoom.blocked(x,z,y);
     const b=world.buildingAt(x,z,y+1.58);
     return b&&y<b.top-.1;
   }
@@ -1181,8 +1188,8 @@ async function boot(){
   squirrelButton.addEventListener('click',meetSquirrel);
   function nearDoor(room=phi){
     if(indoorRoom&&indoorRoom!==room)return false;
-    if(indoorRoom===phi&&phi.level!=='main')return false;
-    const point=indoors?room.exit:room===phi?phiExterior:ampmDoorPoint;
+    if((indoorRoom===phi||indoorRoom===walc)&&room.level!=='main')return false;
+    const point=indoors?room.exit:room===phi?phiExterior:room===walc?walc.exterior:ampmDoorPoint;
     const surface=indoors?room.floor:world.ground(position.x,position.z);
     return Math.abs(position.y-surface)<1.8&&playing&&!riding&&!bus&&!anchor&&!isCaught()&&
       ampmArrest===null&&!policeChase&&distanceTo(point)<(indoors?1.8:room===phi?3.3:3.0);
@@ -1220,17 +1227,84 @@ async function boot(){
     crossDoor(phi,true);
   });
   function crossDoor(room,enter){
-    const [x,z]=enter?room.spawn:room===phi?phiExterior:ampmDoorPoint;
-    const [targetX,targetZ]=enter?room.lookAt:room===phi?[x,z-5]:[x,z+5];
+    const [x,z]=enter?room.spawn:room===phi?phiExterior:room===walc?walc.exterior:ampmDoorPoint;
+    const [targetX,targetZ]=enter?room.lookAt:room===walc?[x-5,z]:room===phi?[x,z-5]:[x,z+5];
     setIndoors(enter?room:null);
     clear();resetEmotes();velocity.set(0,0,0);guide.clear();
     position.set(x,enter?room.floor+.30:world.ground(x,z)+.3,z);
     yaw=Math.atan2(targetX-x,z-targetZ);pitch=-.02;
     avatar.model.rotation.y=Math.PI-yaw;
-    grounded=true;focus=room===phi?(enter?'Phi Delta Theta · '+phi.label:'Phi Delta Theta'):'AM:PM General Store';nextHud=0;
+    grounded=true;focus=room===phi?(enter?'Phi Delta Theta · '+phi.label:'Phi Delta Theta'):room===walc?'WALC':'AM:PM General Store';nextHud=0;
     if(enter){pete.reset(true);sound.silence();special.silence();flyable.silence();parachute.cancel();parachute.silence();bigDrum.silence();campusMusic.silence();fountainRun.silenceAudio();}
   }
   phiDoor.addEventListener('click',useDoor);
+  function finishWalcCrossing(){
+    if(!walcCrossing)return;
+    walcCrossing=null;
+    walcFade.hidden=true;
+    walcFade.style.opacity='0';
+    nextHud=0;
+  }
+  function useWalcDoor(){
+    const enter=indoorRoom!==walc;
+    const atDoor=nearDoor(walc);
+    if(!playing||walcCrossing||(enter&&!atDoor))return false;
+    if(reducedMotion){
+      crossDoor(walc,enter);
+      return true;
+    }
+    walcCrossing={enter,atDoor,time:0,fromX:position.x,fromZ:position.z,passed:false};
+    walcFade.hidden=false;
+    walcDoor.hidden=true;
+    clear();resetEmotes();velocity.set(0,0,0);
+    if(atDoor){
+      yaw=enter?Math.PI/2:-Math.PI/2;pitch=-.02;
+      avatar.model.rotation.y=yaw;
+    }
+    return true;
+  }
+  function walkThroughWalc(nextX,nextZ){
+    const leaving=indoorRoom===walc;
+    if(!grounded||(leaving&&walc.level!=='main'))return false;
+    const halfWidth=leaving?walc.exitHalfWidth-.2:.98;
+    if(Math.abs(nextZ-walc.exterior[1])>halfWidth)return false;
+    const threshold=leaving?23.53:walc.exterior[0];
+    if(Math.abs(position.x-threshold)>1.4)return false;
+    const crossing=leaving?nextX<=threshold&&nextX<position.x:
+      nextX>=threshold&&nextX>position.x;
+    return crossing&&nearDoor(walc)&&useWalcDoor();
+  }
+  function animateWalcCrossing(dt){
+    const crossing=walcCrossing;
+    if(!crossing)return;
+    const {enter,atDoor,fromX,fromZ}=crossing;
+    const t=Math.min(1,crossing.time+=dt/.82);
+    let oldX=position.x,oldZ=position.z;
+    if(t<.5){
+      if(!atDoor){
+        walcFade.style.opacity=String(T.MathUtils.smoothstep(t*2,.13,.92));
+        return;
+      }
+      position.x=T.MathUtils.lerp(fromX,enter?walc.exterior[0]+.38:23.31,t*2);
+      position.z=T.MathUtils.lerp(fromZ,walc.exterior[1],t*2);
+    }else{
+      if(!crossing.passed){
+        crossDoor(walc,enter);
+        crossing.passed=true;
+        oldX=position.x;oldZ=position.z;
+      }
+      const startX=enter?walc.spawn[0]:walc.exterior[0];
+      position.x=startX+(enter?.79:-.88)*(2*t-1);
+      position.z=walc.exterior[1];
+    }
+    position.y=(indoors?walc.floor:world.ground(position.x,position.z))+.30;
+    walking+=Math.hypot(position.x-oldX,position.z-oldZ);
+    avatar.model.rotation.y=yaw;
+    avatar.pose(walking,t<1,false,0,0,runtime);
+    walcFade.style.opacity=String(T.MathUtils.smoothstep(1-Math.abs(t-.5)*2,.13,.92));
+    if(t===1)finishWalcCrossing();
+  }
+  walcDoor.addEventListener('click',useWalcDoor);
   function changePhiFloor(stair){
     if(indoorRoom!==phi||!stair)return;
     const {at:[x,z],look:[targetX,targetZ]}=phi.useStair(stair);
@@ -1703,7 +1777,7 @@ async function boot(){
     if(event.code==='KeyK'&&!event.repeat){meetSquirrel();return;}
     if(event.code==='KeyP'&&!event.repeat){openPaint();return;}
     if(event.code==='KeyB'&&!event.repeat){if(special.driving()){if(soundSetting.checked)special.unlockAudio();special.triggerBoost(2.4,soundSetting.checked);nextHud=0;}else ignite();return;}
-    if(event.code==='KeyI'&&!event.repeat){if(nearDoor(store))useStoreDoor();else useDoor();return;}
+    if(event.code==='KeyI'&&!event.repeat){if(indoorRoom===walc||nearDoor(walc))useWalcDoor();else if(nearDoor(store))useStoreDoor();else useDoor();return;}
     if(event.code==='KeyZ'&&!event.repeat&&!flyable.flying()&&!parachute.active())emote(crouchFlag);
     if(event.code==='KeyJ'&&!event.repeat)emote(punchFlag);
     if(event.code==='KeyV'&&!event.repeat)emote(waveFlag);
@@ -2133,24 +2207,29 @@ async function boot(){
     [velocity.x,velocity.z]=cushionBoundary(dt,velocity.x,velocity.z);
     const [x,z]=clampPlayable(position.x+velocity.x*dt,position.z+velocity.z*dt);
     const y=position.y+velocity.y*dt;
+    if(walkThroughWalc(x,z))return;
+    const previousZ=position.z;
     if(!blocked(x,position.z,Math.max(y,position.y)))position.x=x;else velocity.x*=.05;
     if(!blocked(position.x,z,Math.max(y,position.y)))position.z=z;else velocity.z*=.05;
     if(!indoors){fountainRun.resolveCollision(position,velocity);lionInteract.resolveCollision(position,velocity);}
     const building=world.buildingAt(position.x,position.z);
     const roof=building&&position.y>=building.top-.14?building.top+.02:-Infinity;
     const fountainFloor=indoors?-Infinity:fountainRun.floorAt(position.x,position.z);
-    const min=indoors?(indoorRoom===phi?phi.surfaceAt(position.x,position.z):indoorRoom.floor)+.30:Math.max(roof,world.ground(position.x,position.z)+.30,fountainFloor);
+    const min=indoors?(indoorRoom.surfaceAt?.(position.x,position.z,position.y)??indoorRoom.floor)+.30:Math.max(roof,world.ground(position.x,position.z)+.30,fountainFloor);
     position.y=indoors?T.MathUtils.clamp(y,min,min+1.08):Math.max(y,min);grounded=position.y<=min+.015;
     if(grounded&&velocity.y<0)velocity.y=0;
     if(indoorRoom===phi){
       const stair=phi.stairAt(position);
       if(stair){changePhiFloor(stair);return;}
     }
+    if(indoorRoom===walc)focus='WALC · '+({basement:'Basement',main:'First Floor',upper:'Second Floor',third:'Third Floor'})[walc.level];
     const pace=Math.hypot(velocity.x,velocity.z);
     walking+=pace*dt;
     if(pace>.18)avatar.model.rotation.y=Math.atan2(velocity.x,velocity.z);
     crouch=T.MathUtils.lerp(crouch,Number(crouching),Math.min(1,dt*14));
-    avatar.pose(walking,pace>.18,!grounded,crouch,currentGesture(),runtime-handAt);
+    const stairMotion=indoorRoom===walc&&velocity.y<=0
+      ? walc.stairMotion(position.x,position.z,position.y,position.z-previousZ) : 0;
+    avatar.pose(walking,pace>.18,!grounded&&!stairMotion,crouch,currentGesture(),runtime-handAt,stairMotion);
     if(pace>1&&!indoors)focus=null;
   }
   function isCaught(){return pete.phase==='caught'||pete.phase==='down';}
@@ -2424,6 +2503,8 @@ async function boot(){
     if(phiStair)phiStairs.firstElementChild.textContent=phiStair.title;
     phiDoor.hidden=!nearDoor();
     phiDoor.firstChild.textContent=indoors?'Leave Phi Delta Theta ':'Enter Phi Delta Theta ';
+    walcDoor.hidden=Boolean(walcCrossing)||(indoorRoom!==walc&&!nearDoor(walc));
+    walcDoor.firstElementChild.textContent=indoors?'Leave WALC':'Enter WALC';
     storeDoor.hidden=!nearDoor(store);
     storeDoor.firstChild.textContent=indoors?'Leave AM:PM ':'Enter AM:PM ';
     checkoutButton.hidden=!canCheckout();
@@ -2568,7 +2649,7 @@ async function boot(){
     nextHud=0;
   }
   function updatePlayer(dt){
-    if(!playing||story?.modal||caught.open||ampmResult.open||paintDialog.open||phiEntry.open||shopDialog.open)return;
+    if(!playing||walcCrossing||story?.modal||caught.open||ampmResult.open||paintDialog.open||phiEntry.open||shopDialog.open)return;
     if(ampmArrest!==null){
       const elapsed=runtime-ampmArrest;
       avatar.pose(0,false);
@@ -2579,6 +2660,7 @@ async function boot(){
     }
     if(!isCaught()){
       physics(dt);
+      if(walcCrossing)return;
       if(!indoors&&!bus&&!story?.active&&!policeChase&&ampmArrest===null&&pete.phase==='quiet'&&isUnderBellTower(world.bellTower,position.x,position.y,position.z)){
         triggerBellTowerCurse();
         return;
@@ -2606,6 +2688,7 @@ async function boot(){
   let drawLecture,makeLectureRoom;
   function render(dt){
     if(contextLost)return;
+    animateWalcCrossing(dt);
     if(imDialog.open){
       if(online.enabled)online.update(dt,position,avatar.model.rotation.y,0,0,legacyCoatIndex(playerProfile),0);
       imSports.frame();
@@ -2624,6 +2707,7 @@ async function boot(){
     }
     runtime+=dt;climate();passport.step(dt);
     if(indoorRoom===phi)phi.update(runtime);
+    if(indoorRoom===walc)walc.update(runtime);
     const tier=materials.tier.value, evening=world.evening.value;
     if((import.meta.env?.PROD||!reviewView)&&!dialogMap.open&&!settings.open&&!characterDialog.open){
       transit.update(dt,evening);pedestrians.update(dt,clock,position,talking,tier,weather);vehicles.update(dt,runtime,position,evening,tier);special.update(dt,runtime,position,yaw,evening,tier,indoors,soundSetting.checked);bigDrum.update(dt,runtime,clock,position,yaw,tier,indoors,soundSetting.checked);campusMusic.update(dt,clock,position,yaw,indoors,weather,soundSetting.checked);
@@ -2898,6 +2982,7 @@ async function boot(){
       snapPhoto:()=>photoMode.snap(),
       phiFloor:()=>indoorRoom===phi?phi.level:null,
       modelPhiDeparted:neighborhood.modelPhi.departed,
+      walcTest:()=>({inside:indoorRoom===walc,level:walc.level,...walc.stats()}),
       fraternityGreeters:()=>fraternity.greeters.map(({name,x,y,z})=>({name,x,y,z})),
       firstPerson:()=>firstPerson,
       setFirstPerson,

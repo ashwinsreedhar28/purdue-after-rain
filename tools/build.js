@@ -27,6 +27,10 @@ for(const file of (await readdir('assets/materials')).filter(name=>name.endsWith
   await writeFile('dist/assets/materials/'+materials[name],data);
 }
 if(textureBytes>1500000)throw Error('Material payload exceeds 1.5 MB.');
+const walcMural=await readFile('assets/walc/quiet-room-mural.webp');
+const walcMuralHash=createHash('sha256').update(walcMural).digest('hex').slice(0,10);
+const walcMuralUrl='./assets/quiet-room-mural-'+walcMuralHash+'.webp';
+await writeFile('dist/'+walcMuralUrl,walcMural);
 let phiAudioUrl=null;
 if(phiAudio){
   const hash=createHash('sha256').update(phiAudio).digest('hex').slice(0,12);
@@ -37,7 +41,7 @@ if(phiAudio){
 const result=await build({
   entryPoints:['src/main.js','src/style.css'],
   format:'esm',bundle:true,minify:true,metafile:true,outdir:'dist/assets',entryNames:'[name]-[hash]',
-  define:{'import.meta.env.PROD':'true','import.meta.env.STORY':'false','import.meta.env.PHI_ROOM_AUDIO':JSON.stringify(phiAudioUrl),'import.meta.env.PACKS':JSON.stringify(packs),'import.meta.env.MATERIALS':JSON.stringify(materials)},legalComments:'linked',
+  define:{'import.meta.env.PROD':'true','import.meta.env.STORY':'false','import.meta.env.PHI_ROOM_AUDIO':JSON.stringify(phiAudioUrl),'import.meta.env.WALC_MURAL':JSON.stringify(walcMuralUrl),'import.meta.env.PACKS':JSON.stringify(packs),'import.meta.env.MATERIALS':JSON.stringify(materials)},legalComments:'linked',
 });
 let html=(await readFile('index.html','utf8'))
   .replace(/<script type="importmap">.*?<\/script>/,'')
