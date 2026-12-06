@@ -1356,23 +1356,58 @@ function buildRossAde(scene, world, material, glowMaterials) {
   lbox(27.2, 0.42, 99.8, -83.2, pavS, 34.45, P.gold, 3);
   lbox(8.0, 2.8, 28.0, -84.0, pavS, 35.8, P.steelLight, 2);
 
-  // --- C. 2023 SOUTH END ZONE COMPLEX: RAIL YARD, TILLER TUNNEL & MONSTER HDR SCOREBOARD (1122575972) ---
-  // Main South Concourse brick podium (E: -38..+35, S: +63..+92)
+  // --- C. 2023 SOUTH END ZONE COMPLEX: 9-TIER STUDENT SECTION, TILLER TUNNEL & MONSTER HDR SCOREBOARD (1122575972) ---
+  // Main South Concourse brick podium positioned cleanly BEHIND the 9-tier student bowl (E: -38..+35, S: +75.1..+91.7)
   const seE = -1.5;
   const seW = 73.0;
-  lbox(seW, 13.5, 24.5, seE, 79.5, 6.2, P.brick, 1);
-  lbox(seW + 1.0, 0.78, 25.4, seE, 79.5, 13.2, P.limestone, 3);
+  lbox(seW, 13.5, 16.6, seE, 83.4, 6.2, P.brick, 1);
+  lbox(seW + 1.0, 0.78, 17.5, seE, 83.4, 13.2, P.limestone, 3);
+  // Under-bowl structural concrete/brick back support enclosure beneath Tiers 0-8 (s = 61..75, sloped undercroft!)
+  lbox(53.4, 2.5, 5.2, -6.65, 63.2, 1.15, P.brickDeep, 1);
+  lbox(63.8, 5.8, 9.6, seE, 70.2, 2.9, P.brickDeep, 1);
   // Tyler Trent Student Entrance south-facing glazed archway & limestone pediment
   lbox(22.0, 11.5, 3.2, seE, 92.2, 5.8, P.limestone, 3);
   lbox(16.0, 7.6, 1.2, seE, 93.4, 3.8, P.glassWarm, 5);
   lbox(24.0, 1.1, 4.6, seE, 92.6, 11.9, P.steel, 0);
-  // Terraced "Rail Yard" Student Standing Deck (5 crisp stepped standing tiers facing field)
-  for (let r = 0; r < 5; r++) {
-    const ry = 2.4 + r * 1.45;
-    const rs = 62.0 + r * 2.55;
-    lbox(64.0, 1.6, 2.65, seE, rs, ry - 0.8, P.concrete, 4);
-    lbox(63.6, 0.16, 0.16, seE, rs - 1.15, ry + 0.95, P.steel, 0); // standing drink rail
-    lbox(63.6, 0.25, 0.25, seE, rs - 1.22, ry + 0.12, r % 2 === 0 ? P.gold : P.black, 0);
+  // Full-Height 9-Tier Steep South End Zone Safe-Standing Student Section (s = 61.4..74.2, rh = 2.40..12.80m!)
+  // Tiers 0-2 notch cleanly west of Tiller Tunnel (e = -33.5..+20.2); Tiers 3-8 sweep continuously over Tiller Tunnel (e = -33.5..+30.5)!
+  for (let r = 0; r < 9; r++) {
+    const ry = 2.40 + r * 1.30;
+    const rs = 61.40 + r * 1.60;
+    const overTunnel = r >= 3;
+    const tierW = overTunnel ? 64.0 : 53.7;
+    const tierE = overTunnel ? seE : -6.65;
+    lbox(tierW, 1.55, 1.72, tierE, rs, ry - 0.775, P.concrete, 4);
+    lbox(tierW - 0.3, 0.24, 0.14, tierE, rs - 0.80, ry - 0.12, r % 2 === 0 ? P.gold : P.black, r % 2 === 0 ? 3 : 0);
+    // Safe-standing steel barrier rail + slim Old Gold drink ledge along every single student tier!
+    lbox(tierW - 0.4, 0.10, 0.10, tierE, rs - 0.74, ry + 0.96, P.steel, 0);
+    lbox(tierW - 0.4, 0.06, 0.20, tierE, rs - 0.72, ry + 1.00, P.gold, 3);
+    const eMin = tierE - tierW * 0.5 + 1.0;
+    const eMax = tierE + tierW * 0.5 - 1.0;
+    for (let pe = eMin; pe <= eMax; pe += 5.2) {
+      lbox(0.07, 0.98, 0.07, pe, rs - 0.74, ry + 0.49, P.steel, 0);
+    }
+  }
+  // 3 Crisp Concrete & Old Gold Vertical Stair Aisles climbing the full 9-tier South Student Section
+  for (const eAisle of [-20.5, -1.5, 17.5]) {
+    const aSteps = 27;
+    const sA0 = 60.6, sA1 = 75.0;
+    const dStep = (sA1 - sA0) / aSteps;
+    for (let si = 0; si < aSteps; si++) {
+      const f = (si + 0.5) / aSteps;
+      const sc = sA0 + (si + 0.5) * dStep;
+      const yTop = 2.40 + f * (13.25 - 2.40);
+      lbox(2.15, 0.65, dStep + 0.10, eAisle, sc, yTop - 0.32, P.concrete, 4);
+      lbox(2.10, 0.04, 0.07, eAisle, sc - dStep * 0.46, yTop + 0.01, P.gold, 3);
+    }
+    const rLen = Math.hypot(sA1 - sA0, 13.25 - 2.40);
+    const rPitch = Math.atan2(13.25 - 2.40, sA1 - sA0);
+    const gRail = new T.BoxGeometry(0.08, 0.08, rLen);
+    gRail.rotateX(-rPitch);
+    gRail.rotateY(fieldYaw);
+    const [rx, ry, rz] = pt(eAisle, (sA0 + sA1) * 0.5, (2.40 + 13.25) * 0.5 + 0.98);
+    gRail.translate(rx, ry, rz);
+    m.add(gRail, P.steel, 0);
   }
   // Tiller Tunnel (walkable open-arch brick & Old Gold team entry portal at SE field corner -> Rohrman Field!)
   lbox(2.35, 5.6, 5.8, 21.45, 60.8, 2.8, P.brickDeep, 1);
@@ -1380,16 +1415,16 @@ function buildRossAde(scene, world, material, glowMaterials) {
   lbox(10.5, 1.35, 5.8, 25.5, 60.8, 5.15, P.brickDeep, 1);
   lbox(11.1, 0.65, 6.2, 25.5, 60.8, 5.95, P.gold, 3);
 
-  // MONSTER 150ft x 56ft HDR VIDEO SCOREBOARD (46m wide x 16.8m tall housing at S=77.5, y: 13.4..30.6)
+  // MONSTER 150ft x 56ft HDR VIDEO SCOREBOARD (48m wide x 17.6m tall housing at S=78.4, y: 15.1..33.0)
   const sbW = 48.0;
   const sbH = 17.6;
-  const sbY = 22.4;
-  const sbS = 77.5;
-  // Twin sturdy architectural brick & limestone flanking support pylons
+  const sbY = 24.4;
+  const sbS = 78.4;
+  // Twin sturdy architectural brick & limestone flanking support pylons framing the scoreboard
   for (const px of [-27.8, 24.8]) {
-    lbox(5.2, 20.5, 5.4, px, sbS, 19.6, P.brickDeep, 1);
-    lbox(5.8, 0.85, 6.0, px, sbS, 30.1, P.limestone, 3);
-    lbox(4.2, 12.0, 0.3, px, sbS - 2.75, 21.5, P.gold, 3);
+    lbox(5.2, 22.4, 5.4, px, sbS, 21.0, P.brickDeep, 1);
+    lbox(5.8, 0.85, 6.0, px, sbS, 32.2, P.limestone, 3);
+    lbox(4.2, 13.0, 0.3, px, sbS - 2.75, 23.4, P.gold, 3);
   }
   // Architectural charcoal climate-controlled scoreboard cabinet + gold Purdue header crown
   lbox(sbW, sbH, 4.4, seE, sbS, sbY, P.black, 0);

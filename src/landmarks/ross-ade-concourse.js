@@ -113,21 +113,24 @@ export function rossAdeSurfaceY(x, z) {
   }
 
   // 4) South End Zone Upper Scoreboard Overlook Concourse (right beneath the Monster 150-ft HDR Scoreboard!)
-  if (e >= -37.8 && e <= 34.8 && s >= 73.2 && s <= 77.4) {
+  if (e >= -37.8 && e <= 34.8 && s >= 75.0 && s <= 78.2) {
     return ROSS_ADE_SOUTH_UPPER_Y;
   }
 
-  // 5) Twin Rail Yard Grand Stairs descending from Rail Yard Top Concourse (s=72.6, y=13.20m) down all 5 tiers to Front Row (s=60.8, y=7.40m)!
-  if (s >= 60.5 && s <= 73.2 && ((e >= 26.2 && e <= 33.4) || (e >= -34.4 && e <= -27.2))) {
-    const t = clamp((s - 60.8) / (72.6 - 60.8), 0, 1);
-    return 7.40 + (ROSS_ADE_RAILYARD_TOP_Y - 7.40) * t;
+  // 5) Twin Flanking South Grand Stairs climbing from Front Row (s=60.6, y=7.40m) up to Upper Scoreboard Overlook (s=75.0, y=18.25m)!
+  if (s >= 60.6 && s <= 75.0 && ((e >= 30.2 && e <= 34.0) || (e >= -35.8 && e <= -32.2))) {
+    const t = clamp((s - 60.6) / (75.0 - 60.6), 0, 1);
+    return 7.40 + (ROSS_ADE_SOUTH_UPPER_Y - 7.40) * t;
   }
 
-  // 6) "THE RAIL YARD" 5-Tier Safe-Standing Student Section Deck (e = -33.2..+30.2, s = 60.6..73.0)
-  if (e >= -33.2 && e <= 30.2 && s >= 60.6 && s <= 73.0) {
-    const rFloat = clamp((s - 60.72) / 2.55, 0, 4.99);
-    const r = Math.min(4, Math.floor(rFloat));
-    return ROSS_ADE_FIELD_Y + 2.4 + r * 1.45;
+  // 6) Full 9-Tier South End Zone Safe-Standing Student Section ("THE RAIL YARD", s = 60.6..75.0, ry = 2.40..12.80m -> y = 7.40..17.80m!)
+  if (s >= 60.6 && s <= 75.0 && e >= -33.5 && e <= 30.5) {
+    const rFloat = clamp((s - 60.6) / 1.60, 0, 8.99);
+    const r = Math.min(8, Math.floor(rFloat));
+    // Leave lower Tiers 0-2 notched around Tiller Tunnel (e > 20.2) so players walk smoothly into Tiller Tunnel below!
+    if (r >= 3 || e <= 20.4) {
+      return ROSS_ADE_FIELD_Y + 2.40 + r * 1.30;
+    }
   }
 
   // 7) Walkable Tiller Tunnel & SE Field Ramp (e = 22.6..28.4, s = 51.5..61.8 -> descends from Rail Yard y=7.40m straight onto Rohrman Field y=5.00m!)
@@ -186,7 +189,7 @@ export function rossAdeGroundY(x, z, rawY) {
   // Return exact stadium floor directly for Tiller Tunnel, Rail Yard & inner bowl stands
   const [e, s] = toRossAdeES(x, z);
   if (e >= 22.6 && e <= 28.4 && s >= 51.5 && s <= 61.8) return sy;
-  if (e >= -34.4 && e <= 33.4 && s >= 60.5 && s <= 73.2) return sy;
+  if (e >= -35.8 && e <= 34.0 && s >= 60.5 && s <= 75.2) return sy;
   if (s >= S_CURVE && s <= S_SOUTH && ((e >= 32.6 && e <= 74.95) || (e >= -76.5 && e <= -34.2))) return sy;
   if (s < S_CURVE) {
     const r = Math.hypot(e - NORTH_CENTER_E, s - S_CURVE);
@@ -596,47 +599,37 @@ export function buildRossAdeUpgrades(group, world, material, glowMaterials, ctx)
   placeSign(group, glowMaterials, aambSign, pt, -0.7, -80.4, 2.85, 0, 0.16, 0.82);
 
   // =========================================================================
-  // 6. SOUTH END ZONE "THE RAIL YARD" STUDENT SECTION & WALKABLE TILLER TUNNEL
+  // 6. SOUTH END ZONE 9-TIER STUDENT SECTION UNDER JUMBOTRON & WALKABLE TILLER TUNNEL
   // =========================================================================
-  // South Upper Scoreboard Overlook Guardrail (at suRh = 13.25m, overlooking Rail Yard & Field)
-  lbox(68.0, 0.22, 0.28, -1.5, 73.25, suRh + 0.11, P.limestone, 3);
-  lbox(68.0, 0.08, 0.08, -1.5, 73.25, suRh + 1.12, P.steel, 0);
+  // South Upper Scoreboard Overlook Guardrail (at s = 75.15, suRh = 13.25m, right above Tier 8 & under Jumbotron)
+  lbox(68.0, 0.22, 0.28, -1.5, 75.15, suRh + 0.11, P.limestone, 3);
+  lbox(68.0, 0.08, 0.08, -1.5, 75.15, suRh + 1.12, P.steel, 0);
 
-  // Twin Grand Concrete Stairs descending from Rail Yard Top Concourse (s=72.6, ryRh=8.20m) down all 5 tiers to Front Row (s=60.8, 2.40m)!
-  for (const eStair of [-30.8, 29.8]) {
-    const rySteps = 20;
-    const sTop = 72.6, sBot = 60.8;
+  // Twin Flanking Grand Concrete Stairs linking South Student Bowl edge (s=60.6 -> 75.0) to Upper Scoreboard Overlook (13.25m)
+  for (const eStair of [-34.0, 32.1]) {
+    const rySteps = 26;
+    const sTop = 75.0, sBot = 60.6;
     const stepD = (sTop - sBot) / rySteps;
     for (let i = 0; i < rySteps; i++) {
       const frac = (i + 0.5) / rySteps;
       const sc = sTop - (i + 0.5) * stepD;
-      const yRh = ryRh * (1 - frac) + 2.4 * frac;
-      lbox(6.6, 0.75, stepD + 0.14, eStair, sc, yRh - 0.375, P.concrete, 4);
-      lbox(6.5, 0.04, 0.07, eStair, sc - stepD * 0.45, yRh + 0.01, i % 2 === 0 ? P.gold : P.steel, i % 2 === 0 ? 3 : 0);
+      const yRh = suRh * (1 - frac) + 2.4 * frac;
+      lbox(3.6, 0.78, stepD + 0.12, eStair, sc, yRh - 0.39, P.concrete, 4);
+      lbox(3.5, 0.04, 0.07, eStair, sc - stepD * 0.45, yRh + 0.01, i % 2 === 0 ? P.gold : P.steel, i % 2 === 0 ? 3 : 0);
     }
-    const rLen = Math.hypot(sTop - sBot, ryRh - 2.4);
-    const rPitch = Math.atan2(ryRh - 2.4, sTop - sBot);
-    for (const du of [-3.1, 0, 3.1]) {
+    const rLen = Math.hypot(sTop - sBot, suRh - 2.4);
+    const rPitch = Math.atan2(suRh - 2.4, sTop - sBot);
+    for (const du of [-1.65, 1.65]) {
       const gR = new T.BoxGeometry(0.08, 0.08, rLen);
       gR.rotateX(-rPitch);
       gR.rotateY(ROSS_ADE_YAW);
-      const [rx, ry, rz] = pt(eStair + du, (sTop + sBot) * 0.5, (ryRh + 2.4) * 0.5 + 1.02);
+      const [rx, ry, rz] = pt(eStair + du, (sTop + sBot) * 0.5, (suRh + 2.4) * 0.5 + 1.02);
       gR.translate(rx, ry, rz);
       m.add(gR, P.steel, 0);
     }
   }
 
-  // Upgrade Rail Yard Safe-Standing Student Tiers with slim Purdue Old Gold drink ledges & steel stanchions
-  for (let r = 0; r < 5; r++) {
-    const ry = 2.4 + r * 1.45;
-    const rs = 62.0 + r * 2.55;
-    lbox(54.0, 0.06, 0.24, -1.5, rs - 1.15, ry + 0.98, P.gold, 3);
-    for (let pe = -26.5; pe <= 23.5; pe += 4.5) {
-      lbox(0.07, 0.98, 0.07, pe, rs - 1.15, ry + 0.49, P.steel, 0);
-    }
-  }
-
-  // Illuminated "THE RAIL YARD · PURDUE STUDENT SECTION" Fascia Banner facing Rohrman Field
+  // Illuminated "THE RAIL YARD · PURDUE STUDENT SECTION" Front Fascia Banner centered west of Tiller Tunnel
   const railYardSign = makeCanvasSign(
     (c2, w, h) => {
       c2.fillStyle = '#14171c';
@@ -663,11 +656,33 @@ export function buildRossAdeUpgrades(group, world, material, glowMaterials, ctx)
     },
     1024,
     160,
-    30.0,
+    40.0,
     2.4,
     { emissive: true, emissiveIntensity: 0.34, name: 'The Rail Yard Student Section Banner' }
   );
-  placeSign(group, glowMaterials, railYardSign, pt, -1.5, 60.58, 1.35, Math.PI, 0.24, 0.94);
+  placeSign(group, glowMaterials, railYardSign, pt, -6.65, 60.52, 1.30, Math.PI, 0.24, 0.94);
+
+  // Glowing Upper South Student Section LED Ribbon directly below the Monster 150-ft Scoreboard!
+  const southLedRibbon = makeCanvasSign(
+    (c2, w, h) => {
+      c2.fillStyle = '#14171d';
+      c2.fillRect(0, 0, w, h);
+      c2.fillStyle = '#cfb991';
+      c2.fillRect(0, 0, w, 10);
+      c2.fillRect(0, h - 10, w, 10);
+      c2.fillStyle = '#f0cf82';
+      c2.textAlign = 'center';
+      c2.textBaseline = 'middle';
+      c2.font = '900 44px "Helvetica Neue", Arial, sans-serif';
+      c2.fillText('BOILER UP!   ·   PURDUE STUDENT SECTION   ·   HAIL PURDUE!   ·   HAMMER DOWN!', w / 2, h * 0.52, w - 36);
+    },
+    1024,
+    96,
+    52.0,
+    1.15,
+    { emissive: true, emissiveIntensity: 0.42, name: 'South End Zone Upper LED Ribbon' }
+  );
+  placeSign(group, glowMaterials, southLedRibbon, pt, -1.5, 75.75, suRh + 1.38, Math.PI, 0.28, 0.96);
 
   // Walkable Tiller Tunnel Upgrade (e = 25.5, s = 52.5..61.5 -> concrete ramp descending cleanly onto Rohrman Field!)
   const ttLen = Math.hypot(9.0, 2.4);
@@ -679,7 +694,7 @@ export function buildRossAdeUpgrades(group, world, material, glowMaterials, ctx)
   gRamp.translate(tx, ty, tz);
   m.add(gRamp, P.concrete, 4);
   addGlowBox(2.2, 0.12, 0.8, 25.5, 59.8, 4.95);
-  addGlowBox(2.2, 0.12, 0.8, 25.5, 57.4, 4.55);
+  addGlowBox(2.2, 0.12, 0.8, 25.5, 58.6, 4.85);
   for (const de of [-2.85, 2.85]) {
     lbox(0.28, 0.35, 8.8, 25.5 + de, 57.0, 1.35, P.gold, 3);
   }
@@ -751,45 +766,51 @@ export function buildRossAdeUpgrades(group, world, material, glowMaterials, ctx)
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-  // East Student Section stands (s: -18 .. +52, tiers t: 0..8)
-  for (let t = 0; t <= 8; t++) {
+  // East Student Section stands (s: -18 .. +52, tiers t: 0..9 — energetic Gold & Black section striping!)
+  for (let t = 0; t <= 9; t++) {
     const eSeat = 32.6 + (t + 0.45) * STEP_W;
     const yRh = 2.2 + (t + 1) * STEP_H + 0.25;
-    for (let s = -16; s <= 52; s += 2.35) {
+    for (let s = -16; s <= 52; s += 1.75) {
       if (EAST_VOMITORIES.some((v) => Math.abs(s - v.s) < 2.4)) continue;
-      if (rand() > 0.46) continue;
+      if (rand() > 0.66) continue;
+      const stripeGold = Math.floor((s + 24) / 14) % 2 === 0;
       fanSpots.push({
         e: eSeat + (rand() - 0.5) * 0.45,
-        s: s + (rand() - 0.5) * 0.55,
+        s: s + (rand() - 0.5) * 0.45,
         rh: yRh,
-        yaw: ROSS_ADE_YAW - Math.PI * 0.5 + (rand() - 0.5) * 0.25,
-        gold: rand() < 0.56,
+        yaw: ROSS_ADE_YAW - Math.PI * 0.5 + (rand() - 0.5) * 0.28,
+        gold: stripeGold ? rand() < 0.84 : rand() < 0.22,
       });
     }
   }
-  // South End Zone "The Rail Yard" safe-standing student section (all 5 standing tiers, leaving center 2.8m aisle open!)
-  for (let r = 0; r < 5; r++) {
-    const ry = 2.4 + r * 1.45;
-    const rs = 62.0 + r * 2.55;
-    for (let pe = -25.5; pe <= 23.0; pe += 1.95) {
-      if (Math.abs(pe) < 1.55) continue;
-      if (rand() > 0.54) continue;
+  // Full 9-Tier South End Zone Safe-Standing Student Section under the Monster Jumbotron!
+  // Packed wall of Gold & Black Boilermaker students in bold checkered blocks across all 9 steep tiers,
+  // leaving the 3 vertical stair aisles (e = -20.5, -1.5, +17.5) cleanly walkable!
+  for (let r = 0; r < 9; r++) {
+    const ry = 2.40 + r * 1.30;
+    const rs = 61.40 + r * 1.60;
+    const eMin = -32.2;
+    const eMax = r >= 3 ? 29.2 : 19.2;
+    for (let pe = eMin; pe <= eMax; pe += 1.18) {
+      if (Math.abs(pe - (-20.5)) < 1.35 || Math.abs(pe - (-1.5)) < 1.35 || Math.abs(pe - 17.5) < 1.35) continue;
+      if (rand() > 0.82) continue;
+      const blockGold = (Math.floor((pe + 34) / 9.5) + Math.floor(r / 3)) % 2 === 0;
       fanSpots.push({
-        e: pe + (rand() - 0.5) * 0.35,
-        s: rs - 0.10 + (rand() - 0.5) * 0.25,
+        e: pe + (rand() - 0.5) * 0.26,
+        s: rs + 0.05 + (rand() - 0.5) * 0.24,
         rh: ry,
-        yaw: ROSS_ADE_YAW + Math.PI + (rand() - 0.5) * 0.25,
-        gold: (Math.floor((pe + 28) / 8) + r) % 2 === 0 ? rand() < 0.80 : rand() < 0.25,
+        yaw: ROSS_ADE_YAW + Math.PI + (rand() - 0.5) * 0.28,
+        gold: blockGold ? rand() < 0.88 : rand() < 0.16,
       });
     }
   }
 
   if (fanSpots.length > 0) {
-    // 3-part low-poly instanced Boilermaker fans: legs/jeans + jersey/hoodie torso + head (3 draw calls total!)
-    const legsGeo = new T.BoxGeometry(0.30, 0.66, 0.20);
-    const torsoGeo = new T.BoxGeometry(0.38, 0.56, 0.22);
-    const headGeo = new T.BoxGeometry(0.21, 0.23, 0.21);
-    const fanMat = new T.MeshStandardMaterial({ roughness: 0.78, metalness: 0.04 });
+    // 3-part low-poly instanced Boilermaker fans: fuller athletic proportions so the student wall pops! (3 draw calls total)
+    const legsGeo = new T.BoxGeometry(0.34, 0.72, 0.22);
+    const torsoGeo = new T.BoxGeometry(0.46, 0.62, 0.26);
+    const headGeo = new T.BoxGeometry(0.24, 0.26, 0.24);
+    const fanMat = new T.MeshStandardMaterial({ roughness: 0.76, metalness: 0.04 });
     const legsInst = new T.InstancedMesh(legsGeo, fanMat, fanSpots.length);
     const torsoInst = new T.InstancedMesh(torsoGeo, fanMat, fanSpots.length);
     const headInst = new T.InstancedMesh(headGeo, fanMat, fanSpots.length);
@@ -802,15 +823,15 @@ export function buildRossAdeUpgrades(group, world, material, glowMaterials, ctx)
 
     const dummy = new T.Object3D();
     const col = new T.Color();
-    const goldPalette = ['#cfb991', '#e0c482', '#d7bd84', '#f2ead8'];
-    const blackPalette = ['#1d2128', '#2a2f38', '#15181d', '#3a404a'];
+    const goldPalette = ['#d9be82', '#e8cc84', '#cfb991', '#f3e5ba'];
+    const blackPalette = ['#181c22', '#232830', '#12151a', '#313742'];
     const pantsPalette = ['#232a36', '#1c2026', '#2e3848', '#33302b'];
     const skinPalette = ['#e5bc98', '#c89772', '#a06e4d', '#6f4830', '#f0cfb2'];
 
     for (let i = 0; i < fanSpots.length; i++) {
       const f = fanSpots[i];
-      const scaleH = 0.92 + rand() * 0.16;
-      const [lx, ly, lz] = pt(f.e, f.s, f.rh + 0.33 * scaleH);
+      const scaleH = 0.94 + rand() * 0.18;
+      const [lx, ly, lz] = pt(f.e, f.s, f.rh + 0.36 * scaleH);
       dummy.position.set(lx, ly, lz);
       dummy.rotation.set(0, f.yaw, 0);
       dummy.scale.set(1, scaleH, 1);
@@ -819,7 +840,7 @@ export function buildRossAdeUpgrades(group, world, material, glowMaterials, ctx)
       col.set(pantsPalette[Math.floor(rand() * pantsPalette.length)]);
       legsInst.setColorAt(i, col);
 
-      const [wx, wy, wz] = pt(f.e, f.s, f.rh + 0.94 * scaleH);
+      const [wx, wy, wz] = pt(f.e, f.s, f.rh + 1.02 * scaleH);
       dummy.position.set(wx, wy, wz);
       dummy.updateMatrix();
       torsoInst.setMatrixAt(i, dummy.matrix);
@@ -827,7 +848,7 @@ export function buildRossAdeUpgrades(group, world, material, glowMaterials, ctx)
       col.set(shirtPool[Math.floor(rand() * shirtPool.length)]);
       torsoInst.setColorAt(i, col);
 
-      const [hx, hy, hz] = pt(f.e, f.s, f.rh + 1.36 * scaleH);
+      const [hx, hy, hz] = pt(f.e, f.s, f.rh + 1.48 * scaleH);
       dummy.position.set(hx, hy, hz);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
