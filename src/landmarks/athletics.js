@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { drawGoldP } from './gold-p.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { buildRossAdeUpgrades, EAST_VOMITORIES, ROSS_ADE_CONCOURSE_RH } from './ross-ade-concourse.js';
 
 // Purdue Athletics Corridor architectural landmarks:
 // - Ross-Ade Stadium Complex: Horseshoe Bowl (8706157), West Pavilion / Shively Club (1193765873),
@@ -475,18 +476,33 @@ function buildRossAde(scene, world, material, glowMaterials) {
     lbox(stepW + 0.25, riserH, sideLen, eWest, sideMid, yMid, P.concrete, 4);
     lbox(stepW * 0.72, 0.34, sideLen - 0.6, eWest + 0.25, sideMid, yTop + 0.12, seatCol, seatFin);
 
-    // East sideline tier
-    lbox(stepW + 0.25, riserH, sideLen, eEast, sideMid, yMid, P.concrete, 4);
-    lbox(stepW * 0.72, 0.34, sideLen - 0.6, eEast - 0.25, sideMid, yTop + 0.12, seatCol, seatFin);
+    // East sideline tier (carve clean walk-through openings at t=5..6 for the 5 real Student Section vomitories!)
+    if (t === 5 || t === 6) {
+      const eastSegs = [
+        [sCurve, -34.8],
+        [-29.2, -15.8],
+        [-10.2, 3.2],
+        [8.8, 22.2],
+        [27.8, 41.2],
+        [46.8, sSouth],
+      ];
+      for (const [sA, sB] of eastSegs) {
+        const sLen = sB - sA;
+        const sMid = (sA + sB) * 0.5;
+        lbox(stepW + 0.25, riserH, sLen, eEast, sMid, yMid, P.concrete, 4);
+        lbox(stepW * 0.72, 0.34, Math.max(0.5, sLen - 0.3), eEast - 0.25, sMid, yTop + 0.12, seatCol, seatFin);
+      }
+    } else {
+      lbox(stepW + 0.25, riserH, sideLen, eEast, sideMid, yMid, P.concrete, 4);
+      lbox(stepW * 0.72, 0.34, sideLen - 0.6, eEast - 0.25, sideMid, yTop + 0.12, seatCol, seatFin);
+    }
   }
 
   // Mid-bowl concourse vomitory portals + vertical aisle stair bands along West & East
   for (let s = -40; s <= 48; s += 14.5) {
-    // West & East vomitory dark portals at mid-tier (t=4)
+    // West vomitory dark portals at mid-tier (t=4) — East side now uses the 5 real open walk-through vomitories!
     lbox(1.6, 2.5, 4.4, -50.6, s, 11.4, P.black, 0);
     lbox(1.9, 0.45, 5.2, -50.4, s, 12.8, P.limestone, 3);
-    lbox(1.6, 2.5, 4.4, 49.0, s, 11.4, P.black, 0);
-    lbox(1.9, 0.45, 5.2, 48.8, s, 12.8, P.limestone, 3);
     // Crisp concrete stair aisles running up the stands (angled strips)
     for (const side of [-1, 1]) {
       const eMid = side < 0 ? -55.0 : 53.5;
@@ -580,8 +596,23 @@ function buildRossAde(scene, world, material, glowMaterials) {
       // topped by open exposed precast-concrete structural columns, raker beams & upper deck!
       const arcadeTop = 11.4;
       const arcadeH = arcadeTop - wallBot;
-      // Lower brick concourse base wall + heavy Indiana limestone springline belt course
-      lbox(2.4, arcadeH, sideLen + 4.0, eWall - 0.3, sideMid, wallBot + arcadeH * 0.5, P.brick, 1);
+      // Lower brick concourse base wall (solid below L2 concourse deck, and pier-segmented above L2 so the 5 East Vomitories stay wide open!)
+      const lowerH = Math.max(1.0, ROSS_ADE_CONCOURSE_RH - wallBot);
+      lbox(2.4, lowerH, sideLen + 4.0, eWall - 0.3, sideMid, wallBot + lowerH * 0.5, P.brick, 1);
+      const upperBandH = arcadeTop - ROSS_ADE_CONCOURSE_RH;
+      if (upperBandH > 0.2) {
+        const eastWallSegs = [
+          [sCurve - 2.0, -34.8],
+          [-29.2, -15.8],
+          [-10.2, 3.2],
+          [8.8, 22.2],
+          [27.8, 41.2],
+          [46.8, sSouth + 2.0],
+        ];
+        for (const [sA, sB] of eastWallSegs) {
+          lbox(2.4, upperBandH, sB - sA, eWall - 0.3, (sA + sB) * 0.5, ROSS_ADE_CONCOURSE_RH + upperBandH * 0.5, P.brick, 1);
+        }
+      }
       lbox(3.1, 0.72, sideLen + 4.8, eWall - 0.1, sideMid, arcadeTop + 0.25, P.limestone, 3);
       // Recessed dark steel-framed upper-deck shadow backing (set inward behind exposed concrete bents)
       lbox(1.2, wallTop - arcadeTop, sideLen + 2.0, eWall - 1.9, sideMid, (wallTop + arcadeTop) * 0.5, P.concreteDark, 4);
@@ -595,11 +626,17 @@ function buildRossAde(scene, world, material, glowMaterials) {
       lbox(0.48, 1.15, sideLen + 2.6, eWall - 0.7, sideMid, wallTop + 1.30, P.steel, 0);
       // Rhythmic exposed precast concrete structural bents, brick lower piers & arched concourse portals
       for (let s = -46; s <= 54; s += 9.8) {
-        // Lower brick pier with limestone capital
-        lbox(1.75, arcadeH + 0.4, 2.0, eWall + 1.15, s, wallBot + arcadeH * 0.5, P.brickDeep, 1);
-        lbox(2.05, 0.42, 2.35, eWall + 1.2, s, arcadeTop + 0.18, P.limestone, 3);
-        // Upper exposed precast concrete structural column rising from concourse to top rim
-        lbox(1.65, wallTop - arcadeTop + 0.5, 1.35, eWall + 0.95, s, (wallTop + arcadeTop) * 0.5, P.concrete, 4);
+        // Lower brick pier supporting the 2nd-floor concourse (tucked below cRh so the East Concourse L2 stays a wide open promenade!)
+        const subPierH = Math.max(1.2, ROSS_ADE_CONCOURSE_RH - wallBot);
+        lbox(1.55, subPierH, 1.85, eWall + 0.85, s, wallBot + subPierH * 0.5, P.brickDeep, 1);
+        // Slim wall pilaster flush with east facade above L2 concourse (never encroaches into promenade!)
+        const upperPierH = arcadeTop - ROSS_ADE_CONCOURSE_RH;
+        if (upperPierH > 0.2 && !EAST_VOMITORIES.some((v) => Math.abs(v.s - s) < 3.4)) {
+          lbox(0.55, upperPierH + 0.2, 1.35, eWall + 0.85, s, ROSS_ADE_CONCOURSE_RH + upperPierH * 0.5, P.brickDeep, 1);
+        }
+        lbox(1.65, 0.42, 2.05, eWall + 0.6, s, arcadeTop + 0.18, P.limestone, 3);
+        // Upper exposed precast concrete structural column rising from concourse belt course to top rim
+        lbox(1.65, wallTop - arcadeTop + 0.5, 1.35, eWall + 0.55, s, (wallTop + arcadeTop) * 0.5, P.concrete, 4);
         // Sloped diagonal concrete raker strut tying column into upper stands
         const gRake = new T.BoxGeometry(5.2, 0.92, 0.85);
         gRake.rotateZ(0.44);
@@ -608,12 +645,15 @@ function buildRossAde(scene, world, material, glowMaterials) {
         gRake.translate(rwx, rwy, rwz);
         m.add(gRake, P.concrete, 4);
         if (s < 48) {
-          // Recessed dark-framed concourse entry bay & Purdue gold accent transom
-          lbox(0.45, 4.4, 5.8, eWall + 1.12, s + 4.9, arcadeTop - 3.0, P.black, 0);
-          lbox(0.58, 0.36, 6.2, eWall + 1.18, s + 4.9, arcadeTop - 0.65, P.limestone, 3);
+          const bayS = s + 4.9;
+          // Recessed dark-framed concourse entry bay where no real walk-through vomitory sits
+          if (!EAST_VOMITORIES.some((v) => Math.abs(v.s - bayS) < 4.5)) {
+            lbox(0.45, 4.4, 5.8, eWall + 1.12, bayS, arcadeTop - 3.0, P.black, 0);
+            lbox(0.58, 0.36, 6.2, eWall + 1.18, bayS, arcadeTop - 0.65, P.limestone, 3);
+          }
           // Open upper concourse warm-lit gallery band between structural bents
-          lbox(0.32, 2.2, 7.6, eWall - 1.15, s + 4.9, 13.4, P.glassWarm, 5);
-          lbox(0.32, 2.4, 7.6, eWall - 1.15, s + 4.9, 18.8, P.glassCool, 6);
+          lbox(0.32, 2.2, 7.6, eWall - 1.15, bayS, 13.4, P.glassWarm, 5);
+          lbox(0.32, 2.4, 7.6, eWall - 1.15, bayS, 18.8, P.glassCool, 6);
         }
       }
     }
@@ -1334,10 +1374,11 @@ function buildRossAde(scene, world, material, glowMaterials) {
     lbox(63.6, 0.16, 0.16, seE, rs - 1.15, ry + 0.95, P.steel, 0); // standing drink rail
     lbox(63.6, 0.25, 0.25, seE, rs - 1.22, ry + 0.12, r % 2 === 0 ? P.gold : P.black, 0);
   }
-  // Tiller Tunnel (arched brick & Old Gold team entry portal at SE field corner)
-  lbox(10.5, 5.6, 5.5, 25.5, 60.8, 2.8, P.brickDeep, 1);
-  lbox(11.1, 0.65, 6.0, 25.5, 60.8, 5.8, P.gold, 3);
-  lbox(5.6, 4.2, 1.4, 25.5, 58.2, 2.1, P.black, 0);
+  // Tiller Tunnel (walkable open-arch brick & Old Gold team entry portal at SE field corner -> Rohrman Field!)
+  lbox(2.35, 5.6, 5.8, 21.45, 60.8, 2.8, P.brickDeep, 1);
+  lbox(2.35, 5.6, 5.8, 29.55, 60.8, 2.8, P.brickDeep, 1);
+  lbox(10.5, 1.35, 5.8, 25.5, 60.8, 5.15, P.brickDeep, 1);
+  lbox(11.1, 0.65, 6.2, 25.5, 60.8, 5.95, P.gold, 3);
 
   // MONSTER 150ft x 56ft HDR VIDEO SCOREBOARD (46m wide x 16.8m tall housing at S=77.5, y: 13.4..30.6)
   const sbW = 48.0;
@@ -1604,6 +1645,9 @@ function buildRossAde(scene, world, material, glowMaterials) {
   lbox(0.24, 0.58, sideLen - 2.0, -49.85, sideMid, 11.45, '#f0c46c', 5);
   lbox(0.24, 0.58, sideLen - 2.0,  48.25, sideMid, 11.45, '#f0c46c', 5);
   lbox(63.2, 0.42, 0.22, seE, 60.72, 2.55, '#f0c46c', 5);
+
+  // 5. Walkable Ross-Ade 2nd-Floor Concourses, Concessions, Open Student Section Vomitories, Rail Yard & Tiller Tunnel
+  buildRossAdeUpgrades(group, world, material, glowMaterials, { pt, worldXZ, lbox, m, addGlowBox });
 
   const stadiumMat = rossAdeStadiumMaterial(material);
   group.add(m.build(stadiumMat, 'Ross-Ade Stadium Structure', true));

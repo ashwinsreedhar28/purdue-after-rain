@@ -41,6 +41,7 @@ import { northwesternStadiumIds, northwesternStadiumHeights, isCircleKForecourt 
 import { campusLifeIds, campusLifeHeights, caryQuadLift } from './landmarks/campus-life-icons.js';
 import { shreveEntranceLift } from './landmarks/campus.js';
 import { athleticsIds, athleticsHeights, TYLER_TRENT_GATE_ID, tylerTrentGroundY, isTylerTrentStairWay } from './landmarks/athletics.js';
+import { rossAdeGroundY, isRossAdeWalkableExempt, isRossAdeConcourseWay } from './landmarks/ross-ade-concourse.js';
 import { riverfrontIds, riverfrontHeights } from './landmarks/riverfront.js';
 import { eastBridgeDeckY, carveEastRailroadTrenchY, clampTerrainBelowEastBridges, blendEastBridgeApproachY, isSuppressedEastBridgeWay, isSuppressedEastBridgeSegment, overlapsEastBridgeAABB, isInsideEastBridgeFootprint, ALL_EAST_BRIDGE_SPANS, projectOntoSpan, lafayetteRailX } from './landmarks/east-bridges.js';
 import { wabashLandingIds, wabashLandingHeights } from './landmarks/wabash-landing.js';
@@ -169,7 +170,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     if(bridgeY!==null)return bridgeY;
     const tLift=terraceLift(x,z);
     const y0=baseGround(x,z)+(tLift>0?tLift:earthworks.groundLift(x,z))+mseeEmbankmentLift(x,z)+lawsonEmbankmentLift(x,z)+potterPlazaLift(x,z)+caryQuadLift(x,z)+unionTerraceOffset(x,z)+pmuDrivewayLift(x,z)+hicksPitOffset(x,z)+wlplPitOffset(x,z)+krachLawnOffset(x,z)+stewartPmuHillLift(x,z)+stewartPmuCourtyardLift(x,z)+pmuEntranceLift(x,z)+dsigPatioOffset(x,z)+slayterStageLift(x,z);
-    const y=tylerTrentGroundY(x,z,y0+shreveEntranceLift(x,z,y0));
+    const y=rossAdeGroundY(x,z,tylerTrentGroundY(x,z,y0+shreveEntranceLift(x,z,y0)));
     return stateStreetTowersGroundY(x,z,blendEastBridgeApproachY(x,z,carveEastRailroadTrenchY(x,z,airportGround(x,z,y)),baseGround));
   }
   const snowCover={value:0};
@@ -593,7 +594,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
   });
   batches(scene,chunks,buildingMaterial,true,buildingChunks,250);
   function buildingAt(x,z,y){
-    const hit=collision.get(cell(x,z,24))?.find(b=>x>=b.box[0]&&x<=b.box[2]&&z>=b.box[1]&&z<=b.box[3]&&(y===undefined||(!belowChemistryBridge(b,x,y,z)&&!belowSkybridge(b,x,y,z)&&!belowMathColonnade(b,x,y,z)&&!belowFriedaParkerBridge(b,x,y,z)&&!belowPmuPorteCochere(b,x,y,z)&&!belowArmstrongAwning(b,x,y,z)&&!belowHawkinsCanopy(b,x,y,z)&&!belowBellTowerArch(b,x,y,z)&&!belowSlayterCanopy(b,x,y,z)))&&inRing(x,z,b.ring)&&!b.holes.some(h=>inRing(x,z,h)));
+    const hit=collision.get(cell(x,z,24))?.find(b=>x>=b.box[0]&&x<=b.box[2]&&z>=b.box[1]&&z<=b.box[3]&&(y===undefined||(!belowChemistryBridge(b,x,y,z)&&!belowSkybridge(b,x,y,z)&&!belowMathColonnade(b,x,y,z)&&!belowFriedaParkerBridge(b,x,y,z)&&!belowPmuPorteCochere(b,x,y,z)&&!belowArmstrongAwning(b,x,y,z)&&!belowHawkinsCanopy(b,x,y,z)&&!belowBellTowerArch(b,x,y,z)&&!belowSlayterCanopy(b,x,y,z)&&!isRossAdeWalkableExempt(b.id,x,z,y)))&&inRing(x,z,b.ring)&&!b.holes.some(h=>inRing(x,z,h)));
     if(hit)return hit;
     if(isInStateStreetGarage(x,z,0.25)&&(y===undefined||y<-12.8))return {box:[695,718,756,810],y:-21.5,top:-12.8};
     if(isInAirportZone(x,z)){
@@ -871,7 +872,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     let [type,name,rawWidth,points]=roads[ri];
     // Skip elevated indoor skybridge corridors (Honors & Rawls-Daniels), underground MSEE tunnel, demolished EVER stubs,
     // and the stray dirt path crossing concrete Chauncey Plaza (509..536, 514..520)
-    if(type==='corridor'||/tunnel/i.test(name)||isDemolishedEverWay(type,points)||isSuppressedEastBridgeWay(type,name,points)||isTylerTrentStairWay(type,points))continue;
+    if(type==='corridor'||/tunnel/i.test(name)||isDemolishedEverWay(type,points)||isSuppressedEastBridgeWay(type,name,points)||isTylerTrentStairWay(type,points)||isRossAdeConcourseWay(type,points))continue;
     if(type==='path'&&points.length>=2&&points[0][0]>505&&points[0][0]<540&&points[0][1]>512&&points[0][1]<522)continue;
     // Trim South Street's raw west dead-end stub (535.4 -> 540.4) so it meets the AM:PM parking curb / alley cleanly instead of poking into Chauncey Plaza
     if(name==='South Street'&&points.length>=2&&points[0][0]<538&&points[0][0]>533&&points[0][1]>515&&points[0][1]<521){
