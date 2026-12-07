@@ -66,6 +66,16 @@ export const airportLandmarks = [
     [-1325, 1304],
     [-1325, 1350],
   ],
+  [
+    'Maurice J. Zucrow Laboratories',
+    'Maurice J. Zucrow Laboratories',
+    -2295,
+    1475,
+    [-2254, 1460, 0.04],
+    '500 Allison Rd. · Propulsion & Hypersonics',
+    [-2254, 1460],
+    [-2251, 1500],
+  ],
 ];
 
 // Distance-culling center & radii (Low: 760m, Medium: 980m, High: 1220m)

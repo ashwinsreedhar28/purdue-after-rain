@@ -63,6 +63,7 @@ const OSM_FOOTPRINTS = {
 export const airportMapFootprints = [
   ...Object.values(OSM_FOOTPRINTS),
   [[-1552, 1342], [-1492, 1342], [-1492, 1384], [-1552, 1384]],
+  [[-2278, 1478], [-2224, 1478], [-2224, 1522], [-2278, 1522]], // ZL9 High-Speed Propulsion Lab
 ];
 
 // Exact AABB collision boxes for players & ground vehicles across KLAF
@@ -103,9 +104,10 @@ export const airportCollisionBoxes = [
   { minX: -1816.9, maxX: -1754.9, minZ: 1422.6, maxZ: 1443.2, h: 5.6 },
   { minX: -1812.9, maxX: -1750.5, minZ: 1393.5, maxZ: 1416.9, h: 5.6 },
   { minX: -1901.3, maxX: -1829.1, minZ: 1312.8, maxZ: 1341.3, h: 5.8 },
-  // 10. NW Aerospace Horizon (Saab, Zucrow, Chaffee, Research Support)
+  // 10. NW Aerospace Horizon (Saab, Zucrow Labs ZL1-ZL9, Chaffee Hall, HARF)
   { minX: -2670.5, maxX: -2532.8, minZ: 1320.1, maxZ: 1404.7, h: 11.5 },
   { minX: -2357.4, maxX: -2301.0, minZ: 1422.2, maxZ: 1484.4, h: 10.5 },
+  { minX: -2278.0, maxX: -2224.0, minZ: 1478.0, maxZ: 1522.0, h: 10.6 }, // ZL9 High-Speed Propulsion Lab (520 Allison Rd)
   { minX: -2467.0, maxX: -2422.3, minZ: 1366.4, maxZ: 1402.4, h: 8.5 },
   { minX: -2365.8, maxX: -2324.0, minZ: 1349.4, maxZ: 1382.8, h: 7.5 },
   { minX: -2294.1, maxX: -2261.6, minZ: 1403.9, maxZ: 1439.4, h: 7.5 },
@@ -406,7 +408,7 @@ function createEmissiveBatch() {
   return { add, box, cyl, sphere, merge };
 }
 
-// ---------- Packed 1024x512 Signage Atlas (12 crisp architectural signs in 1 draw call) ----------
+// ---------- Packed 1024x512 Signage Atlas (16 crisp architectural signs in 1 draw call) ----------
 const SIGN_SPECS = [
   { bg: '#20262e', border: '#cfb991', fg: '#ffffff', subFg: '#cfb991', text: 'AMELIA EARHART TERMINAL', sub: 'CONCOURSE · UNITED EXPRESS GATE 1' },
   { bg: '#1c2128', border: '#cfb991', fg: '#ffffff', subFg: '#cfb991', text: 'PURDUE UNIVERSITY AIRPORT · LAF', sub: 'WEST LAFAYETTE · INDIANA' },
@@ -420,6 +422,10 @@ const SIGN_SPECS = [
   { bg: '#262d35', border: '#c4cbd2', fg: '#ffffff', subFg: '#cfb991', text: 'HANGAR 6', sub: 'AIRCRAFT STORAGE & TECH OPS' },
   { bg: '#23201d', border: '#cfb991', fg: '#ffffff', subFg: '#d8c298', text: 'ZUCROW LABS', sub: 'MAURICE J. ZUCROW PROPULSION LABORATORIES' },
   { bg: '#142234', border: '#7b93ad', fg: '#ffffff', subFg: '#b8c8d8', text: 'SAAB', sub: 'WEST LAFAYETTE AEROSPACE FACILITY' },
+  { bg: '#161616', border: '#cfb991', fg: '#ffffff', subFg: '#e0c488', text: 'MAURICE J. ZUCROW LABORATORIES', sub: 'PURDUE UNIVERSITY · 500 ALLISON RD' },
+  { bg: '#3e2d25', border: '#d8cfb8', fg: '#f4f0e8', subFg: '#d8c298', text: 'CHAFFEE HALL', sub: 'ZUCROW PROPULSION ADMINISTRATION' },
+  { bg: '#252a30', border: '#aeb6be', fg: '#ffffff', subFg: '#cfb991', text: 'HIGH-SPEED PROPULSION LABORATORY', sub: '520 ALLISON RD · ZUCROW LABS ZL9' },
+  { bg: '#242b33', border: '#aeb6be', fg: '#ffffff', subFg: '#cfb991', text: 'PURDUE HYPERSONICS & APPLIED RESEARCH', sub: 'HYPERSONIC AERODYNAMICS FACILITY · HARF' },
 ];
 
 const SIGN_SLOT = {
@@ -435,6 +441,10 @@ const SIGN_SLOT = {
   HANGAR_6: 9,
   ZUCROW: 10,
   SAAB: 11,
+  ZUCROW_MONUMENT: 12,
+  CHAFFEE: 13,
+  ZL9: 14,
+  HARF: 15,
 };
 
 function createSignAtlasTexture() {
@@ -445,9 +455,9 @@ function createSignAtlasTexture() {
     return tex;
   }
   const W = 1024, H = 512;
-  const cols = 2, rows = 6;
+  const cols = 2, rows = 8;
   const cellW = W / cols; // 512
-  const cellH = Math.floor(H / rows); // 85
+  const cellH = Math.floor(H / rows); // 64
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -511,7 +521,7 @@ function createSignAtlasTexture() {
 
 function createSignBatch() {
   const parts = [];
-  const W = 1024, H = 512, cellW = 512, cellH = 85;
+  const W = 1024, H = 512, cellW = 512, cellH = 64;
 
   function add(x, y, z, w, h, yaw, slotIndex, pitch = 0) {
     const col = slotIndex % 2;
@@ -1335,59 +1345,368 @@ function buildAerospaceHorizon(op, em, signs, world) {
     signs.add(-2532.4, y0 + 8.6, 1374.0, 15.0, 2.4, Math.PI / 2, SIGN_SLOT.SAAB);
   }
 
-  // === 7B. Zucrow Combustion Research Lab (301913303) ===
+  // === 7B. Zucrow Labs Site Grounding: Allison Rd, Service Drives, Parking Lots, Blast Berm, Tank Farms, Fencing & Trees ===
   {
-    const pts = OSM_FOOTPRINTS[301913303];
-    const b = polyBounds(pts);
-    const y0 = localGroundY(world, b.cx, b.cz);
-    const frame = makeFrame(b.cx, b.cz, 31.7, -53.4); // +u = NE along SE wall, +f = SE
-    op.extrudePoly(pts, y0 - 0.6, 1.5, COL.concreteDark, 4);
-    op.extrudePoly(pts, y0 + 0.9, 8.8, COL.brick, 1);
-    op.extrudePoly(pts, y0 + 9.65, 0.85, COL.concreteLight, 4, 1.01);
-    // Signature vertical propulsion test-cell stainless exhaust stacks (+4.5m above roof!)
-    for (const [sx, sz] of [[-2322, 1442], [-2335, 1456], [-2344, 1468]]) {
-      op.cyl(1.05, 1.25, 5.2, 10, sx, y0 + 12.6, sz, COL.steelLight, 0);
-      op.cyl(1.18, 1.18, 0.35, 10, sx, y0 + 15.1, sz, COL.charcoal, 2);
-      em.sphere(0.14, sx, y0 + 15.4, sz, COL.obsRed);
+    const y0 = 0; // local y on flat AIRPORT_Y plateau
+    const asphalt = '#3c4047';
+    const asphaltDark = '#32363c';
+    const concretePad = '#b9b6ae';
+    const gravelApron = '#9b8d79';
+    const stripeYellow = '#d8b448';
+    const stripeWhite = '#dcdbd4';
+    const tankWhite = '#ecefe9';
+    const tankSilver = '#cfd5dc';
+    const rustTower = '#84523a';
+
+    // Allison Rd approaching from north (-2492, z=1260..1422), 90-deg turn east into Zucrow entrance (-2492..-2150, z=1416),
+    // plus branch drives serving 508, 512, ZL9 (520 Allison Rd), ZL8, and HARF
+    op.boxBase(9.4, 0.08, 166, -2492, y0 + 0.01, 1343, asphalt, 4);
+    op.boxBase(0.28, 0.09, 158, -2492, y0 + 0.012, 1340, stripeYellow, 4);
+    op.boxBase(346, 0.08, 8.8, -2319, y0 + 0.01, 1416, asphalt, 4);
+    op.boxBase(336, 0.09, 0.24, -2319, y0 + 0.012, 1416, stripeYellow, 4);
+    // Internal connector loop south around 512 -> ZL9 -> ZL8 & north to HARF
+    op.boxBase(10.0, 0.08, 135, -2216, y0 + 0.01, 1476, asphalt, 4);
+    op.boxBase(175, 0.08, 9.0, -2296, y0 + 0.01, 1546, asphalt, 4);
+    op.boxBase(9.0, 0.08, 118, -2170, y0 + 0.01, 1388, asphalt, 4);
+
+    // Asphalt visitor/staff parking lots (south of Chaffee Hall, north of ZL9, NW of HARF) + crisp stall lines
+    op.boxBase(56, 0.08, 28, -2444, y0 + 0.012, 1434, asphaltDark, 4);
+    op.boxBase(58, 0.08, 24, -2251, y0 + 0.012, 1460, asphaltDark, 4);
+    op.boxBase(34, 0.08, 28, -2186, y0 + 0.012, 1346, asphaltDark, 4);
+    for (let i = 0; i < 11; i++) {
+      op.boxBase(0.16, 0.09, 5.0, -2466 + i * 4.4, y0 + 0.015, 1425, stripeWhite, 4);
+      op.boxBase(0.16, 0.09, 5.0, -2466 + i * 4.4, y0 + 0.015, 1442, stripeWhite, 4);
+      op.boxBase(0.16, 0.09, 5.0, -2273 + i * 4.4, y0 + 0.015, 1455, stripeWhite, 4);
     }
-    addWindowRow(op, em, frame, -22, 22, 6, y0 + 4.8, 4.0, 1.8, 12.9, 1, COL.concreteLight);
-    // Crisp ZUCROW LABS sign on SE wall facing the airport
-    frame.sign(signs, 14.5, 1.85, 0, y0 + 8.6, 13.25, SIGN_SLOT.ZUCROW, 0);
-  }
 
-  // === 7C. Chaffee Hall (301913302) ===
-  {
-    const pts = OSM_FOOTPRINTS[301913302];
-    const b = polyBounds(pts);
-    const y0 = localGroundY(world, b.cx, b.cz);
-    op.extrudePoly(pts, y0 - 0.6, 1.2, COL.limestone, 3);
-    op.extrudePoly(pts, y0 + 0.6, 7.4, COL.brickWarm, 1);
-    op.extrudePoly(pts, y0 + 7.95, 0.55, COL.limestoneLight, 3, 1.012);
-    const cFrame = makeFrame(-2438.5, 1379.7, 1, 0);
-    addWindowRow(op, em, cFrame, -12, 12, 5, y0 + 3.2, 2.8, 1.8, 5.8, 1);
-    addWindowRow(op, em, cFrame, -12, 12, 5, y0 + 6.1, 2.8, 1.6, 5.8, 1);
-  }
+    // Concrete industrial pads & test-cell aprons under 512, ZL9, ZL8, HARF, and tank farms
+    op.boxBase(78, 0.09, 76, -2332, y0 + 0.015, 1454, concretePad, 4);
+    op.boxBase(68, 0.09, 56, -2251, y0 + 0.015, 1502, concretePad, 4);
+    op.boxBase(84, 0.09, 54, -2175, y0 + 0.015, 1524, concretePad, 4);
+    op.boxBase(74, 0.09, 102, -2130, y0 + 0.015, 1380, concretePad, 4);
+    // Warm dirt/gravel outdoor test-cell apron SE of 512
+    op.boxBase(32, 0.09, 26, -2304, y0 + 0.018, 1496, gravelApron, 4);
 
-  // === 7D. Remaining Zucrow & Aerospace Research Campus Buildings ===
-  const horizonSpecs = [
-    { id: 301913305, h: 7.5, col: COL.concrete, fin: 4, cap: COL.charcoal },
-    { id: 301913306, h: 7.5, col: COL.brick, fin: 1, cap: COL.limestone },
-    { id: 301913850, h: 6.5, col: COL.steelMid, fin: 0, cap: COL.charcoal },
-    { id: 301913851, h: 6.5, col: COL.concrete, fin: 4, cap: COL.charcoal },
-    { id: 301913852, h: 8.0, col: COL.brick, fin: 1, cap: COL.limestone },
-    { id: 301913853, h: 7.5, col: COL.concreteLight, fin: 4, cap: COL.charcoal },
-    { id: 301913854, h: 6.0, col: COL.steelLight, fin: 0, cap: COL.charcoal },
-    { id: 301913855, h: 5.5, col: COL.steelLight, fin: 0, cap: COL.charcoal },
-    { id: 1420427356, h: 9.0, col: COL.steelMid, fin: 0, cap: COL.charcoal },
-    { id: 1420427358, h: 7.0, col: COL.concrete, fin: 4, cap: COL.charcoal },
-    { id: 859496236, h: 6.5, col: COL.steelLight, fin: 0, cap: COL.charcoal },
-  ];
-  for (const spec of horizonSpecs) {
-    const pts = OSM_FOOTPRINTS[spec.id];
-    const b = polyBounds(pts);
-    const y0 = localGroundY(world, b.cx, b.cz);
-    op.extrudePoly(pts, y0 - 0.6, spec.h + 0.15, spec.col, spec.fin);
-    op.extrudePoly(pts, y0 + spec.h - 0.45, 0.45, spec.cap, spec.cap === COL.limestone ? 3 : 2, 1.01);
+    // Black-and-Gold Purdue Entrance Monument Sign at Allison Rd turn (-2476, 1409)
+    op.boxBase(5.8, 0.20, 2.2, -2476, y0 + 0.02, 1409, '#3e3329', 4); // dark mulch planter bed
+    op.cyl(0.11, 0.11, 2.75, 8, -2478.2, y0 + 1.38, 1409, COL.charcoal, 2);
+    op.cyl(0.11, 0.11, 2.75, 8, -2473.8, y0 + 1.38, 1409, COL.charcoal, 2);
+    op.boxBase(4.35, 1.55, 0.22, -2476, y0 + 0.92, 1409, '#191a1c', 2);
+    op.boxBase(4.42, 0.18, 0.26, -2476, y0 + 2.42, 1409, '#cfb991', 2); // gold header bar
+    op.boxBase(4.42, 0.10, 0.26, -2476, y0 + 0.88, 1409, '#cfb991', 2); // gold bottom stripe
+    signs.add(-2476, y0 + 1.72, 1408.87, 4.15, 1.25, Math.PI, SIGN_SLOT.ZUCROW_MONUMENT);
+    signs.add(-2476, y0 + 1.72, 1409.13, 4.15, 1.25, 0, SIGN_SLOT.ZUCROW_MONUMENT);
+
+    // SW High-Pressure Stainless Cylinder Tank Farm (5 horizontal hemispherical-end cylinders on concrete saddles!)
+    op.boxBase(32, 0.16, 26, -2396, y0 + 0.02, 1474, concretePad, 4);
+    for (let i = 0; i < 5; i++) {
+      const tz = 1463 + i * 5.2;
+      op.boxBase(1.1, 1.35, 2.4, -2404, y0 + 0.12, tz, COL.concreteDark, 4);
+      op.boxBase(1.1, 1.35, 2.4, -2388, y0 + 0.12, tz, COL.concreteDark, 4);
+      // Horizontal cylinder aligned along X
+      const cylGeo = new T.CylinderGeometry(1.15, 1.15, 18.5, 12);
+      cylGeo.rotateZ(Math.PI / 2);
+      cylGeo.translate(-2396, y0 + 2.45, tz);
+      op.add(cylGeo, tankSilver, 0);
+      for (const sx of [-2405.25, -2386.75]) {
+        const cap = new T.SphereGeometry(1.14, 10, 8);
+        cap.translate(sx, y0 + 2.45, tz);
+        op.add(cap, tankSilver, 0);
+      }
+    }
+    // Overhead silver piping manifold bridge feeding from SW tank farm into Building 512
+    op.boxBase(34, 0.36, 0.36, -2375, y0 + 4.8, 1468, tankSilver, 0);
+    op.boxBase(34, 0.28, 0.28, -2375, y0 + 4.3, 1471, tankWhite, 0);
+    for (const px of [-2390, -2376, -2362]) {
+      op.boxBase(0.32, 4.9, 0.32, px, y0 + 0.1, 1468, COL.steelDark, 2);
+      op.boxBase(0.32, 4.9, 0.32, px, y0 + 0.1, 1471, COL.steelDark, 2);
+      op.boxBase(0.28, 0.28, 3.4, px, y0 + 4.5, 1469.5, COL.steelDark, 2);
+    }
+
+    // Stepped Green Earthen Blast Berm immediately south of the SW tank farm (facing KLAF Runway 10/28)
+    op.boxBase(58, 1.4, 15.0, -2396, y0, 1506, '#486043', 4);
+    op.boxBase(54, 1.3, 10.5, -2396, y0 + 1.4, 1506, '#506a49', 4);
+    op.boxBase(48, 1.2, 6.2, -2396, y0 + 2.7, 1506, '#597450', 4);
+    op.boxBase(48, 0.08, 0.08, -2396, y0 + 4.8, 1506, COL.steelLight, 0); // top fence rail
+
+    // Central & SE White Cryogenic LOX / LN2 / Methane Tank Farms (tall vertical towers + large horizontal tanks)
+    const vertTanks = [
+      [-2294, 1468, 1.65, 12.2],
+      [-2289, 1474, 1.55, 11.4],
+      [-2218, 1510, 1.60, 11.8],
+      [-2218, 1518, 1.40, 9.8],
+    ];
+    for (const [tx, tz, r, th] of vertTanks) {
+      op.boxBase(r * 2.8, 0.35, r * 2.8, tx, y0 + 0.05, tz, COL.concreteDark, 4);
+      // Support skirt + tall white cylindrical vacuum-jacketed cryo vessel + top dome
+      op.cyl(r * 0.88, r * 0.96, 1.8, 10, tx, y0 + 1.25, tz, COL.steelMid, 0);
+      op.cyl(r, r, th - 2.4, 12, tx, y0 + 2.1 + (th - 2.4) * 0.5, tz, tankWhite, 0);
+      const dome = new T.SphereGeometry(r * 0.99, 12, 8);
+      dome.translate(tx, y0 + th - 0.35, tz);
+      op.add(dome, tankWhite, 0);
+      op.cyl(r * 1.03, r * 1.03, 0.28, 12, tx, y0 + th * 0.62, tz, '#385d8a', 0); // cryogenic band stripe
+    }
+    // Horizontal white cryogenic tanks flanking ZL9 east side (-2217, 1492) & SE of HARF (-2125, 1444)
+    const horizCryo = [
+      [-2216, 1488, 1.35, 13.5, true],
+      [-2216, 1496, 1.25, 12.0, true],
+      [-2124, 1446, 1.45, 16.0, false],
+    ];
+    for (const [tx, tz, r, len, alongZ] of horizCryo) {
+      op.boxBase(alongZ ? r * 2.4 : len + 2.4, 0.25, alongZ ? len + 2.4 : r * 2.4, tx, y0 + 0.05, tz, concretePad, 4);
+      const g = new T.CylinderGeometry(r, r, len, 12);
+      if (alongZ) g.rotateX(Math.PI / 2); else g.rotateZ(Math.PI / 2);
+      g.translate(tx, y0 + r + 1.15, tz);
+      op.add(g, tankWhite, 0);
+      for (const s of [-1, 1]) {
+        const cap = new T.SphereGeometry(r * 0.99, 10, 8);
+        cap.translate(tx + (alongZ ? 0 : s * len * 0.5), y0 + r + 1.15, tz + (alongZ ? s * len * 0.5 : 0));
+        op.add(cap, tankWhite, 0);
+        op.boxBase(alongZ ? r * 1.8 : 0.9, 1.25, alongZ ? 0.9 : r * 1.8,
+          tx + (alongZ ? 0 : s * len * 0.32), y0 + 0.2, tz + (alongZ ? s * len * 0.32 : 0), COL.concreteDark, 4);
+      }
+    }
+
+    // Galvanized chain-link security fence along KLAF airfield southern perimeter (z=1558)
+    op.boxBase(370, 0.08, 0.08, -2298, y0 + 2.35, 1558, COL.steelLight, 0);
+    op.boxBase(370, 0.06, 0.06, -2298, y0 + 1.20, 1558, COL.steelMid, 0);
+    for (let fx = -2480; fx <= -2115; fx += 14) {
+      op.cyl(0.06, 0.06, 2.55, 6, fx, y0 + 1.28, 1558, COL.steelMid, 0);
+    }
+
+    // Warm LED parking lot poles along Allison Rd, Chaffee lot, and ZL9 north lot
+    for (const [lx, lz] of [[-2462, 1418], [-2426, 1418], [-2270, 1448], [-2232, 1448], [-2184, 1362]]) {
+      op.cyl(0.09, 0.12, 6.8, 6, lx, y0 + 3.4, lz, COL.charcoal, 2);
+      op.boxBase(0.9, 0.16, 0.42, lx, y0 + 6.75, lz, COL.charcoal, 2);
+      em.box(0.72, 0.08, 0.30, lx, y0 + 6.68, lz, COL.warmA);
+    }
+
+    // Evergreen spruce windbreak screening NW corner of Chaffee Hall + deciduous lawn shade trees
+    for (const [tx, tz, h] of [[-2478, 1368, 9.2], [-2478, 1378, 10.4], [-2478, 1388, 8.8], [-2478, 1398, 9.6], [-2468, 1358, 9.8], [-2456, 1358, 8.6]]) {
+      op.cyl(0.24, 0.34, 2.2, 6, tx, y0 + 1.1, tz, '#523b2c', 4);
+      op.cyl(0.2, 2.5, h * 0.55, 7, tx, y0 + 2.0 + h * 0.27, tz, '#25442b', 4);
+      op.cyl(0.1, 1.9, h * 0.48, 7, tx, y0 + 3.6 + h * 0.24, tz, '#2d5232', 4);
+    }
+    for (const [tx, tz, r] of [[-2412, 1396, 3.2], [-2398, 1404, 3.5], [-2384, 1394, 3.0], [-2412, 1432, 3.4], [-2318, 1398, 3.1]]) {
+      op.cyl(0.22, 0.32, 3.2, 6, tx, y0 + 1.6, tz, '#5a4332', 4);
+      const crown = new T.IcosahedronGeometry(r, 1);
+      crown.scale(1.12, 0.86, 1.12);
+      crown.translate(tx, y0 + 4.8, tz);
+      op.add(crown, '#3b6434', 4);
+    }
+
+    // === 7C. Building 512 / ZL1-ZL7 Main Combustion & Propulsion Lab (301913303) ===
+    {
+      const pts = OSM_FOOTPRINTS[301913303];
+      const b = polyBounds(pts);
+      const yB = localGroundY(world, b.cx, b.cz);
+      const frame = makeFrame(b.cx, b.cz, 31.7, -53.4); // +u = NE along SE wall, +f = SE
+      // White/light-gray painted metal-clad industrial shell on concrete plinth + white membrane flat roof
+      op.extrudePoly(pts, yB - 0.6, 1.6, COL.concreteDark, 4);
+      op.extrudePoly(pts, yB + 1.0, 8.6, '#d9dde0', 0);
+      op.extrudePoly(pts, yB + 9.55, 0.65, COL.charcoal, 2, 1.01);
+      op.extrudePoly(pts, yB + 10.18, 0.14, '#e6e8ea', 4);
+      // Horizontal cladding seam & ribbon windows along SE face
+      op.extrudePoly(pts, yB + 5.2, 0.22, COL.steelMid, 0, 1.006);
+      addWindowRow(op, em, frame, -24, 24, 7, yB + 4.4, 4.2, 1.7, 12.9, 1, COL.charcoal);
+      addWindowRow(op, em, frame, -24, 24, 7, yB + 7.4, 4.2, 1.5, 12.9, 1, COL.charcoal);
+      // Overhead rooftop silver piping manifolds + HVAC units
+      frame.boxBase(op, 44, 0.45, 0.45, 0, yB + 11.4, -2.5, tankSilver, 0);
+      frame.boxBase(op, 44, 0.38, 0.38, 0, yB + 11.0, 1.5, tankWhite, 0);
+      for (const uPos of [-18, -6, 6, 18]) {
+        frame.boxBase(op, 0.35, 1.4, 4.8, uPos, yB + 10.2, -0.5, COL.steelDark, 2);
+      }
+      // Signature tall weathered rust-brown cylindrical steel vertical exhaust/diffuser tower (+8.2m above roof!)
+      op.cyl(1.65, 1.85, 8.6, 12, -2344, yB + 14.3, 1468, rustTower, 2);
+      op.cyl(1.85, 1.85, 0.45, 12, -2344, yB + 18.6, 1468, COL.charcoal, 2);
+      em.sphere(0.18, -2344, yB + 19.0, 1468, COL.obsRed);
+      // 3 stainless propulsion test-cell vertical exhaust stacks
+      for (const [sx, sz] of [[-2320, 1440], [-2329, 1451], [-2337, 1460]]) {
+        op.cyl(1.02, 1.20, 5.6, 10, sx, yB + 12.9, sz, tankSilver, 0);
+        op.cyl(1.16, 1.16, 0.35, 10, sx, yB + 15.6, sz, COL.charcoal, 2);
+        em.sphere(0.14, sx, yB + 15.9, sz, COL.obsRed);
+      }
+      // Two circular fan/exhaust shrouds mounted on SW side of 512
+      for (const [fx, fz] of [[-2352, 1462], [-2347, 1472]]) {
+        const sh = new T.CylinderGeometry(1.65, 1.65, 1.2, 12);
+        sh.rotateZ(Math.PI / 2);
+        sh.translate(fx, yB + 3.6, fz);
+        op.add(sh, COL.steelMid, 0);
+        op.boxBase(0.3, 2.2, 2.2, fx - 0.65, yB + 2.5, fz, COL.charcoal, 2);
+      }
+      // Reinforced-concrete outdoor test-cell blast walls on SE apron
+      for (const [wx, wz] of [[-2314, 1492], [-2304, 1498], [-2294, 1504]]) {
+        op.boxBase(0.75, 4.6, 12.5, wx, yB, wz, COL.concrete, 4);
+        op.boxBase(0.95, 0.32, 12.7, wx, yB + 4.55, wz, COL.concreteDark, 4);
+      }
+      // Crisp ZUCROW LABS sign on SE wall facing airport
+      frame.sign(signs, 15.5, 2.0, 0, yB + 8.9, 13.3, SIGN_SLOT.ZUCROW, 0);
+    }
+
+    // === 7D. Chaffee Hall (301913302, 500 Allison Rd, NW corner) ===
+    {
+      const pts = OSM_FOOTPRINTS[301913302];
+      const b = polyBounds(pts);
+      const yB = localGroundY(world, b.cx, b.cz);
+      op.extrudePoly(pts, yB - 0.6, 1.1, COL.concrete, 4); // tan concrete plinth
+      op.extrudePoly(pts, yB + 0.5, 7.6, '#6e4738', 1); // dark brown/tan brick core
+      op.extrudePoly(pts, yB + 8.05, 0.55, COL.steelMid, 0, 1.012); // gray metal fascia
+      op.extrudePoly(pts, yB + 8.58, 0.12, '#dcdfe2', 4); // flat light-gray roof
+      // White/light-gray horizontal metal siding on Allison-facing N-S west wing
+      op.boxBase(0.35, 6.9, 34.5, -2467.1, yB + 0.9, 1384.4, '#dde1e4', 0);
+      op.boxBase(0.35, 6.9, 16.5, -2455.0, yB + 0.9, 1393.8, '#dde1e4', 0);
+      // 12 vertical tan precast concrete fins framing narrow recessed vertical window strips along E-W wing!
+      const cFrame = makeFrame(-2438.5, 1379.7, 1, 0);
+      for (let i = 0; i < 12; i++) {
+        const u = -15.4 + i * 2.8;
+        cFrame.boxBase(op, 0.55, 6.8, 0.65, u, yB + 0.95, 5.85, COL.limestone, 3);
+        cFrame.boxBase(op, 0.55, 6.8, 0.65, u, yB + 0.95, -5.85, COL.limestone, 3);
+        if (i < 11) {
+          cFrame.boxBase(op, 1.75, 5.8, 0.14, u + 1.4, yB + 1.35, 5.68, COL.glassModern, 6);
+          cFrame.emBox(em, 1.45, 2.1, 0.05, u + 1.4, yB + 2.7, 5.78, i % 2 ? COL.warmA : COL.warmB);
+          cFrame.emBox(em, 1.45, 2.0, 0.05, u + 1.4, yB + 5.6, 5.78, i % 3 ? COL.warmB : COL.warmC);
+        }
+      }
+      // Raised CHAFFEE HALL signage on south dark-brown brick end wall
+      signs.add(-2461.0, yB + 6.4, 1402.65, 8.8, 1.25, 0, SIGN_SLOT.CHAFFEE);
+    }
+
+    // === 7E. ZL9 — High-Speed Propulsion Laboratory (520 Allison Rd, opened 2024!) ===
+    {
+      const cx = -2251, cz = 1500, w = 54, d = 44, h = 10.6;
+      const yB = localGroundY(world, cx, cz);
+      // Smooth light-gray architectural precast concrete shell + dark charcoal parapet coping + white flat roof
+      op.boxBase(w, 1.2, d, cx, yB - 0.4, cz, COL.concreteDark, 4);
+      op.boxBase(w, h - 1.5, d, cx, yB + 0.8, cz, '#cfd3d7', 4);
+      op.boxBase(w + 0.6, 0.75, d + 0.6, cx, yB + h - 0.7, cz, COL.charcoal, 2);
+      op.boxBase(w - 0.8, 0.14, d - 0.8, cx, yB + h + 0.02, cz, '#e8eaec', 4);
+      // Subtle vertical precast panel reveal seams on north & east facades
+      for (let px = cx - 24; px <= cx + 24; px += 6) {
+        op.boxBase(0.14, h - 1.5, d + 0.16, px, yB + 0.8, cz, '#b2b7bc', 4);
+      }
+      // North facade (z = cz - 22 = 1478, facing visitor parking lot):
+      // Recessed 2-story dark-framed 5x4 glass curtain-wall lobby bay (east-center) + warm dusk interior glow!
+      const nFace = cz - d * 0.5;
+      op.boxBase(16.4, 8.2, 0.55, cx + 8, yB + 0.5, nFace - 0.08, COL.charcoal, 2);
+      op.boxBase(15.6, 7.6, 0.20, cx + 8, yB + 0.8, nFace - 0.24, COL.glassModern, 6);
+      for (let col = 0; col < 5; col++) {
+        const wx = cx + 1.4 + col * 3.1;
+        op.boxBase(0.16, 7.8, 0.34, wx - 1.55, yB + 0.7, nFace - 0.26, COL.charcoal, 2);
+        for (let row = 0; row < 4; row++) {
+          em.box(2.7, 1.45, 0.05, wx, yB + 1.85 + row * 1.82, nFace - 0.36, (col + row) % 2 === 0 ? COL.warmA : COL.warmB);
+        }
+      }
+      for (let row = 1; row < 4; row++) {
+        op.boxBase(15.8, 0.16, 0.34, cx + 8, yB + 0.8 + row * 1.85, nFace - 0.26, COL.charcoal, 2);
+      }
+      // Landscaped planter beds flanking ZL9 north lobby entrance
+      for (const bx of [cx - 3.5, cx + 19.5]) {
+        op.boxBase(6.2, 0.55, 2.4, bx, yB + 0.02, nFace - 1.6, COL.concrete, 4);
+        op.boxBase(5.6, 0.72, 1.7, bx, yB + 0.45, nFace - 1.6, '#335830', 4);
+      }
+      // North facade west half: two horizontal bands of vertical rectangular windows + double service doors
+      const zl9Frame = makeFrame(cx, cz, 1, 0);
+      addWindowRow(op, em, zl9Frame, -23, -5, 6, yB + 3.2, 1.7, 2.3, -d * 0.5, -1, COL.charcoal);
+      addWindowRow(op, em, zl9Frame, -23, -5, 6, yB + 6.9, 1.7, 2.3, -d * 0.5, -1, COL.charcoal);
+      // Raised HIGH-SPEED PROPULSION LABORATORY signage above north glass lobby!
+      signs.add(cx + 8, yB + 9.45, nFace - 0.42, 16.5, 1.55, Math.PI, SIGN_SLOT.ZL9);
+      signs.add(cx, yB + 9.45, cz + d * 0.5 + 0.42, 16.5, 1.55, 0, SIGN_SLOT.ZL9);
+      // South half: 5 heavy reinforced-concrete test-cell bays + 5 large rectangular rooftop exhaust silencers/mufflers!
+      const sFace = cz + d * 0.5;
+      for (let i = 0; i < 5; i++) {
+        const bx = cx - 20 + i * 10;
+        // Projecting thick concrete blast bay wing walls on south side
+        op.boxBase(1.1, 7.6, 4.4, bx - 4.4, yB + 0.2, sFace + 2.0, COL.concreteDark, 4);
+        op.boxBase(6.6, 5.2, 0.25, bx, yB + 0.4, sFace + 0.14, COL.steelDark, 2); // armored blast door
+        // Large rectangular steel/concrete rooftop exhaust silencer/muffler stack above each test cell!
+        op.boxBase(5.4, 4.4, 7.6, bx, yB + h, cz + 11.5, '#b6bcc2', 0);
+        op.boxBase(5.7, 0.45, 7.9, bx, yB + h + 4.3, cz + 11.5, COL.charcoal, 2);
+      }
+      op.boxBase(1.1, 7.6, 4.4, cx + 24.4, yB + 0.2, sFace + 2.0, COL.concreteDark, 4);
+      // Rooftop HVAC penthouse on north wing
+      op.boxBase(14, 2.2, 7.5, cx - 8, yB + h, cz - 10, COL.steelMid, 0);
+    }
+
+    // === 7F. ZL8 — High Pressure Research / Combustion Laboratory (301913852 & 301913853) ===
+    {
+      const pts = OSM_FOOTPRINTS[301913852];
+      const b = polyBounds(pts);
+      const yB = localGroundY(world, b.cx, b.cz);
+      op.extrudePoly(pts, yB - 0.6, 1.0, COL.concreteDark, 4);
+      op.extrudePoly(pts, yB + 0.4, 8.6, COL.steelLight, 0); // light silver-gray metal panels
+      op.extrudePoly(pts, yB + 8.95, 0.65, COL.charcoal, 2, 1.012);
+      op.extrudePoly(pts, yB + 9.58, 0.12, '#e8eaec', 4);
+      // Two vertical columns of dark-framed glass windows + horizontal ribbon band
+      const f8 = makeFrame(b.cx, b.cz, 1, 0);
+      addWindowRow(op, em, f8, -11, 11, 5, yB + 5.8, 3.2, 1.6, -18.2, -1, COL.charcoal);
+      for (const ux of [-7.5, 7.5]) {
+        f8.boxBase(op, 3.6, 7.2, 0.22, ux, yB + 1.2, -18.3, COL.charcoal, 2);
+        f8.emBox(em, 3.0, 2.6, 0.06, ux, yB + 2.9, -18.45, COL.warmA);
+        f8.emBox(em, 3.0, 2.6, 0.06, ux, yB + 6.3, -18.45, COL.warmB);
+      }
+      // Two tall vertical cylindrical stainless-steel exhaust stacks on west roof
+      for (const sz of [1514, 1528]) {
+        op.cyl(1.05, 1.20, 6.2, 10, -2198, yB + 12.6, sz, tankSilver, 0);
+        op.cyl(1.18, 1.18, 0.35, 10, -2198, yB + 15.6, sz, COL.charcoal, 2);
+      }
+      // Three open-top reinforced-concrete blast/test-cell bays projecting east
+      for (let i = 0; i < 4; i++) {
+        op.boxBase(8.5, 5.8, 0.85, -2171.5, yB + 0.1, 1509 + i * 9.0, COL.concrete, 4);
+      }
+      for (let i = 0; i < 3; i++) {
+        op.boxBase(0.28, 4.4, 5.8, -2175.4, yB + 0.3, 1513.5 + i * 9.0, COL.steelDark, 2);
+      }
+      // Adjacent ZL8 east support annex (301913853)
+      const p53 = OSM_FOOTPRINTS[301913853];
+      op.extrudePoly(p53, yB - 0.6, 7.8, '#c8ced4', 0);
+      op.extrudePoly(p53, yB + 7.15, 0.55, COL.charcoal, 2, 1.012);
+    }
+
+    // === 7G. HARF — Hypersonics & Applied Research Facility (1420427356 & 1420427358) ===
+    {
+      const pts = OSM_FOOTPRINTS[1420427356];
+      const b = polyBounds(pts);
+      const yB = localGroundY(world, b.cx, b.cz);
+      op.extrudePoly(pts, yB - 0.6, 1.2, COL.concreteDark, 4);
+      op.extrudePoly(pts, yB + 0.6, 10.2, '#cfd5db', 0); // tall light silver-gray precast/metal
+      op.extrudePoly(pts, yB + 10.75, 0.65, COL.charcoal, 2, 1.01);
+      op.extrudePoly(pts, yB + 11.38, 0.12, '#e6e8ea', 4);
+      const hf = makeFrame(b.cx, b.cz, 0, 1); // faces west & east along Z
+      addWindowRow(op, em, hf, -34, 34, 8, yB + 7.2, 5.4, 2.0, -29.8, -1, COL.charcoal);
+      // South concrete apron roll-up bay doors + HARF signage
+      for (const dx of [-2146, -2132, -2116]) {
+        op.boxBase(5.8, 4.8, 0.26, dx, yB + 0.3, 1421.1, COL.steelDark, 2);
+      }
+      signs.add(-2130, yB + 9.4, 1421.35, 16.5, 1.6, 0, SIGN_SLOT.HARF);
+      signs.add(-2159.8, yB + 9.4, 1392, 16.5, 1.6, -Math.PI / 2, SIGN_SLOT.HARF);
+      op.boxBase(18, 2.0, 12, -2128, yB + 11.4, 1372, COL.steelMid, 0);
+      // South HARF test annex (1420427358)
+      const p58 = OSM_FOOTPRINTS[1420427358];
+      op.extrudePoly(p58, yB - 0.6, 7.2, COL.concrete, 4);
+      op.extrudePoly(p58, yB + 6.55, 0.50, COL.charcoal, 2, 1.012);
+    }
+
+    // === 7H. Building 508 (Turbomachinery Lab 301913305), ZL3 (301913306) & Support Buildings ===
+    const supportSpecs = [
+      { id: 301913305, h: 7.8, col: '#dce0e3', fin: 0, cap: COL.charcoal, windows: true },
+      { id: 301913306, h: 7.8, col: '#cfd4d8', fin: 0, cap: COL.charcoal, windows: true },
+      { id: 301913850, h: 6.4, col: '#e2e5e8', fin: 0, cap: COL.steelDark, windows: false },
+      { id: 301913851, h: 6.4, col: COL.concrete, fin: 4, cap: COL.charcoal, windows: false },
+      { id: 301913854, h: 6.0, col: COL.steelLight, fin: 0, cap: COL.charcoal, windows: false },
+      { id: 301913855, h: 5.5, col: COL.steelLight, fin: 0, cap: COL.charcoal, windows: false },
+      { id: 859496236, h: 6.5, col: COL.steelLight, fin: 0, cap: COL.charcoal, windows: false },
+    ];
+    for (const spec of supportSpecs) {
+      const pts = OSM_FOOTPRINTS[spec.id];
+      const b = polyBounds(pts);
+      const yB = localGroundY(world, b.cx, b.cz);
+      op.extrudePoly(pts, yB - 0.6, spec.h + 0.15, spec.col, spec.fin);
+      op.extrudePoly(pts, yB + spec.h - 0.45, 0.48, spec.cap, 2, 1.01);
+      if (spec.windows) {
+        const sf = makeFrame(b.cx, b.cz, 1, 0);
+        addWindowRow(op, em, sf, -10, 10, 4, yB + 4.2, 3.0, 1.6, (b.maxZ - b.minZ) * 0.48, 1, COL.charcoal);
+      }
+    }
   }
 }
 
@@ -1460,7 +1779,10 @@ export function buildAirportBuildings(scene, world, finishMaterial) {
       const r = cullRadiusForTier(resolvedTier);
       const dx = camPos.x - CULL_CX;
       const dz = camPos.z - CULL_CZ;
-      root.visible = dx * dx + dz * dz <= r * r;
+      // Dual-center visibility keeps Zucrow Labs & Saab visible when visiting (-2330, 1430) on Low/Medium while keeping 0 draw calls on campus!
+      const zx = camPos.x + 2330;
+      const zz = camPos.z - 1430;
+      root.visible = dx * dx + dz * dz <= r * r || zx * zx + zz * zz <= r * r;
     }
 
     if (!root.visible) return;
