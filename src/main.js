@@ -98,6 +98,10 @@ import { buildStateStreetTowers } from './landmarks/state-street-towers.js';
 import { buildRiverMarket, riverMarketLandmarks } from './landmarks/river-market.js';
 import { buildDiningCourts, diningCourtLandmarks } from './landmarks/dining-courts.js';
 import { buildResidenceHalls, residenceHallLandmarks } from './landmarks/residence-halls.js';
+import { buildLillyHall, lillyHallLandmarks } from './landmarks/lilly-hall.js';
+import { buildMeExterior } from './landmarks/me-exterior.js';
+import { buildHonorsThirdWest, honorsThirdWestLandmarks } from './landmarks/honors-third-west.js';
+import { buildWileyTarkAndNorthStadium } from './landmarks/wiley-tark-stadium.js';
 import { buildWinifredParker, winifredParkerLandmarks } from './landmarks/winifred-parker.js';
 import { buildWangHall, wangHallLandmarks } from './landmarks/wang-hall.js';
 import { buildDiscoveryPark, discoveryParkLandmarks } from './landmarks/discovery-park.js';
@@ -196,6 +200,8 @@ const landmarks=[
   ...riverMarketLandmarks,
   ...diningCourtLandmarks,
   ...residenceHallLandmarks,
+  ...lillyHallLandmarks,
+  honorsThirdWestLandmarks[2],
   ...winifredParkerLandmarks,
   ...wangHallLandmarks,
   ...discoveryParkLandmarks,
@@ -246,6 +252,7 @@ async function boot(){
   const updateMonuments=buildMonuments(scene,world,finishMaterial);
   buildSkybridges(scene,world,finishMaterial);buildMseeEmbankments(scene,world,finishMaterial);buildMath(scene,world,finishMaterial);buildHaas(scene,world,finishMaterial);
   buildCentralCore(scene,world,finishMaterial);buildEngineeringIcons(scene,world,finishMaterial);buildCampusLifeIcons(scene,world,finishMaterial);
+  const meExterior=buildMeExterior(scene,world,finishMaterial);
   const parkingLots=buildParkingLots(scene,world);
   const campusRealProps=buildCampusRealProps(scene,world);
   const updateFences=buildFences(scene,world);
@@ -308,6 +315,9 @@ async function boot(){
   const lazyChaunceyTowers=lazy.register({name:'chaunceyTowers',x:510,z:650,radius:360,build:s=>{buildVerve(s,world);buildEdge(s,world);buildRiseSigns(s,world);}});
   const lazyAirport=lazy.register({name:'airport',points:[[-1460,1420],[-1650,1540],[-1850,1620],[-2200,1800],[-2900,1660]],radius:560,build:s=>buildAirport(s,world,finishMaterial)});
   const lazyAirportBuildings=lazy.register({name:'airportBuildings',points:[[-1460,1420],[-1650,1540],[-1850,1620],[-2200,1800],[-2600,1380]],radius:560,build:s=>buildAirportBuildings(s,world,finishMaterial)});
+  const lazyLillyHall=lazy.register({name:'lillyHall',x:-380,z:620,radius:360,build:s=>buildLillyHall(s,world,finishMaterial)});
+  const lazyHonorsThirdWest=lazy.register({name:'honorsThirdWest',points:[[-495,255],[-1340,190]],radius:400,build:s=>buildHonorsThirdWest(s,world,finishMaterial)});
+  const lazyWileyTarkStadium=lazy.register({name:'wileyTarkStadium',points:[[-586,-160],[-360,-322],[45,-318]],radius:380,build:s=>buildWileyTarkAndNorthStadium(s,world,finishMaterial)});
   const updateChapters=(...a)=>lazyChapters.update(...a);
   const updateGreekCoop=(...a)=>lazyGreekCoop.update(...a);
   const updateGolfCourse=(...a)=>lazyGolfCourse.update(...a);
@@ -2735,6 +2745,10 @@ async function boot(){
     lazySlayterHill.update(dt,runtime,camera,position,tier,evening,weather,world.snowCover.value);
     lazyAirport.update(dt,runtime,camera,tier,evening);
     lazyAirportBuildings.update(dt,runtime,camera,tier,evening);
+    meExterior.update(evening);
+    lazyLillyHall.update(camera,tier,evening);
+    lazyHonorsThirdWest.update(camera,tier,evening);
+    lazyWileyTarkStadium.update(camera,tier,evening);
     updatePrecipitation(indoors?{kind:'clear',strength:0}:weather,camera,runtime,1-world.evening.value,tier);
     aircraft.update(dt,runtime,camera.position,evening,weather,tier,indoors);
     flyable.update(dt,runtime,camera.position,evening,weather,tier,indoors,soundSetting.checked);
@@ -2870,6 +2884,10 @@ async function boot(){
         transit.update(0,world.evening.value);pedestrians.update(0,hour,position,null,materials.tier.value,weatherOverride);vehicles.update(0,0,position,world.evening.value,materials.tier.value);special.update(0,0,position,yaw,world.evening.value,materials.tier.value,false,false);bigDrum.update(0,0,hour,position,yaw,materials.tier.value,false,false);
         lazyAirport.update(0,runtime,camera,materials.tier.value,world.evening.value);
         lazyAirportBuildings.update(0,runtime,camera,materials.tier.value,world.evening.value);
+        meExterior.update(world.evening.value);
+        lazyLillyHall.update(camera,materials.tier.value,world.evening.value);
+        lazyHonorsThirdWest.update(camera,materials.tier.value,world.evening.value);
+        lazyWileyTarkStadium.update(camera,materials.tier.value,world.evening.value);
         aircraft.update(0,runtime,camera.position,world.evening.value,weatherOverride,materials.tier.value,false);
         flyable.update(0,runtime,camera.position,world.evening.value,weatherOverride,materials.tier.value,false,false);
         updateStorefronts(x,z,true,materials.tier.value);

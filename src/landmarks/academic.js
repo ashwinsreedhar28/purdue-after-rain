@@ -590,74 +590,6 @@ function addPhysicsCourtyard(m,b,world,entryY){
   addChainSpan(-7.6,3.9,-7.6,1.95);
 }
 
-function addMELoadingDock(m,b,world,entryY){
-  // Mechanical Engineering south/east cantilevered concrete loading dock (OSM edge e11: (81.7,68.8)->(91.9,60.5))
-  const w=mappedEntry(m,b,86.8,64.7);
-  const dy=world.ground(90.0,68.5)+.28-entryY;
-  const whiteFascia='#eeeae2', soffitCol='#d8d4cc', dockBrick='#955745';
-  const deckCol='#ada79e', shutterSilver='#bcc3c9', shutterGroove='#7a8289';
-  const yellow='#e4b628', dumpsterBlue='#265489', dumpsterDark='#1b3d66', darkSteel='#2a2f34';
-
-  // Flush concrete loading dock apron + crisp safety-yellow painted curb border
-  w.box(12.6,.36,6.1,0,dy-.17,3.05,'#9a958c',4);
-  w.box(12.8,.13,.24,0,dy+.065,6.02,yellow,4);
-  w.box(.24,.13,6.1,-6.28,dy+.065,3.05,yellow,4);
-
-  // Warm brick loading dock wall cladding the lower face against ME
-  w.box(12.0,4.25,.24,0,dy+2.12,.12,dockBrick,1);
-
-  // White cantilevered concrete loading dock canopy + crisp white fascia beam + warm recessed ceiling under-lights
-  w.box(12.2,.24,4.65,0,dy+4.22,2.34,soffitCol,4);
-  w.box(12.3,.64,.26,0,dy+4.46,4.58,whiteFascia,4);
-  w.box(.26,.64,4.72,-6.04,dy+4.46,2.34,whiteFascia,4);
-  w.box(.26,.64,4.72,6.04,dy+4.46,2.34,whiteFascia,4);
-  w.box(12.34,.08,4.76,0,dy+4.80,2.34,'#c9c4ba',4);
-  for(const lu of [-4.2,-1.4,1.4,4.2]){
-    w.box(.74,.05,.38,lu,dy+4.09,2.50,'#ffe09c',7);
-    w.box(.82,.03,.46,lu,dy+4.10,2.50,'#7b7d7f',2);
-  }
-
-  // Raised concrete loading platform + rubber dock bumpers + side concrete steps with yellow handrails
-  w.box(9.6,1.28,2.55,-.9,dy+.42,1.28,deckCol,4);
-  w.box(9.7,.08,2.62,-.9,dy+1.06,1.28,'#c6c0b6',4);
-  for(const bu of [-4.6,-2.4,-.2,2.0])w.box(.26,.44,.16,bu,dy+.80,2.62,'#212428',2);
-  for(let s=0;s<4;s++){
-    const sx=4.25+s*.36, sh=(4-s)*.255;
-    w.box(.42,sh,1.55,sx,dy+sh*.5,.96,deckCol,4);
-  }
-  // Yellow tubular steel stair handrail on dock steps
-  w.box(1.55,.055,.055,4.82,dy+1.45,1.68,yellow,2);
-  for(const [rx,rh] of [[4.05,1.02],[5.52,.98]])w.column(.028,rh,rx,dy+(rx<4.5?1.02:.45)+rh*.45,1.68,yellow,2);
-
-  // Silver corrugated roll-up shutter door + adjacent steel service door & warm doorway sconce
-  const su=-1.7;
-  w.box(3.68,3.18,.14,su,dy+2.58,.24,darkSteel,2);
-  w.box(3.40,2.98,.10,su,dy+2.54,.28,shutterSilver,2);
-  for(let k=0;k<11;k++){
-    w.box(3.38,.04,.04,su,dy+1.20+k*.255,.34,shutterGroove,2);
-  }
-  w.box(3.72,.38,.36,su,dy+4.02,.32,'#8d949a',2);
-  // Service man-door + warm sconce
-  w.box(1.12,2.24,.12,2.65,dy+2.16,.24,'#4b5359',2);
-  w.box(.96,2.10,.08,2.65,dy+2.14,.28,'#858d93',2);
-  w.box(.20,.24,.16,1.72,dy+3.02,.28,'#ffdc92',7);
-
-  // Blue commercial front-load dumpster on the paved loading dock apron
-  const du=-4.15, dd=4.35;
-  w.box(2.12,1.26,1.40,du,dy+.65,dd,dumpsterBlue,2);
-  w.box(2.24,.22,.22,du,dy+.78,dd+.74,dumpsterDark,2);
-  w.box(2.24,.22,.22,du,dy+.78,dd-.74,dumpsterDark,2);
-  w.box(2.18,.14,1.48,du,dy+1.34,dd,'#1e2328',2);
-  w.box(.12,.08,1.50,du,dy+1.41,dd,'#32383e',2);
-
-  // Yellow steel safety bollards protecting loading dock corners, platform & dumpster pad
-  for(const [bu,bd] of [[-5.65,3.05],[-5.65,5.25],[-2.55,5.25],[.85,3.05],[3.55,3.05],[5.75,3.05]]){
-    w.column(.082,1.04,bu,dy+.52,bd,yellow,2);
-    w.box(.20,.05,.20,bu,dy+.025,bd,darkSteel,2);
-    w.box(.15,.04,.15,bu,dy+1.04,bd,'#f2c93d',2);
-  }
-}
-
 const entryDetails=[
   [74340895,[60.8,-167.8],(entry,m,b,world,entryY)=>{
     for(const x of [-2.58,0,2.58]){
@@ -668,14 +600,6 @@ const entryDetails=[
     entry.label('PHYSICS',4.85,.49,0,3.50,.46);
     stairs(entry,8.0,.42,3);
     addPhysicsCourtyard(m,b,world,entryY);
-  }],
-  [158307862,[24.3,49.4],(entry,m,b,world,entryY)=>{
-    for(const x of [-1.73,1.73])entry.box(.48,3.01,.32,x,1.62,.23,limestone,3);
-    arch(entry,1.50,1.19,3.14,.35,.12,'#caac89');
-    doorway(entry,0,.18,2.86,2.85);
-    entry.box(3.36,.38,.40,0,3.15,.31,'#c2ad8f',3);
-    entry.label('MECHANICAL ENGINEERING',3.30,.39,0,3.15,.525);
-    addMELoadingDock(m,b,world,entryY);
   }],
   [158307860,[189.3,38.2],(entry)=>{
     for(const x of [-2.53,0,2.53]){

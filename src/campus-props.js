@@ -565,6 +565,7 @@ export function buildProps(scene,world){
     if(Math.hypot(x-.8,z+4.7)<13.0)return false;          // Engineering Fountain basin clear
     if(Math.hypot(x+22.7,z-145.9)<5.4)return false;       // Bell Tower archway base clear
     if(Math.hypot(x+10.75,z-274.40)<5.6)return false;     // Lion Head Fountain plaza clear
+    if(x>34&&x<45&&z>72&&z<81)return false;               // ME Gatewood south entrance plaza clear
     if(nearEntrance(x,z))return false;
     if(marginOf(driveCells,x,z)<drivePad)return false;
     if(marginOf(cycleCells,x,z)<cyclePad)return false;

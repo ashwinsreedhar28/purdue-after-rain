@@ -1281,22 +1281,37 @@ function buildHQuadDorm(scene, b, world, material, cfg) {
   m.extrudeRing(westWing, lobbyTop, wingTop - lobbyTop, P.hQuadBrick, 1);
   m.extrudeRing(eastWing, lobbyTop, wingTop - lobbyTop, P.hQuadBrick, 1);
 
-  const wingLen = b.box[3] - b.box[1] - 1.5;
-  const westCX = (b.box[0] + cfg.westCutX) * 0.5;
-  const eastCX = (cfg.eastCutX + b.box[2]) * 0.5;
-  const wingW = Math.abs(cfg.westCutX - b.box[0]);
+  const wingBounds = (pts) => {
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const [px, pz] of pts) {
+      if (px < minX) minX = px;
+      if (px > maxX) maxX = px;
+      if (pz < minZ) minZ = pz;
+      if (pz > maxZ) maxZ = pz;
+    }
+    return {
+      cx: (minX + maxX) * 0.5,
+      cz: (minZ + maxZ) * 0.5,
+      w: maxX - minX,
+      len: Math.max(8, maxZ - minZ - 0.8),
+    };
+  };
 
-  for (const [wx, seed] of [[westCX, cfg.seed], [eastCX, cfg.seed + 5]]) {
-    // Limestone roof coping & subtle central stair bulkhead
-    m.box(wingW + 0.5, 0.34, wingLen + 1.0, wx - b.x, wingTop + 0.14, 0, P.stoneLight, 3);
-    m.box(6.4, 1.45, 14.0, wx - b.x, wingTop + 0.96, 0, P.roofDark, 2);
+  for (const [wingPts, seed] of [[westWing, cfg.seed], [eastWing, cfg.seed + 5]]) {
+    if (!wingPts || wingPts.length < 3) continue;
+    const wb = wingBounds(wingPts);
+    const lx = wb.cx - b.x;
+    const lz = wb.cz - b.z;
+    // Limestone roof coping & subtle central stair bulkhead fitted strictly to this wing's true OSM Z span
+    m.box(wb.w + 0.45, 0.34, wb.len + 0.85, lx, wingTop + 0.14, lz, P.stoneLight, 3);
+    m.box(6.4, 1.45, 14.0, lx, wingTop + 0.96, lz, P.roofDark, 2);
     // Horizontal limestone belt courses & 4 rhythmic floors of mid-century dorm casement windows
     for (const side of [-1, 1]) {
-      const face = m.wallFrame(wx - b.x + side * (wingW * 0.5 + 0.04), 0, side, 0);
-      face.box(wingLen, 0.18, 0.22, 0, 4.65, 0.06, P.stoneLight, 3);
-      face.box(wingLen, 0.18, 0.22, 0, 8.75, 0.06, P.stoneMid, 3);
-      const bays = Math.floor((wingLen - 4.0) / 4.4);
-      const pitch = (wingLen - 3.6) / bays;
+      const face = m.wallFrame(lx + side * (wb.w * 0.5 + 0.04), lz, side, 0);
+      face.box(wb.len, 0.18, 0.22, 0, 4.65, 0.06, P.stoneLight, 3);
+      face.box(wb.len, 0.18, 0.22, 0, 8.75, 0.06, P.stoneMid, 3);
+      const bays = Math.floor((wb.len - 4.0) / 4.4);
+      const pitch = (wb.len - 3.6) / bays;
       for (let bi = 0; bi < bays; bi++) {
         const u = -((bays - 1) * 0.5) * pitch + bi * pitch;
         for (let f = 0; f < 4; f++) {
@@ -1673,12 +1688,6 @@ function buildWindsorWingHall(scene, b, world, material, name, portals) {
 //     canopies, double-door vestibules + sidelights, sconces & Purdue signage!
 // ============================================================================
 export const PROCEDURAL_DORM_PORTALS = [
-  // Honors College & Residences North (470285119): Russell St East grand entry + 3rd St North entry
-  { id: 470285119, x: -472.75, z: 202.90, nx: 1.0, nz: 0.02, openW: 4.0, canopyW: 9.2, title: 'HONORS COLLEGE & RESIDENCES', sub: 'NORTH BUILDING · 1101 THIRD ST.' },
-  { id: 470285119, x: -512.70, z: 164.72, nx: 0.0, nz: -1.0, openW: 3.4, canopyW: 7.8, title: 'HONORS COLLEGE NORTH', sub: 'PURDUE UNIVERSITY RESIDENCES' },
-  // Honors College & Residences South (518434567): Russell St East entry + North link entry
-  { id: 518434567, x: -468.10, z: 314.10, nx: 1.0, nz: 0.01, openW: 3.8, canopyW: 8.6, title: 'HONORS COLLEGE & RESIDENCES', sub: 'SOUTH BUILDING · PURDUE' },
-  { id: 518434567, x: -483.60, z: 265.35, nx: 0.0, nz: -1.0, openW: 3.2, canopyW: 7.2, title: 'HONORS COLLEGE SOUTH', sub: 'PURDUE UNIVERSITY RESIDENCES' },
   // Meredith Hall South (859157050): First St North main entrance + South entry
   { id: 859157050, x: -794.00, z: 318.20, nx: 0.0, nz: -1.0, openW: 4.2, canopyW: 9.4, title: 'MEREDITH HALL SOUTH', sub: '1225 FIRST ST. · PURDUE RESIDENCES' },
   { id: 859157050, x: -793.60, z: 338.90, nx: 0.0, nz: 1.0, openW: 3.4, canopyW: 7.6, title: 'MEREDITH HALL SOUTH', sub: 'PURDUE UNIVERSITY RESIDENCES' },
@@ -1687,9 +1696,6 @@ export const PROCEDURAL_DORM_PORTALS = [
   // South Hall (1558636642): North courtyard main entrance + South MacArthur approach
   { id: 1558636642, x: -1077.50, z: 284.85, nx: 0.0, nz: -1.0, openW: 4.0, canopyW: 9.0, title: 'SOUTH HALL', sub: '201 N. MacARTHUR DR. · PURDUE' },
   { id: 1558636642, x: -1056.60, z: 311.20, nx: 0.0, nz: 1.0, openW: 3.4, canopyW: 7.8, title: 'SOUTH HALL', sub: 'PURDUE UNIVERSITY RESIDENCES' },
-  // 3rd and West (1324500897): North 3rd St main entrance + East courtyard entry
-  { id: 1324500897, x: -1357.70, z: 146.10, nx: 0.0, nz: -1.0, openW: 4.0, canopyW: 9.2, title: '3RD AND WEST', sub: 'PURDUE UNIVERSITY RESIDENCES' },
-  { id: 1324500897, x: -1299.30, z: 209.10, nx: 1.0, nz: 0.0, openW: 3.4, canopyW: 7.6, title: '3RD AND WEST', sub: 'PURDUE UNIVERSITY RESIDENCES' },
 ];
 
 function buildProceduralDormPortals(scene, lookup, world, material) {
