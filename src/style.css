@@ -428,11 +428,11 @@ body.riding #brake-hint{display:inline}
   padding:.52rem 1.05rem;font-weight:650;
 }
 #info-kiosk{bottom:154px}
-#pond-actions,#earhart-luke-actions,#walc-couch-actions{
+#pond-actions,#earhart-luke-actions,#model-phi-actions,#walc-couch-actions{
   position:absolute;left:50%;bottom:112px;transform:translateX(-50%);
   display:flex;gap:8px;align-items:center;pointer-events:none;
 }
-#pond-actions button,#earhart-luke-actions button,#walc-couch-actions button{
+#pond-actions button,#earhart-luke-actions button,#model-phi-actions button,#walc-couch-actions button{
   pointer-events:auto;white-space:nowrap;border-radius:999px;
   border-color:rgba(138,214,240,.58);padding:.52rem 1.02rem;font-weight:650;
 }
@@ -472,9 +472,9 @@ body.riding #brake-hint{display:inline}
 #chat-unmute{margin-top:.65rem;font-size:.82rem}
 @media(pointer:coarse){#student-talk,#ampm-sleeper-btn{bottom:155px;min-height:44px}#info-kiosk{bottom:206px;min-height:44px}#pond-actions{bottom:158px}#pond-actions button{min-height:44px}#slayter-sled,#lion-drink{bottom:158px;min-height:44px}#student-talk kbd,#ampm-sleeper-btn kbd,#info-kiosk kbd,#pond-actions kbd,#slayter-sled kbd,#lion-drink kbd{display:none}#chat button{min-height:44px}}
 @media(pointer:coarse){
-  #earhart-luke-actions,#walc-couch-actions{bottom:158px}
-  #earhart-luke-actions button,#walc-couch-actions button,#student-report-luke{min-height:44px}
-  #earhart-luke-actions kbd{display:none}
+  #earhart-luke-actions,#model-phi-actions,#walc-couch-actions{bottom:158px}
+  #earhart-luke-actions button,#model-phi-actions button,#walc-couch-actions button,#student-report-luke{min-height:44px}
+  #earhart-luke-actions kbd,#model-phi-actions kbd{display:none}
 }
 
 #emote-menu{position:absolute;left:28px;bottom:48px;pointer-events:auto;font-size:.78rem}
