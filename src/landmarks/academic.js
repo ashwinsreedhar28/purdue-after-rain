@@ -5,6 +5,65 @@ export const academicIds=[117146497,117146493];
 export const academicHeights={117146497:17.25,117146493:12.6};
 const mortar='#a49a88', limestone='#b7ae99', brick='#87574a', glass='#344d59', mullion='#737c7d';
 
+// Forney Hall NE sunken amphitheater-style entrance (facing Stadium Mall Dr / Physics Building).
+// Local frame anchored at OSM entrance v6=(10.5, -111.0): px points NW along e6, pz points NE toward bike path.
+export const FORNEY_PIT_DROP = -2.55;
+const FRNY_OX = 10.5, FRNY_OZ = -111.0;
+const FRNY_ANG = Math.atan2(0.7776, -0.6287); // 2.2506 rad: cos=-0.6287, sin=+0.7776
+const FRNY_CA = Math.cos(FRNY_ANG), FRNY_SA = Math.sin(FRNY_ANG);
+const FRNY_PXC = 2.0, FRNY_RX = 8.6, FRNY_RZ = 6.45, FRNY_RHO_IN = 0.45;
+const FRNY_SE_WALL = -4.65;
+
+function toForneyPitLocal(x, z) {
+  const dx = x - FRNY_OX, dz = z - FRNY_OZ;
+  return [dx * FRNY_CA - dz * FRNY_SA, dx * FRNY_SA + dz * FRNY_CA];
+}
+
+function inForneyBowl(px, pz) {
+  if (pz < -0.1 || px < FRNY_SE_WALL) return false;
+  const nx = (px - FRNY_PXC) / FRNY_RX;
+  const nz = Math.max(0, pz) / FRNY_RZ;
+  return nx * nx + nz * nz <= 1.0;
+}
+
+// 5m terrain-grid cutout predicate for Forney's NE sunken amphitheater (0 intruding terrain triangles).
+// Hook into src/world.js alongside isInHicksPit / isInWlplPit (AABB: x in [1.5..22.5], z in [-129.5..-104.0]).
+export function isInForneyPit(cx, cz) {
+  if (cx < 1.5 || cx > 22.5 || cz < -129.5 || cz > -104.0) return false;
+  const [px, pz] = toForneyPitLocal(cx, cz);
+  if (px < -6.5 || px > 13.2 || pz < -3.6 || pz > 8.6) return false;
+  const nx = (px - FRNY_PXC) / (FRNY_RX + 3.2);
+  const nz = Math.max(0, pz) / (FRNY_RZ + 2.5);
+  return nx * nx + nz * nz <= 1.0 && pz <= 8.6;
+}
+export const forneyAmphitheaterCutout = isInForneyPit;
+
+// Suppress redundant flat OSM footways/steps (roads #3186, #3187, #3188, and curved #3178 arc) & hardscape tiles
+// strictly inside Forney's NE sunken amphitheater bowl while preserving the Stadium Mall bike path (pz ~ 10.2).
+export function isForneyPitSurface(x, z) {
+  if (x < 0.0 || x > 22.5 || z < -130.5 || z > -104.0) return false;
+  const [px, pz] = toForneyPitLocal(x, z);
+  if (px < -5.3 || px > 11.4 || pz < -0.25 || pz > 7.65) return false;
+  const nx = (px - FRNY_PXC) / (FRNY_RX + 0.85);
+  const nz = Math.max(0, pz) / (FRNY_RZ + 0.85);
+  return nx * nx + nz * nz <= 1.0;
+}
+
+// Walkable ground elevation offset integrated into world.ground(x, z):
+// - 0 on surrounding Stadium Mall sidewalks & bike path
+// - Smooth descent down the curved amphitheater tiers & central staircase (0 -> -2.55m)
+// - Flat -2.55m sunken entrance plaza in front of Forney's lower-level glass atrium doors
+export function forneyPitOffset(x, z) {
+  if (x < 0.5 || x > 21.5 || z < -129.0 || z > -105.0) return 0;
+  const [px, pz] = toForneyPitLocal(x, z);
+  if (!inForneyBowl(px, pz)) return 0;
+  const rho = Math.hypot((px - FRNY_PXC) / FRNY_RX, Math.max(0, pz) / FRNY_RZ);
+  if (rho <= FRNY_RHO_IN) return FORNEY_PIT_DROP;
+  const t = Math.min(1, Math.max(0, (rho - FRNY_RHO_IN) / (1 - FRNY_RHO_IN)));
+  return FORNEY_PIT_DROP * (1 - t);
+}
+export const forneyAmphitheaterFloorAt = forneyPitOffset;
+
 function front(m,x,z,angle){
   function box(w,h,d,px,y,pz,color,finish=0){
     m.box(w,h,d,x+px*Math.cos(angle)+pz*Math.sin(angle),y,z-px*Math.sin(angle)+pz*Math.cos(angle),color,finish,angle);
@@ -348,24 +407,307 @@ function forneyPlantingBed(m,entry,u0,u1,outDepth,skipUs=[],washes=null){
   }
 }
 
+function addForneyAmphitheater(m,b,world,washes){
+  // Sample surrounding Stadium Mall upper sidewalk grade OUTSIDE the amphitheater bowl
+  // so topY is 100% invariant whether or not world.js has wired forneyPitOffset into world.ground().
+  const topY=world.ground(18.6,-111.3)+.275-b.y;
+  const pitY=topY+FORNEY_PIT_DROP;
+  const ox=FRNY_OX-b.x, oz=FRNY_OZ-b.z;
+  const pit=front(m,ox,oz,FRNY_ANG);
+
+  const conc='#a8a399', concDark='#8e8980', limbCap='#cfc7b5', limbWall='#bfb6a2';
+  const bronze='#25292e', steel='#c4cacf', glassGlow='#efd18c', glassCool='#3b525e';
+  const stairX0=-.55, stairX1=2.05, stairCx=(stairX0+stairX1)*.5;
+
+  // Helper: extrude a 2D polygon in Forney pit local (px, pz) vertically from y0 to y1
+  function extrudeLocal(pts,y0,y1,color,finish=4){
+    if(pts.length<3||y1<=y0)return;
+    const shape=new T.Shape(pts.map(([u,v])=>new T.Vector2(u,-v)));
+    const geo=new T.ExtrudeGeometry(shape,{depth:y1-y0,bevelEnabled:false});
+    geo.rotateX(-Math.PI/2);
+    geo.translate(0,y0,0);
+    geo.rotateY(FRNY_ANG);
+    geo.translate(ox,0,oz);
+    m.add(geo,color,finish);
+  }
+
+  // Compute exact ellipse point at angle theta in [0..PI], clamped to SE retaining wall px >= FRNY_SE_WALL
+  function arcPt(rho,theta){
+    const px=Math.max(FRNY_SE_WALL,FRNY_PXC+FRNY_RX*rho*Math.cos(theta));
+    const pz=Math.max(0,FRNY_RZ*rho*Math.sin(theta));
+    return [px,pz];
+  }
+
+  // Exact ellipse theta for a given px on radius rho (for splitting cleanly around the central stair flight)
+  function thetaForPx(rho,px){
+    const c=T.MathUtils.clamp((px-FRNY_PXC)/(FRNY_RX*rho),-1,1);
+    return Math.acos(c);
+  }
+
+  // 1) Sunken concrete entrance plaza floor & subtle expansion joints + recessed threshold drain
+  {
+    const segs=8;
+    const pts=[[FRNY_SE_WALL,0]];
+    for(let i=0;i<=segs;i++){
+      const th=Math.PI*i/segs;
+      const [px,pz]=arcPt(FRNY_RHO_IN+.03,th);
+      if(px>=FRNY_SE_WALL-.01)pts.push([px,pz]);
+    }
+    pts.push([FRNY_PXC+FRNY_RX*(FRNY_RHO_IN+.03),0]);
+    extrudeLocal(pts,pitY-.22,pitY,conc,4);
+    pit.box(3.4,.025,.22,stairCx,pitY+.014,.42,'#3c4146',2); // entrance trench drain grate
+  }
+
+  // 2) Five broad curved amphitheater terraced concrete/limestone seating tiers (NW & SE wings flanking central stairs)
+  const tiers=5, tierRise=-FORNEY_PIT_DROP/tiers;
+  for(let k=0;k<tiers;k++){
+    const r0=FRNY_RHO_IN+(k/tiers)*(1-FRNY_RHO_IN);
+    const r1=FRNY_RHO_IN+((k+1)/tiers)*(1-FRNY_RHO_IN);
+    const yTop=pitY+(k+1)*tierRise;
+
+    // Build curved annular-arc tier wing between [thStart..thEnd]
+    const buildWing=(th0,th1,segs)=>{
+      if(th1-th0<.04)return;
+      const outer=[], inner=[];
+      for(let s=0;s<=segs;s++){
+        const th=th0+(th1-th0)*s/segs;
+        outer.push(arcPt(r1+.015,th));
+      }
+      for(let s=segs;s>=0;s--){
+        const th=th0+(th1-th0)*s/segs;
+        inner.push(arcPt(r0-.015,th));
+      }
+      extrudeLocal([...outer,...inner],pitY-.18,yTop-.085,concDark,4);
+      // Overhanging dressed Indiana limestone seating cap slab
+      const capOuter=[], capInner=[];
+      for(let s=0;s<=segs;s++){
+        const th=th0+(th1-th0)*s/segs;
+        capOuter.push(arcPt(r1+.022,th));
+      }
+      for(let s=segs;s>=0;s--){
+        const th=th0+(th1-th0)*s/segs;
+        capInner.push(arcPt(r0-.026,th));
+      }
+      extrudeLocal([...capOuter,...capInner],yTop-.085,yTop,limbCap,3);
+      // Subtle warm recessed under-nosing step accent glow on key tiers at dusk
+      if(k===1||k===3){
+        const glowOuter=[], glowInner=[];
+        for(let s=0;s<=segs;s++){
+          const th=th0+(th1-th0)*s/segs;
+          glowOuter.push(arcPt(r0+.005,th));
+        }
+        for(let s=segs;s>=0;s--){
+          const th=th0+(th1-th0)*s/segs;
+          glowInner.push(arcPt(r0-.014,th));
+        }
+        extrudeLocal([...glowOuter,...glowInner],yTop-.13,yTop-.085,'#ffe09c',7);
+      }
+    };
+
+    // NW curved seating arc: theta from 0 (NW wall px = PXC+RX*r) to stairX1
+    const thStairNW=thetaForPx((r0+r1)*.5,stairX1);
+    buildWing(0,thStairNW,4);
+    // SE curved seating arc: theta from stairX0 to SE cheek wall (px = FRNY_SE_WALL)
+    const thStairSE=thetaForPx((r0+r1)*.5,stairX0);
+    const thSE=thetaForPx((r0+r1)*.5,FRNY_SE_WALL);
+    buildWing(thStairSE,thSE,2);
+  }
+
+  // 3) 10-step central walking staircase + 3 brushed-steel handrails
+  const nSteps=10;
+  const stZ0=FRNY_RZ*FRNY_RHO_IN-.05, stZ1=FRNY_RZ+.05;
+  const stRun=(stZ1-stZ0)/nSteps, stRise=-FORNEY_PIT_DROP/nSteps;
+  const stW=stairX1-stairX0;
+  for(let s=0;s<nSteps;s++){
+    const zNear=stZ0+s*stRun, zFar=stZ0+(s+1)*stRun+.04;
+    const yStep=pitY+(s+1)*stRise;
+    const hStep=yStep-(pitY-.18);
+    pit.box(stW+.06,hStep,zFar-zNear,stairCx,(pitY-.18+yStep)*.5,(zNear+zFar)*.5,limbCap,3);
+  }
+  // 3 sleek brushed-steel / dark-bronze handrails (left, center, right) with sloped rail bars
+  const stLen=Math.hypot(stZ1-stZ0,-FORNEY_PIT_DROP);
+  const stPitch=Math.atan2(-FORNEY_PIT_DROP,stZ1-stZ0);
+  for(const rx of [stairX0+.09,stairCx,stairX1-.09]){
+    for(const f of [0,.5,1.0]){
+      const sy=pitY+f*(-FORNEY_PIT_DROP);
+      const sz=stZ0+f*(stZ1-stZ0);
+      pit.box(.042,.92,.042,rx,sy+.46,sz,bronze,2);
+    }
+    const bar=new T.BoxGeometry(.044,.048,stLen+.12);
+    bar.rotateX(-stPitch);
+    bar.translate(rx,pitY+(-FORNEY_PIT_DROP)*.5+.92,(stZ0+stZ1)*.5);
+    bar.rotateY(FRNY_ANG);
+    bar.translate(ox,0,oz);
+    m.add(bar,steel,2);
+  }
+
+  // 4) Curved concrete/limestone perimeter retaining wall + matte-black pipe guardrails + low glowing bollards
+  const thGapNW=thetaForPx(1.0,stairX1+.14);
+  const thGapSE=thetaForPx(1.0,stairX0-.14);
+  const thRimSE=thetaForPx(1.0,FRNY_SE_WALL);
+  const addRimArc=(th0,th1,segs)=>{
+    if(th1-th0<.04)return;
+    const outer=[], inner=[];
+    for(let s=0;s<=segs;s++){
+      const th=th0+(th1-th0)*s/segs;
+      outer.push(arcPt(1.055,th));
+    }
+    for(let s=segs;s>=0;s--){
+      const th=th0+(th1-th0)*s/segs;
+      inner.push(arcPt(.995,th));
+    }
+    extrudeLocal([...outer,...inner],topY-.10,topY+.26,limbCap,3);
+    // Matte-black pipe guardrail posts & twin horizontal bars along rim
+    for(let s=0;s<=segs;s++){
+      const th=th0+(th1-th0)*s/segs;
+      const [px,pz]=arcPt(1.025,th);
+      pit.box(.052,.82,.052,px,topY+.64,pz,bronze,2);
+      if(s<segs){
+        const thN=th0+(th1-th0)*(s+1)/segs;
+        const [pxN,pzN]=arcPt(1.025,thN);
+        const mx=(px+pxN)*.5, mz=(pz+pzN)*.5;
+        const len=Math.hypot(pxN-px,pzN-pz);
+        const segAng=Math.atan2(pzN-pz,pxN-px);
+        for(const ry of [topY+.62,topY+1.00]){
+          const bar=new T.BoxGeometry(len+.04,.042,.042);
+          bar.rotateY(-segAng);
+          bar.translate(mx,ry,mz);
+          bar.rotateY(FRNY_ANG);
+          bar.translate(ox,0,oz);
+          m.add(bar,bronze,2);
+        }
+      }
+    }
+  };
+  addRimArc(0,thGapNW,4);
+  addRimArc(thGapSE,thRimSE,2);
+
+  // SE flank brick-and-limestone retaining cheek wall connecting SE wing corner (e4) cleanly to amphitheater rim
+  {
+    const seRimZ=FRNY_RZ*Math.sin(thRimSE);
+    const wLen=seRimZ+.35;
+    pit.box(.48,topY-pitY+.48,wLen,FRNY_SE_WALL-.20,(pitY-.18+topY+.26)*.5,wLen*.5,'#89574b',1);
+    pit.box(.58,.10,wLen+.08,FRNY_SE_WALL-.20,topY+.29,wLen*.5,limbCap,3);
+    for(const rz of [2.5,seRimZ])pit.box(.05,.80,.05,FRNY_SE_WALL-.20,topY+.66,rz,bronze,2);
+    for(const ry of [topY+.64,topY+1.00])pit.box(.042,.042,Math.max(.5,seRimZ-2.1),FRNY_SE_WALL-.20,ry,(2.3+seRimZ)*.5,bronze,2);
+  }
+
+  // 4 warm glowing architectural low bollards flanking stair head & curved rim
+  for(const [bx,bz] of [
+    arcPt(1.08,thGapNW-.04),
+    arcPt(1.08,thGapSE+.04),
+    arcPt(1.08,thGapNW*.42),
+    [FRNY_SE_WALL-.15,FRNY_RZ*Math.sin(thRimSE)+.38],
+  ]){
+    pit.box(.17,.62,.17,bx,topY+.31,bz,bronze,2);
+    pit.box(.16,.14,.16,bx,topY+.67,bz,'#ffe39e',7);
+  }
+
+  // 5) Watertight upper concrete promenade collar & under-bike-path sealing skirt (zero terrain seams!)
+  {
+    const collar=new T.Shape([
+      new T.Vector2(-6.8,0),
+      new T.Vector2(13.4,0),
+      new T.Vector2(13.4,-9.22),
+      new T.Vector2(-6.8,-9.22),
+    ]);
+    const holePts=[new T.Vector2(FRNY_SE_WALL,0)];
+    for(let s=0;s<=10;s++){
+      const th=thRimSE*(1-s/10);
+      const [px,pz]=arcPt(1.01,th);
+      holePts.push(new T.Vector2(px,-pz));
+    }
+    holePts.push(new T.Vector2(FRNY_PXC+FRNY_RX*1.01,0));
+    const hole=new T.Path(holePts);
+    collar.holes=[hole];
+    const geo=new T.ExtrudeGeometry(collar,{depth:.18,bevelEnabled:false});
+    geo.rotateX(-Math.PI/2);
+    geo.translate(0,topY-.188,0);
+    geo.rotateY(FRNY_ANG);
+    geo.translate(ox,0,oz);
+    m.add(geo,'#ada9a0',4);
+    // Sub-base sealing slab under the bike path (pz=9.15..11.8) strictly below bike path grade
+    pit.box(20.6,.18,2.75,3.3,topY-.36,10.48,'#4d5747',0);
+  }
+
+  // 6) Lower-level glass atrium entrance tucked cleanly beneath the curved bay at pit floor level
+  {
+    const atrW=8.4, atrCx=2.6, atrH=3.32;
+    // Recessed dark aluminum curtain-wall surround & warm interior lobby glow
+    pit.box(atrW+.32,atrH+.18,.34,atrCx,pitY+atrH*.5,.08,bronze,2);
+    pit.box(atrW,atrH-.12,.09,atrCx,pitY+atrH*.5,.24,glassGlow,5);
+    // Vertical aluminum storefront mullions + horizontal transom bar
+    for(let u=-1.55;u<=6.85;u+=1.38)pit.box(.075,atrH,.14,u,pitY+atrH*.5,.29,steel,2);
+    pit.box(atrW+.10,.085,.14,atrCx,pitY+2.42,.29,steel,2);
+    pit.box(atrW+.10,.12,.16,atrCx,pitY+.06,.29,bronze,2);
+    // Central double glass entrance doors aligned directly with the central amphitheater staircase
+    pit.box(2.58,2.44,.12,stairCx,pitY+1.22,.28,'#f3d896',5);
+    for(const dx of [-1.26,0,1.26])pit.box(.075,2.48,.16,stairCx+dx,pitY+1.24,.32,steel,2);
+    for(const dx of [-.14,.14])pit.box(.035,.46,.08,stairCx+dx,pitY+1.06,.37,'#d8dde2',2);
+    // Projecting architectural limestone & dark-metal entrance canopy + recessed warm soffit glow bar
+    pit.box(atrW+.60,.46,1.35,atrCx,pitY+atrH+.24,.64,limbWall,3);
+    pit.box(atrW+.72,.12,1.44,atrCx,pitY+atrH+.52,.66,limbCap,3);
+    pit.box(atrW+.48,.08,1.28,atrCx,pitY+atrH-.02,.60,bronze,2);
+    pit.box(4.8,.05,.24,stairCx,pitY+atrH-.06,.72,'#ffe4a4',7);
+    // Crisp architectural entrance sign on the canopy fascia
+    pit.box(6.6,.34,.10,atrCx,pitY+atrH+.24,1.33,'#25292d',2);
+    pit.label('FORNEY HALL OF CHEMICAL ENGINEERING',6.35,.32,atrCx,pitY+atrH+.24,1.40,'#ece4d2');
+    // Flanking carriage sconces & dusk wall washes inside the sunken plaza
+    for(const sx of [stairCx-1.65,stairCx+1.65]){
+      forneySconce(pit,sx,pitY+2.28,.30,1.0);
+    }
+    if(washes){
+      const [wx,wy,wz,wa]=pit.toLocal(stairCx,pitY+2.3,.45);
+      washes.push([wx,wy,wz,wa,7.4,4.2,.30]);
+    }
+  }
+
+  // 7) Dark vertical glazed stair tower bay (e5: px = -4.45..-1.65) rising from sunken plaza up to roof parapet
+  {
+    const stx=-3.05, stw=2.70;
+    const towerTop=16.2;
+    const towerH=towerTop-pitY;
+    pit.box(stw+.28,towerH,.32,stx,pitY+towerH*.5,.08,bronze,2);
+    for(let fl=0;fl<5;fl++){
+      const fy=pitY+1.55+fl*3.25;
+      if(fy+1.2>towerTop)break;
+      pit.box(stw-.18,2.55,.10,stx,fy,.23,fl%2===0?glassGlow:glassCool,fl%2===0?5:6);
+      pit.box(stw+.10,.34,.18,stx,fy+1.45,.26,'#363b40',2); // dark metal floor spandrel
+    }
+    for(const dx of [-stw*.5,0,stw*.5])pit.box(.08,towerH,.18,stx+dx,pitY+towerH*.5,.28,'#42484e',2);
+    pit.box(stw+.44,.32,.40,stx,towerTop+.16,.18,limbCap,3);
+  }
+}
+
 function forney(m,b,world){
   const washes=[];
-  m.footprint(17.75,'#8c5849',1,-.5);
+  m.footprint(20.6,'#8c5849',1,-3.35);
   m.footprint(.12,'#57615a',2,17.13);
   frontage(m,b,(wall,span,edgeIdx)=>{
     wall.box(span+.10,.46,.27,0,16.96,.10,'#50665c',2);
-    for(const [y,h] of [[.44,.56],[2.95,.31],[12.86,.27],[13.28,.15]])wall.box(span+.14,h,.19,0,y,.066,limestone,3);
+    const skipLowerBelt=edgeIdx===5||edgeIdx===6;
+    for(const [y,h] of [[.44,.56],[2.95,.31],[12.86,.27],[13.28,.15]]){
+      if(skipLowerBelt&&y<1.0)continue;
+      wall.box(span+.14,h,.19,0,y,.066,limestone,3);
+    }
+    // Crisp smooth light-grey concrete/limestone 1-story flat-roofed curved bay parapet coping along e7..e10
+    if(edgeIdx>=7&&edgeIdx<=10){
+      wall.box(span+.22,.34,.42,0,3.16,.18,'#cbc6bc',3);
+      wall.box(span+.26,.11,.50,0,3.38,.20,'#dad5cb',3);
+    }
     const count=Math.floor(span/3.1);
     for(let i=0;i<count;i++){
       const x=(i+.5-count/2)*span/count;
       // Warm architectural night-lit research lab & office windows (~78% finish=5 auto-varied, ~22% cool reflective finish=6)
       for(let fl=0;fl<4;fl++){
+        if(edgeIdx===5)continue; // dark vertical glazed stair tower replaces standard windows on e5
+        if(edgeIdx===6&&fl===0)continue; // lower-level glass atrium entrance occupies ground level of e6
         const [y,w,h]=[[1.55,1.05,1.16],[5.06,1.47,2.58],[9.36,1.47,2.67],[15.22,1.24,2.08]][fl];
         const seed=(edgeIdx*31+i*17+fl*13)%9;
         const lit=fl===0?seed!==1:seed<7;
         stoneWindow(wall,x,y,w,h,lit?'#e8c67e':'#445a65',lit?5:6);
       }
-      wall.box(.26,9.54,.17,x-span/count/2,8,.08,'#905e50',1);
+      if(edgeIdx!==5)wall.box(.26,9.54,.17,x-span/count/2,8,.08,'#905e50',1);
       // Warm bronze belt-course wall sconces along the long SW (DSAI) and SE (Engineering Mall) public facades
       if(span>45&&i%2===1&&Math.abs(x)>3.6){
         forneySconce(wall,x,3.16,.17,.92);
@@ -374,6 +716,8 @@ function forney(m,b,world){
       }
     }
   });
+  // 0) NE Sunken Amphitheater Entrance facing Stadium Mall Dr / Physics Building
+  addForneyAmphitheater(m,b,world,washes);
   // 1) SW Stadium Mall Entrance (directly across from Hall of Data Science & AI / DSAI)
   const swEntry=mappedEntry(m,b,-40,-84.9);
   swEntry.box(5.8,12.25,.28,0,6.14,.21,'#89574b',1);
@@ -590,16 +934,315 @@ function addPhysicsCourtyard(m,b,world,entryY){
   addChainSpan(-7.6,3.9,-7.6,1.95);
 }
 
+function addPhysicsNorthwesternEntrance(entry,washes){
+  // Monumental 1941 Scholer Architecture Northwestern Ave (East) main entrance:
+  // 3 recessed double-door portals framed by fluted Indiana limestone pilasters & carved medallions,
+  // surmounted by 3 tall vertical glass-block stair/lobby window bays flanked by brick piers,
+  // crowned by a carved limestone PHYSICS frieze with flanking relief panels.
+  const stone='#c3baa7', stoneCap='#d2cab8', stoneDeep='#a99f8b';
+  const physBrick='#855649', bronze='#282c30', glassBlock='#ebd08f';
+
+  // Backing masonry reveal slab spanning full height (grounded into plinth)
+  entry.box(10.6,13.6,.36,0,6.65,.12,physBrick,1);
+  // 4 tall projecting red-brown brick structural piers flanking the 3 tall vertical glass-block bays
+  for(const px of [-4.55,-1.58,1.58,4.55]){
+    entry.box(px===4.55||px===-4.55?1.15:.84,8.65,.54,px,8.35,.26,physBrick,1);
+    entry.box(px===4.55||px===-4.55?1.24:.92,.24,.62,px,4.02,.28,stone,3);
+    entry.box(px===4.55||px===-4.55?1.24:.92,.22,.62,px,12.56,.28,stone,3);
+  }
+
+  // Lower monumental Indiana limestone portal surround + 4 fluted limestone pilasters
+  entry.box(10.4,3.88,.44,0,2.08,.22,stone,3);
+  for(const px of [-4.22,-1.44,1.44,4.22]){
+    entry.box(.72,3.62,.58,px,2.04,.30,stoneCap,3);
+    // 3 vertical classical fluting ribs on each limestone pilaster face
+    for(const fx of [-.20,0,.20])entry.box(.08,3.26,.09,px+fx,2.04,.60,stoneDeep,3);
+    entry.box(.82,.22,.66,px,.32,.32,stone,3);
+    entry.box(.82,.24,.68,px,3.82,.34,stoneCap,3);
+  }
+
+  // 3 recessed double doors + carved limestone lintels & relief medallions
+  for(const dx of [-2.83,0,2.83]){
+    entry.box(2.14,2.86,.32,dx,1.76,.32,'#26221e',0); // deep portal reveal
+    doorway(entry,dx,.42,1.94,2.56,.44,'#ebd08c',5);
+    entry.box(2.18,.22,.48,dx,3.18,.42,stoneCap,3); // carved door lintel
+    entry.box(1.76,.05,.24,dx,2.98,.52,'#ffe4a4',7); // recessed portal soffit glow
+    entry.box(.48,.48,.10,dx,3.62,.52,stoneCap,3); // carved limestone relief medallion
+  }
+
+  // Projecting molded limestone intermediate entablature above the 3 entry portals
+  entry.box(10.8,.38,.76,0,4.12,.38,stoneCap,3);
+
+  // 3 tall vertical glass-block stair/lobby window bays (y = 4.55 .. 12.15)
+  for(const dx of [-3.06,0,3.06]){
+    const bw=dx===0?2.16:2.04;
+    entry.box(bw+.28,7.75,.28,dx,8.35,.26,stone,3); // limestone jamb surround
+    entry.box(bw,7.48,.10,dx,8.35,.38,glassBlock,5); // warm backlit translucent glass-block panel
+    entry.box(.06,7.48,.07,dx,8.35,.44,'#a8a092',3);
+    for(const gy of [6.0,8.35,10.7])entry.box(bw,.055,.07,dx,gy,.44,'#a8a092',3);
+  }
+
+  // Crowned carved Indiana limestone frieze reading PHYSICS + flanking carved relief panels
+  entry.box(11.2,1.16,.64,0,13.18,.34,stone,3);
+  entry.box(11.6,.22,.82,0,13.86,.42,stoneCap,3);
+  entry.label('PHYSICS',5.2,.68,0,13.18,.68);
+  for(const side of [-1,1]){
+    const rx=side*4.15;
+    entry.box(2.15,.82,.14,rx,13.18,.68,stoneDeep,3);
+    entry.box(1.72,.52,.10,rx,13.18,.75,stoneCap,3);
+  }
+
+  // Grounded monumental limestone entry steps, stepped cheek walls, dark-bronze handrails & sconces
+  stairs(entry,9.2,.44,4);
+  for(const side of [-1,1]){
+    entry.box(.48,.96,2.42,side*4.82,.48,1.18,stone,3);
+    entry.box(.56,.08,2.50,side*4.82,.98,1.18,stoneCap,3);
+    forneySconce(entry,side*4.68,2.78,.52,1.18);
+    if(washes){
+      const [wx,wy,wz,wa]=entry.toLocal(side*4.68,3.2,.60);
+      washes.push([wx,wy,wz,wa,3.2,3.6,.28]);
+    }
+  }
+  for(const rx of [-4.4,0,4.4]){
+    entry.box(.045,.88,.045,rx,1.10,.55,bronze,2);
+    entry.box(.045,.88,.045,rx,.48,2.25,bronze,2);
+    entry.box(.045,.05,1.82,rx,1.18,1.40,bronze,2);
+  }
+  if(washes){
+    const [wx,wy,wz,wa]=entry.toLocal(0,6.8,.62);
+    washes.push([wx,wy,wz,wa,9.4,7.8,.22]);
+  }
+}
+
+function addPhysicsSouthEntrance(m,b,world,entryY,washes){
+  // South Courtyard Entrance (e2, (61.8,-124.5)) facing tree-shaded courtyard toward MSEE.
+  // Width kept <= 8.2m so it cleanly clears the MSEE skybridge (1033674918) at px = +4.76!
+  const se=mappedEntry(m,b,61.8,-124.5);
+  const dy=world.ground(61.8,-124.5)+.28-entryY;
+  const stone='#c2b9a6', stoneCap='#d1c9b7', bronze='#272b30', warmGlass='#ecd08d';
+
+  // Full 3-bay tall vertical portal frame with 4 limestone pilasters (y = dy .. dy + 11.1)
+  se.box(8.1,11.3,.32,0,dy+5.55,.12,'#845649',1);
+  for(const px of [-3.82,-1.28,1.28,3.82]){
+    se.box(.54,11.2,.48,px,dy+5.58,.24,stone,3);
+    se.box(.62,.18,.56,px,dy+11.18,.28,stoneCap,3);
+  }
+  // Intermediate lintel band & crowning limestone entablature
+  se.box(8.25,.38,.58,0,dy+3.62,.30,stone,3);
+  se.box(8.45,.14,.68,0,dy+3.86,.34,stoneCap,3);
+  se.box(8.4,.52,.64,0,dy+11.42,.32,stone,3);
+  se.box(8.65,.16,.76,0,dy+11.74,.36,stoneCap,3);
+
+  // 3 glazed vestibule doors at base + 3 tall upper vertical lobby glass bays with warm dusk glow
+  for(const dx of [-2.55,0,2.55]){
+    se.box(1.92,2.72,.08,dx,dy+1.84,.32,warmGlass,5);
+    se.box(.065,2.76,.11,dx,dy+1.84,.36,'#9d9e91',2);
+    se.box(1.96,.07,.11,dx,dy+2.62,.36,'#9d9e91',2);
+    se.box(1.94,.05,.24,dx,dy+3.36,.46,'#ffe4a4',7); // warm soffit downlight
+    // Tall vertical lobby window bay above each vestibule door
+    se.box(1.96,6.65,.10,dx,dy+7.45,.30,warmGlass,5);
+    for(const hy of [dy+6.2,dy+8.7])se.box(2.00,.14,.14,dx,hy,.36,stone,3);
+  }
+
+  // Concrete/limestone entry landing + 3 exterior steps (seated deep into grade) + bronze handrails
+  const landH=.48;
+  se.box(8.4,landH+.45,1.45,0,dy+(landH-.45)*.5,.72,'#9c978d',4);
+  se.box(8.52,.07,1.52,0,dy+landH+.03,.72,stoneCap,3);
+  for(let s=0;s<3;s++){
+    const sy=dy+landH-(s+1)*.16;
+    const sz=1.45+s*.42+.21;
+    se.box(7.8,Math.max(.24,sy-(dy-.42)),.44,0,(sy+dy-.42)*.5,sz,'#948f85',4);
+  }
+  for(const rx of [-3.72,-1.28,1.28,3.72]){
+    se.box(.045,.88,.045,rx,dy+landH+.44,.95,bronze,2);
+    se.box(.045,.88,.045,rx,dy+.44,2.55,bronze,2);
+    se.box(.045,.05,1.72,rx,dy+landH*.5+.88,1.75,bronze,2);
+  }
+  for(const side of [-1,1]){
+    forneySconce(se,side*4.18,dy+2.68,.44,1.08);
+    if(washes){
+      const [wx,wy,wz,wa]=se.toLocal(side*4.18,dy+3.1,.52);
+      washes.push([wx,wy,wz,wa,3.0,3.4,.26]);
+    }
+  }
+}
+
+function addPhysicsEmbankmentRun(wall,b,world,entryY,u0,u1,outDepth,stepBrick=true){
+  // Stepped brick-and-limestone embankment retaining wall + mulched planting bed + sloped lawn retaining curb
+  // Sampled along exact world.ground() so the building base seats cleanly with ZERO floating gaps!
+  const len=u1-u0;
+  if(len<2.6)return;
+  const segs=Math.max(1,Math.round(len/10.5));
+  const segLen=len/segs;
+  const stoneCap='#d0c8b5', embBrick='#845649', curbCol='#a9a499';
+  const shrubCols=['#2f4d2d','#3b5e36','#476d40','#3d5f38','#4e7445'];
+
+  for(let i=0;i<segs;i++){
+    const su0=u0+i*segLen, su1=su0+segLen, su=(su0+su1)*.5;
+    const [wx, ,wz]=wall.toLocal(su,0,outDepth*.5);
+    const gWall=world.ground(b.x+wx,b.z+wz)-entryY;
+    const [ox, ,oz]=wall.toLocal(su,0,outDepth);
+    const gOut=world.ground(b.x+ox,b.z+oz)-entryY;
+    const topCurb=Math.max(gWall,gOut)+.42;
+    const botCurb=Math.min(gWall,gOut)-.48;
+    const curbH=topCurb-botCurb;
+
+    // Grounded outer stepped brick-and-limestone retaining wall & overhanging limestone coping cap
+    wall.box(segLen+.12,curbH,.30,su,(topCurb+botCurb)*.5,outDepth,stepBrick?embBrick:curbCol,stepBrick?1:4);
+    wall.box(segLen+.18,.08,.38,su,topCurb+.04,outDepth,stoneCap,3);
+    // Mulched foundation planting bed fill seated between building wall and retaining curb
+    if(outDepth>1.05){
+      wall.box(segLen+.06,curbH-.12,outDepth-.22,su,(topCurb+botCurb)*.5-.06,outDepth*.5,'#3d2e23',0);
+      // Organic low foundation evergreens nestled inside the mulched bed
+      const nShrub=Math.max(1,Math.floor(segLen/6.8));
+      for(let k=0;k<nShrub;k++){
+        const bx=su0+(k+.5)*segLen/nShrub;
+        const hash=Math.abs(Math.sin(bx*9.31+i*4.17)*1000)%1;
+        const rx=.58+hash*.20, ry=.40+hash*.16, rz=.48+hash*.14;
+        wall.bush(rx,ry,rz,bx,topCurb+.18,outDepth*.52,shrubCols[(i+k)%shrubCols.length],(i+k)*1.3);
+      }
+    }
+  }
+  // End return cheek walls closing the planting bed cleanly back to the building facade
+  for(const eu of [u0,u1]){
+    const [ex, ,ez]=wall.toLocal(eu,0,outDepth*.5);
+    const gE=world.ground(b.x+ex,b.z+ez)-entryY;
+    wall.box(.26,.92,outDepth,eu,gE-.04,outDepth*.5,stepBrick?embBrick:curbCol,stepBrick?1:4);
+  }
+}
+
+function addPhysicsSwEntranceAndEmbankments(m,b,world,entryY,washes){
+  // 1) West / SW Engineering Mall Entrance on e1 ((30.2, -117.7)) opposite Forney Hall:
+  // Raised concrete/limestone landing + symmetrical double exterior steps + crisp light-metal handrails
+  const sw=mappedEntry(m,b,30.2,-117.7);
+  const dy=world.ground(30.2,-117.7)+.28-entryY;
+  const stone='#c2b9a6', stoneCap='#d2cab8', conc='#a9a49a', metal='#cfd5db';
+
+  // Limestone portal frame & double glazed doors with warm vestibule glow
+  sw.box(5.4,4.2,.34,0,dy+2.62,.16,stone,3);
+  sw.box(5.75,.34,.72,0,dy+4.86,.34,stoneCap,3);
+  doorway(sw,0,dy+.84,2.85,2.92,.36,'#ecd08d',5);
+  sw.box(2.9,.46,.08,0,dy+4.04,.35,'#f0d494',5);
+  sw.box(3.1,.05,.24,0,dy+4.64,.48,'#ffe4a4',7);
+  for(const side of [-1,1])forneySconce(sw,side*2.18,dy+3.18,.42,1.02);
+
+  // Raised concrete/limestone landing (y = dy + 0.84m above local grade, deep grounded skirt)
+  const landH=.84;
+  sw.box(7.4,landH+.55,1.72,0,dy+(landH-.55)*.5,.86,conc,4);
+  sw.box(7.56,.09,1.82,0,dy+landH+.04,.86,stoneCap,3);
+  // Front limestone parapet cheek wall at landing center with flanking symmetrical double exterior steps!
+  sw.box(2.0,.42,.26,0,dy+landH+.21,1.66,stone,3);
+  sw.box(2.12,.08,.34,0,dy+landH+.46,1.66,stoneCap,3);
+  // Symmetrical double exterior steps descending on BOTH left & right front bays
+  for(const side of [-1,1]){
+    const flightX=side*2.25;
+    for(let s=0;s<5;s++){
+      const sy=dy+landH-(s+1)*.168;
+      const sz=1.72+s*.36+.18;
+      sw.box(2.55,Math.max(.22,sy-(dy-.48)),.38,flightX,(sy+dy-.48)*.5,sz,stoneCap,3);
+    }
+    // Crisp brushed light-metal handrails flanking each symmetrical step flight
+    for(const rx of [flightX-1.18,flightX+1.18]){
+      sw.box(.04,.88,.04,rx,dy+landH+.44,1.68,metal,2);
+      sw.box(.04,.88,.04,rx,dy+.44,3.44,metal,2);
+      sw.box(.042,.042,1.88,rx,dy+landH*.5+.88,2.56,metal,2);
+    }
+    // Side landing light-metal guardrails
+    sw.box(.04,.88,.04,side*3.62,dy+landH+.44,.25,metal,2);
+    sw.box(.04,.88,.04,side*3.62,dy+landH+.44,1.62,metal,2);
+    sw.box(.042,.042,1.42,side*3.62,dy+landH+.88,.94,metal,2);
+  }
+  if(washes){
+    const [wx,wy,wz,wa]=sw.toLocal(0,dy+3.6,.52);
+    washes.push([wx,wy,wz,wa,6.2,4.4,.24]);
+  }
+
+  // 2) Stepped brick-and-limestone embankment retaining walls, mulched beds & sloped lawn curbs
+  // e1 (SW facing Stadium Mall Dr opposite Forney): flank the SW entrance cleanly (e1 spans px -22.5..+14.5)
+  addPhysicsEmbankmentRun(sw,b,world,entryY,-21.4,-4.2,2.15,true);
+  addPhysicsEmbankmentRun(sw,b,world,entryY,4.2,13.6,2.15,true);
+
+  // e3 (East / Northwestern Ave sloped embankment flanking main monumental entrance, spans -34.2..+33.7)
+  const eastW=mappedEntry(m,b,60.8,-167.8);
+  addPhysicsEmbankmentRun(eastW,b,world,entryY,-32.5,-6.2,2.35,true);
+  addPhysicsEmbankmentRun(eastW,b,world,entryY,6.2,31.8,2.35,true);
+
+  // West/NW sloped facades (e11, e13, e15, e17) & SW junction wing (e0): seat cleanly into sloped grade!
+  const ring=b.ring;
+  const winding=ring.reduce((a,[x,z],i)=>a+x*ring[(i+1)%ring.length][1]-z*ring[(i+1)%ring.length][0],0);
+  const edgeWall=(idx)=>{
+    const [ax,az]=ring[idx], [bx,bz]=ring[(idx+1)%ring.length];
+    const dx=bx-ax, dz=bz-az, span=Math.hypot(dx,dz);
+    const ang=Math.atan2(dz,-dx)+(winding<0?Math.PI:0);
+    return [front(m,(ax+bx)/2-b.x,(az+bz)/2-b.z,ang),span];
+  };
+  for(const [ei,depth,isBrick] of [[0,.82,true],[11,2.10,true],[13,.82,true],[15,1.85,true],[17,1.95,true]]){
+    const [w,span]=edgeWall(ei);
+    addPhysicsEmbankmentRun(w,b,world,entryY,-span*.5+.7,span*.5-.7,depth,isBrick);
+  }
+}
+
+function addPhysicsBaseLightwellsAndRoofTrim(m,b,world,entryY){
+  // Continuous Indiana limestone belt course + semi-sunken basement limestone-trimmed window lightwells
+  // + crisp salmon-red standing-seam metal hipped roof perimeter eave trim across Physics's major facades.
+  const beltY=b.y+1.78-entryY;
+  const roofEaveY=b.y+17.42-entryY;
+  const stone='#c1b8a5', stoneCap='#d1c9b7', wellDark='#222528', grate='#2d3237';
+  const roofMetal='#a25343', roofSeam='#874133';
+  const ring=b.ring;
+  const winding=ring.reduce((a,[x,z],i)=>a+x*ring[(i+1)%ring.length][1]-z*ring[(i+1)%ring.length][0],0);
+
+  // Skip ranges on edges where portals/skybridge sit so lightwells never collide with doors or steps
+  const skipRanges={
+    1:[[-.5,8.4]], // SW entrance (30.2,-117.7) sits at u=+3.95 relative to e1 midpoint
+    2:[[-3.8,9.6]], // South Courtyard entrance (u=+1.0) + MSEE skybridge (u=+5.76..+8.75)
+    3:[[-6.2,6.8]], // Northwestern Ave monumental entrance (u=+0.27)
+  };
+
+  for(let i=0;i<ring.length;i++){
+    const [ax,az]=ring[i], [bx,bz]=ring[(i+1)%ring.length];
+    const dx=bx-ax, dz=bz-az, span=Math.hypot(dx,dz);
+    if(span<8.5)continue;
+    const ang=Math.atan2(dz,-dx)+(winding<0?Math.PI:0);
+    const wall=front(m,(ax+bx)/2-b.x,(az+bz)/2-b.z,ang);
+
+    // 1) Crisp salmon-red standing-seam metal hipped roof perimeter fascia & upper eave trim
+    wall.box(span+.28,.36,.40,0,roofEaveY+.06,.18,roofMetal,2);
+
+    // 2) Continuous Indiana limestone belt course unifying the brick facade and basement plinth
+    wall.box(span+.18,.28,.26,0,beltY,.13,stone,3);
+
+  // 3) Semi-sunken basement limestone-trimmed window lightwells on major public elevations
+    if(i===1||i===2||i===3||i===11){
+      const skips=skipRanges[i]||[];
+      const bays=Math.floor((span-4.0)/7.6);
+      for(let k=0;k<bays;k++){
+        const u=(k+.5-bays/2)*7.6;
+        if(skips.some(([s0,s1])=>u>=s0&&u<=s1))continue;
+        const [wx, ,wz]=wall.toLocal(u,0,.45);
+        const gY=world.ground(b.x+wx,b.z+wz)-entryY;
+        const wellTop=gY+.26;
+        const lit=(i*7+k*3)%3===0;
+        // Semi-sunken limestone-trimmed basement window tucked cleanly at plinth base behind the lightwell
+        wall.box(1.54,.54,.14,u,wellTop+.22,.11,stone,3);
+        wall.box(1.28,.38,.08,u,wellTop+.22,.16,lit?'#8e784f':'#2e3f49',lit?0:6);
+        // Projecting grounded limestone lightwell curb box + recessed dark steel safety grate
+        wall.box(1.88,.54,.68,u,wellTop-.27,.36,stoneCap,3);
+        wall.box(1.56,.06,.48,u,wellTop+.01,.34,grate,2);
+      }
+    }
+  }
+}
+
 const entryDetails=[
   [74340895,[60.8,-167.8],(entry,m,b,world,entryY)=>{
-    for(const x of [-2.58,0,2.58]){
-      entry.box(2.49,3.16,.30,x,1.89,.16,limestone,3);
-      doorway(entry,x,.42,1.90,2.53,.34);
-    }
-    entry.box(8.13,.48,.42,0,3.50,.22,limestone,3);
-    entry.label('PHYSICS',4.85,.49,0,3.50,.46);
-    stairs(entry,8.0,.42,3);
+    const washes=[];
+    addPhysicsNorthwesternEntrance(entry,washes);
+    addPhysicsSouthEntrance(m,b,world,entryY,washes);
+    addPhysicsSwEntranceAndEmbankments(m,b,world,entryY,washes);
+    addPhysicsBaseLightwellsAndRoofTrim(m,b,world,entryY);
     addPhysicsCourtyard(m,b,world,entryY);
+    addForneyWashMesh(m.model,washes,world?.evening);
   }],
   [158307860,[189.3,38.2],(entry)=>{
     for(const x of [-2.53,0,2.53]){

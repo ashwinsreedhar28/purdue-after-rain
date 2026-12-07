@@ -197,7 +197,7 @@ try{
       const taco=page.getByRole('button',{name:'Order tacos',exact:true});
       for(const [hour,open] of [[21.95,false],[22,true],[1.95,true],[2,false]]){
         await page.evaluate(hour=>{
-          campusDebug.setPosition(409.45,517.35);
+          campusDebug.setPosition(382.75,553.8);
           const time=document.querySelector('#time');
           time.value=String(hour);
           time.dispatchEvent(new Event('input'));
@@ -213,7 +213,7 @@ try{
       });
       await taco.click();
       await page.getByRole('button',{name:'Al pastor tacos',exact:true}).click();
-      await page.getByText('You picked up al pastor tacos from Marisol.',{exact:true}).waitFor();
+      await page.getByText('You picked up al pastor tacos from the Taco Truck.',{exact:true}).waitFor();
       await page.evaluate(()=>document.querySelector('#time-resume').click());
       const metrics=await page.evaluate(()=>{window.campusDebug.travel('Engineering Fountain');window.campusDebug.step(2);return window.campusDebug.bench();});
       assert.equal(metrics.error,0);

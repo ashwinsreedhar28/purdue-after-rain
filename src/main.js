@@ -106,6 +106,7 @@ import { buildFireStationAndAquatic, fireStationAquaticLandmarks } from './landm
 import { buildChaunceyNorthwestern } from './landmarks/chauncey-northwestern.js';
 import { buildNorthChauncey } from './landmarks/north-chauncey.js';
 import { buildStateStreetCommons } from './landmarks/state-street-commons.js';
+import { buildBechtel } from './landmarks/bechtel.js';
 import { buildWileyTarkAndNorthStadium } from './landmarks/wiley-tark-stadium.js';
 import { buildWinifredParker, winifredParkerLandmarks } from './landmarks/winifred-parker.js';
 import { buildWangHall, wangHallLandmarks } from './landmarks/wang-hall.js';
@@ -330,6 +331,7 @@ async function boot(){
   const lazyChaunceyNorthwestern=lazy.register({name:'chaunceyNorthwestern',x:475,z:405,radius:310,build:s=>buildChaunceyNorthwestern(s,world,finishMaterial)});
   const lazyNorthChauncey=lazy.register({name:'northChauncey',x:530,z:345,radius:290,build:s=>buildNorthChauncey(s,world,finishMaterial)});
   const lazyStateStreetCommons=lazy.register({name:'stateStreetCommons',x:411,z:472,radius:340,build:s=>buildStateStreetCommons(s,world,finishMaterial)});
+  const lazyBechtel=lazy.register({name:'bechtel',x:-423,z:119,radius:300,build:s=>buildBechtel(s,world,finishMaterial)});
   const updateChapters=(...a)=>lazyChapters.update(...a);
   const updateGreekCoop=(...a)=>lazyGreekCoop.update(...a);
   const updateGolfCourse=(...a)=>lazyGolfCourse.update(...a);
@@ -379,7 +381,7 @@ async function boot(){
   const lionInteract=createLionFountainInteract(scene,world);
   const neighborhood=neighborhoodScenes(scene,world,finishMaterial);
   const tacoTruck=createTacoTruck(scene,world,meal=>{
-    worldNotice('You picked up '+meal.toLowerCase()+' from Marisol.');
+    worldNotice('You picked up '+meal.toLowerCase()+' from the Taco Truck.');
   });
   const fraternity=fraternityGreeters(scene,world);
   const lazyWoodStreetFootball=lazy.register({name:'woodStreetFootball',x:395,z:760,radius:420,paintableGroup:false,build:s=>buildWoodStreetFootball(s,world)});
@@ -2858,6 +2860,7 @@ async function boot(){
     lazyChaunceyNorthwestern.update(camera,tier,evening);
     lazyNorthChauncey.update(camera,tier,evening);
     lazyStateStreetCommons.update(camera,tier,evening);
+    lazyBechtel.update(camera,tier,evening);
     updatePrecipitation(indoors?{kind:'clear',strength:0}:weather,camera,runtime,1-world.evening.value,tier);
     aircraft.update(dt,runtime,camera.position,evening,weather,tier,indoors);
     flyable.update(dt,runtime,camera.position,evening,weather,tier,indoors,soundSetting.checked);
@@ -3001,6 +3004,7 @@ async function boot(){
         lazyChaunceyNorthwestern.update(camera,materials.tier.value,world.evening.value);
         lazyNorthChauncey.update(camera,materials.tier.value,world.evening.value);
         lazyStateStreetCommons.update(camera,materials.tier.value,world.evening.value);
+        lazyBechtel.update(camera,materials.tier.value,world.evening.value);
         aircraft.update(0,runtime,camera.position,world.evening.value,weatherOverride,materials.tier.value,false);
         flyable.update(0,runtime,camera.position,world.evening.value,weatherOverride,materials.tier.value,false,false);
         updateStorefronts(x,z,true,materials.tier.value);

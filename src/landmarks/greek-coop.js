@@ -224,7 +224,7 @@ const HOUSES = [
   { id: 955677976, dist: 'littleton', kind: 'frat', arch: 'georgian', face: [1, 0], roofRise: 3.5,
     name: 'Sigma Nu', letters: 'ΣΝ', sub: 'SIGMA NU · BETA ZETA', addr: '268 LITTLETON ST',
     accent: '#232529', brick: '#8d5444', trim: '#e2dacb' },
-  { id: 970743900, dist: 'littleton-north', kind: 'frat', arch: 'tudor', face: [-1, 0], roofRise: 3.8,
+  { id: 970743900, dist: 'littleton-north', kind: 'frat', arch: 'sae', face: [-1, 0], roofRise: 3.8,
     name: 'Sigma Alpha Epsilon', letters: 'ΣΑΕ', sub: 'SIGMA ALPHA EPSILON · IN BETA', addr: '406 LITTLETON ST',
     accent: '#4a2868', brick: '#844b3e', trim: '#e4dccb' },
   { id: 1093265928, dist: 'littleton', kind: 'coop', arch: 'craftsman', face: [1, 0], roofRise: 3.3,
@@ -480,7 +480,14 @@ export function greekCoopPorticoClearZones(world) {
     if (!b || !b.ring || b.ring.length < 3) continue;
     const edge = findFrontEdge(b, house.face || [1, 0], world);
     if (!edge) continue;
-    zones.push([edge.mx + edge.nx * 2.6, edge.mz + edge.nz * 2.6, 6.2, 5.2]);
+    if (house.arch === 'sae') {
+      const cos = Math.cos(edge.angle), sin = Math.sin(edge.angle);
+      zones.push([edge.mx + edge.nx * 5.2, edge.mz + edge.nz * 5.2, 8.8, 7.6]);
+      zones.push([edge.mx + 5.2 * cos + 9.0 * sin, edge.mz - 5.2 * sin + 9.0 * cos, 4.6, 4.6]);
+      zones.push([edge.mx + 7.5 * cos + 2.8 * sin, edge.mz - 7.5 * sin + 2.8 * cos, 6.2, 4.8]);
+    } else {
+      zones.push([edge.mx + edge.nx * 2.6, edge.mz + edge.nz * 2.6, 6.2, 5.2]);
+    }
   }
   return zones;
 }
@@ -1330,6 +1337,437 @@ function buildSkullsHouse(batch, glow, wf, h, b, eavesH, wallTop, wallLen, signP
   }
 }
 
+// 7c. Sigma Alpha Epsilon (Indiana Beta, 406 Littleton St — OSM 970743900)
+// Bespoke hillside Tudor entrance aligned with the building's true first-floor masonry water table,
+// framed by the iconic pair of sculpted seated roaring charcoal-bronze SAE lions on red-brick &
+// Indiana-limestone pedestals, a terrain-conforming brick & limestone-curbed approach promenade,
+// stepped brick retaining terrace walls with boxwood hedges, and a slope-grounded ΣΑΕ monument sign.
+// All geometry merges into the existing littleton-north batch (+0 extra draw calls).
+function addSlopedSlab(batch, p00, p10, p11, p01, y00, y10, y11, y01, botY, color, finish = 0) {
+  // Corner order in local (u, v): p00=(u0,v0), p01=(u0,v1), p11=(u1,v1), p10=(u1,v0) -> CCW from +Y
+  const top = [
+    [p00[0], y00, p00[1]],
+    [p01[0], y01, p01[1]],
+    [p11[0], y11, p11[1]],
+    [p10[0], y10, p10[1]],
+  ];
+  const bot = top.map(([x, , z]) => [x, botY, z]);
+  const pos = [];
+  const pushTri = (a, b, c) => {
+    pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+  };
+  // Top face (outward normal +Y)
+  pushTri(top[0], top[1], top[2]);
+  pushTri(top[0], top[2], top[3]);
+  // Four vertical skirt walls (outward normals)
+  for (let i = 0; i < 4; i++) {
+    const j = (i + 1) % 4;
+    pushTri(top[i], bot[i], bot[j]);
+    pushTri(top[i], bot[j], top[j]);
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  batch.add(g, color, finish);
+}
+
+// Sculpted seated roaring charcoal-bronze / weathered dark-stone SAE Lion (~240 tris, ~1.05m tall, merged into batch)
+function addSaeLion(batch, x, y, z, angle, mirror = 1) {
+  const BRONZE_DARK = '#46423c';
+  const BRONZE_MID  = '#625c53';
+  const BRONZE_LITE = '#857d70';
+  const PLINTH_COL  = '#413e39';
+
+  const place = (g, lx, ly, lz, color, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
+    if (sx !== 1 || sy !== 1 || sz !== 1) g.scale(sx, sy, sz);
+    if (rx) g.rotateX(rx);
+    if (rz) g.rotateZ(rz);
+    if (ry) g.rotateY(ry);
+    g.translate(lx, ly, lz);
+    if (angle) g.rotateY(angle);
+    g.translate(x, y, z);
+    batch.add(g, color, 2);
+  };
+
+  // 1. Integral cast-bronze statue plinth (12 tris)
+  place(new T.BoxGeometry(0.56, 0.09, 0.94), 0, 0.045, 0.0, PLINTH_COL);
+
+  // 2. Seated rump / pelvis core (12 tris) + sculpted muscular haunches (2 x 20 = 40 tris)
+  place(new T.BoxGeometry(0.32, 0.28, 0.36), 0, 0.22, -0.21, BRONZE_MID, -0.18);
+  for (const s of [-1, 1]) {
+    place(new T.IcosahedronGeometry(0.165, 0), s * 0.165, 0.23, -0.18, BRONZE_MID, 0.15, s * 0.25, 0, 0.78, 1.05, 1.28);
+  }
+
+  // 3. Curled lion tail wrapping symmetrically around outer haunch onto plinth (12 tris)
+  place(new T.BoxGeometry(0.062, 0.062, 0.28), mirror * 0.19, 0.14, -0.20, BRONZE_DARK, 0.08, mirror * 0.42);
+
+  // 4. Upright arched torso/ribcage (12 tris, open-ended 6-seg cyl) + proud sculpted chest (20 tris)
+  place(new T.CylinderGeometry(0.19, 0.15, 0.44, 6, 1, true), 0, 0.47, -0.02, BRONZE_MID, 0.54, 0, 0, 1.04, 1.0, 1.12);
+  place(new T.IcosahedronGeometry(0.18, 0), 0, 0.57, 0.12, BRONZE_LITE, 0.2, 0.3, 0, 1.14, 1.16, 0.88);
+
+  // 5. Regal vertical forelegs (2 x 12 = 24 tris) + planted front paws (2 x 12 = 24 tris)
+  for (const s of [-1, 1]) {
+    place(new T.CylinderGeometry(0.068, 0.056, 0.44, 6, 1, true), s * 0.14, 0.35, 0.20, BRONZE_MID, 0.08);
+    place(new T.BoxGeometry(0.122, 0.082, 0.19), s * 0.14, 0.13, 0.28, BRONZE_LITE);
+  }
+
+  // 6. Lush multi-layered sculpted lion mane framing head & upper shoulders (2 x 20 = 40 tris)
+  place(new T.IcosahedronGeometry(0.245, 0), 0, 0.77, 0.10, BRONZE_DARK, 0.22, 0.35, 0, 1.06, 1.16, 1.08);
+  place(new T.IcosahedronGeometry(0.215, 0), 0, 0.67, 0.05, BRONZE_MID, -0.15, 0.75, 0, 1.16, 0.92, 1.06);
+
+  // 7. Proud roaring head: cranium (12), upper snout/brow (12), open roaring lower jaw (12), ears (2 x 4 = 8 tris)
+  place(new T.BoxGeometry(0.215, 0.19, 0.215), 0, 0.845, 0.235, BRONZE_MID, -0.10);
+  place(new T.BoxGeometry(0.15, 0.10, 0.175), 0, 0.845, 0.365, BRONZE_LITE, -0.06);
+  place(new T.BoxGeometry(0.112, 0.058, 0.14), 0, 0.745, 0.348, BRONZE_DARK, 0.34);
+  for (const s of [-1, 1]) {
+    place(new T.ConeGeometry(0.046, 0.078, 3), s * 0.115, 0.98, 0.215, BRONZE_LITE, -0.12, 0, -s * 0.22);
+  }
+}
+
+function buildSaeHouse(batch, glow, wf, h, b, eavesH, wallTop, wallLen, signParts, uv, world, edge) {
+  const cos = Math.cos(edge.angle), sin = Math.sin(edge.angle);
+  const frontGround = world.ground(edge.mx + edge.nx * 1.1, edge.mz + edge.nz * 1.1);
+  const uvToXZ = (u, v) => [edge.mx + u * cos + v * sin, edge.mz - u * sin + v * cos];
+  const relG = (u, v) => {
+    const [wx, wz] = uvToXZ(u, v);
+    return world.ground(wx, wz) - frontGround;
+  };
+  const clamp01 = (t) => Math.max(0, Math.min(1, t));
+  const smooth = (t) => { const c = clamp01(t); return c * c * (3 - 2 * c); };
+
+  // A. Elevated Tudor Portico aligned cleanly with SAE's true first-floor water-table level (b.y)
+  const pavW = 6.20;
+  const pavD = 2.35;
+  const deckY = Math.max(b.y - frontGround - 0.02, 1.24); // flush with first-floor stone sill
+  const foundationBot = -2.85;
+  const deckFootingH = deckY - foundationBot;
+  wf.box(pavW, deckFootingH, pavD, 0, foundationBot + deckFootingH * 0.5, pavD * 0.5, h.brick, 1);
+  wf.box(pavW + 0.24, 0.16, pavD + 0.20, 0, deckY + 0.08, pavD * 0.5 + 0.02, PALETTE.limestone, 3);
+
+  // Double purple SAE entry doors + warm sidelights + upper transom + glowing porch lanterns
+  const doorW = 1.54, doorH = 2.28;
+  const doorBase = deckY + 0.16;
+  wf.box(doorW + 0.50, doorH + 0.72, 0.16, 0, doorBase + (doorH + 0.72) * 0.5, 0.07, h.trim, 3);
+  wf.box(doorW, doorH, 0.07, 0, doorBase + doorH * 0.5, 0.15, h.accent, 0);
+  wf.box(0.05, doorH, 0.04, 0, doorBase + doorH * 0.5, 0.19, h.trim, 0);
+  for (const s of [-1, 1]) {
+    wf.box(0.04, 0.22, 0.05, s * 0.14, doorBase + 1.05, 0.20, PALETTE.brass, 0);
+    wf.box(0.24, doorH - 0.30, 0.04, s * (doorW * 0.5 + 0.15), doorBase + doorH * 0.52, 0.16, PALETTE.glassWarm, 5);
+    wf.lantern(s * (doorW * 0.5 + 0.56), doorBase + 1.88, 0.26);
+  }
+  wf.box(doorW + 0.20, 0.44, 0.05, 0, doorBase + doorH + 0.28, 0.16, PALETTE.glassWarm, 5);
+
+  // Tudor brick side-piers with Indiana limestone corner quoins + lintel + half-timbered steep gable
+  const eavePort = Math.min(eavesH - 2.2, deckY + 3.50);
+  const pierH = Math.max(2.8, eavePort - (deckY + 0.16));
+  for (const s of [-1, 1]) {
+    const pu = s * (pavW * 0.5 - 0.44);
+    wf.box(0.88, pierH, pavD, pu, deckY + 0.16 + pierH * 0.5, pavD * 0.5, h.brick, 1);
+    for (let qy = deckY + 0.56; qy < eavePort - 0.28; qy += 0.74) {
+      wf.box(0.96, 0.28, 0.36, pu, qy, pavD - 0.14, PALETTE.limestone, 3);
+    }
+  }
+  wf.box(pavW + 0.16, 0.54, pavD + 0.16, 0, eavePort - 0.22, pavD * 0.5, PALETTE.limestone, 3);
+
+  const gableH = Math.min(2.25, Math.max(1.45, (eavesH - eavePort) * 0.52));
+  wf.gable(pavW - 0.10, gableH, pavD - 0.08, 0, eavePort + 0.05, pavD * 0.5, PALETTE.stucco, 3);
+  for (const tu of [-pavW * 0.22, 0, pavW * 0.22]) {
+    const th = gableH * (1 - Math.abs(tu) / (pavW * 0.52));
+    if (th > 0.35) wf.box(0.11, th, 0.08, tu, eavePort + th * 0.5 + 0.03, pavD - 0.02, PALETTE.timber, 0);
+  }
+  wf.box(pavW * 0.56, 0.11, 0.09, 0, eavePort + gableH * 0.46, pavD - 0.02, PALETTE.timber, 0);
+
+  const halfW = (pavW + 0.56) * 0.5;
+  const slopeLen = Math.hypot(halfW, gableH) + 0.18;
+  const tilt = Math.atan2(gableH, halfW);
+  for (const s of [-1, 1]) {
+    wf.box(slopeLen, 0.13, pavD + 0.48, s * halfW * 0.5, eavePort + gableH * 0.5 + 0.08, pavD * 0.5 + 0.06, PALETTE.slate, 2, 0, -s * tilt);
+  }
+
+  // Mounted ΣΑΕ frieze board centered on the Tudor limestone lintel
+  const [fx, fy, fz] = wf.toWorld(0, eavePort - 0.20, pavD + 0.14);
+  addAtlasQuad(signParts, 2.55, 0.74, fx, fy, fz, edge.angle, uv.frieze);
+
+  // B. Raised Level Brick & Indiana-Limestone Entry Terrace (guaranteed cleanly above uphill terrain)
+  const terV0 = pavD;
+  const terV1 = 5.05;
+  const terHalfU = 2.76;
+  const maxTerGround = Math.max(
+    relG(-terHalfU, terV0), relG(-terHalfU, terV1),
+    relG(0, terV1), relG(terHalfU, terV1)
+  );
+  const terraceY = Math.max(maxTerGround + 0.12, 0.84); // ~+0.88m above frontGround
+  const terBaseH = terraceY - foundationBot;
+  const terD = terV1 - terV0;
+  wf.box(terHalfU * 2, terBaseH, terD, 0, foundationBot + terBaseH * 0.5, (terV0 + terV1) * 0.5, h.brick, 1);
+  // Overhanging Indiana limestone terrace deck cap + warm brick paving inlay flush to front edge
+  wf.box(terHalfU * 2 + 0.18, 0.14, terD + 0.14, 0, terraceY - 0.07, (terV0 + terV1) * 0.5 + 0.02, PALETTE.limestone, 3);
+  wf.box(terHalfU * 2 - 0.52, 0.036, terD - 0.12, 0, terraceY + 0.018, (terV0 + terV1) * 0.5 + 0.04, PALETTE.brickWalk, 1);
+
+  // 3 level Indiana limestone upper steps descending from portico deck (deckY + 0.16) to terrace (terraceY)
+  const stepW = 3.24;
+  const topStepY = deckY + 0.16;
+  const stepDrop = Math.max(0.24, topStepY - terraceY);
+  const numSteps = 3;
+  const treadD = 0.34;
+  for (let i = 0; i < numSteps; i++) {
+    const treadTop = topStepY - ((i + 1) / (numSteps + 1)) * stepDrop;
+    const hStep = Math.max(0.12, treadTop - (terraceY - 0.16));
+    wf.box(stepW, hStep, treadD + 0.04, 0, (terraceY - 0.16) + hStep * 0.5, terV0 + 0.17 + i * treadD, PALETTE.limestone, 3);
+  }
+  const stepEndV = terV0 + numSteps * treadD + 0.04;
+
+  // Wrought-iron step handrails anchored cleanly from portico deck to terrace
+  const railRun = stepEndV - (terV0 - 0.04);
+  const railSlope = Math.atan2(stepDrop, railRun);
+  const railLen = Math.hypot(railRun, stepDrop) + 0.12;
+  for (const s of [-1, 1]) {
+    const ru = s * (stepW * 0.5 - 0.08);
+    wf.box(0.055, 0.88, 0.055, ru, topStepY + 0.44, terV0 - 0.04, PALETTE.iron, 0);
+    wf.box(0.055, 0.88, 0.055, ru, terraceY + 0.44, stepEndV - 0.04, PALETTE.iron, 0);
+    wf.box(0.055, 0.055, railLen, ru, (topStepY + terraceY) * 0.5 + 0.85, (terV0 - 0.04 + stepEndV - 0.04) * 0.5, PALETTE.iron, 0, railSlope);
+  }
+
+  // C. Iconic Pair of SAE Lions on Symmetric Red-Brick & Indiana-Limestone Pedestals
+  const pedU = 2.34;
+  const pedV = 4.56;
+  const pedH = 1.25; // pedestal height above terrace surface
+  const pedTopY = terraceY + pedH;
+  for (const s of [-1, 1]) {
+    const pu = s * pedU;
+    // Deep-rooted red-brick shaft anchored solidly underground through terrace retaining wall
+    const shaftTop = pedTopY - 0.14;
+    const shaftH = shaftTop - foundationBot;
+    wf.box(0.98, shaftH, 1.18, pu, foundationBot + shaftH * 0.5, pedV, h.brick, 1);
+    // Stepped brick base collar resting on terrace
+    wf.box(1.10, 0.22, 1.30, pu, terraceY + 0.11, pedV, h.brick, 1);
+    // Subtle Indiana limestone neck molding band
+    wf.box(1.04, 0.09, 1.24, pu, pedTopY - 0.30, pedV, PALETTE.stoneTrim, 3);
+    // Flat overhanging light-gray Indiana limestone pedestal cap
+    wf.box(1.14, 0.14, 1.34, pu, pedTopY - 0.07, pedV, PALETTE.limestone, 3);
+
+    // Sculpted seated roaring charcoal-bronze SAE Lion facing outward (+v) down the walkway
+    const [lx, ly, lz] = wf.toWorld(pu, pedTopY, pedV);
+    addSaeLion(batch, lx, ly, lz, edge.angle, s);
+  }
+
+  // D. Ground-Conforming Brick & Limestone-Curbed Front Approach Walkway (v = 5.06 .. 8.55)
+  // Smoothly connects the level Lion terrace cleanly to the Littleton/Quincy concrete promenade,
+  // clamped strictly >= world.ground + 0.085m everywhere so ZERO grass can ever clip through.
+  const walkV0 = terV1 + 0.01;
+  const walkV1 = 8.55;
+  const walkBays = 5;
+  const walkHalfBrick = 1.44;
+  const curbW = 0.28;
+  const walkYAt = (u, v) => {
+    const t = smooth((v - walkV0) / (walkV1 - walkV0));
+    const endTarget = relG(u, walkV1) + 0.085;
+    const blended = (terraceY + 0.022) * (1 - t) + endTarget * t;
+    return Math.max(blended, relG(u, v) + 0.085);
+  };
+  const makeCellSlab = (u0, u1, v0, v1, lift, botOff, color, finish, fixedThick = 0) => {
+    const p00 = uvToXZ(u0, v0), p10 = uvToXZ(u1, v0), p11 = uvToXZ(u1, v1), p01 = uvToXZ(u0, v1);
+    const y00 = frontGround + walkYAt(u0, v0) + lift;
+    const y10 = frontGround + walkYAt(u1, v0) + lift;
+    const y11 = frontGround + walkYAt(u1, v1) + lift;
+    const y01 = frontGround + walkYAt(u0, v1) + lift;
+    const midG = frontGround + relG((u0 + u1) * 0.5, (v0 + v1) * 0.5) + 0.07 + lift;
+    const avgTop = (y00 + y10 + y11 + y01) * 0.25;
+    const bump = Math.max(0, midG - avgTop);
+    const minTop = Math.min(y00, y10, y11, y01) + bump;
+    const minG = Math.min(relG(u0, v0), relG(u1, v0), relG(u1, v1), relG(u0, v1));
+    const botY = fixedThick > 0 ? Math.min(minTop - fixedThick, frontGround + minG - 0.02) : frontGround + minG - botOff;
+    addSlopedSlab(batch, p00, p10, p11, p01, y00 + bump, y10 + bump, y11 + bump, y01 + bump, botY, color, finish);
+  };
+  for (let i = 0; i < walkBays; i++) {
+    const va = walkV0 + (i / walkBays) * (walkV1 - walkV0);
+    const vb = walkV0 + ((i + 1) / walkBays) * (walkV1 - walkV0);
+    // Center red-brick paved promenade
+    makeCellSlab(-walkHalfBrick, walkHalfBrick, va, vb, 0.0, 0.95, PALETTE.brickWalk, 1);
+    // Left & right crisp 13cm Indiana limestone coping curbs atop deep-skirted red-brick cheek walls
+    for (const [cu0, cu1] of [[-walkHalfBrick - curbW, -walkHalfBrick], [walkHalfBrick, walkHalfBrick + curbW]]) {
+      const p00 = uvToXZ(cu0, va), p10 = uvToXZ(cu1, va), p11 = uvToXZ(cu1, vb), p01 = uvToXZ(cu0, vb);
+      const y00 = frontGround + walkYAt(cu0, va) + 0.032;
+      const y10 = frontGround + walkYAt(cu1, va) + 0.032;
+      const y11 = frontGround + walkYAt(cu1, vb) + 0.032;
+      const y01 = frontGround + walkYAt(cu0, vb) + 0.032;
+      const minTop = Math.min(y00, y10, y11, y01);
+      addSlopedSlab(batch, p00, p10, p11, p01, y00, y10, y11, y01, minTop - 0.13, PALETTE.limestone, 3);
+      makeCellSlab(cu0 + 0.025, cu1 - 0.025, va, vb, -0.075, 1.35, h.brick, 1);
+    }
+  }
+  // 2 sloped Indiana limestone side-entry steps along the downhill right cheek (u = +1.72..+2.42, v = 5.45..8.45)
+  // so pedestrians arriving along the south concrete sidewalk step smoothly onto the brick SAE entrance walk
+  for (const [stepIdx, su0, su1, frac] of [[0, walkHalfBrick + curbW, walkHalfBrick + curbW + 0.34, 0.62], [1, walkHalfBrick + curbW + 0.34, walkHalfBrick + curbW + 0.68, 0.30]]) {
+    for (let i = 0; i < 3; i++) {
+      const va = 5.45 + (i / 3) * (walkV1 - 5.45);
+      const vb = 5.45 + ((i + 1) / 3) * (walkV1 - 5.45);
+      const stepHAt = (u, v) => {
+        const g = relG(u, v) + 0.04;
+        const wTop = walkYAt(walkHalfBrick + curbW, v);
+        return g + Math.max(0, wTop - g) * frac;
+      };
+      const p00 = uvToXZ(su0, va), p10 = uvToXZ(su1, va), p11 = uvToXZ(su1, vb), p01 = uvToXZ(su0, vb);
+      const y00 = frontGround + stepHAt(su0, va), y10 = frontGround + stepHAt(su1, va);
+      const y11 = frontGround + stepHAt(su1, vb), y01 = frontGround + stepHAt(su0, vb);
+      const minG = Math.min(relG(su0, va), relG(su1, va), relG(su1, vb), relG(su0, vb));
+      addSlopedSlab(batch, p00, p10, p11, p01, y00, y10, y11, y01, frontGround + minG - 0.75, PALETTE.limestone, 3);
+    }
+    void stepIdx;
+  }
+  // Clean sloped Indiana limestone threshold apron at v = 8.55..8.95 tapering smoothly onto the concrete promenade
+  {
+    const va = walkV1, vb = walkV1 + 0.40;
+    const u0 = -walkHalfBrick - curbW, u1 = walkHalfBrick + curbW;
+    const p00 = uvToXZ(u0, va), p10 = uvToXZ(u1, va), p11 = uvToXZ(u1, vb), p01 = uvToXZ(u0, vb);
+    const y00 = frontGround + walkYAt(u0, va) + 0.015;
+    const y10 = frontGround + walkYAt(u1, va) + 0.015;
+    const y11 = frontGround + relG(u1, vb) + 0.02;
+    const y01 = frontGround + relG(u0, vb) + 0.02;
+    const minG = Math.min(relG(u0, va), relG(u1, va), relG(u1, vb), relG(u0, vb));
+    addSlopedSlab(batch, p00, p10, p11, p01, y00, y10, y11, y01, frontGround + minG - 0.65, PALETTE.limestone, 3);
+  }
+
+  // E. Stepped Red-Brick Retaining Terrace Walls, Limestone Coping & Grounded Boxwood Hedges
+  // South / Downhill Wing (tucked cleanly into right Lion pedestal at u = +2.34 .. +12.40): 3 stepped masonry bays
+  const wallV = 4.46;
+  const southBays = [
+    { u0: pedU, u1: 6.05, topY: terraceY - 0.28 },
+    { u0: 6.05, u1: 9.20, topY: terraceY - 0.70 },
+    { u0: 9.20, u1: 12.40, topY: terraceY - 1.14 },
+  ];
+  for (const bay of southBays) {
+    const bw = bay.u1 - bay.u0;
+    const bu = (bay.u0 + bay.u1) * 0.5;
+    const minBayG = Math.min(relG(bay.u0, wallV), relG(bay.u1, wallV), relG(bay.u1, 0.2));
+    const maxBayG = Math.max(relG(bay.u0, wallV), relG(bay.u0, 0.2), relG(bay.u1, wallV));
+    const wallTopY = Math.max(bay.topY, maxBayG + 0.45);
+    const botY = minBayG - 1.35;
+    const wallH = (wallTopY - 0.12) - botY;
+    // Front brick retaining wall + overhanging limestone coping
+    wf.box(bw + 0.06, wallH, 0.42, bu, botY + wallH * 0.5, wallV, h.brick, 1);
+    wf.box(bw + 0.14, 0.12, 0.54, bu, wallTopY - 0.06, wallV, PALETTE.limestone, 3);
+    // Accent step pier at downhill end of bay
+    const pierH2 = (wallTopY + 0.08) - botY;
+    wf.box(0.58, pierH2, 0.58, bay.u1, botY + pierH2 * 0.5, wallV, h.brick, 1);
+    wf.box(0.70, 0.12, 0.70, bay.u1, wallTopY + 0.14, wallV, PALETTE.limestone, 3);
+    // Raised mulch/earth terrace bed tucked cleanly behind the retaining wall (zero grass bleed)
+    const bedU0 = Math.max(bay.u0, terHalfU);
+    const bedW = bay.u1 - bedU0;
+    const bedU = (bedU0 + bay.u1) * 0.5;
+    const bedY = wallTopY - 0.22;
+    const bedH = bedY - botY;
+    wf.box(bedW, bedH, wallV - 0.20, bedU, botY + bedH * 0.5, (wallV - 0.20) * 0.5, '#463a30', 0);
+    // Lush two-tone trimmed evergreen boxwood hedges grounded cleanly on the terrace bed
+    wf.box(bedW - 0.48, 0.72, 1.05, bedU, bedY + 0.34, 1.35, PALETTE.hedge, 0);
+    wf.box(bedW - 0.62, 0.18, 0.90, bedU, bedY + 0.76, 1.35, PALETTE.hedgeLit, 0);
+    wf.box(bedW - 0.72, 0.52, 0.78, bedU, bedY + 0.24, 3.25, PALETTE.hedge, 0);
+    wf.box(bedW - 0.84, 0.14, 0.64, bedU, bedY + 0.55, 3.25, PALETTE.hedgeLit, 0);
+  }
+  // South end return retaining wall tying cleanly back into SAE's south corner (u = 12.40, v = 0..wallV)
+  {
+    const lastBay = southBays[southBays.length - 1];
+    const minG = Math.min(relG(12.40, 0.0), relG(12.40, wallV));
+    const maxG = Math.max(relG(12.40, 0.0), relG(12.40, wallV));
+    const wallTopY = Math.max(lastBay.topY, maxG + 0.45);
+    const botY = minG - 1.35;
+    const wallH = (wallTopY - 0.12) - botY;
+    wf.box(0.42, wallH, wallV + 0.10, 12.40, botY + wallH * 0.5, wallV * 0.5, h.brick, 1);
+    wf.box(0.54, 0.12, wallV + 0.16, 12.40, wallTopY - 0.06, wallV * 0.5, PALETTE.limestone, 3);
+  }
+
+  // North / Uphill Wing (tucked cleanly into left Lion pedestal at u = -2.34 .. -5.85): 2 stepped brick planter bays
+  const northBays = [
+    { u0: -4.40, u1: -pedU },
+    { u0: -5.85, u1: -4.40 },
+  ];
+  const northTops = northBays.map((bay) => Math.max(relG(bay.u0, wallV), relG(bay.u0, 0.2), relG(bay.u1, wallV)) + 0.44);
+  for (let bi = 0; bi < northBays.length; bi++) {
+    const bay = northBays[bi];
+    const bw = bay.u1 - bay.u0;
+    const bu = (bay.u0 + bay.u1) * 0.5;
+    const minBayG = Math.min(relG(bay.u0, wallV), relG(bay.u1, wallV), relG(bay.u1, 0.2));
+    const wallTopY = northTops[bi];
+    const pierTopY = Math.max(wallTopY, northTops[bi + 1] ?? wallTopY) + 0.12;
+    const botY = minBayG - 1.20;
+    const wallH = (wallTopY - 0.12) - botY;
+    wf.box(bw + 0.06, wallH, 0.42, bu, botY + wallH * 0.5, wallV, h.brick, 1);
+    wf.box(bw + 0.14, 0.12, 0.54, bu, wallTopY - 0.06, wallV, PALETTE.limestone, 3);
+    const pierH2 = pierTopY - botY;
+    wf.box(0.56, pierH2, 0.56, bay.u0, botY + pierH2 * 0.5, wallV, h.brick, 1);
+    wf.box(0.68, 0.12, 0.68, bay.u0, pierTopY + 0.06, wallV, PALETTE.limestone, 3);
+    const bedU1 = Math.min(bay.u1, -terHalfU);
+    const bedW = bedU1 - bay.u0;
+    const bedU = (bay.u0 + bedU1) * 0.5;
+    const bedY = wallTopY - 0.20;
+    const bedH = bedY - botY;
+    wf.box(bedW, bedH, wallV - 0.20, bedU, botY + bedH * 0.5, (wallV - 0.20) * 0.5, '#463a30', 0);
+    wf.box(bedW - 0.30, 0.66, 1.05, bedU, bedY + 0.31, 2.20, PALETTE.hedge, 0);
+    wf.box(bedW - 0.42, 0.16, 0.90, bedU, bedY + 0.70, 2.20, PALETTE.hedgeLit, 0);
+  }
+  // North return retaining wall at u = -5.85 tying cleanly back into SAE's facade
+  {
+    const minG = Math.min(relG(-5.85, 0.0), relG(-5.85, wallV));
+    const wallTopY = northTops[northTops.length - 1];
+    const botY = minG - 1.20;
+    const wallH = (wallTopY - 0.12) - botY;
+    wf.box(0.42, wallH, wallV + 0.10, -5.85, botY + wallH * 0.5, wallV * 0.5, h.brick, 1);
+    wf.box(0.54, 0.12, wallV + 0.16, -5.85, wallTopY - 0.06, wallV * 0.5, PALETTE.limestone, 3);
+  }
+  // Individually ground-sampled foundation boxwood clusters along the uphill north wing (u = -7.6, -10.2)
+  for (const hu of [-7.6, -10.2]) {
+    const hg = Math.max(relG(hu - 0.9, 0.75), relG(hu + 0.9, 0.75));
+    const minHg = Math.min(relG(hu - 0.9, 0.75), relG(hu + 0.9, 0.75));
+    const bodyH = (hg + 0.72) - (minHg - 0.45);
+    wf.box(1.90, bodyH, 0.92, hu, (minHg - 0.45) + bodyH * 0.5, 0.75, PALETTE.hedge, 0);
+    wf.box(1.76, 0.18, 0.78, hu, hg + 0.78, 0.75, PALETTE.hedgeLit, 0);
+  }
+
+  // F. Slope-Grounded ΣΑΕ Brick & Indiana-Limestone Lawn Monument Sign on South-West Front Lawn
+  // Positioned cleanly outside the sidewalk & walkway at u = +5.85, v = 9.15 so it frames the entrance without blocking lions/steps.
+  const monU = 5.85, monV = 9.15;
+  const signW = 2.10, signH = 0.98;
+  const [mx, mz] = uvToXZ(monU, monV);
+  const monMinG = Math.min(
+    world.ground(...uvToXZ(monU - 1.35, monV - 0.30)),
+    world.ground(...uvToXZ(monU + 1.35, monV - 0.30)),
+    world.ground(...uvToXZ(monU - 1.35, monV + 0.30)),
+    world.ground(...uvToXZ(monU + 1.35, monV + 0.30))
+  );
+  const monMaxG = Math.max(
+    world.ground(...uvToXZ(monU - 1.35, monV - 0.30)),
+    world.ground(...uvToXZ(monU + 1.35, monV - 0.30)),
+    world.ground(...uvToXZ(monU - 1.35, monV + 0.30)),
+    world.ground(...uvToXZ(monU + 1.35, monV + 0.30))
+  );
+  const plinthTop = monMaxG + 0.36;
+  const plinthBot = monMinG - 0.95;
+  const plinthH = plinthTop - plinthBot;
+  // Deep-skirted red-brick monument base + stepped limestone base sill
+  batch.box(signW + 0.52, plinthH, 0.52, mx, plinthBot + plinthH * 0.5, mz, h.brick, 1, edge.angle);
+  batch.box(signW + 0.62, 0.09, 0.60, mx, plinthTop + 0.045, mz, PALETTE.limestone, 3, edge.angle);
+  const signBaseY = plinthTop + 0.09;
+  for (const s of [-1, 1]) {
+    const px = mx + s * (signW * 0.5 + 0.16) * cos;
+    const pz = mz - s * (signW * 0.5 + 0.16) * sin;
+    batch.box(0.32, signH + 0.16, 0.48, px, signBaseY + (signH + 0.16) * 0.5, pz, h.brick, 1, edge.angle);
+    batch.box(0.42, 0.11, 0.58, px, signBaseY + signH + 0.21, pz, PALETTE.limestone, 3, edge.angle);
+    // Flanking grounded boxwood accent shrubs beside the monument sign
+    const [sx, sz] = uvToXZ(monU + s * 1.68, monV);
+    const sg = world.ground(sx, sz);
+    batch.box(0.74, 0.95, 0.68, sx, sg + 0.12, sz, PALETTE.hedge, 0, edge.angle);
+    batch.box(0.64, 0.15, 0.58, sx, sg + 0.65, sz, PALETTE.hedgeLit, 0, edge.angle);
+  }
+  batch.box(signW + 0.04, signH + 0.02, 0.26, mx, signBaseY + signH * 0.5, mz, PALETTE.limestone, 3, edge.angle);
+  batch.box(signW + 0.56, 0.12, 0.54, mx, signBaseY + signH + 0.08, mz, PALETTE.limestone, 3, edge.angle);
+
+  // Double-sided ΣΑΕ monument plaque from the shared littleton-north district atlas
+  const plaqueY = signBaseY + signH * 0.5;
+  const frontOff = 0.142;
+  addAtlasQuad(signParts, signW - 0.08, signH - 0.08, mx + sin * frontOff, plaqueY, mz + cos * frontOff, edge.angle, uv.monument);
+  addAtlasQuad(signParts, signW - 0.08, signH - 0.08, mx - sin * frontOff, plaqueY, mz - cos * frontOff, edge.angle + Math.PI, uv.monument);
+}
+
 // 8. Signature Rooftop Cupola (Evans Scholars & ZBT Pavilion) + Corner Octagonal Gazebo (BYX Fairway House)
 function addSignatureExtras(batch, b, h, edge, world) {
   if (h.cupola) {
@@ -1473,10 +1911,11 @@ export function buildGreekCoop(scene, world, finishMaterial) {
       else if (h.arch === 'modernist-deck') buildZbtDeckEntry(wf, h, eavesH, edge.len, signParts, uv);
       else if (h.arch === 'tri-delt') buildTriDeltRotunda(wf, h, eavesH, edge.len, signParts, uv);
       else if (h.arch === 'skulls') buildSkullsHouse(batch, glow, wf, h, b, eavesH, wallTop, edge.len, signParts, uv, world, group);
+      else if (h.arch === 'sae') buildSaeHouse(batch, glow, wf, h, b, eavesH, wallTop, edge.len, signParts, uv, world, edge);
       else if (h.arch === 'zbt-wing') { /* clean dark-brown wing — no front portico */ }
       else buildCraftsmanPorch(wf, h, eavesH, edge.len, signParts, uv);
 
-      if (h.arch !== 'zbt-wing' && h.arch !== 'skulls') buildLawnMonument(batch, signParts, world, b, h, edge, uv);
+      if (h.arch !== 'zbt-wing' && h.arch !== 'skulls' && h.arch !== 'sae') buildLawnMonument(batch, signParts, world, b, h, edge, uv);
       if (h.roofRise > 0) addRooftopChimneys(batch, b, h, wallTop, b.top, edge);
       addSignatureExtras(batch, b, h, edge, world);
     }

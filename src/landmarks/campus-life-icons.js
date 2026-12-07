@@ -26,8 +26,8 @@ export const campusLifeIds = [
 
 export const campusLifeHeights = {
   [UNION_CLUB_ID]: 20.5,
-  [RAWLS_ID]: 17.5,
-  [KRANNERT_ID]: 16.8,
+  [RAWLS_ID]: 20.5,
+  [KRANNERT_ID]: 24.3,
   [CARY_SOUTH_ID]: 22.0,
   [WINDSOR_ID]: 17.8,
 };
@@ -80,16 +80,31 @@ const P = {
   bronzeMid: '#433d38',
   goldTrim: '#cfa85c',
 
-  // Rawls & Krannert Business School complex
-  rawlsBrick: '#8d5343',
-  rawlsBrickDark: '#784638',
+  // Rawls Hall (pale cream/buff Indiana limestone + dark warm stone plinth + sage-green anodized aluminum)
+  rawlsLimestone: '#ddd6c6',
+  rawlsLimestoneAlt: '#cfc7b5',
+  rawlsPlinth: '#6f6860',
+  rawlsReveal: '#5c7872',
+  rawlsRevealDeep: '#49615c',
+  rawlsSage: '#5f8078',
+  rawlsSageDark: '#4d6b64',
+  rawlsVaultRoof: '#525b60',
+  rawlsVaultSoffit: '#a5adaf',
+
+  // Krannert Building (Mid-Century Modern pale Indiana limestone slab + reddish-brown granite plinth)
+  krannertStone: '#d9d2c2',
+  krannertStoneAlt: '#cbc3b2',
+  krannertPlinth: '#6e4d46',
+  krannertPlinthDeep: '#5e403a',
+  krannertSlotDark: '#2a333c',
+  krannertBronze: '#383635',
+
+  // Shared masonry & steel accents
   stoneLight: '#cfc4af',
   stoneMid: '#b9ae99',
   stoneShade: '#9e9482',
   steelDark: '#2c3238',
   steelMid: '#424a51',
-  krannertBrick: '#7b4c3f',
-  krannertBrickDeep: '#694035',
 
   // Cary Quadrangle & Windsor Collegiate Residence Halls
   caryBrick: '#865244',
@@ -755,387 +770,463 @@ function buildUnionClubHotel(scene, b, material, world) {
 
 // ============================================================================
 // 2. JERRY S. RAWLS HALL (117396593) — 2003 Modern Business School Flagship
-//    East side of Grant St Skywalk (docking seamlessly at x ≈ 301.1, z = 540.2..544.5)
+//    Pale cream Indiana limestone, dark 5-course stone plinth, sage-green anodized
+//    aluminum bays & spandrels, curved barrel-vault 5-story glass atrium tower,
+//    recessed NE corner covered breezeway/loggia, & seamless Grant St skywalk dock.
 // ============================================================================
 function buildRawlsHall(scene, b, material, world) {
   const m = landmarkBuilder(scene, b, material);
-  const wallTop = 15.85;
-  const base = -2.2;
+  const lx = (wx) => wx - b.x;
+  const lz = (wz) => wz - b.z;
+  const gLocal = (wx, wz) => (world ? world.ground(wx, wz) - b.y : 0);
 
-  // Main warm Purdue brick mass + bold Indiana limestone ground plinth
-  m.footprint(wallTop - 2.25, P.rawlsBrick, 1, 2.25);
-  m.footprint(2.25 - base, P.stoneMid, 3, base);
-  // Dark standing-seam roof deck & recessed architectural mechanical screen (top = 17.48m)
-  m.footprint(0.32, P.steelDark, 2, wallTop);
-  m.box(34.0, 1.25, 14.0, 0, wallTop + 0.93, -3.5, P.steelMid, 2);
-  m.box(34.4, 0.12, 14.4, 0, wallTop + 1.56, -3.5, P.steelDark, 2);
+  const wallTop = 15.85;
+  const loggiaCeiling = 4.15;
+  const plinthTop = 0.95;
+  const base = -2.4;
+
+  // Helper: extrude an arbitrary world-space ring into the merged landmark mesh
+  function addRingVolume(ringPts, yBot, height, color, finish = 3) {
+    const shape = new T.Shape(ringPts.map(([px, pz]) => new T.Vector2(px - b.x, -(pz - b.z))));
+    const geo = new T.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false })
+      .rotateX(-Math.PI / 2)
+      .translate(0, yBot, 0);
+    m.add(geo, color, finish);
+  }
+
+  // Carve a genuine 3D recessed NE corner breezeway/loggia (5.0m x 5.1m) out of the ground-floor
+  // footprint (v09 = (378.2, 522.7)) so the upper 3 floors cantilever cleanly over a freestanding
+  // thick rectangular pale limestone corner pier at State & Pierce!
+  const groundRing = [];
+  for (const [px, pz] of b.ring) {
+    if (px > 377.5 && pz < 523.5) {
+      groundRing.push([378.2, 527.8], [373.2, 527.8], [373.2, 522.7]);
+    } else {
+      groundRing.push([px, pz]);
+    }
+  }
+
+  // 1. Ground floor: 5-course dark warm brownish-gray stone plinth + pale cream limestone ground mass
+  addRingVolume(groundRing, base, plinthTop - base, P.rawlsPlinth, 3);
+  addRingVolume(groundRing, plinthTop, loggiaCeiling - plinthTop, P.rawlsLimestone, 3);
+
+  // 2. Upper 3 stories (Floors 2-4, y = 4.15..15.85m): full footprint in pale cream Indiana limestone
+  m.footprint(wallTop - loggiaCeiling, P.rawlsLimestone, 3, loggiaCeiling);
+  // Crisp pale limestone roof parapet band & thin dark metal coping
+  m.footprint(0.32, P.rawlsLimestoneAlt, 3, wallTop);
+  m.footprint(0.10, P.rawlsVaultRoof, 2, wallTop + 0.32);
+  // Recessed rooftop mechanical screen set well back from State St parapet
+  m.box(22.0, 1.10, 9.5, lx(345.0), wallTop + 0.88, lz(536.5), P.rawlsLimestoneAlt, 3);
+  m.box(22.3, 0.10, 9.8, lx(345.0), wallTop + 1.46, lz(536.5), P.rawlsVaultRoof, 2);
+
+  // 3. Recessed NE Corner Covered Breezeway / Loggia at State St & Pierce St (x=373.2..378.2, z=522.7..527.8)
+  {
+    const gNE = Math.min(gLocal(377.4, 523.4), gLocal(378.2, 527.5), gLocal(373.4, 522.7));
+    const pierBot = Math.min(base, gNE - 0.6);
+    const pierH = loggiaCeiling + 0.05 - pierBot;
+    // Thick rectangular pale limestone corner pier supporting the overhanging upper floors
+    m.box(1.48, pierH, 1.48, lx(377.46), pierBot + pierH * 0.5, lz(523.44), P.rawlsLimestone, 3);
+    // Dark warm stone 5-course plinth wrapping the corner pier base
+    const pierPlinthH = Math.max(0.95, (gNE + 0.85) - pierBot);
+    m.box(1.56, pierPlinthH, 1.56, lx(377.46), pierBot + pierPlinthH * 0.5, lz(523.44), P.rawlsPlinth, 3);
+    // Crisp recessed soffit ceiling & warm downlight strip inside the covered breezeway
+    m.box(4.85, 0.08, 4.95, lx(375.7), loggiaCeiling - 0.04, lz(525.25), P.rawlsLimestoneAlt, 3);
+    m.box(3.1, 0.04, 0.24, lx(375.5), loggiaCeiling - 0.10, lz(525.3), P.glassWarmB, 5);
+    // Warm glazed vestibule doors & sage-green transom recessed cleanly inside the loggia
+    const doorBase = gLocal(375.0, 526.0);
+    const doorH = Math.max(2.6, loggiaCeiling - 0.30 - doorBase);
+    const doorMid = doorBase + doorH * 0.5;
+    // East-facing recessed glass vestibule wall at x = 373.2
+    const eastRecess = wallFrame(m, lx(373.22), lz(525.25), 1, 0);
+    eastRecess.quad(4.3, doorH, 0, doorMid, 0.04, P.glassWarmB, 5);
+    eastRecess.quad(4.4, 0.42, 0, loggiaCeiling - 0.26, 0.06, P.rawlsSage, 0);
+    for (const mu of [-1.45, 0, 1.45]) eastRecess.quad(0.08, doorH, mu, doorMid, 0.07, P.rawlsSageDark, 0);
+    // North-facing recessed glass vestibule wall at z = 527.8
+    const northRecess = wallFrame(m, lx(375.7), lz(527.78), 0, -1);
+    northRecess.quad(4.1, doorH, 0, doorMid, 0.04, P.glassWarmA, 5);
+    northRecess.quad(4.2, 0.42, 0, loggiaCeiling - 0.26, 0.06, P.rawlsSage, 0);
+    for (const mu of [-1.2, 0, 1.2]) northRecess.quad(0.08, doorH, mu, doorMid, 0.07, P.rawlsSageDark, 0);
+  }
+
+  // 4. ICONIC 5-STORY CURVED BARREL-VAULT GLASS ATRIUM TOWER & CLERESTORY CROWN
+  //    Sweeps smoothly upward from the 4-story limestone wing (x=311.0, y=16.2m) to its
+  //    highest crest right above the outer NW glass corner (x=301.2, y=20.5m), then curves
+  //    gracefully downward into the cantilevered metal barrel-vault eave (x=299.0, y=18.5m),
+  //    spanning North-South along Grant St (z = 527.9 .. 544.6)!
+  {
+    const xCrest = 301.2;
+    const xEastRoot = 311.0;
+    const xWestLip = 299.0;
+    const vaultY = (wx) => {
+      if (wx >= xCrest) {
+        const t = Math.max(0, Math.min(1, (xEastRoot - wx) / (xEastRoot - xCrest)));
+        return 16.20 + 4.30 * Math.sin(t * Math.PI * 0.5);
+      }
+      const s = (xCrest - wx) / (xCrest - xWestLip);
+      return 20.50 - 2.05 * s * s;
+    };
+
+    // 4a. 5th-floor curved clerestory volume (z = 528.55..534.55 glowing wraparound glass crown,
+    //     z = 534.55..544.15 solid horizontally-scored pale limestone upper atrium pier!)
+    const segs = 10;
+    const xGlassL = 301.20;
+    const xGlassR = 309.55;
+    const glassPts = [new T.Vector2(lx(xGlassL), wallTop - 0.08), new T.Vector2(lx(xGlassR), wallTop - 0.08)];
+    for (let i = segs; i >= 0; i--) {
+      const wx = xGlassL + (i / segs) * (xGlassR - xGlassL);
+      glassPts.push(new T.Vector2(lx(wx), vaultY(wx) - 0.14));
+    }
+    const clerestoryShape = new T.Shape(glassPts);
+
+    // North glowing 5th-floor clerestory glass crown (z = 528.55..534.60 -> length 6.05m)
+    const glassCrownGeo = new T.ExtrudeGeometry(clerestoryShape, { depth: 6.05, bevelEnabled: false })
+      .translate(0, 0, lz(528.55));
+    m.add(glassCrownGeo, P.glassWarmB, 5);
+
+    // South solid pale limestone 5th-floor atrium pier continuing cleanly up into the arch (z = 534.60..544.15)
+    const pierCrownGeo = new T.ExtrudeGeometry(clerestoryShape, { depth: 9.55, bevelEnabled: false })
+      .translate(0, 0, lz(534.60));
+    m.add(pierCrownGeo, P.rawlsLimestone, 3);
+
+    // Signature horizontal sage-green aluminum louver/mullion stripes wrapping the curved 5th-floor glass crown!
+    const northCrownZ = lz(528.50);
+    const westCrownX = lx(301.16);
+    for (let li = 0; li < 5; li++) {
+      const ly = wallTop + 0.72 + li * 0.80;
+      // West Grant St curved glass louvers (z = 528.55..534.60)
+      if (ly < vaultY(301.2) - 0.25) {
+        m.box(0.14, 0.14, 6.12, westCrownX, ly, lz(531.58), P.rawlsSage, 0);
+      }
+      // North clerestory horizontal mullion bars stopping cleanly inside the curved arch slope
+      let maxWx = xGlassL;
+      for (let wx = xGlassL; wx <= xGlassR; wx += 0.25) {
+        if (vaultY(wx) - 0.25 >= ly) maxWx = wx;
+      }
+      if (maxWx > xGlassL + 0.6) {
+        const spanX = maxWx - xGlassL;
+        m.box(spanX, 0.12, 0.14, lx(xGlassL + spanX * 0.5), ly, northCrownZ, P.rawlsSage, 0);
+      }
+    }
+    // Vertical clerestory mullions across north glass arch
+    for (const mx of [303.2, 305.4, 307.6]) {
+      const topY = vaultY(mx) - 0.16;
+      const h = topY - wallTop;
+      if (h > 0.3) m.box(0.10, h, 0.12, lx(mx), wallTop + h * 0.5, northCrownZ, P.rawlsSageDark, 0);
+    }
+    // Horizontal reveal score lines on the south solid 5th-floor limestone pier (facing Grant St)
+    for (let sy = wallTop + 0.9; sy < vaultY(301.2) - 0.4; sy += 1.15) {
+      m.box(0.06, 0.06, 9.45, westCrownX, sy, lz(539.38), P.rawlsReveal, 0);
+    }
+
+    // 4b. Sweeping Curved Barrel-Vault Metal Canopy Shell (x = 299.0 .. 311.0, z = 527.9 .. 544.7)
+    const xShellW = xWestLip;
+    const xShellE = xEastRoot;
+    const archSegs = 14;
+    const topPts = [];
+    const botPts = [];
+    for (let i = 0; i <= archSegs; i++) {
+      const wx = xShellW + (i / archSegs) * (xShellE - xShellW);
+      const y = vaultY(wx);
+      topPts.push(new T.Vector2(lx(wx), y + 0.16));
+      botPts.push(new T.Vector2(lx(wx), y - 0.12));
+    }
+    // Outer dark standing-seam metal roof curve
+    const roofShellPts = [...topPts, ...botPts.slice().reverse().map((p) => new T.Vector2(p.x, p.y + 0.10))];
+    const roofShellGeo = new T.ExtrudeGeometry(new T.Shape(roofShellPts), { depth: 16.85, bevelEnabled: false })
+      .translate(0, 0, lz(527.90));
+    m.add(roofShellGeo, P.rawlsVaultRoof, 2);
+    // Sleek light silver-grey architectural metal barrel-vault underside soffit
+    const soffitPts = [
+      ...botPts.map((p) => new T.Vector2(p.x, p.y + 0.10)),
+      ...botPts.slice().reverse(),
+    ];
+    const soffitGeo = new T.ExtrudeGeometry(new T.Shape(soffitPts), { depth: 16.75, bevelEnabled: false })
+      .translate(0, 0, lz(527.95));
+    m.add(soffitGeo, P.rawlsVaultSoffit, 0);
+
+    // 5 crisp dark-steel transverse ribs hugging the exact curved barrel-vault underside
+    for (let ri = 0; ri < 5; ri++) {
+      const rz = 528.35 + ri * 3.98;
+      const rTop = [];
+      const rBot = [];
+      for (let k = 0; k <= 4; k++) {
+        const wx = (xWestLip + 0.08) + (k / 4) * (301.2 - (xWestLip + 0.08));
+        const vy = vaultY(wx);
+        rTop.push(new T.Vector2(lx(wx), vy - 0.08));
+        rBot.push(new T.Vector2(lx(wx), vy - 0.24));
+      }
+      const ribGeo = new T.ExtrudeGeometry(new T.Shape([...rTop, ...rBot.reverse()]), { depth: 0.14, bevelEnabled: false })
+        .translate(0, 0, lz(rz));
+      m.add(ribGeo, P.steelDark, 0);
+    }
+  }
 
   const signPlacements = [];
 
-  visitEdges(m, b, 3.2, (wall, e) => {
+  // Lean helpers for Rawls Hall's unmistakable architectural vocabulary
+  // Paired narrow vertical recessed windows in pale limestone panels (Floors 2-4)
+  function addPairedWindow(wall, uCenter, y, seed, pair = true) {
+    const w = 0.96;
+    const h = 2.08;
+    const offsets = pair ? [-0.72, 0.72] : [0];
+    for (let k = 0; k < offsets.length; k++) {
+      const wu = uCenter + offsets[k];
+      const warm = (seed + k) % 3 !== 0;
+      // Dark sage-charcoal recessed frame + glass pane (4 tris total!)
+      wall.quad(w + 0.16, h + 0.16, wu, y, 0.04, P.rawlsRevealDeep, 0);
+      wall.quad(w, h, wu, y, 0.075, warm ? P.glassWarmSoft : P.glassCoolA, warm ? 5 : 6);
+      // Crisp horizontal transom bar & limestone sill reveal
+      wall.quad(w, 0.06, wu, y + h * 0.18, 0.095, P.rawlsSageDark, 0);
+      wall.quad(w + 0.22, 0.11, wu, y - h * 0.5 - 0.09, 0.06, P.rawlsLimestoneAlt, 3);
+    }
+  }
+
+  // Ground-floor tall glazed bay with signature sage-green aluminum top spandrel header
+  function addGroundBay(wall, u, w, yBot, yTop, warm = true) {
+    const spandrelH = 0.48;
+    const glassH = Math.max(1.2, (yTop - spandrelH) - yBot);
+    const glassMid = yBot + glassH * 0.5;
+    // Sage-green top header spandrel
+    wall.quad(w + 0.08, spandrelH, u, yTop - spandrelH * 0.5, 0.065, P.rawlsSage, 0);
+    // Dark frame & luminous ground-floor classroom/lobby glass
+    wall.quad(w + 0.08, glassH, u, glassMid, 0.04, P.rawlsRevealDeep, 0);
+    wall.quad(w - 0.12, glassH - 0.12, u, glassMid, 0.075, warm ? P.glassWarmA : P.glassWarmSoft, 5);
+    // Slim center vertical mullion
+    if (w > 2.2) wall.quad(0.07, glassH, u, glassMid, 0.095, P.rawlsSageDark, 0);
+  }
+
+  // Horizontal reveal lines across pale limestone walls (crisp muted sage/charcoal banding)
+  function addRevealBands(wall, uCenter, spanW, ys, col = P.rawlsReveal) {
+    for (const ry of ys) {
+      wall.quad(spanW, 0.09, uCenter, ry, 0.035, col, 0);
+    }
+  }
+
+  // Atrium multi-story glowing wraparound glass curtain bay with sage-green floor spandrels
+  function addAtriumCurtain(wall, uCenter, w, yBot, yTop) {
+    const floors = 3; // Floors 2, 3, 4 (y = 3.95 .. 15.80)
+    const fh = (yTop - yBot) / floors;
+    const cols = Math.max(2, Math.round(w / 1.55));
+    // Backing dark curtain frame
+    wall.quad(w, yTop - yBot, uCenter, (yBot + yTop) * 0.5, 0.04, P.rawlsRevealDeep, 0);
+    for (let f = 0; f < floors; f++) {
+      const fy0 = yBot + f * fh;
+      const fyMid = fy0 + fh * 0.5 + 0.06;
+      const paneH = fh - 0.48;
+      // Glowing warm atrium interior glass (lower floors brighter warm glow like twilight photo!)
+      wall.quad(w - 0.10, paneH, uCenter, fyMid, 0.08, f < 2 ? P.glassWarmB : P.glassWarmA, 5);
+      // Signature sage-green anodized aluminum horizontal floor spandrel band
+      wall.box(w + 0.12, 0.46, 0.18, uCenter, fy0 + 0.22, 0.10, P.rawlsSage, 0);
+      // Subtle intermediate horizontal glass transom
+      wall.quad(w - 0.08, 0.07, uCenter, fyMid + paneH * 0.18, 0.105, P.rawlsSageDark, 0);
+    }
+    // Top spandrel band below 5th-floor clerestory
+    wall.box(w + 0.12, 0.36, 0.18, uCenter, yTop - 0.14, 0.10, P.rawlsSage, 0);
+    // Crisp vertical sage-green aluminum mullions
+    for (let c = 0; c <= cols; c++) {
+      const mu = uCenter - w * 0.5 + (c * w) / cols;
+      wall.quad(0.085, yTop - yBot, mu, (yBot + yTop) * 0.5, 0.11, P.rawlsSageDark, 0);
+    }
+  }
+
+  visitEdges(m, b, 2.8, (wall, e) => {
     const { span, mx, mz, nx, nz } = e;
-    const isStateNorth = nz < -0.85 && span > 40; // e11: long State St north facade
-    const isNwStepWest = nx < -0.85 && mz < 528.5 && span > 5.5; // e12: NW atrium corner entrance
-    const isNwStepNorth = nz < -0.85 && mx < 310.0 && span > 6.5; // e13: NW glass atrium north wing
-    const isGrantWestMain = nx < -0.85 && mz > 530.0 && mz < 545.0 && span > 12; // e14: Grant St atrium + skywalk tie-in!
-    const isGrantWestSouth = nx < -0.85 && mz > 547.0 && span > 14; // e17: south Grant St wing
-    const isAngledSouth = nz > 0.8 && span > 30; // e05: angled south facade
-    const isPierceEast = nx > 0.85 && mx > 375.0 && span > 12; // e08: East Pierce St entrance facing Harry's Chocolate Shop!
+    const isStateNorthMain = nz < -0.85 && span > 40; // e11: long State St north facade (55.3m)
+    const isStateNorthNE = nz < -0.85 && mx > 364.0 && span > 10; // e09: NE State St wing (13.4m)
+    const isNwCornerEntry = nx < -0.85 && mz < 528.5 && span > 5.5; // e12: NW flanking glass bay & entrance
+    const isAtriumNorth = nz < -0.85 && mx < 310.0 && span > 6.5; // e13: atrium tower north face
+    const isAtriumWest = nx < -0.85 && mz > 530.0 && mz < 545.0 && span > 12; // e14: Grant St atrium + skywalk tie-in
+    const isPierceEast = nx > 0.85 && mx > 375.0 && span > 12; // e08: Pierce St east facade
 
-    // Horizontal Indiana limestone belt courses & upper stone frieze
-    if (!isPierceEast) {
-      wall.box(span + 0.14, 0.24, 0.30, 0, 2.28, 0.08, P.stoneLight, 3);
+    // -----------------------------------------------------------------------
+    // A. GRANT STREET ATRIUM TOWER WEST FACE + SEAMLESS SKYWALK TIE-IN (e14)
+    //    u = -7.75 (north corner z=528.7) .. +7.75 (south edge z=544.2)
+    //    Skywalk occupies z = 540.2..544.2 -> u = +3.75..+7.75!
+    // -----------------------------------------------------------------------
+    if (isAtriumWest) {
+      // Wraparound 3-story glowing glass corner curtain wall (u = -7.75 .. -2.35)
+      addAtriumCurtain(wall, -5.05, 5.40, 3.95, 15.80);
+      // Ground-floor horizontally-scored limestone base & architectural louver vent grille
+      addRevealBands(wall, -5.05, 5.30, [1.55, 2.35, 3.15, 3.85]);
+      wall.box(1.95, 1.85, 0.14, -5.65, 2.25, 0.08, P.steelMid, 0);
+      for (let li = 0; li < 6; li++) {
+        wall.quad(1.82, 0.08, -5.65, 1.48 + li * 0.28, 0.16, P.steelDark, 0);
+      }
+      // Broad horizontally-scored pale limestone pier (u = -2.35 .. +3.55)
+      addRevealBands(wall, 0.60, 5.85, [1.55, 2.70, 3.95, 5.20, 6.45, 7.70, 8.95, 10.20, 11.45, 12.70, 13.95, 15.20]);
+      // Skybridge tie-in bay (u = +3.55 .. +7.75): keep y = 5.3..10.8 COMPLETELY FLUSH!
+      wall.box(4.25, 0.22, 0.20, 5.65, 5.30, 0.06, P.rawlsLimestoneAlt, 3);
+      wall.box(4.25, 0.22, 0.20, 5.65, 10.80, 0.06, P.rawlsLimestoneAlt, 3);
+      addRevealBands(wall, 5.65, 4.15, [1.55, 2.75, 3.95, 12.0, 14.2]);
+      addPairedWindow(wall, 5.65, 13.35, 2, true);
+      // Grant Street architectural "RAWLS HALL" limestone plaque on the broad pier
+      const [sx, sz] = wall.worldPoint(0.6, 0.16);
+      signPlacements.push({ x: sx + b.x, y: 15.35, z: sz + b.z, w: 5.2, h: 0.54, angle: wall.angle });
+      return;
     }
-    if (!isGrantWestMain && !isPierceEast) {
-      wall.box(span + 0.14, 0.22, 0.26, 0, 6.05, 0.07, P.stoneLight, 3);
-      wall.box(span + 0.14, 0.22, 0.26, 0, 9.85, 0.07, P.stoneLight, 3);
-    }
-    wall.box(span + 0.16, 0.24, 0.28, 0, 13.65, 0.08, P.stoneLight, 3);
-    wall.box(span + 0.18, 0.68, 0.26, 0, 15.48, 0.08, P.stoneLight, 3);
 
-    // Signature deep cantilevered dark-metal roof cornice + architectural steel outrigger brackets!
-    wall.box(span + 0.85, 0.32, 1.38, 0, wallTop + 0.38, 0.56, P.steelDark, 2);
-    wall.box(span + 0.96, 0.12, 1.48, 0, wallTop + 0.58, 0.60, P.steelMid, 2);
-    wall.box(span + 0.55, 0.14, 0.92, 0, wallTop + 0.14, 0.38, P.stoneShade, 3);
-    const outriggerCount = Math.max(2, Math.floor(span / 5.4));
-    const outStep = (span - 1.2) / outriggerCount;
-    for (let oi = 0; oi <= outriggerCount; oi++) {
-      const ou = -span * 0.5 + 0.6 + oi * outStep;
-      wall.box(0.14, 0.26, 1.18, ou, wallTop + 0.04, 0.52, P.steelDark, 0);
+    // -----------------------------------------------------------------------
+    // B. ATRIUM TOWER NORTH FACE (e13: x = 309.4 -> 301.3, +u runs WEST)
+    // -----------------------------------------------------------------------
+    if (isAtriumNorth) {
+      // East horizontally-scored pale limestone pier (u = -4.06 .. -2.06)
+      addRevealBands(wall, -3.06, 1.95, [1.55, 2.70, 3.95, 5.20, 6.45, 7.70, 8.95, 10.20, 11.45, 12.70, 13.95, 15.20]);
+      // Ground-floor horizontally-scored limestone base under glass corner
+      addRevealBands(wall, 1.00, 6.10, [1.55, 2.35, 3.15, 3.85]);
+      // Tall multi-story glowing wraparound glass curtain wall (u = -2.06 .. +4.06)
+      addAtriumCurtain(wall, 1.00, 6.12, 3.95, 15.80);
+      return;
     }
 
-    // Helper for sweeping floor-to-ceiling sky-reflective & warm backlit curtain wall bays
-    function addCurtainBay(uCenter, w, yBot, yTop, seed) {
-      const h = yTop - yBot;
-      const midY = (yBot + yTop) * 0.5;
-      // Dark bronze perimeter frame
-      wall.box(w + 0.18, h + 0.16, 0.16, uCenter, midY, 0.06, P.steelDark, 0);
-      // Stacked atrium floor bands: cool sky glass + warm glowing interior slabs
-      const floors = 4;
-      const fh = h / floors;
-      for (let f = 0; f < floors; f++) {
-        const fy = yBot + (f + 0.5) * fh;
-        const warm = (f + seed) % 2 === 0;
-        wall.quad(w - 0.10, fh - 0.18, uCenter, fy, 0.16, warm ? P.glassWarmA : P.glassCoolB, warm ? 5 : 6);
-        if (f > 0) {
-          // Bronze horizontal floor spandrel transom
-          wall.box(w + 0.06, 0.20, 0.16, uCenter, yBot + f * fh, 0.14, P.steelMid, 0);
+    // -----------------------------------------------------------------------
+    // C. NW CORNER ENTRANCE & FLANKING FULL-HEIGHT SAGE-GREEN GLASS BAY (e12)
+    //    u = -3.25 (NW corner) .. +3.25 (atrium junction)
+    // -----------------------------------------------------------------------
+    if (isNwCornerEntry) {
+      // Flanking full-height 3-story sage-green-framed glass bay (u = -1.45 .. +2.75, width 4.2m)
+      const bayU = 0.65;
+      const bayW = 4.15;
+      for (let f = 0; f < 3; f++) {
+        const fy = 5.95 + f * 3.70;
+        // Bold sage-green aluminum spandrel panel below & around each stacked window
+        wall.box(bayW + 0.16, 0.72, 0.22, bayU, fy - 1.56, 0.08, P.rawlsSage, 0);
+        wall.quad(bayW, 2.52, bayU, fy + 0.08, 0.075, f === 0 ? P.glassWarmB : P.glassWarmA, 5);
+        wall.quad(0.09, 2.52, bayU, fy + 0.08, 0.10, P.rawlsSageDark, 0);
+        wall.quad(bayW, 0.08, bayU, fy + 0.56, 0.10, P.rawlsSageDark, 0);
+      }
+      wall.box(bayW + 0.16, 0.34, 0.22, bayU, 15.05, 0.08, P.rawlsSage, 0);
+
+      // Ground-floor State & Grant corner entrance vestibule & flat cantilevered sage-green canopy
+      const gEntry = gLocal(309.4, 525.5);
+      const vH = Math.max(2.8, 3.65 - gEntry);
+      wall.quad(3.9, vH, bayU, gEntry + vH * 0.5, 0.07, P.glassWarmB, 5);
+      for (const mu of [-1.2, 0, 1.2]) {
+        wall.quad(0.08, vH, bayU + mu, gEntry + vH * 0.5, 0.095, P.rawlsSageDark, 0);
+      }
+      // Flat cantilevered sage-green anodized aluminum entrance canopy (exact photo match!)
+      wall.box(4.95, 0.38, 2.15, bayU + 0.20, 3.82, 1.08, P.rawlsSage, 0);
+      wall.box(5.05, 0.08, 2.22, bayU + 0.20, 4.02, 1.10, P.rawlsSageDark, 0);
+      wall.box(3.85, 0.05, 1.45, bayU + 0.20, 3.62, 1.04, P.glassWarmB, 5);
+      return;
+    }
+
+    // -----------------------------------------------------------------------
+    // D. LONG W. STATE ST NORTH LIMESTONE FACADE (e11, 55.3m, +u runs WEST)
+    // -----------------------------------------------------------------------
+    if (isStateNorthMain) {
+      // Continuous subtle sage/charcoal horizontal reveal lines & limestone parapet cap
+      addRevealBands(wall, -2.5, span - 5.2, [4.15, 7.85, 11.55, 15.25]);
+      wall.box(span + 0.14, 0.20, 0.22, 0, wallTop + 0.26, 0.08, P.rawlsLimestoneAlt, 3);
+
+      // Signature 3-STORY PROJECTING SAGE-GREEN-FRAMED GLASS CORNER BAY STACK (u = +20.95 .. +25.15)
+      const projU = 23.05;
+      const projW = 4.20;
+      const projD = 0.56;
+      // Ground-floor twin tall narrow dark-framed windows with sage headers underneath the projecting bay
+      addGroundBay(wall, projU - 1.05, 1.45, 0.95, 3.95, true);
+      addGroundBay(wall, projU + 1.05, 1.45, 0.95, 3.95, true);
+      // 3 stacked projecting bay windows (Floors 2, 3, 4) with bold sage-green aluminum spandrel boxes!
+      for (let f = 0; f < 3; f++) {
+        const fy = 5.95 + f * 3.70;
+        // Projecting sage-green aluminum floor spandrel fascia box
+        wall.box(projW + 0.16, 0.82, projD + 0.08, projU, fy - 1.48, projD * 0.5, P.rawlsSage, 0);
+        // Projecting wraparound bay dark glass box
+        wall.box(projW, 2.74, projD, projU, fy + 0.16, projD * 0.5 - 0.02, f === 0 ? P.glassWarmA : P.glassCoolB, f === 0 ? 5 : 6);
+        // Crisp sage-green vertical corner & center mullions on the projecting bay face
+        for (const mu of [-projW * 0.5, -0.72, 0.72, projW * 0.5]) {
+          wall.quad(0.09, 2.78, projU + mu, fy + 0.16, projD + 0.01, P.rawlsSageDark, 0);
         }
+        wall.quad(projW, 0.08, projU, fy + 0.65, projD + 0.01, P.rawlsSageDark, 0);
       }
-      // Vertical bronze mullions
-      const cols = Math.max(2, Math.round(w / 1.8));
-      for (let c = 1; c < cols; c++) {
-        const mu = uCenter - w * 0.5 + (c * w) / cols;
-        wall.quad(0.08, h, mu, midY, 0.185, P.steelDark, 0);
-      }
-    }
+      wall.box(projW + 0.18, 0.34, projD + 0.10, projU, 15.16, projD * 0.5, P.rawlsSage, 0);
 
-    // Grant Street West Atrium + Seamless Skywalk Tie-In (e14: z = 528.7 .. 544.2)
-    // For WEST-facing wall (nx = -1, nz = 0), local +u runs SOUTH (+Z):
-    // u = -7.75 is z = 528.7 (State corner), u = +7.75 is z = 544.2 (skywalk south edge).
-    // Skywalk occupies z = 540.2 .. 544.5 -> u = +3.75 .. +7.75!
-    if (isGrantWestMain) {
-      // North sweeping multi-story glass atrium bays (u = -7.2 .. +3.1)
-      addCurtainBay(-4.7, 4.4, 0.6, 14.9, 0);
-      addCurtainBay(0.4, 4.4, 0.6, 14.9, 1);
-      // Bold projecting Indiana limestone structural piers framing the atrium
-      for (const pu of [-7.3, -2.15, 3.05]) {
-        wall.box(0.84, 15.3, 0.72, pu, 7.65, 0.30, P.stoneLight, 3);
+      // Single narrow vertical window column immediately east of the projecting corner bay (u = +19.1)
+      addGroundBay(wall, 19.1, 1.25, 0.95, 3.95, true);
+      for (let f = 0; f < 3; f++) {
+        addPairedWindow(wall, 19.1, 5.95 + f * 3.70, f + 4, false);
       }
-      // Ground-level cantilevered Grant St entrance canopy on the atrium side
-      wall.box(8.8, 0.30, 2.55, -2.2, 4.05, 1.32, P.steelDark, 0);
-      wall.box(7.8, 0.06, 1.85, -2.2, 3.88, 1.30, P.glassWarmB, 5);
-      // Clean flush brick/limestone tie-in frame for Grant St Skywalk (u = +3.3 .. +7.6, y = 5.4..10.7)
-      // Keep y = 5.3..10.8 flush so skywalk end-portal embeds cleanly with zero Z-fighting!
-      wall.box(4.4, 0.24, 0.28, 5.45, 5.32, 0.08, P.stoneLight, 3);
-      wall.box(4.4, 0.24, 0.28, 5.45, 10.78, 0.08, P.stoneLight, 3);
-      wall.box(0.55, 15.2, 0.42, 7.48, 7.6, 0.16, P.stoneLight, 3);
-      // Ground level limestone & upper 4th-floor window cleanly above the skywalk roof
-      wall.quad(3.2, 2.2, 5.45, 12.6, 0.10, P.glassCoolA, 6);
-      wall.quad(0.08, 2.2, 5.45, 12.6, 0.13, P.steelDark, 0);
 
-      // Grant Street "RAWLS HALL" limestone fascia sign above the atrium
-      const [sx, sz] = wall.worldPoint(-2.2, 0.28);
-      signPlacements.push({ x: sx + b.x, y: 15.48, z: sz + b.z, w: 6.4, h: 0.64, angle: wall.angle });
-      return;
-    }
-
-    // NW Corner Glass Atrium (e12 west entrance step & e13 north corner step)
-    if (isNwStepWest || isNwStepNorth) {
-      addCurtainBay(0, span - 1.3, 0.5, 14.9, isNwStepWest ? 2 : 3);
-      for (const side of [-1, 1]) {
-        wall.box(0.76, 15.3, 0.64, side * (span * 0.5 - 0.35), 7.65, 0.26, P.stoneLight, 3);
-      }
-      if (isNwStepWest) {
-        // Grand corner entrance canopy facing Grant & State intersection
-        wall.box(span - 0.8, 0.32, 2.6, 0, 4.05, 1.35, P.steelDark, 0);
-        wall.box(span - 1.6, 0.06, 1.8, 0, 3.88, 1.32, P.glassWarmB, 5);
-        wall.box(span - 0.4, 0.45, 2.1, 0, 0.12, 1.05, P.stoneMid, 3);
-      }
-      return;
-    }
-
-    // W. State Street flagship north elevation (e11, 55.3m)
-    if (isStateNorth) {
-      // West third (right-hand side when looking south at north wall -> +u is WEST!) is sweeping glass atrium
-      // Let's check: for NORTH wall (nx = 0, nz = -1), ux = nz = -1, so +u is WEST (toward Grant St)!
-      const bays = 9;
-      const pitch = (span - 2.0) / bays;
+      // 8 rhythmic bays of ground-floor glowing bays + paired narrow vertical windows on Floors 2-4
+      const bays = 8;
+      const uStart = -24.5;
+      const uEnd = 15.4;
+      const pitch = (uEnd - uStart) / (bays - 1);
       for (let bi = 0; bi < bays; bi++) {
-        const u = -((bays - 1) * 0.5) * pitch + bi * pitch;
-        const isAtriumEnd = bi >= 5; // western 4 bays facing Grant & State corner
-        // Bold projecting limestone structural columns between bays
-        wall.box(0.76, 15.3, 0.68, u - pitch * 0.5, 7.65, 0.28, P.stoneLight, 3);
-        if (isAtriumEnd) {
-          addCurtainBay(u, pitch - 0.92, 1.2, 14.7, bi);
-        } else {
-          // Warm brick & rhythmic ribbon windows on east classroom wing
-          for (let f = 0; f < 4; f++) {
-            const fy = 3.9 + f * 3.15;
-            const warm = (bi + f) % 3 !== 0;
-            wall.quad(pitch - 1.35, 1.95, u, fy, 0.09, warm ? P.glassWarmA : P.glassCoolA, warm ? 5 : 6);
-            wall.quad(0.08, 1.95, u, fy, 0.12, P.steelDark, 0);
-            wall.box(pitch - 1.15, 0.16, 0.24, u, fy - 1.04, 0.11, P.stoneLight, 3);
-          }
+        const u = uStart + bi * pitch;
+        addGroundBay(wall, u, 3.85, 0.95, 3.95, true);
+        for (let f = 0; f < 3; f++) {
+          addPairedWindow(wall, u, 5.95 + f * 3.70, bi * 3 + f, true);
         }
       }
-      wall.box(0.80, 15.3, 0.68, span * 0.5 - 0.8, 7.65, 0.28, P.stoneLight, 3);
 
-      // Prominent State Street "RAWLS HALL" limestone fascia sign over the atrium bays
-      const [sx, sz] = wall.worldPoint(span * 0.22, 0.28);
-      signPlacements.push({ x: sx + b.x, y: 15.48, z: sz + b.z, w: 7.4, h: 0.66, angle: wall.angle });
+      // Clean architectural "RAWLS HALL" limestone frieze plaque on State St parapet
+      const [sx, sz] = wall.worldPoint(10.0, 0.16);
+      signPlacements.push({ x: sx + b.x, y: 15.42, z: sz + b.z, w: 6.4, h: 0.56, angle: wall.angle });
       return;
     }
 
-    // East Pierce Street Entrance (e08, 15.0m, directly facing Harry's Chocolate Shop across Pierce St!)
-    // Terrain slopes downhill east along State St, so sample world.ground() directly to ground the
-    // entry vestibule, limestone threshold plaza, adaptive steps, canopy & full-height atrium bay.
+    // -----------------------------------------------------------------------
+    // E. NE STATE ST RECESSED WING OVER CORNER LOGGIA (e09, 13.4m, +u runs WEST)
+    //    East 5.0m (u = -6.7 .. -1.7) cantilevers cleanly over the NE corner breezeway!
+    // -----------------------------------------------------------------------
+    if (isStateNorthNE) {
+      addRevealBands(wall, 0, span - 0.3, [4.15, 7.85, 11.55, 15.25]);
+      // Ground-floor bays ONLY on west solid section (u = -1.2 .. +6.4), seated cleanly above plinthTop!
+      const neBayBot = Math.max(plinthTop + 0.04, gLocal(369.0, 522.7) + 0.85);
+      addGroundBay(wall, 0.6, 3.2, neBayBot, 3.95, true);
+      addGroundBay(wall, 4.5, 3.2, neBayBot, 3.95, true);
+      // Floors 2-4: sage-green-framed larger classroom windows (visible on far left of Rawls photo!)
+      for (const wu of [-4.2, 0.4, 4.6]) {
+        for (let f = 0; f < 3; f++) {
+          const fy = 5.95 + f * 3.70;
+          const warm = (f + (wu > 0 ? 1 : 0)) % 2 === 0;
+          wall.quad(3.25, 2.35, wu, fy, 0.04, P.rawlsSage, 0);
+          wall.quad(3.02, 2.12, wu, fy, 0.075, warm ? P.glassWarmSoft : P.glassCoolB, warm ? 5 : 6);
+          wall.quad(0.07, 2.12, wu, fy, 0.095, P.rawlsSageDark, 0);
+        }
+      }
+      return;
+    }
+
+    // -----------------------------------------------------------------------
+    // F. EAST PIERCE ST FACADE (e08, 15.0m, +u runs NORTH toward State & Pierce!)
+    //    North end (u = +2.4 .. +7.5, z = 522.7..527.8) opens cleanly into the
+    //    recessed NE corner covered breezeway/loggia; Pierce St sidewalk stays 100% open!
+    // -----------------------------------------------------------------------
     if (isPierceEast) {
-      const [wxC, wzC] = wall.worldPoint(0, 0.25);
-      const [wxO, wzO] = wall.worldPoint(0, 2.55);
-      const [wxL, wzL] = wall.worldPoint(-3.8, 1.80);
-      const [wxR, wzR] = wall.worldPoint(3.8, 1.80);
-      const gWall = world ? world.ground(wxC + b.x, wzC + b.z) - b.y : 0;
-      const gOut = world ? world.ground(wxO + b.x, wzO + b.z) - b.y : 0;
-      const gLeft = world ? world.ground(wxL + b.x, wzL + b.z) - b.y : gWall;
-      const gRight = world ? world.ground(wxR + b.x, wzR + b.z) - b.y : gWall;
-      const gMin = Math.min(gWall, gOut, gLeft, gRight);
-      // Lift threshold landing cleanly above the raised OSM entry footway ribbon (~+0.22m) as a crisp 1-step limestone plinth
-      const doorY = Math.max(gWall, gOut, gLeft, gRight) + 0.30;
-      const pierBot = Math.min(base, gMin - 0.85);
-      const pierH = 15.30 - pierBot;
-      const pierMidY = (15.30 + pierBot) * 0.5;
-
-      // Split horizontal limestone belt courses onto the flanking brick wings (stopping flush at center piers)
-      for (const side of [-1, 1]) {
-        const wu = side * 5.58;
-        wall.box(3.75, 0.24, 0.30, wu, 2.28, 0.08, P.stoneLight, 3);
-        wall.box(3.75, 0.22, 0.26, wu, 6.05, 0.07, P.stoneLight, 3);
-        wall.box(3.75, 0.22, 0.26, wu, 9.85, 0.07, P.stoneLight, 3);
-        // Corner limestone pilasters & rhythmic 4-story flanking wing windows
-        wall.box(0.74, pierH, 0.56, side * (span * 0.5 - 0.36), pierMidY, 0.22, P.stoneLight, 3);
-        for (let f = 0; f < 4; f++) {
-          const fy = 3.9 + f * 3.15;
-          const warm = (f + (side > 0 ? 1 : 0)) % 2 === 0;
-          wall.quad(2.35, 1.92, wu, fy, 0.09, warm ? P.glassWarmA : P.glassCoolA, warm ? 5 : 6);
-          wall.quad(0.08, 1.92, wu, fy, 0.12, P.steelDark, 0);
-          wall.box(2.52, 0.16, 0.24, wu, fy - 1.02, 0.11, P.stoneLight, 3);
+      const gPierce = gLocal(378.2, 533.0);
+      const pierceBayBot = Math.max(plinthTop + 0.04, gPierce + 0.85);
+      addRevealBands(wall, 0, span - 0.3, [4.15, 7.85, 11.55, 15.25]);
+      // Ground floor on south solid portion (u = -7.2 .. +2.1, z = 528.1..537.4), cleanly above stone plinth!
+      addGroundBay(wall, -4.8, 3.4, pierceBayBot, 3.95, true);
+      addGroundBay(wall, -0.4, 3.4, pierceBayBot, 3.95, true);
+      // Floors 2-4 across full Pierce St facade: pale limestone panels & paired narrow windows
+      for (const wu of [-4.8, -0.2, 4.4]) {
+        for (let f = 0; f < 3; f++) {
+          addPairedWindow(wall, wu, 5.95 + f * 3.70, f + Math.round(wu), true);
         }
       }
-
-      // Two monumental Indiana limestone piers framing the central east glass atrium & doorway
-      for (const side of [-1, 1]) {
-        const pu = side * 3.55;
-        wall.box(0.86, pierH, 0.78, pu, pierMidY, 0.34, P.stoneLight, 3);
-        // Warm architectural wall sconce on each limestone entrance pier
-        wall.box(0.22, 0.48, 0.22, pu, doorY + 2.48, 0.79, P.steelDark, 0);
-        wall.quad(0.14, 0.34, pu, doorY + 2.48, 0.91, '#ffe3a8', 5);
-      }
-
-      // Grounded Indiana limestone entry landing plaza, skirt & adaptive front steps
-      const landingSkirt = Math.max(0.75, doorY - (gMin - 0.85));
-      wall.box(7.8, landingSkirt, 2.05, 0, doorY - landingSkirt * 0.5, 1.02, P.stoneMid, 3);
-      wall.box(7.92, 0.12, 2.12, 0, doorY - 0.06, 1.04, P.stoneLight, 3);
-      // Dark commercial walk-off mat centered in front of the double doors
-      wall.box(3.30, 0.03, 0.92, 0, doorY + 0.015, 0.96, '#24282d', 0);
-
-      const drop = doorY - gOut;
-      if (drop > 0.14 && drop < 1.8) {
-        const steps = Math.min(4, Math.max(1, Math.round(drop / 0.17)));
-        for (let s = 0; s < steps; s++) {
-          const sy = doorY - ((s + 1) / (steps + 1)) * drop;
-          const sh = Math.max(0.32, sy - (gMin - 0.75));
-          wall.box(6.6, sh, 0.38, 0, sy - sh * 0.5, 2.05 + 0.19 + s * 0.36, P.stoneLight, 3);
-        }
-      }
-
-      // Low flanking Indiana limestone cheek planters with trimmed evergreens + sleek dark-bronze bollards
-      for (const side of [-1, 1]) {
-        const plU = side * 4.25;
-        const plH = 0.62 + Math.max(0, doorY - gMin);
-        wall.box(1.15, plH, 1.90, plU, doorY + 0.62 - plH * 0.5, 0.98, P.stoneMid, 3);
-        wall.box(1.24, 0.12, 2.00, plU, doorY + 0.64, 0.98, P.stoneLight, 3);
-        wall.box(0.86, 0.44, 1.56, plU, doorY + 0.88, 0.98, '#385034', 0);
-        // Dark-bronze architectural bollard flanking the entry walk (keeping center wide open)
-        wall.cyl(0.085, 0.095, 0.96, 10, side * 2.85, doorY + 0.48, 1.86, P.steelDark, 0);
-        wall.cyl(0.088, 0.088, 0.08, 10, side * 2.85, doorY + 0.86, 1.86, '#ffe2a6', 5);
-      }
-
-      // Recessed dark-bronze glazed storefront vestibule & twin commercial double glass doors
-      const vestH = 3.92;
-      const vestMidY = doorY + vestH * 0.5;
-      wall.box(6.32, vestH + 0.10, 0.36, 0, vestMidY, 0.18, P.steelDark, 0);
-      // Warm glowing interior atrium lobby glass behind the commercial doors & sidelights
-      wall.quad(6.04, vestH - 0.12, 0, vestMidY, 0.37, P.glassWarmB, 5);
-      // Commercial transom bar (y = doorY + 2.66), bottom kickplates & vertical bronze door/sidelight stiles
-      wall.box(6.14, 0.14, 0.10, 0, doorY + 2.66, 0.38, P.steelDark, 0);
-      wall.box(6.14, 0.24, 0.10, 0, doorY + 0.12, 0.38, P.steelDark, 0);
-      for (const mu of [-3.02, -1.48, 0, 1.48, 3.02]) {
-        wall.box(0.11, vestH, 0.11, mu, vestMidY, 0.38, P.steelDark, 0);
-      }
-      // Subtle upper transom vertical mullions
-      for (const tu of [-2.25, -0.74, 0.74, 2.25]) {
-        wall.quad(0.07, vestH - 2.66, tu, doorY + 2.66 + (vestH - 2.66) * 0.5, 0.39, P.steelDark, 0);
-      }
-      // Commercial door push-bar rails & brushed stainless pull handles on the center double doors
-      wall.quad(2.86, 0.08, 0, doorY + 1.06, 0.40, '#aeb6be', 0);
-      for (const s of [-1, 1]) {
-        wall.box(0.055, 0.56, 0.09, s * 0.18, doorY + 1.24, 0.43, '#dce3ea', 0);
-      }
-
-      // Cantilevered dark-steel & warm-soffit Rawls Hall entrance canopy (stays well clear of Pierce St sidewalk)
-      const canopyY = doorY + 4.04;
-      wall.box(8.4, 0.32, 2.55, 0, canopyY, 1.32, P.steelDark, 0);
-      wall.box(8.52, 0.09, 2.62, 0, canopyY + 0.18, 1.35, P.steelMid, 2);
-      wall.box(6.8, 0.05, 1.72, 0, canopyY - 0.17, 1.30, P.glassWarmB, 5);
-      // Exposed steel tie-rod struts anchoring canopy corners cleanly back to the limestone piers
-      for (const side of [-1, 1]) {
-        wall.box(0.12, 0.12, 2.35, side * 3.55, canopyY + 0.52, 1.28, P.steelDark, 0);
-        wall.box(0.14, 0.48, 0.18, side * 3.55, canopyY + 0.34, 2.38, P.steelDark, 0);
-      }
-
-      // Full-height vertical glass atrium curtain wall rising directly above the entrance canopy
-      const atriumBot = canopyY + 0.24;
-      addCurtainBay(0, 6.2, atriumBot, 14.90, 2);
-
-      // Eye-level canopy header "RAWLS HALL" sign + upper limestone frieze "RAWLS HALL" sign facing Harry's!
-      const [cxSign, czSign] = wall.worldPoint(0, 2.63);
-      signPlacements.push({ x: cxSign + b.x, y: canopyY + 0.02, z: czSign + b.z, w: 4.5, h: 0.38, angle: wall.angle });
-      const [uxSign, uzSign] = wall.worldPoint(0, 0.28);
-      signPlacements.push({ x: uxSign + b.x, y: 15.48, z: uzSign + b.z, w: 6.4, h: 0.64, angle: wall.angle });
+      // Subtle flush "RAWLS HALL" limestone frieze plaque facing Pierce St / Harry's
+      const [sx, sz] = wall.worldPoint(0, 0.16);
+      signPlacements.push({ x: sx + b.x, y: 15.42, z: sz + b.z, w: 5.8, h: 0.54, angle: wall.angle });
       return;
     }
 
-    // Remaining Rawls facades (angled south wing, east Pierce St wing, south Grant St wing)
-    const bayStep = isAngledSouth || isGrantWestSouth ? 5.6 : 5.2;
-    const bays = Math.max(1, Math.floor((span - 1.6) / bayStep));
+    // -----------------------------------------------------------------------
+    // G. REMAINING RAWLS FACADES (South wing, SW Grant St wing, SE bays)
+    //    Consistent pale cream limestone, sage reveal bands, & paired windows!
+    // -----------------------------------------------------------------------
+    addRevealBands(wall, 0, span - 0.3, [4.15, 7.85, 11.55, 15.25]);
+    const bays = Math.max(1, Math.floor((span - 1.6) / 6.0));
     const pitch = (span - 1.6) / bays;
     for (let bi = 0; bi < bays; bi++) {
       const u = -((bays - 1) * 0.5) * pitch + bi * pitch;
-      if (span >= 12) {
-        wall.box(0.62, 15.2, 0.44, u - pitch * 0.5, 7.6, 0.18, P.stoneMid, 3);
+      if (pitch > 3.0) addGroundBay(wall, u, Math.min(3.5, pitch - 1.4), 0.95, 3.95, (e.i + bi) % 2 === 0);
+      for (let f = 0; f < 3; f++) {
+        addPairedWindow(wall, u, 5.95 + f * 3.70, e.i * 5 + bi * 3 + f, pitch >= 3.6);
       }
-      for (let f = 0; f < 4; f++) {
-        const fy = 3.9 + f * 3.15;
-        const warm = (e.i + bi + f) % 3 === 1;
-        const ww = Math.min(3.6, pitch - 1.15);
-        wall.quad(ww, 1.85, u, fy, 0.09, warm ? P.glassWarmSoft : P.glassCoolB, warm ? 5 : 6);
-        wall.quad(0.07, 1.85, u, fy, 0.12, P.steelDark, 0);
-        wall.quad(ww + 0.18, 0.14, u, fy - 0.98, 0.085, P.stoneLight, 3);
-      }
-    }
-    if (span >= 12) {
-      wall.box(0.62, 15.2, 0.44, span * 0.5 - 0.8, 7.6, 0.18, P.stoneMid, 3);
     }
   });
-
-  // =========================================================================
-  // ICONIC ROUNDED CYLINDRICAL BRICK NW CORNER TOWER & WHITE LOUVERED ROTUNDA
-  // Anchored cleanly at Grant St & State St corner (x=307.4, z=529.0, R=5.45m),
-  // staying well clear of Grant St (x>301.9), State St (z>523.5), & skywalk (z<534.5).
-  // =========================================================================
-  {
-    const rx = 307.4 - b.x;
-    const rz = 529.0 - b.z;
-    const towerR = 5.45;
-    const lanternWhite = '#e3ddd0';
-    const lanternCream = '#d6cebe';
-    const lanternGlass = '#1e2c36';
-
-    // 1. Grounded cylindrical limestone plinth & warm Purdue brick corner tower drum
-    m.add(new T.CylinderGeometry(towerR + 0.14, towerR + 0.18, 2.32 - base, 18).translate(rx, (2.32 + base) * 0.5, rz), P.stoneMid, 3);
-    m.add(new T.CylinderGeometry(towerR, towerR, wallTop - 2.32, 18).translate(rx, (wallTop + 2.32) * 0.5, rz), P.rawlsBrick, 1);
-
-    // Crisp circular Indiana limestone belt courses wrapping the cylindrical brick shaft
-    for (const [by, bh, br] of [
-      [2.32, 0.28, towerR + 0.24],
-      [6.05, 0.24, towerR + 0.18],
-      [9.85, 0.24, towerR + 0.18],
-      [13.65, 0.26, towerR + 0.20],
-      [15.52, 0.66, towerR + 0.22],
-    ]) {
-      m.add(new T.CylinderGeometry(br, br, bh, 18).translate(rx, by, rz), P.stoneLight, 3);
-    }
-
-    // Faceted curved window bays wrapping the street-facing NW outer arc (West -> North)
-    const arcCount = 7;
-    for (let ai = 0; ai < arcCount; ai++) {
-      // Angle around Y where 0 = +X, PI/2 = -Z (North), PI = -X (West) -> cover PI*0.42..PI*1.12
-      const theta = Math.PI * 0.42 + (ai / (arcCount - 1)) * (Math.PI * 0.70);
-      const nx = Math.cos(theta);
-      const nz = -Math.sin(theta);
-      const wf = wallFrame(m, rx + nx * (towerR - 0.02), rz + nz * (towerR - 0.02), nx, nz);
-      for (let f = 0; f < 3; f++) {
-        const fy = 4.15 + f * 3.80;
-        const warm = (ai + f) % 2 === 0;
-        wf.quad(1.42, 2.05, 0, fy, 0.09, warm ? P.glassWarmA : P.glassCoolB, warm ? 5 : 6);
-        wf.quad(0.07, 2.05, 0, fy, 0.12, P.steelDark, 0);
-        wf.box(1.56, 0.14, 0.20, 0, fy - 1.06, 0.08, P.stoneLight, 3);
-      }
-      // Subtle vertical limestone pilaster strip between curved bays
-      if (ai < arcCount - 1) {
-        const midTheta = theta + (Math.PI * 0.70) / ((arcCount - 1) * 2);
-        const mx = Math.cos(midTheta);
-        const mz = -Math.sin(midTheta);
-        const pf = wallFrame(m, rx + mx * (towerR + 0.04), rz + mz * (towerR + 0.04), mx, mz);
-        pf.box(0.32, 13.1, 0.24, 0, 8.9, 0.06, P.rawlsBrickDark, 1);
-      }
-    }
-
-    // 2. Signature White Louvered / Slatted Circular Rotunda Lantern Drum (y = 15.85..20.38m)
-    const drumBot = wallTop + 0.02;
-    const drumTop = wallTop + 3.72; // 19.57m
-    const drumMid = (drumBot + drumTop) * 0.5;
-    const drumH = drumTop - drumBot;
-
-    // Lower stepped white limestone rotunda collar
-    m.add(new T.CylinderGeometry(towerR + 0.28, towerR + 0.32, 0.44, 18).translate(rx, drumBot + 0.22, rz), lanternCream, 3);
-
-    // Recessed dark-glass circular core drum + soft warm backlit interior lantern core band
-    m.add(new T.CylinderGeometry(4.74, 4.74, drumH - 0.18, 16).translate(rx, drumMid + 0.08, rz), lanternGlass, 6);
-    m.add(new T.CylinderGeometry(4.80, 4.80, 1.95, 16).translate(rx, drumMid + 0.12, rz), P.glassWarmA, 5);
-
-    // 16 crisp vertical limestone/white piers wrapping the full circular lantern crown
-    const pierCount = 16;
-    const pierR = 5.20;
-    for (let pi = 0; pi < pierCount; pi++) {
-      const a = (pi / pierCount) * Math.PI * 2;
-      const px = rx + Math.cos(a) * pierR;
-      const pz = rz + Math.sin(a) * pierR;
-      const yaw = Math.atan2(Math.cos(a), Math.sin(a));
-      m.box(0.36, drumH - 0.28, 0.62, px, drumMid + 0.12, pz, lanternWhite, 3, yaw);
-    }
-
-    // Horizontal white slatted/louvered transom rings binding the 16 circular piers
-    for (const ly of [drumBot + 1.48, drumBot + 2.58]) {
-      m.add(new T.CylinderGeometry(5.16, 5.16, 0.14, 18).translate(rx, ly, rz), lanternWhite, 3);
-    }
-
-    // Flat overhanging circular cornice cap & dark standing-seam crown fascia
-    m.add(new T.CylinderGeometry(5.98, 5.76, 0.34, 18).translate(rx, drumTop + 0.17, rz), lanternWhite, 3);
-    m.add(new T.CylinderGeometry(6.22, 6.18, 0.20, 18).translate(rx, drumTop + 0.44, rz), P.steelDark, 2);
-    m.add(new T.CylinderGeometry(5.22, 5.28, 0.26, 16).translate(rx, drumTop + 0.67, rz), P.steelMid, 2);
-  }
 
   const model = m.finish('Jerry S. Rawls Hall');
   freezeGroup(model);
@@ -1147,13 +1238,13 @@ function buildRawlsHall(scene, b, material, world) {
     {
       width: 1024,
       height: 128,
-      bg: '#cfc4af',
-      border: '#9e9482',
-      fg: '#292e33',
+      bg: '#ddd6c6',
+      border: '#a9a08f',
+      fg: '#2c3533',
       font: '700 58px Georgia, serif',
       title: 'RAWLS HALL',
       sub: 'JERRY S. RAWLS HALL · PURDUE UNIVERSITY',
-      subColor: '#564d42',
+      subColor: '#4d6b64',
       subFont: '600 20px system-ui, sans-serif',
       roughness: 0.78,
       metalness: 0.06,
@@ -1514,140 +1605,257 @@ function addParrishHallConstruction(m, b, world, signPlacements) {
 
 function buildKrannert(scene, b, material, world) {
   const m = landmarkBuilder(scene, b, material);
-  const wallTop = 16.25;
-  const base = -0.8;
+  const lx = (wx) => wx - b.x;
+  const lz = (wz) => wz - b.z;
+  const gLocal = (wx, wz) => (world ? world.ground(wx, wz) - b.y : 0);
 
-  // Deep Purdue brick recessed core + Indiana limestone exoskeleton crown & ground plinth
-  m.footprint(wallTop - 0.75, P.krannertBrick, 1, 0.75);
-  m.footprint(0.75 - base, P.stoneShade, 3, base);
-  // Roof slab & stepped penthouse (top = 16.8m)
-  m.footprint(0.18, P.steelDark, 2, wallTop);
-  m.box(26.0, 0.48, 11.5, 4.0, wallTop + 0.24, -5.0, P.stoneShade, 3);
-  m.box(26.4, 0.10, 11.9, 4.0, wallTop + 0.48, -5.0, P.steelDark, 2);
+  // Iconic 7-story Mid-Century Modern pale Indiana limestone monolithic slab:
+  //   Floor 1: recessed reddish-brown granite plinth (y = base .. 3.75m)
+  //   Floors 2-7: 6 uninterrupted upper stories of pale limestone piers separating
+  //               tall continuous recessed vertical dark charcoal/bronze window slots (y = 4.25 .. 22.75m)
+  //   Parapet: solid pale limestone roof parapet band (y = 22.75 .. 24.15m) + thin coping (24.30m)
+  const base = -1.6;
+  const plinthTop = 3.75;
+  const slotsBot = 4.25;
+  const slotsTop = 22.75;
+  const parapetTop = 24.15;
 
-  const signPlacements = [];
+  // Main 7-story slab bounds (matching exact OSM main rectangle x=215.3..275.6, z=526.25..548.15)
+  const x0 = 215.3, x1 = 275.6;
+  const z0 = 526.25, z1 = 548.15;
+  const slabW = x1 - x0; // 60.3m
+  const slabD = z1 - z0; // 21.9m
+  const slabCx = (x0 + x1) * 0.5;
+  const slabCz = (z0 + z1) * 0.5;
 
-  visitEdges(m, b, 2.4, (wall, e) => {
-    const { span, mx, mz, nx, nz } = e;
-    // Exact skywalk dock: e13 at x ≈ 279.35, z = 540.0..545.6, facing EAST
-    const isSkywalkDock = nx > 0.85 && mx > 278.5 && mx < 280.0 && mz > 539.5 && mz < 546.0;
-    // Exact Grant St entrance vestibule: e15 at x ≈ 280.8, z = 534.3..540.0, facing EAST
-    const isGrantEntry = nx > 0.85 && mx > 280.2 && mz > 534.0 && mz < 540.5;
-    // Beveled north State St auditorium bay (e24, e25)
-    const isNorthAuditorium = nz < -0.85 && mz < 522.0;
+  // 1. Main 7-Story Monolithic Slab: recessed reddish-brown granite plinth + overhanging limestone slab
+  const plinthH = plinthTop - base;
+  const upperH = parapetTop - plinthTop;
+  // Recessed 1st-floor reddish-brown granite plinth (set 0.30m inside the upper limestone slab!)
+  m.box(slabW - 0.60, plinthH, slabD - 0.60, lx(slabCx), base + plinthH * 0.5, lz(slabCz), P.krannertPlinth, 0);
+  // Crisp thin overhanging limestone soffit lip + 6-story monolithic pale limestone upper body
+  m.box(slabW, 0.34, slabD, lx(slabCx), plinthTop + 0.17, lz(slabCz), P.krannertStoneAlt, 3);
+  m.box(slabW, upperH - 0.34, slabD, lx(slabCx), plinthTop + 0.34 + (upperH - 0.34) * 0.5, lz(slabCz), P.krannertStone, 3);
+  // Dark roof deck coping & set-back rooftop mechanical penthouse
+  m.box(slabW + 0.16, 0.16, slabD + 0.16, lx(slabCx), parapetTop + 0.08, lz(slabCz), P.steelDark, 2);
+  m.box(26.0, 1.15, 9.8, lx(246.0), parapetTop + 0.62, lz(537.5), P.krannertStoneAlt, 3);
+  m.box(26.3, 0.12, 10.1, lx(246.0), parapetTop + 1.24, lz(537.5), P.steelDark, 2);
 
-    // Continuous cantilevered 2nd-floor limestone transfer beam (above recessed ground arcade)
-    wall.box(span + 0.26, 0.78, 0.62, 0, 3.92, 0.24, P.stoneLight, 3);
-    // Bold Indiana limestone upper cornice frieze (y = 15.1..16.25)
-    wall.box(span + 0.30, 1.18, 0.64, 0, 15.66, 0.24, P.stoneLight, 3);
-    wall.box(span + 0.36, 0.18, 0.72, 0, 16.26, 0.28, P.steelDark, 2);
+  // 2. Grant St (East) Solid Pale Limestone End Core (x = 275.4..279.35, z = 528.6..545.65)
+  //    Receives the existing Rawls-Krannert skywalk cleanly at e13 (x=279.35, z=540.0..545.6, y=5.45..10.60m)!
+  {
+    const ex0 = 275.35, ex1 = 279.35;
+    const ez0 = 528.6, ez1 = 545.65;
+    const ew = ex1 - ex0, ed = ez1 - ez0;
+    const ecx = (ex0 + ex1) * 0.5, ecz = (ez0 + ez1) * 0.5;
+    // Recessed reddish-brown granite ground plinth on east core
+    m.box(ew - 0.20, plinthH, ed - 0.40, lx(ecx - 0.10), base + plinthH * 0.5, lz(ecz), P.krannertPlinth, 0);
+    // Solid monumental 7-story pale limestone end wall facing Rawls Hall & Grant St
+    m.box(ew, upperH, ed, lx(ecx), plinthTop + upperH * 0.5, lz(ecz), P.krannertStone, 3);
+    m.box(ew + 0.14, 0.16, ed + 0.14, lx(ecx), parapetTop + 0.08, lz(ecz), P.steelDark, 2);
+    // Clean subtle horizontal limestone reveals framing the skywalk entry (y = 5.32 & 10.78; middle stays 100% flush!)
+    const dockWall = wallFrame(m, lx(279.35), lz(542.8), 1, 0);
+    dockWall.box(5.6, 0.20, 0.16, 0, 5.32, 0.06, P.krannertStoneAlt, 3);
+    dockWall.box(5.6, 0.20, 0.16, 0, 10.78, 0.06, P.krannertStoneAlt, 3);
+    // Secondary Grant St entrance vestibule projection (e15: x = 279.25..280.80, z = 534.3..540.0)
+    const gEntry = gLocal(281.2, 537.15);
+    const entCx = 280.02, entCz = 537.15;
+    m.box(1.56, plinthH, 5.70, lx(entCx), base + plinthH * 0.5, lz(entCz), P.krannertPlinth, 0);
+    m.box(1.56, upperH, 5.70, lx(entCx), plinthTop + upperH * 0.5, lz(entCz), P.krannertStone, 3);
+    m.box(1.68, 0.16, 5.82, lx(entCx), parapetTop + 0.08, lz(entCz), P.steelDark, 2);
+    // Grant St recessed glass vestibule doors, cantilevered flat canopy & entry steps (x = 280.8..282.5)
+    const grantDoor = wallFrame(m, lx(280.80), lz(entCz), 1, 0);
+    const doorTop = gEntry + 3.45;
+    const doorH = Math.max(2.6, doorTop - (gEntry + 0.30));
+    grantDoor.quad(4.74, doorH + 0.16, 0, gEntry + 0.30 + doorH * 0.5, 0.035, P.krannertStoneAlt, 0);
+    grantDoor.quad(4.5, doorH, 0, gEntry + 0.30 + doorH * 0.5, 0.06, P.glassWarmB, 5);
+    grantDoor.quad(4.5, 0.09, 0, gEntry + 0.30 + doorH * 0.72, 0.085, P.krannertBronze, 0);
+    for (const mu of [-2.22, -1.1, 0, 1.1, 2.22]) {
+      grantDoor.quad(0.08, doorH, mu, gEntry + 0.30 + doorH * 0.5, 0.085, P.krannertBronze, 0);
+    }
+    // Flat cantilevered reddish-brown granite / dark-bronze Grant St canopy
+    grantDoor.box(6.1, 0.38, 2.25, 0, doorTop + 0.24, 1.12, P.krannertPlinth, 0);
+    grantDoor.box(6.2, 0.08, 2.32, 0, doorTop + 0.46, 1.14, P.krannertPlinthDeep, 0);
+    grantDoor.box(4.8, 0.05, 1.55, 0, doorTop + 0.03, 1.10, P.glassWarmB, 5);
+    // Grounded limestone landing & 3 crisp Grant St steps aligning with OSM steps (x=280.8..282.5)
+    const landH = Math.max(0.65, (gEntry + 0.34) - base);
+    grantDoor.box(5.4, landH, 1.05, 0, gEntry + 0.34 - landH * 0.5, 0.52, P.krannertStoneAlt, 3);
+    for (let s = 0; s < 3; s++) {
+      const sy = gEntry + 0.24 - s * 0.11;
+      const sh = Math.max(0.35, sy - (gEntry - 0.5));
+      grantDoor.box(4.8, sh, 0.34, 0, sy - sh * 0.5, 1.22 + s * 0.34, P.krannertStone, 3);
+    }
+  }
 
-    // 1. Clean flush Skywalk Tie-In Face (e13, x = 279.35, z = 540.0..545.6)
-    if (isSkywalkDock) {
-      // Recessed ground arcade piers below y = 3.6m
-      for (const pu of [-span * 0.44, 0, span * 0.44]) {
-        wall.box(0.54, 3.65, 0.56, pu, 1.8, 0.24, P.stoneMid, 3);
-      }
-      // Clean flush brick/limestone collar framing the skywalk entry (y = 5.3..10.8 stays flush!)
-      wall.box(span + 0.10, 0.26, 0.30, 0, 5.38, 0.08, P.stoneLight, 3);
-      wall.box(span + 0.10, 0.26, 0.30, 0, 10.76, 0.08, P.stoneLight, 3);
-      for (const side of [-1, 1]) {
-        wall.box(0.46, 11.4, 0.44, side * (span * 0.5 - 0.22), 9.6, 0.18, P.stoneLight, 3);
-      }
-      // Upper 5th-floor ribbon glazing cleanly above the skywalk roof
-      wall.quad(span - 1.1, 2.75, 0, 13.0, 0.10, P.glassWarmA, 5);
-      wall.quad(0.08, 2.75, 0, 13.0, 0.13, P.bronzeDark, 0);
-      return;
+  // 3. South Krannert Auditorium Wing (x = 204.5..246.3, z = 548.0..568.2)
+  //    Authentic 3-story Mid-Century Modern wing stepping cleanly behind the 7-story slab!
+  {
+    const audTop = 12.80;
+    const audUpperH = audTop - plinthTop;
+    // Main south auditorium block (x = 215.6..246.3, z = 548.0..566.8)
+    m.box(30.3, plinthH, 18.4, lx(230.95), base + plinthH * 0.5, lz(557.4), P.krannertPlinth, 0);
+    m.box(30.7, audUpperH, 18.8, lx(230.95), plinthTop + audUpperH * 0.5, lz(557.4), P.krannertStone, 3);
+    m.box(30.9, 0.16, 19.0, lx(230.95), audTop + 0.08, lz(557.4), P.steelDark, 2);
+    // SW return wing (x = 204.5..215.9, z = 551.9..564.3)
+    m.box(11.1, plinthH, 12.1, lx(210.2), base + plinthH * 0.5, lz(558.1), P.krannertPlinth, 0);
+    m.box(11.4, audUpperH, 12.4, lx(210.2), plinthTop + audUpperH * 0.5, lz(558.1), P.krannertStone, 3);
+    m.box(11.6, 0.16, 12.6, lx(210.2), audTop + 0.08, lz(558.1), P.steelDark, 2);
+  }
+
+  // Helper: Krannert's unmistakable Mid-Century Modern vertical limestone piers & continuous
+  //         6-story recessed dark charcoal/bronze window slots!
+  function addVerticalSlotWall(wall, spanW, slotCount, yBot, yTop, seed, opts = {}) {
+    const {
+      cornerPad = 2.45,
+      floors = 6,
+      withParapet = true,
+      withSill = true,
+    } = opts;
+    const innerSpan = spanW - cornerPad * 2;
+    const pitch = innerSpan / slotCount;
+    const slotW = Math.min(1.56, pitch * 0.40);
+    const pierW = Math.max(0.95, pitch - slotW);
+    const fullH = yTop - yBot;
+    const midY = (yBot + yTop) * 0.5;
+    const floorH = fullH / floors;
+
+    // Projecting vertical pale Indiana limestone piers framing the recessed slots with true 3D shadow depth!
+    for (let pi = 0; pi <= slotCount; pi++) {
+      const pu = -innerSpan * 0.5 + pi * pitch;
+      const pw = (pi === 0 || pi === slotCount) ? cornerPad : pierW;
+      const pCenter = (pi === 0) ? (-spanW * 0.5 + cornerPad * 0.5)
+        : (pi === slotCount) ? (spanW * 0.5 - cornerPad * 0.5)
+        : pu;
+      wall.box(pw, fullH + 0.12, 0.34, pCenter, midY, 0.16, P.krannertStone, 3);
+    }
+    // Projecting upper limestone parapet band & lower sill beam flush with the pier faces
+    if (withParapet) {
+      wall.box(spanW, parapetTop - yTop + 0.04, 0.34, 0, yTop + (parapetTop - yTop) * 0.5, 0.16, P.krannertStone, 3);
+    }
+    if (withSill) {
+      wall.box(spanW, yBot - plinthTop, 0.34, 0, plinthTop + (yBot - plinthTop) * 0.5, 0.16, P.krannertStone, 3);
     }
 
-    // 2. Grant Street Projecting Entrance Vestibule & Cantilevered Bronze Canopy (e15, x = 280.8)
-    if (isGrantEntry) {
-      // Floor-to-ceiling warm bronze-framed lobby glass
-      wall.quad(span - 0.7, 3.45, 0, 1.85, 0.10, P.glassWarmB, 5);
-      for (const mu of [-1.6, 0, 1.6]) {
-        wall.quad(0.09, 3.45, mu, 1.85, 0.14, P.bronzeDark, 0);
-      }
-      for (const side of [-1, 1]) {
-        wall.box(0.62, 15.4, 0.62, side * (span * 0.5 - 0.26), 7.7, 0.24, P.stoneLight, 3);
-      }
-      // Cantilevered dark-bronze Grant St entrance canopy (2.5m deep, clear of roadway)
-      wall.box(span + 0.4, 0.36, 2.55, 0, 3.82, 1.30, P.bronzeDark, 0);
-      wall.box(span + 0.48, 0.07, 2.62, 0, 4.02, 1.32, P.bronzeMid, 0);
-      wall.box(span - 0.5, 0.06, 1.85, 0, 3.63, 1.28, P.glassWarmB, 5);
-      // Ground limestone entry apron
-      wall.box(span + 0.6, 0.34, 2.3, 0, 0.05, 1.15, P.stoneMid, 3);
-      // Vertical fins & recessed ribbon glass above canopy
-      for (let fi = 0; fi < 3; fi++) {
-        const fu = -1.6 + fi * 1.6;
-        wall.box(0.28, 10.9, 0.54, fu, 9.7, 0.24, P.stoneLight, 3);
-      }
-      wall.quad(span - 1.1, 10.5, 0, 9.7, 0.08, P.glassCoolA, 6);
-      // Horizontal floor spandrel bars
-      for (const sy of [6.9, 9.8, 12.6]) {
-        wall.box(span - 0.9, 0.42, 0.14, 0, sy, 0.09, P.bronzeDark, 0);
-      }
-      // Grant Street frieze plaque
-      const [sx, sz] = wall.worldPoint(0, 0.58);
-      signPlacements.push({ x: sx + b.x, y: 15.66, z: sz + b.z, w: 5.5, h: 0.72, angle: wall.angle, uv: [0.005, 0.505, 0.995, 0.995] });
-      return;
-    }
-
-    // 3. Recessed Ground-Floor Limestone Arcade / Plaza Base (y = 0 .. 3.55)
-    const pierStep = 4.6;
-    const pierCount = Math.max(1, Math.round(span / pierStep));
-    const pPitch = span / pierCount;
-    for (let pi = 0; pi <= pierCount; pi++) {
-      const pu = -span * 0.5 + pi * pPitch;
-      wall.box(0.56, 3.65, 0.60, pu, 1.82, 0.24, P.stoneMid, 3);
-    }
-    // Recessed ground-floor storefront glass strips inside the arcade
-    if (span >= 5.0) {
-      wall.quad(span - 0.8, 2.55, 0, 1.95, 0.04, (e.i % 2 === 0) ? P.glassWarmSoft : P.glassDeep, (e.i % 2 === 0) ? 5 : 6);
-    }
-
-    // 4. Signature Projecting Vertical Limestone Fins & Recessed Vertical Ribbon Windows (y = 4.3 .. 15.1)
-    if (isNorthAuditorium) {
-      // Iconic faceted north auditorium wing: bold vertical limestone ribs over deep Purdue brick
-      const ribCount = Math.max(3, Math.round(span / 1.8));
-      for (let ri = 0; ri <= ribCount; ri++) {
-        const ru = -span * 0.5 + (ri * span) / ribCount;
-        wall.box(0.30, 10.95, 0.52, ru, 9.75, 0.24, P.stoneLight, 3);
-      }
-      return;
-    }
-
-    const finStep = (nz < -0.85 || nx > 0.85) ? 2.85 : 3.25;
-    const bays = Math.max(1, Math.floor((span - 0.6) / finStep));
-    const fPitch = (span - 0.5) / bays;
-    for (let bi = 0; bi <= bays; bi++) {
-      const fu = -((span - 0.5) * 0.5) + bi * fPitch;
-      // Projecting vertical Indiana limestone structural fin!
-      wall.box(0.28, 10.95, 0.56, fu, 9.75, 0.25, P.stoneLight, 3);
-      if (bi < bays) {
-        const midU = fu + fPitch * 0.5;
-        const pw = fPitch - 0.34;
-        // 3 stacked vertical recessed ribbon window floors between fins
-        for (let f = 0; f < 3; f++) {
-          const fy = 5.85 + f * 3.55;
-          const warm = (e.i * 5 + bi * 3 + f * 7) % 10 < 5;
-          wall.quad(pw, 2.25, midU, fy, 0.08, warm ? P.glassWarmA : P.glassCoolA, warm ? 5 : 6);
+    // Tall continuous recessed vertical dark charcoal/bronze window slots
+    for (let si = 0; si < slotCount; si++) {
+      const su = -innerSpan * 0.5 + (si + 0.5) * pitch;
+      // Continuous recessed dark bronze/charcoal vertical slot backing (2 tris!)
+      wall.quad(slotW + 0.10, fullH, su, midY, 0.04, P.krannertSlotDark, 6);
+      // Stacked story window panes with crisp dark bronze floor spandrel bands (organic dusk glow!)
+      for (let f = 0; f < floors; f++) {
+        const fy = yBot + (f + 0.5) * floorH;
+        const warm = (seed * 7 + si * 5 + f * 3) % 10 < 4;
+        if (warm) {
+          wall.quad(slotW - 0.10, floorH * 0.64, su, fy + 0.08, 0.065, P.glassWarmSoft, 5);
+        }
+        // Subtle horizontal dark bronze floor spandrel divider
+        if (f > 0) {
+          wall.quad(slotW + 0.04, 0.56, su, yBot + f * floorH, 0.08, P.krannertBronze, 0);
         }
       }
     }
-    // Dark bronze recessed floor spandrel bands running behind the limestone fins
-    for (const sy of [7.62, 11.18, 14.68]) {
-      wall.box(span - 0.3, 0.56, 0.14, 0, sy, 0.08, P.bronzeDark, 0);
-    }
+  }
 
-    // North State St / Mitch Daniels Blvd main stone frieze signs (e20 & e29)
-    if (nz < -0.9 && span > 24) {
-      const [sx, sz] = wall.worldPoint(0, 0.58);
-      signPlacements.push({ x: sx + b.x, y: 15.66, z: sz + b.z, w: 12.6, h: 0.82, angle: wall.angle, uv: [0.005, 0.505, 0.995, 0.995] });
+  // Helper: Ground-floor wide dark-framed window bands set into the recessed reddish-brown granite plinth
+  function addPlinthWindowBand(wall, uStart, uEnd, count, plinthOffset = -0.28) {
+    const span = uEnd - uStart;
+    const pitch = span / count;
+    const winW = pitch - 0.36;
+    for (let i = 0; i < count; i++) {
+      const u = uStart + (i + 0.5) * pitch;
+      const warm = i % 3 === 1;
+      // Crisp pale aluminum outer frame + recessed dark/warm window pane
+      wall.quad(winW + 0.14, 2.18, u, 2.02, plinthOffset + 0.03, P.krannertStoneAlt, 0);
+      wall.quad(winW, 2.04, u, 2.02, plinthOffset + 0.055, warm ? P.glassWarmSoft : P.krannertSlotDark, warm ? 5 : 6);
     }
-  });
+  }
 
-  // Merge under-construction Roland G. Parrish Hall (New Mitch Daniels School of Business)
-  // directly into Krannert's existing geometry & signage atlas (+0 new draw calls everywhere!)
+  // 4. NORTH STATE ST FLAGSHIP FACADE (z = 526.25, x = 215.3..275.6, full 60.3m span!)
+  //    +u runs WEST (from x=275.6 at u=-30.15 to x=215.3 at u=+30.15)
+  {
+    const northWall = wallFrame(m, lx(slabCx), lz(z0), 0, -1);
+    // Iconic 14 tall continuous recessed vertical dark charcoal/bronze window slots!
+    addVerticalSlotWall(northWall, slabW, 14, slotsBot, slotsTop, 1, { cornerPad: 2.65, floors: 6 });
+    // Ground-floor wide dark-framed window bands flanking the central portico entrance:
+    addPlinthWindowBand(northWall, -28.5, -9.2, 7, -0.28);
+    addPlinthWindowBand(northWall, 8.8, 28.6, 8, -0.28);
+  }
+
+  // 5. STATE ST (NORTH) CANTILEVERED REDDISH-BROWN GRANITE PORTICO CANOPY (x = 237.2..254.2, z = 520.3..526.35)
+  {
+    const px0 = 237.2, px1 = 254.2;
+    const pz0 = 520.3, pz1 = 526.35;
+    const pw = px1 - px0; // 17.0m
+    const pd = pz1 - pz0; // 6.05m
+    const pcx = (px0 + px1) * 0.5; // 245.7
+    const pcz = (pz0 + pz1) * 0.5; // 523.32
+    const gPortico = gLocal(pcx, pz0);
+    // Grounded pale limestone/concrete entry apron flush with State St sidewalk
+    const apronH = Math.max(0.45, (gPortico + 0.16) - base);
+    m.box(pw + 0.4, apronH, pd + 0.2, lx(pcx), gPortico + 0.16 - apronH * 0.5, lz(pcz), P.krannertStoneAlt, 4);
+    // Flat cantilevered reddish-brown granite portico canopy slab (y = 3.25..3.80m)
+    m.box(pw, 0.54, pd, lx(pcx), 3.54, lz(pcz), P.krannertPlinth, 0);
+    m.box(pw + 0.12, 0.08, pd + 0.12, lx(pcx), 3.84, lz(pcz), P.krannertPlinthDeep, 0);
+    // Recessed warm soffit downlight panels glowing under the portico canopy at dusk
+    m.box(pw - 2.6, 0.04, 1.8, lx(pcx), 3.25, lz(pcz), P.glassWarmB, 5);
+    // 4 crisp square reddish-brown granite support piers along the front edge (exact photo match!)
+    const pierH = 3.32 - (gPortico + 0.14);
+    for (const pierX of [238.2, 243.1, 248.3, 253.2]) {
+      m.box(0.56, pierH, 0.56, lx(pierX), gPortico + 0.14 + pierH * 0.5, lz(pz0 + 0.52), P.krannertPlinth, 0);
+    }
+    // Recessed glazed entrance vestibule doors flanked by light-gray fluted lobby walls (z = 526.0)
+    const entryFace = wallFrame(m, lx(pcx), lz(526.05), 0, -1);
+    entryFace.quad(4.6, 3.05, 0, gPortico + 1.68, 0.06, P.glassWarmB, 5);
+    for (const mu of [-2.25, -1.1, 0, 1.1, 2.25]) {
+      entryFace.quad(0.08, 3.05, mu, gPortico + 1.68, 0.09, P.krannertBronze, 0);
+    }
+    // Flanking light-gray fluted wall panels inside the portico (visible in Krannert photo!)
+    for (const side of [-1, 1]) {
+      entryFace.quad(4.4, 3.05, side * 4.85, gPortico + 1.68, 0.04, '#a6a197', 3);
+      for (let ri = -2; ri <= 2; ri++) {
+        entryFace.quad(0.08, 3.0, side * 4.85 + ri * 0.78, gPortico + 1.68, 0.07, '#757068', 0);
+      }
+    }
+  }
+
+  // 6. WEST FACADE (x = 215.3, z = 526.25..548.15, 21.9m) & SOUTH SLAB FACADE (z = 548.15)
+  {
+    const westWall = wallFrame(m, lx(x0), lz(slabCz), -1, 0);
+    addVerticalSlotWall(westWall, slabD, 5, slotsBot, slotsTop, 3, { cornerPad: 2.35, floors: 6 });
+    addPlinthWindowBand(westWall, -9.2, 9.2, 6, -0.28);
+
+    const southWall = wallFrame(m, lx(slabCx), lz(z1), 0, 1);
+    addVerticalSlotWall(southWall, slabW, 13, 13.0, slotsTop, 5, { cornerPad: 2.65, floors: 3, withParapet: true, withSill: false });
+    // Lower stories (y = 4.25..13.0) on exposed east half of south facade (x = 246.3..275.6)
+    const southEastWall = wallFrame(m, lx(260.95), lz(z1), 0, 1);
+    addVerticalSlotWall(southEastWall, 29.3, 6, slotsBot, 13.0, 7, { cornerPad: 2.05, floors: 3, withParapet: false, withSill: true });
+    addPlinthWindowBand(southEastWall, -12.5, 12.5, 6, -0.28);
+  }
+
+  // 7. South Auditorium Wing subtle vertical limestone piers & recessed windows
+  {
+    const audSouth = wallFrame(m, lx(230.95), lz(566.8), 0, 1);
+    for (let i = 0; i < 6; i++) {
+      const u = -12.5 + i * 5.0;
+      audSouth.quad(1.6, 6.8, u, 8.2, 0.06, i % 2 === 0 ? P.krannertSlotDark : P.glassWarmSoft, i % 2 === 0 ? 6 : 5);
+    }
+    const audWest = wallFrame(m, lx(204.5), lz(558.1), -1, 0);
+    for (let i = 0; i < 3; i++) {
+      const u = -3.8 + i * 3.8;
+      audWest.quad(1.4, 6.8, u, 8.2, 0.06, P.krannertSlotDark, 6);
+    }
+  }
+
+  const signPlacements = [
+    // State St (North) solid pale limestone parapet frieze sign
+    { x: slabCx, y: 23.48, z: z0 - 0.38, w: 12.8, h: 0.78, angle: Math.PI, uv: [0.005, 0.505, 0.995, 0.995] },
+    // Grant St (East) solid limestone frieze sign & eye-level sign above secondary Grant St entrance canopy
+    { x: 280.86, y: 23.48, z: 537.15, w: 5.2, h: 0.68, angle: Math.PI / 2, uv: [0.005, 0.505, 0.995, 0.995] },
+    { x: 280.86, y: 5.05, z: 537.15, w: 5.1, h: 0.52, angle: Math.PI / 2, uv: [0.005, 0.505, 0.995, 0.995] },
+  ];
+
+  // Preserve under-construction Roland G. Parrish Hall (New Mitch Daniels School of Business)
+  // directly merged into Krannert's single mesh & signage atlas (+0 new draw calls everywhere!)
   addParrishHallConstruction(m, b, world, signPlacements);
 
   const model = m.finish('Krannert Building (Mitch Daniels School of Business)');
@@ -1664,17 +1872,20 @@ function buildKrannert(scene, b, material, world) {
       metalness: 0.06,
       draw(ctx, w, h) {
         const half = h * 0.5;
-        // Top band (v 0.5..1.0): Krannert Indiana limestone frieze signage
-        ctx.fillStyle = '#cfc4af';
+        // Top band (v 0.5..1.0): Krannert pale Indiana limestone frieze signage
+        ctx.fillStyle = '#d9d2c2';
         ctx.fillRect(0, 0, w, half);
-        ctx.strokeStyle = '#9e9482';
+        ctx.strokeStyle = '#a89f8e';
         ctx.lineWidth = 6;
         ctx.strokeRect(8, 8, w - 16, half - 16);
-        ctx.fillStyle = '#27292c';
+        ctx.fillStyle = '#2a2826';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.font = '700 32px Georgia, serif';
-        ctx.fillText('MITCH DANIELS SCHOOL OF BUSINESS · KRANNERT', w * 0.5, half * 0.52, w - 56);
+        ctx.font = '700 34px Georgia, serif';
+        ctx.fillText('KRANNERT SCHOOL OF MANAGEMENT', w * 0.5, half * 0.42, w - 56);
+        ctx.fillStyle = '#5e403a';
+        ctx.font = '600 20px system-ui, sans-serif';
+        ctx.fillText('MITCH DANIELS SCHOOL OF BUSINESS · PURDUE UNIVERSITY', w * 0.5, half * 0.76, w - 56);
 
         // Bottom band (v 0.0..0.5): Green "Pepper Construction" site banner sign
         ctx.fillStyle = '#0b6d38';
