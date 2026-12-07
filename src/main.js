@@ -1,3 +1,4 @@
+import { createTacoTruck } from './taco-truck.js';
 import { ampmDoorPoint, buildAmpmInterior } from './landmarks/ampm-interior.js';
 import { campusFires } from './bonfires.js';
 import { paintEditor, sprayPaint } from './spray-paint.js';
@@ -366,6 +367,9 @@ async function boot(){
   const pondInteract=createPondInteract(world,fountainRun);
   const lionInteract=createLionFountainInteract(scene,world);
   const neighborhood=neighborhoodScenes(scene,world,finishMaterial);
+  const tacoTruck=createTacoTruck(scene,world,meal=>{
+    worldNotice('You picked up '+meal.toLowerCase()+' from Marisol.');
+  });
   const fraternity=fraternityGreeters(scene,world);
   const lazyWoodStreetFootball=lazy.register({name:'woodStreetFootball',x:395,z:760,radius:420,paintableGroup:false,build:s=>buildWoodStreetFootball(s,world)});
   const woodStreetFootball={
@@ -811,6 +815,7 @@ async function boot(){
   $('#nav-stop').addEventListener('click',()=>{fountainRun.clearGuideOwnership();guide.clear();nextHud=0;});
   function blocked(x,z,y){
     if(indoorRoom)return indoorRoom.blocked(x,z,y);
+    if(tacoTruck.blocks(x,z,y))return true;
     const b=world.buildingAt(x,z,y+1.58);
     return b&&y<b.top-.1;
   }
@@ -2759,6 +2764,7 @@ async function boot(){
     squirrels.update(runtime,position,playing&&!story?.active&&!indoors,reducedMotion);
     fountainRun.update(dt,runtime,position,velocity,grounded,{playing,indoors,bus:Boolean(bus),storyActive:Boolean(story?.active),soundEnabled:soundSetting.checked,worldNotice,guide});
     deliveries.update(dt,position,playing&&!indoors);
+    tacoTruck.update(clock,position,playing&&!indoors&&!riding&&!bus&&!anchor&&!isCaught()&&!policeChase);
     traffic.update(runtime,evening);updateMall(dt);updateSinningerPond(dt);updateMonuments(dt);lionInteract.updateEffects(dt);view(dt);neighborhood.update(clock,runtime,camera.position,position,ampmArrest===null?null:runtime-ampmArrest,dt,yaw,canUseFootball(),worldNotice,weather);woodStreetFootball.update(dt,runtime,camera.position,position,yaw,canUseFootball(),worldNotice);
     if(playing&&woodStreetFootball.dieStatus(position).active)syncDieHud();
     if(playing&&neighborhood.sports.status(position).active)syncSportsHud();

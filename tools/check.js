@@ -1,3 +1,4 @@
+import { tacoTruckOpen } from '../src/taco-truck.js';
 import './check-im.js';
 import { roomEffects } from '../server/world-effects.js';
 import { fireLifetime, paintLifetime } from '../src/world-effects-rules.js';
@@ -13,6 +14,8 @@ import { completeObjective, curriculum, dorms, genders, newStory, objective, rea
 import { majors, studentProfile } from '../src/majors.js';
 import { roomMessage, roomPlayer } from '../server/room.js';
 import { campusWeather } from '../src/climate.js';
+assert.deepEqual([0,1.99,2,12,21.99,22,23.99].map(tacoTruckOpen),
+  [true,true,false,false,false,true,true]);
 const port=Number(process.env.CHECK_PORT)||5188;
 const {model:mascot,aimStrike,strike}=makePete(new T.Scene());
 const hammer=mascot.getObjectByName('Pete’s hammer');
@@ -191,6 +194,27 @@ try{
       await page.keyboard.down('KeyW');await page.waitForTimeout(750);await page.keyboard.up('KeyW');
       const after=await page.evaluate(()=>window.campusDebug.position());
       assert.ok(Math.hypot(after[0]-initial[0],after[2]-initial[2])>.5);
+      const taco=page.getByRole('button',{name:'Order tacos',exact:true});
+      for(const [hour,open] of [[21.95,false],[22,true],[1.95,true],[2,false]]){
+        await page.evaluate(hour=>{
+          campusDebug.setPosition(409.45,517.35);
+          const time=document.querySelector('#time');
+          time.value=String(hour);
+          time.dispatchEvent(new Event('input'));
+          campusDebug.step(2);
+        },hour);
+        assert.equal(await taco.isVisible(),open);
+      }
+      await page.evaluate(()=>{
+        const time=document.querySelector('#time');
+        time.value='23';
+        time.dispatchEvent(new Event('input'));
+        campusDebug.step(2);
+      });
+      await taco.click();
+      await page.getByRole('button',{name:'Al pastor tacos',exact:true}).click();
+      await page.getByText('You picked up al pastor tacos from Marisol.',{exact:true}).waitFor();
+      await page.evaluate(()=>document.querySelector('#time-resume').click());
       const metrics=await page.evaluate(()=>{window.campusDebug.travel('Engineering Fountain');window.campusDebug.step(2);return window.campusDebug.bench();});
       assert.equal(metrics.error,0);
       console.log('Desktop ground-level GPU-synced benchmark',metrics);

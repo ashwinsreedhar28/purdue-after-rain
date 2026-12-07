@@ -796,3 +796,11 @@ body.photo-mode #hud,body.photo-mode header,body.photo-mode footer{opacity:0;poi
   #die-hud kbd,#sports-hud kbd{display:none}
   .die-hud-actions button{min-height:42px}
 }
+
+#taco-menu{
+  position:absolute;bottom:calc(100% + 8px);left:0;width:min(20rem,calc(100vw - 40px));
+  padding:12px;background:var(--panel-strong);border:1px solid var(--edge);border-radius:12px;
+  box-shadow:var(--shadow);pointer-events:auto;
+}
+#taco-menu p{margin:0 0 .55rem}
+#taco-menu button{display:block;width:100%;text-align:left;margin-top:.3rem}
