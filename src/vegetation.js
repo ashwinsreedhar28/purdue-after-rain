@@ -240,6 +240,21 @@ const TOMMY_JOHNSTON_PARK_TREES=[
   [459.4,751.8,0], // West lawn north of mulch fitness/playground pad
 ];
 
+// Mar 2026 Google Street View & 3D satellite verified North Chauncey trees (+0 draw calls via instanced foliage)
+const NORTH_CHAUNCEY_TREES=[
+  [535.2,307.2,1], // Single real medium evergreen spruce at SE corner of Hi-Vine on North St
+  [421.2,305.8,0], // Small young deciduous sapling at WL Fire Station #1 SW curb (clear of bays)
+  [499.6,353.2,0], // Medium deciduous tree near SW alley corner of 222 Northwestern Ave
+  [548.5,321.8,0], // Small ornamental deciduous curb tree at 210 North St (Lucky Store)
+  [577.8,349.0,0], // Small young deciduous grate tree at 207 N Chauncey (New Breed east plaza)
+  [591.2,343.5,0], // Small-medium deciduous ornamental on Margerum City Hall NW lawn
+  [592.4,352.5,0], // Small-medium deciduous ornamental on Margerum City Hall NW lawn (north of steps)
+  [590.8,396.2,0], // Medium deciduous tree at Margerum City Hall SW corner
+  [608.5,324.8,0], // Medium ornamental deciduous tree on Margerum City Hall North St lawn
+  [619.2,325.8,0], // Medium ornamental deciduous tree on Margerum City Hall NE lawn
+  [608.2,405.8,0], // Slender young deciduous tree on Margerum City Hall W Columbia St south lawn
+];
+
 const hash=(x,z,s)=>((Math.imul(Math.round(x*131)^(Math.round(z*73)<<7)^s,1597334677)>>>0)%8191)/8190;
 const up=new T.Vector3(0,1,0);
 const pose=new T.Object3D(), tint=new T.Color(), dirTmp=new T.Vector3();
@@ -615,11 +630,12 @@ export function vegetation(scene,world,library){
     const inDowntownLafayette=x>1492&&z>855&&z<1335;
     const inLeveeCore=x<1235&&z>525&&z<985;
     const wabashRiparian=x>=1100&&!inDowntownLafayette&&!inLeveeCore&&!tapawingoPark;
-    const conifer=forcedConifer!==null?Boolean(forcedConifer):!hovdeElliottAlley&&!bellGrove&&!clappingGrove&&!centennialSpine&&!grantStAvenue&&!stewartPmuSouthLawn&&!thirdStCorec&&!northwesternAthletics&&!tapawingoPark&&(wabashRiparian?shape>.96:discoveryModern?shape>.94:islandGreekRow?shape>.88:slayterTowerWoods?shape>.78:windsorTall?shape>.82:shape>.84);
-    const ornamental=!windsorGrove&&!grantStAvenue&&!wabashRiparian&&!clappingGrove&&!memorialMall&&!southMatureWoods&&!slayterTowerWoods&&!islandGreekRow&&!tapawingoPark&&(hovdeElliottAlley||(!bellGrove&&shape<.11));
-    const trimmed=(x>96&&x<123&&z>490&&z<523)||(x>-353&&x<-325&&z>-375&&z<-325);
     const urbanCurb=!grantStAvenue&&x>290&&x<630&&z>275&&z<565;
-    const baseScale=hovdeElliottAlley?.44:trimmed?.56:urbanCurb?.66:discoveryModern?.68:stewartPmuSouthLawn?.72:northwesternAthletics?.76:thirdStCorec?.78:westResStadiumAve?.82:engMall?.88:grantStAvenue?.88:centennialSpine?.90:ornamental?.68:tapawingoPark?1.08:islandGreekRow?1.10:memorialMall?1.10:slayterTowerWoods?1.14:southMatureWoods?1.14:windsorTall?(conifer?1.36:1.32):wabashRiparian?(conifer?1.18:1.24):stateBlvdCurb?1.10:clappingGrove?1.08:bellGrove?1.18:newChaunceyMature?1.06:1.0;
+    const fireStationSeOak=Math.hypot(x-453.8,z-305.8)<4;
+    const conifer=forcedConifer!==null?Boolean(forcedConifer):!hovdeElliottAlley&&!bellGrove&&!clappingGrove&&!centennialSpine&&!grantStAvenue&&!stewartPmuSouthLawn&&!thirdStCorec&&!northwesternAthletics&&!tapawingoPark&&!urbanCurb&&(wabashRiparian?shape>.96:discoveryModern?shape>.94:islandGreekRow?shape>.88:slayterTowerWoods?shape>.78:windsorTall?shape>.82:shape>.84);
+    const ornamental=!windsorGrove&&!grantStAvenue&&!wabashRiparian&&!clappingGrove&&!memorialMall&&!southMatureWoods&&!slayterTowerWoods&&!islandGreekRow&&!tapawingoPark&&!fireStationSeOak&&(hovdeElliottAlley||(!bellGrove&&shape<.11));
+    const trimmed=(x>96&&x<123&&z>490&&z<523)||(x>-353&&x<-325&&z>-375&&z<-325);
+    const baseScale=hovdeElliottAlley?.44:trimmed?.56:fireStationSeOak?1.08:urbanCurb?.66:discoveryModern?.68:stewartPmuSouthLawn?.72:northwesternAthletics?.76:thirdStCorec?.78:westResStadiumAve?.82:engMall?.88:grantStAvenue?.88:centennialSpine?.90:ornamental?.68:tapawingoPark?1.08:islandGreekRow?1.10:memorialMall?1.10:slayterTowerWoods?1.14:southMatureWoods?1.14:windsorTall?(conifer?1.36:1.32):wabashRiparian?(conifer?1.18:1.24):stateBlvdCurb?1.10:clappingGrove?1.08:bellGrove?1.18:newChaunceyMature?1.06:1.0;
     let r=hovdeElliottAlley?baseScale*(.88+hash(x,z,333)*.22)
       :urbanCurb?baseScale*(.88+hash(x,z,333)*.24)
       :discoveryModern?baseScale*(.88+hash(x,z,333)*.24)
@@ -670,6 +686,7 @@ export function vegetation(scene,world,library){
   for(const [x,z,isConifer] of WINDSOR_FOWLER_GROVE_TREES)addTree(x,z,isConifer);
   for(const [x,z,isConifer] of GRANT_ST_AVENUE_TREES)addTree(x,z,isConifer);
   for(const [x,z,isConifer] of TOMMY_JOHNSTON_PARK_TREES)addTree(x,z,isConifer);
+  for(const [x,z,isConifer] of NORTH_CHAUNCEY_TREES)addTree(x,z,isConifer);
 
   function cardBatch(list,close){
     const planes=new T.PlaneGeometry(1,1);

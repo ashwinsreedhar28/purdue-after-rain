@@ -55,6 +55,7 @@ import { meExteriorIds, meExteriorHeights } from './landmarks/me-exterior.js';
 import { honorsThirdWestIds, honorsThirdWestHeights } from './landmarks/honors-third-west.js';
 import { fireStationAquaticIds, fireStationAquaticHeights } from './landmarks/fire-station-aquatic.js';
 import { chaunceyNorthwesternIds, chaunceyNorthwesternHeights } from './landmarks/chauncey-northwestern.js';
+import { northChaunceyIds, northChaunceyHeights, isNorthChaunceyTreeExclusion } from './landmarks/north-chauncey.js';
 import { STATE_STREET_COMMONS_ID, STATE_STREET_COMMONS_HEIGHT } from './landmarks/state-street-commons.js';
 import { WINIFRED_PARKER_ID, WINIFRED_PARKER_HEIGHT, isWinifredParkerPrunedTree, isWinifredParkerPlazaExclusion } from './landmarks/winifred-parker.js';
 import { WANG_ID, WANG_HEIGHT } from './landmarks/wang-hall.js';
@@ -528,12 +529,12 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
   const chunks=new Map(), collision=new Map();
   const buildings=[];
   const residenceStyle=residentialDesign(roads,data.places);
-  const laboratoryHeights={...chemistryHeights,...chaneyHaleHeights,...woodStreetHeights,...skybridgeHeights,...centralCoreHeights,...engineeringIconHeights,...northwesternStadiumHeights,...campusLifeHeights,...standaloneRestaurantHeights,...athleticsHeights,...riverfrontHeights,...wabashLandingHeights,...lafayetteHeights,...diningCourtHeights,...discoveryParkHeights,...golfCourseHeights,...NW_CHAPTER_HEIGHTS,...lillyHallHeights,...meExteriorHeights,...honorsThirdWestHeights,...fireStationAquaticHeights,...chaunceyNorthwesternHeights,[MATH_ID]:MATH_HEIGHT,[HAAS_ID]:HAAS_HEIGHT,[EVER_ID]:EVER_HEIGHT,[UNIVERSITY_CHURCH_ID]:UNIVERSITY_CHURCH_HEIGHT,[WINIFRED_PARKER_ID]:WINIFRED_PARKER_HEIGHT,[WANG_ID]:WANG_HEIGHT,[RIVER_MARKET_ID]:RIVER_MARKET_HEIGHT,[STATE_STREET_COMMONS_ID]:STATE_STREET_COMMONS_HEIGHT};
+  const laboratoryHeights={...chemistryHeights,...chaneyHaleHeights,...woodStreetHeights,...skybridgeHeights,...centralCoreHeights,...engineeringIconHeights,...northwesternStadiumHeights,...campusLifeHeights,...standaloneRestaurantHeights,...athleticsHeights,...riverfrontHeights,...wabashLandingHeights,...lafayetteHeights,...diningCourtHeights,...discoveryParkHeights,...golfCourseHeights,...NW_CHAPTER_HEIGHTS,...lillyHallHeights,...meExteriorHeights,...honorsThirdWestHeights,...fireStationAquaticHeights,...chaunceyNorthwesternHeights,...northChaunceyHeights,[MATH_ID]:MATH_HEIGHT,[HAAS_ID]:HAAS_HEIGHT,[EVER_ID]:EVER_HEIGHT,[UNIVERSITY_CHURCH_ID]:UNIVERSITY_CHURCH_HEIGHT,[WINIFRED_PARKER_ID]:WINIFRED_PARKER_HEIGHT,[WANG_ID]:WANG_HEIGHT,[RIVER_MARKET_ID]:RIVER_MARKET_HEIGHT,[STATE_STREET_COMMONS_ID]:STATE_STREET_COMMONS_HEIGHT};
   const campusCalibratedHeights={
     [parkShelterId]:parkShelterHeight,[saintTomsId]:saintTomsHeight,[COREC_ID]:COREC_HEIGHT,[HICKS_ID]:HICKS_HEIGHT,[STEWART_ID]:STEWART_HEIGHT,[WALC_ID]:WALC_HEIGHT,[EDGE_ID]:EDGE_HEIGHT,[VERVE_ID]:VERVE_HEIGHT,[HI_VINE_ID]:HI_VINE_HEIGHT,
     128488704:22.8,74144839:19.2,195521218:6,117396592:13.65,1558636642:27,[GATEWAY_ID]:GATEWAY_HEIGHT,[KNOY_ID]:KNOY_HEIGHT,
-    71497486:5.0,116427250:6.3,107141384:3.85,116427257:9.2,71497496:5.0,71497514:11.8,117396621:6.2,117396625:11.4,
-    116427224:13.6,116427226:10.4,116427249:11.0,116427263:5.0,116427239:11.2,71497515:9.8,301838019:17.2,671108497:8.6,
+    71497486:4.5,116427250:6.3,107141384:3.85,116427257:9.2,71497496:4.5,71497514:11.8,117396621:6.2,117396625:11.4,
+    116427224:13.6,116427226:8.5,116427249:8.0,116427263:5.0,116427239:11.2,71497515:9.8,301838019:17.2,
     860916353:5.2,1040689753:3.9,1040689754:7.4,1040689752:7.2,1040689751:8.3,1040689750:8.2,
     // Calibrated real-world Purdue campus academic, athletic, residential, vet-med & parking garage heights
     128488697:13.5,283275002:11.0,3759822:15.8,117146492:16.5,301932787:19.5,256639574:18.5,12037689:14.5,12037636:14.5,
@@ -555,12 +556,17 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     // Wave 5 — The Island, Chauncey Village, Littleton/Salisbury & Wabash Landing
     117147172:13.2,693623661:9.8,960201468:12.6,301838026:5.4,301838025:5.6,159752232:9.0,
     301840871:10.8,301840870:10.4,301836568:9.2,301838781:8.2,301838782:10.6,
-    159752237:10.8,116427240:10.2,302408405:13.4,71497499:7.8,116427245:21.5,283273591:10.4,
+    116427240:10.2,302408405:13.4,71497499:7.8,116427245:21.5,283273591:10.4,
+    // North Chauncey Village Street View calibrated heights (Andrew Pl, North St, N Chauncey, Fowler/Wiggins, South St)
+    301838017:9.5,301838018:10.0,860910541:10.2,860910544:7.2,860910545:10.0,860910546:10.5,
+    860910542:10.4,860910543:9.6,860910547:8.4,860910548:7.8,860910549:7.8,860910550:9.6,860910551:7.4,860910552:7.4,
+    860903225:8.2,860903226:9.6,860903228:8.6,
+    1093265930:7.5,1093265931:3.8,1093265932:7.5,
     1203330946:6.8,1203330947:6.2,
     581739532:10.8,581739533:10.4,581739534:10.2,581700404:10.6,283273602:11.2,
     283273606:10.2,283273607:10.0,283273608:10.0,764679346:10.0,955889857:9.8,
   };
-  const custom=new Set([parkShelterId,saintTomsId,UNIVERSITY_CHURCH_ID,...NW_CHAPTER_IDS,...Object.keys(laboratoryHeights).map(Number),...academicIds,...chapterIds,...woodStreetIds,...skybridgeIds,...centralCoreIds,...engineeringIconIds,...northwesternStadiumIds,...campusLifeIds,...standaloneRestaurantIds,...athleticsIds,...riverfrontIds,...wabashLandingIds,...lafayetteIds,...diningCourtIds,...residenceHallIds,...lillyHallIds,...meExteriorIds,...honorsThirdWestIds,...fireStationAquaticIds,...chaunceyNorthwesternIds,STATE_STREET_COMMONS_ID,...discoveryParkIds,...golfCourseIds,...airportBuildingIds,MATH_ID,EVER_ID,...mcdonaldBranches.map(branch=>branch.id),COREC_ID,HICKS_ID,STEWART_ID,WALC_ID,EDGE_ID,VERVE_ID,HI_VINE_ID,GATEWAY_ID,KNOY_ID,SLAYTER_ID,301837711,128488704,117396592,74144839,195521218,116427236,230052563,-3001]);
+  const custom=new Set([parkShelterId,saintTomsId,UNIVERSITY_CHURCH_ID,...NW_CHAPTER_IDS,...Object.keys(laboratoryHeights).map(Number),...academicIds,...chapterIds,...woodStreetIds,...skybridgeIds,...centralCoreIds,...engineeringIconIds,...northwesternStadiumIds,...campusLifeIds,...standaloneRestaurantIds,...athleticsIds,...riverfrontIds,...wabashLandingIds,...lafayetteIds,...diningCourtIds,...residenceHallIds,...lillyHallIds,...meExteriorIds,...honorsThirdWestIds,...fireStationAquaticIds,...chaunceyNorthwesternIds,...northChaunceyIds,STATE_STREET_COMMONS_ID,...discoveryParkIds,...golfCourseIds,...airportBuildingIds,MATH_ID,EVER_ID,...mcdonaldBranches.map(branch=>branch.id),COREC_ID,HICKS_ID,STEWART_ID,WALC_ID,EDGE_ID,VERVE_ID,HI_VINE_ID,GATEWAY_ID,KNOY_ID,SLAYTER_ID,301837711,128488704,117396592,74144839,195521218,116427236,230052563,-3001]);
   const bespokeCanopySkipIds=new Set([117146490,74340895,158307862,158307860,117147170,158307858,604071163,843163261,116427239,71497514,116427224,116427226,116427249,302408404,301838019,860916350,1040689750,WLPL_ID]);
   const shopPlacePts=data.places.filter(([, , ,t,shop])=>shop||t==='restaurant'||t==='cafe'||t==='fast_food'||t==='bar'||t==='pub'||t==='convenience'||t==='supermarket').map(([,x,z])=>[x/10,z/10]);
   const demolishedNwSet=new Set(DEMOLISHED_NW_IDS);
@@ -1297,7 +1303,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     return false;
   }
   const treePoints=data.trees.map(meters)
-    .filter(([x,z])=>Math.hypot(x+10,z-22)>7&&Math.hypot(x-585.9,z-779.8)>1.5&&Math.hypot(x-519.9,z-503.1)>2.0&&Math.hypot(x-620.5,z-623.1)>1.5&&Math.hypot(x-610.9,z-616.3)>1.5&&Math.hypot(x+155.1,z+195.1)>2&&Math.hypot(x+190.4,z+276.8)>2.5&&Math.hypot(x+195.9,z+268.3)>2.5&&Math.hypot(x+764,z-761.5)>18&&Math.hypot(x-67.8,z-717.6)>2.5&&!isWinifredParkerPrunedTree(x,z)&&!isStewartPmuHardscape(x,z)&&!isKrachStructureTreeExclusion(x,z)&&!isWlplTreeExclusion(x,z)&&!isHicksPitTreeExclusion(x,z)&&!buildingAt(x,z)&&!nearPath(streetSegments,x,z,0)&&!nearPath(cycleSegments,x,z,0))
+    .filter(([x,z])=>Math.hypot(x+10,z-22)>7&&Math.hypot(x-585.9,z-779.8)>1.5&&Math.hypot(x-519.9,z-503.1)>2.0&&Math.hypot(x-620.5,z-623.1)>1.5&&Math.hypot(x-610.9,z-616.3)>1.5&&Math.hypot(x+155.1,z+195.1)>2&&Math.hypot(x+190.4,z+276.8)>2.5&&Math.hypot(x+195.9,z+268.3)>2.5&&Math.hypot(x+764,z-761.5)>18&&Math.hypot(x-67.8,z-717.6)>2.5&&!isWinifredParkerPrunedTree(x,z)&&!isStewartPmuHardscape(x,z)&&!isKrachStructureTreeExclusion(x,z)&&!isWlplTreeExclusion(x,z)&&!isNorthChaunceyTreeExclusion(x,z)&&!isHicksPitTreeExclusion(x,z)&&!buildingAt(x,z)&&!nearPath(streetSegments,x,z,0)&&!nearPath(cycleSegments,x,z,0))
     .map(([x,z])=>{
       if(Math.hypot(x-401.9,z-505.4)<1.5)return [399.8,505.9];
       if(Math.hypot(x+20.9,z-159.3)<1.2)return [-30.2,155.8];
@@ -1382,6 +1388,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     if(isNwChapterTreeExclusion(x,z))return true; // Kappa Delta (358 NW Ave) & Delta Sigma Phi (341 NW Ave) grounds & sunken patio
     if((x>517&&x<535&&z>497.5&&z<510.8)||(x>595.2&&x<607&&z>507.5&&z<512.2))return true; // Vienna courtyard + front & Noodles outdoor patios
     if(isChaunceyPodiumZone(x,z))return true; // Rise on Chauncey & Hub on Campus retail terraces/colonnade
+    if(isNorthChaunceyTreeExclusion(x,z))return true; // North Chauncey aprons, driveways, bare sidewalks & City Hall portal sightline
     if(isWinifredParkerPlazaExclusion(x,z))return true; // Winifred Parker Hall Starbucks & 3rd St Market outdoor seating plaza
     if(x>-355&&x<-312&&z>-375&&z<-320)return true; // Phi Delta Theta grounds
     if(Math.hypot(x-1255.2,z-883.5)<23||Math.hypot(x-1220,z-932.2)<13.5||Math.hypot(x-1290,z-862)<9.5)return true; // Riverside Skating Oval, Tapawingo Fountain Plaza & Picnic Pavilion

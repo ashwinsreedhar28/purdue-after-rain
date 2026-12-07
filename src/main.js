@@ -104,6 +104,7 @@ import { buildMeExterior } from './landmarks/me-exterior.js';
 import { buildHonorsThirdWest, honorsThirdWestLandmarks } from './landmarks/honors-third-west.js';
 import { buildFireStationAndAquatic, fireStationAquaticLandmarks } from './landmarks/fire-station-aquatic.js';
 import { buildChaunceyNorthwestern } from './landmarks/chauncey-northwestern.js';
+import { buildNorthChauncey } from './landmarks/north-chauncey.js';
 import { buildStateStreetCommons } from './landmarks/state-street-commons.js';
 import { buildWileyTarkAndNorthStadium } from './landmarks/wiley-tark-stadium.js';
 import { buildWinifredParker, winifredParkerLandmarks } from './landmarks/winifred-parker.js';
@@ -327,6 +328,7 @@ async function boot(){
   const lazyWileyTarkStadium=lazy.register({name:'wileyTarkStadium',points:[[-586,-160],[-360,-322],[45,-318]],radius:380,build:s=>buildWileyTarkAndNorthStadium(s,world,finishMaterial)});
   const lazyFireStationAquatic=lazy.register({name:'fireStationAquatic',x:-825,z:105,radius:360,build:s=>buildFireStationAndAquatic(s,world,finishMaterial)});
   const lazyChaunceyNorthwestern=lazy.register({name:'chaunceyNorthwestern',x:475,z:405,radius:310,build:s=>buildChaunceyNorthwestern(s,world,finishMaterial)});
+  const lazyNorthChauncey=lazy.register({name:'northChauncey',x:530,z:345,radius:290,build:s=>buildNorthChauncey(s,world,finishMaterial)});
   const lazyStateStreetCommons=lazy.register({name:'stateStreetCommons',x:411,z:472,radius:340,build:s=>buildStateStreetCommons(s,world,finishMaterial)});
   const updateChapters=(...a)=>lazyChapters.update(...a);
   const updateGreekCoop=(...a)=>lazyGreekCoop.update(...a);
@@ -2854,6 +2856,7 @@ async function boot(){
     lazyWileyTarkStadium.update(camera,tier,evening);
     lazyFireStationAquatic.update(camera,tier,evening);
     lazyChaunceyNorthwestern.update(camera,tier,evening);
+    lazyNorthChauncey.update(camera,tier,evening);
     lazyStateStreetCommons.update(camera,tier,evening);
     updatePrecipitation(indoors?{kind:'clear',strength:0}:weather,camera,runtime,1-world.evening.value,tier);
     aircraft.update(dt,runtime,camera.position,evening,weather,tier,indoors);
@@ -2996,6 +2999,7 @@ async function boot(){
         lazyWileyTarkStadium.update(camera,materials.tier.value,world.evening.value);
         lazyFireStationAquatic.update(camera,materials.tier.value,world.evening.value);
         lazyChaunceyNorthwestern.update(camera,materials.tier.value,world.evening.value);
+        lazyNorthChauncey.update(camera,materials.tier.value,world.evening.value);
         lazyStateStreetCommons.update(camera,materials.tier.value,world.evening.value);
         aircraft.update(0,runtime,camera.position,world.evening.value,weatherOverride,materials.tier.value,false);
         flyable.update(0,runtime,camera.position,world.evening.value,weatherOverride,materials.tier.value,false,false);

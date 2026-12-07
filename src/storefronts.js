@@ -5,6 +5,7 @@ import { chaunceyPodiumIds } from './landmarks/chauncey-podiums.js';
 import { cornerModeledShopNames } from './landmarks/corner-entrances.js';
 import { northwesternStadiumIds } from './landmarks/northwestern-stadium.js';
 import { chaunceyNorthwesternIds } from './landmarks/chauncey-northwestern.js';
+import { northChaunceyIds } from './landmarks/north-chauncey.js';
 import { STATE_STREET_COMMONS_ID } from './landmarks/state-street-commons.js';
 import { wabashLandingIds } from './landmarks/wabash-landing.js';
 import { lafayetteIds } from './landmarks/lafayette.js';
@@ -153,7 +154,7 @@ function indoorGroup(shop){
     interiorGroups.find(group=>group.names.includes(shop.name));
 }
 const modeled=new Set(['Harry’s Chocolate Shop','Target','Neon Cactus',"Brother's",'Where Else',"McDonald's",'Chick-fil-A',"Jersey Mike's"]);
-const modeledBuildingIds=new Set([116427236,230052563,-3001,256640455,116427228,301932787,886353320,HI_VINE_ID,RIVER_MARKET_ID,STATE_STREET_COMMONS_ID,...northwesternStadiumIds,...chaunceyNorthwesternIds,...wabashLandingIds,...lafayetteIds]);
+const modeledBuildingIds=new Set([116427236,230052563,-3001,256640455,116427228,301932787,886353320,HI_VINE_ID,RIVER_MARKET_ID,STATE_STREET_COMMONS_ID,...northwesternStadiumIds,...chaunceyNorthwesternIds,...northChaunceyIds,...wabashLandingIds,...lafayetteIds]);
 const eateryTypes=new Set(['restaurant','fast_food','cafe','bar','ice_cream','confectionery']);
 
 function archetype(shop){

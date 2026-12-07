@@ -37,8 +37,8 @@ const chaunceyStyles={
   71497514:{...styles.brick,walls:['#804b40'],roof:'#564d49',floors:3.6,bay:2.55},   // 100 NW Ave (Greyhouse / 1893 Miller Bldg, 3-story red brick)
   117396621:{...styles.brick,walls:['#a3876f'],roof:'#655a50',floors:3.8,bay:2.75},  // 360 W State (University Book Store, 1-story tan brick)
   116427224:{...styles.brick,walls:['#8e5648'],roof:'#5a4e48',floors:3.4,bay:2.5},   // 320 W State (Mad Mushroom, 4-story red brick)
-  116427226:{...styles.brick,walls:['#986452'],roof:'#5c524c',floors:3.45,bay:2.5},  // 310-316 W State (3-story brick retail)
-  116427249:{...styles.brick,walls:['#8c5446'],roof:'#584c47',floors:3.55,bay:2.5},  // 306 W State (Brothers Bar & Grill, 3-story red brick)
+  116427226:{...styles.brick,walls:['#b79d80'],roof:'#5c524c',floors:3.8,bay:2.55},  // 314 W State west (2-story buff/tan brick, Jaques Bldg / Garbanzo)
+  116427249:{...styles.brick,walls:['#8c5446'],roof:'#584c47',floors:3.75,bay:2.5},  // 314 W State east (2-story red-brown brick)
   116427263:{...styles.brick,walls:['#7b483d'],roof:'#544c48',floors:3.6,bay:2.7},   // 210 W State (Chase Bank, 1-story dark red brick)
   116427239:{...styles.brick,walls:['#9c745d'],roof:'#4e4d4e',floors:3.6,bay:2.75},  // 208 South St (Chauncey Hill / Towne Centre, 3-story brick/tan)
   71497515:{...styles.modern,walls:['#966b5c'],roof:'#5a5d60',floors:4.4,bay:2.45},  // 208 W Columbia (West Lafayette Public Library, 2-story glass/brick)
@@ -128,6 +128,27 @@ const campusWaveStyles={
   283273608:{...styles.house,walls:['#b5a896'],roof:'#4a4d53',hip:true,roofRise:2.1,floors:2.85,bay:2.65,seed:.24}, // River Rd / Fowler / Salisbury 3-story apt (tan siding)
   764679346:{...styles.brick,walls:['#a37f67'],roof:'#524841',hip:true,roofRise:2.1,floors:2.85,bay:2.7},      // River Rd / Fowler / Salisbury 3-story apt (tan brick)
   955889857:{...styles.house,walls:['#a89e90'],roof:'#474b51',hip:true,roofRise:2.0,floors:2.8,bay:2.65,seed:.31},  // River Rd / Fowler / Salisbury 3-story apt (taupe siding)
+  // North Chauncey Village Street View calibrated residential, apartment & commercial facades
+  301838017:{...styles.house,walls:['#a89d8b'],roof:'#4c413b',hip:true,roofRise:2.0,floors:2.9,bay:2.55,seed:.14},  // 136 Andrew Pl (3-story gabled brick base & tan-gray vertical siding)
+  301838018:{...styles.house,walls:['#a5a9ad'],roof:'#45484e',hip:true,roofRise:2.2,floors:3.0,bay:2.55,seed:.23},  // 128 Andrew Pl (3-story front-gabled brick & gray siding)
+  860910541:{...styles.brick,walls:['#874d3f'],roof:'#4e5054',floors:3.3,bay:2.65},                                // 310 N Chauncey Ave (3-story flat red-brown brick w/ quoins)
+  860910544:{...styles.house,walls:['#ddd9d0'],roof:'#484746',hip:true,roofRise:1.9,floors:2.8,bay:2.45,seed:.08}, // 201 North St west wing (2-story gabled brick base & white siding)
+  860910545:{...styles.house,walls:['#5a7885'],roof:'#53463d',hip:true,roofRise:2.2,floors:2.95,bay:2.6,seed:.37}, // 201 North St east apts (3-story gabled brick & teal-slate siding)
+  860910546:{...styles.brick,walls:['#947158'],roof:'#54463c',hip:true,roofRise:2.1,floors:2.95,bay:2.7},          // 14 North St (3.5-story low-pitch mottled brown-tan brick)
+  860910542:{...styles.brick,walls:['#8e5949'],roof:'#4a4c51',hip:true,roofRise:2.1,floors:3.0,bay:2.75},          // Wiggins/Chauncey apts (3-story red-brown brick)
+  860910543:{...styles.house,walls:['#cfc5b4'],roof:'#4c4844',hip:true,roofRise:2.0,floors:2.9,bay:2.5,seed:.17},  // Wiggins/Chauncey apts (3-story cream siding)
+  860910547:{...styles.house,walls:['#d8d2c5'],roof:'#47494e',hip:true,roofRise:2.0,floors:2.85,bay:2.4,seed:.25}, // Fowler/Wiggins north Chauncey house (2.5-story off-white siding)
+  860910548:{...styles.house,walls:['#c4b9a6'],roof:'#524943',hip:true,roofRise:1.9,floors:2.8,bay:2.4,seed:.33},  // Fowler/Wiggins house (2-story warm beige siding)
+  860910549:{...styles.house,walls:['#b2bcc0'],roof:'#45484d',hip:true,roofRise:1.9,floors:2.8,bay:2.4,seed:.41},  // Fowler/Wiggins house (2-story pale slate-gray siding)
+  860910550:{...styles.brick,walls:['#8c5445'],roof:'#4b4948',hip:true,roofRise:2.1,floors:2.9,bay:2.65},           // Fowler/Wiggins 3-story brick apartment
+  860910551:{...styles.house,walls:['#dfd7c6'],roof:'#4d4641',hip:true,roofRise:1.8,floors:2.75,bay:2.35,seed:.49},// Fowler/Wiggins 2-story cream Craftsman
+  860910552:{...styles.house,walls:['#b8aa98'],roof:'#464a50',hip:true,roofRise:1.8,floors:2.75,bay:2.35,seed:.57},// Fowler/Wiggins 2-story taupe Craftsman
+  860903225:{...styles.brick,walls:['#8d5748'],roof:'#4d4f54',floors:3.8,bay:2.75},                                // Vine/Northwestern 2-story commercial brick
+  860903226:{...styles.brick,walls:['#986352'],roof:'#4b4948',hip:true,roofRise:2.1,floors:2.9,bay:2.65},          // Vine/Northwestern 3-story brick apt
+  860903228:{...styles.house,walls:['#cfc6b6'],roof:'#4c4844',hip:true,roofRise:2.0,floors:2.85,bay:2.5,seed:.28}, // Vine/Wiggins 2.5-story siding residential
+  1093265930:{...styles.house,walls:['#cfc3ad'],roof:'#504a44',hip:true,roofRise:1.8,floors:2.9,bay:2.45,seed:.12},// 119 South St west (2-story side-gabled beige siding over brick)
+  1093265931:{...styles.brick,walls:['#844a3d'],roof:'#4c4d52',floors:3.6,bay:2.55},                               // 119 South St center (1-story red-brown brick commercial)
+  1093265932:{...styles.house,walls:['#e5ddb9'],roof:'#4d4b48',hip:true,roofRise:1.8,floors:2.85,bay:2.4,seed:.21},// 119 South St east (2-story hipped pale cream/yellow siding)
 };
 
 export function facadeStyle(id,name,type,box){
