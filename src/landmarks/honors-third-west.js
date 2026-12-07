@@ -4,25 +4,47 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // ============================================================================
 // HONORS COLLEGE & RESIDENCES (NORTH + SOUTH) & 3RD AND WEST
 // ============================================================================
-// Bespoke Purdue landmarks replacing 3 procedural dormitory extrusions:
-//  1. Honors College & Residences North (OSM 470285119, 6 stories, 21.6m)
-//     2016 CSO/Hanbury LEED Gold Purdue Collegiate Gothic residence & academic
-//     hall at 1101 Third St. & N. Russell St., with bright Indiana-limestone
-//     1st-floor academic podium, double-height glazed Honors Commons storefronts,
-//     vertical limestone pier bays, steep dark-slate pitched roof with dormers &
-//     brick chimneys, bronze/limestone entry canopies, and inner U-courtyard
-//     circular Indiana-limestone fire-pit patio + 2nd St courtyard terraces.
-//  2. Honors College & Residences South (OSM 518434567, 6 stories, 21.6m)
-//     Matching Collegiate Gothic south wing across 2nd St with matching brick
-//     and Indiana-limestone academic podium, dormers, and landscaped terraces.
-//  3. 3rd and West (OSM 1324500897, 5 stories, 18.2m, opened Aug 2025)
-//     Contemporary Purdue Discovery Park District student apartments at 1401
-//     Third St. & McCutcheon/McCormick with alternating warm Purdue brick,
-//     matte-charcoal architectural panels, and bright cream precast bands,
-//     projecting dark-steel balconies, double-height Third St leasing lobby &
-//     24/7 fitness/study lounge, matte-black & Purdue Old Gold canopies, and
-//     landscaped outdoor amenity courtyards (timber-and-steel pergola, fire-pit
-//     lounge, picnic tables, bike racks, planters & bollards, all x >= -1370).
+// Ground-truth Purdue landmarks (Google Maps 3D + Apr 2026 Street View +
+// CSO/Hanbury & SCB/Purdue official photography) replacing 3 procedural blocks:
+//  1. Honors College & Residences North (OSM 470285119, 1101 Third St.)
+//     Stepped Collegiate Gothic massing: 5-story East Russell St spine & corner
+//     gable wings (4 red-brick stories over 1-story Indiana limestone podium +
+//     5th-floor dark-clad shed/hipped dormers inside steep dark charcoal slate
+//     pitched roof, ridge ~21.2m, 4 tall red-brick chimneys, stepped brick &
+//     limestone gable parapets) stepping down to 4 stories (~17.8m ridge) on
+//     the West U-wings & 3rd St West wing. Features full-height 5-story
+//     projecting limestone-and-glass curtain-wall bays at 3rd & Russell and
+//     along N Russell St, a 1.5-2 story flat-roofed projecting Honors Hall /
+//     Commons glass pavilion inside North's U-courtyard opening onto a
+//     brick/tan stone café dining terrace & circular Indiana-limestone fire pit
+//     with curved stone seat ledges, and a 1-story flat-roofed Indiana
+//     limestone 3-bay entrance colonnade on North's south 2nd St gable (NO
+//     skybridge, NO metal awning).
+//  2. Honors College & Residences South (OSM 518434567, 1101 Third St.)
+//     Matching 5-story Collegiate Gothic south wing along N Russell St with
+//     full-height projecting limestone-and-glass curtain bays, dark-clad roof
+//     dormers, stepped brick/limestone gables, tall red-brick chimneys, and an
+//     open-air 2nd St corridor lined with limestone-capped retaining/planter
+//     seat walls, classic black Purdue lantern poles, and west U-loop bike racks.
+//  3. 3rd and West (OSM 1324500897, 5 stories, 18.2m, 1401 Third St., Aug 2025)
+//     Contemporary SCB student residences with ZERO projecting balconies (every
+//     upper-floor window sits flush). Ground floor in dark brown/charcoal-red
+//     textured brick (#4a322b / #3e2923) with floor-to-ceiling black-mullioned
+//     lobby/leasing/amenity glazing around 3rd St & McCutcheon and light gray/
+//     tan striated precast bays on McCormick-facing elevations. Upper floors
+//     (2-5) in warm off-white/cream-tan horizontal bands (#ded6c6 / #d5ccb8)
+//     with paired flush dark-framed windows linked by dark charcoal infill
+//     panels (#2a2e34) into horizontal ribbons, dark brown brick vertical
+//     accent piers/bays (including the high 3rd St tower pier bearing the gold
+//     square "3" badge + white "rd & West" text), dark charcoal wing ends with
+//     5th-floor glazed corner study lounges, cantilevered charcoal roof
+//     overhangs, flat cantilevered charcoal 1401 Third St canopy, North Public
+//     Entry Courtyard (red brick pavers, river-rock stormwater swales with
+//     concrete stepping slabs, perennial/grass mulch beds, low wood/concrete
+//     bench blocks, long black bike-rack rows), and South Private Resident
+//     Courtyard (red brick patio, bright yellow café sets, black-framed lounge
+//     seating, sleek outdoor kitchen bar, open lawn & hammock grove; NO pergola
+//     and NO fire pit; all exterior props strictly x >= -1366).
 // ============================================================================
 
 export const HONORS_NORTH_ID = 470285119;
@@ -36,8 +58,8 @@ export const honorsThirdWestIds = [
 ];
 
 export const honorsThirdWestHeights = {
-  [HONORS_NORTH_ID]: 21.6,
-  [HONORS_SOUTH_ID]: 21.6,
+  [HONORS_NORTH_ID]: 21.2,
+  [HONORS_SOUTH_ID]: 21.2,
   [THIRD_AND_WEST_ID]: 18.2,
 };
 
@@ -76,40 +98,56 @@ export const honorsThirdWestLandmarks = [
 
 const P = {
   // Honors Collegiate Gothic palette
-  honorsBrick: '#8d4e3f',
-  honorsBrickDeep: '#774034',
+  honorsBrick: '#8d4c3d',
+  honorsBrickDeep: '#743d31',
   limestone: '#d5cbb7',
-  limestoneLight: '#e1d8c6',
+  limestoneLight: '#e2d9c7',
   limestoneShade: '#b8ae9b',
-  slateDark: '#333842',
-  slateMid: '#434955',
-  bronzeDark: '#2a2928',
-  bronzeWarm: '#4f4338',
+  slateDark: '#2c313a',
+  slateMid: '#3c424d',
+  bronzeDark: '#262524',
+  bronzeWarm: '#4c4136',
   goldPurdue: '#cfb991',
-  // 3rd and West 2025 contemporary palette
-  twBrick: '#945141',
-  twBrickDeep: '#7e4336',
-  twCharcoal: '#30343a',
-  twCharcoalMid: '#434851',
-  twPrecast: '#ded7c8',
-  twPrecastShade: '#bfb7a7',
-  twBlack: '#1e2126',
-  twRoof: '#5c6168',
-  // Shared glazing & courtyard materials
+
+  // 3rd and West 2025 SCB palette (ground-truth Apr 2026 Street View)
+  twGroundBrick: '#4a322b',
+  twGroundBrickDeep: '#3e2923',
+  twCream: '#ded6c6',
+  twCreamWarm: '#d5ccb8',
+  twCreamShade: '#bfb6a3',
+  twPrecastLight: '#cbc6bb',
+  twPrecastGroove: '#aba59a',
+  twCharcoal: '#2a2e34',
+  twCharcoalDeep: '#21252a',
+  twCharcoalMid: '#3d424a',
+  twBlack: '#1b1e23',
+  twRoof: '#575c63',
+  twStainless: '#bfc4c9',
+  twYellowCafe: '#e5b82e',
+  twCushion: '#dad5ca',
+
+  // Shared glazing & landscape materials
   glassWarmA: '#e4b260',
   glassWarmB: '#f1ca7e',
-  glassCoolA: '#4a6678',
-  glassCoolB: '#5c7c90',
-  paverLight: '#c4baaa',
-  paverMid: '#a99f90',
-  paverBrick: '#8d5648',
-  woodCedar: '#8f5d3a',
-  woodDark: '#5e3c25',
-  steelBlack: '#25282d',
-  soilDark: '#3d3127',
-  foliageA: '#3e5e38',
-  foliageB: '#4f7244',
-  grassTip: '#76864c',
+  glassCoolA: '#466173',
+  glassCoolB: '#58788c',
+  paverLight: '#c7beae',
+  paverMid: '#aba192',
+  paverBrick: '#8e4d3e',
+  riverRock: '#9c968b',
+  riverCobble: '#7f7a71',
+  woodCedar: '#8a5937',
+  woodDark: '#523420',
+  steelBlack: '#22252a',
+  soilDark: '#3d2f23',
+  lawnGreen: '#4f7a3c',
+  foliageA: '#3b5b35',
+  foliageB: '#4d7042',
+  foliageEvergreen: '#2f4d2d',
+  grassTip: '#7a8a4f',
+  hammockGold: '#cfb991',
+  hammockGray: '#8a8f96',
+  hammockCream: '#e6dfd0',
   emberHot: '#ff7a22',
   emberBright: '#ffb84d',
   emberChar: '#322520',
@@ -145,6 +183,42 @@ function distToRing(x, z, ring) {
     if (d < best) best = d;
   }
   return best;
+}
+
+// Sutherland-Hodgman clip of a 2D [x, z] ring against half-plane x >= xCut
+function clipRingXGe(ring, xCut) {
+  if (!ring || ring.length < 3) return [];
+  const out = [];
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i];
+    const b = ring[(i + 1) % ring.length];
+    const inA = a[0] >= xCut;
+    const inB = b[0] >= xCut;
+    if (inA && inB) {
+      out.push(b);
+    } else if (inA && !inB) {
+      const denom = b[0] - a[0];
+      const t = Math.abs(denom) > 1e-6 ? (xCut - a[0]) / denom : 0;
+      out.push([xCut, a[1] + t * (b[1] - a[1])]);
+    } else if (!inA && inB) {
+      const denom = b[0] - a[0];
+      const t = Math.abs(denom) > 1e-6 ? (xCut - a[0]) / denom : 0;
+      out.push([xCut, a[1] + t * (b[1] - a[1])]);
+      out.push(b);
+    }
+  }
+  // Remove near-duplicate consecutive vertices
+  const clean = [];
+  for (const pt of out) {
+    const prev = clean[clean.length - 1];
+    if (!prev || Math.hypot(pt[0] - prev[0], pt[1] - prev[1]) > 0.02) {
+      clean.push(pt);
+    }
+  }
+  if (clean.length > 2 && Math.hypot(clean[0][0] - clean[clean.length - 1][0], clean[0][1] - clean[clean.length - 1][1]) <= 0.02) {
+    clean.pop();
+  }
+  return clean;
 }
 
 function hash01(a, b, c = 0) {
@@ -341,27 +415,31 @@ function buildCanvasSign(name, cfg, placements) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
 
-  ctx.fillStyle = cfg.bg;
-  ctx.fillRect(0, 0, 512, 128);
-  if (cfg.accentBar) {
-    ctx.fillStyle = cfg.accentBar;
-    ctx.fillRect(0, 0, 512, 10);
-    ctx.fillRect(0, 118, 512, 10);
-  }
-  if (cfg.border) {
-    ctx.strokeStyle = cfg.border;
-    ctx.lineWidth = 4;
-    ctx.strokeRect(10, 14, 492, 100);
-  }
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = cfg.fg;
-  ctx.font = cfg.font;
-  ctx.fillText(cfg.title, 256, cfg.sub ? 50 : 66, 468);
-  if (cfg.sub) {
-    ctx.fillStyle = cfg.subColor || cfg.fg;
-    ctx.font = cfg.subFont || '600 18px system-ui, sans-serif';
-    ctx.fillText(cfg.sub, 256, 92, 468);
+  if (cfg.customDraw) {
+    cfg.customDraw(ctx);
+  } else {
+    ctx.fillStyle = cfg.bg;
+    ctx.fillRect(0, 0, 512, 128);
+    if (cfg.accentBar) {
+      ctx.fillStyle = cfg.accentBar;
+      ctx.fillRect(0, 0, 512, 10);
+      ctx.fillRect(0, 118, 512, 10);
+    }
+    if (cfg.border) {
+      ctx.strokeStyle = cfg.border;
+      ctx.lineWidth = 4;
+      ctx.strokeRect(10, 14, 492, 100);
+    }
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = cfg.fg;
+    ctx.font = cfg.font;
+    ctx.fillText(cfg.title, 256, cfg.sub ? 50 : 66, 468);
+    if (cfg.sub) {
+      ctx.fillStyle = cfg.subColor || cfg.fg;
+      ctx.font = cfg.subFont || '600 18px system-ui, sans-serif';
+      ctx.fillText(cfg.sub, 256, 92, 468);
+    }
   }
 
   const map = new T.CanvasTexture(canvas);
@@ -372,12 +450,20 @@ function buildCanvasSign(name, cfg, placements) {
     emissive: new T.Color('#ffffff'),
     emissiveIntensity: 0.45,
     roughness: 0.48,
-    metalness: 0.18,
+    metalness: 0.16,
   });
 
   const geos = [];
   for (const p of placements) {
     const g = new T.PlaneGeometry(p.w, p.h);
+    if (p.uv) {
+      const [u0, v0, u1, v1] = p.uv;
+      const uvAttr = g.attributes.uv;
+      for (let i = 0; i < uvAttr.count; i++) {
+        uvAttr.setXY(i, uvAttr.getX(i) > 0.5 ? u1 : u0, uvAttr.getY(i) > 0.5 ? v1 : v0);
+      }
+      uvAttr.needsUpdate = true;
+    }
     if (p.yaw) g.rotateY(p.yaw);
     g.translate(p.x, p.y, p.z);
     geos.push(g);
@@ -417,6 +503,7 @@ function visitRingEdges(m, ring, wyBase, minSpan, cb) {
 
 // Steep Collegiate Gothic pitched hip-and-gable roof fitted exactly to any OSM footprint ring
 function addPitchedRoof(m, ring, eavesWorldY, rise, slope, color) {
+  if (!ring || ring.length < 3) return;
   const localRing = ring.map(([px, pz]) => [px - m.ox, pz - m.oz]);
   const shape = new T.Shape(localRing.map(([px, pz]) => new T.Vector2(px, -pz)));
   let base = new T.ShapeGeometry(shape).rotateX(-Math.PI / 2);
@@ -427,7 +514,7 @@ function addPitchedRoof(m, ring, eavesWorldY, rise, slope, color) {
   }
   const pos = base.attributes.position;
   const coords = [];
-  const maxSq = 5.2 * 5.2;
+  const maxSq = 5.4 * 5.4;
   const eavesLocalY = eavesWorldY - m.oy;
 
   function roofY(lx, lz) {
@@ -468,7 +555,7 @@ function addPitchedRoof(m, ring, eavesWorldY, rise, slope, color) {
 }
 
 // ============================================================================
-// SHARED COURTYARD FURNITURE & ARCHITECTURAL ENTRY HELPERS
+// SHARED ARCHITECTURAL ENTRY & LANDSCAPE HELPERS
 // ============================================================================
 
 function addGroundedVestibule(face, bY, world, opts) {
@@ -486,10 +573,12 @@ function addGroundedVestibule(face, bY, world, opts) {
     postColor = P.limestone,
     postFinish = 3,
     cantilever = false,
+    tieRods = false,
     signList = null,
     signW = Math.min(canopyW - 0.8, 7.6),
     signH = 0.52,
     signYOff = 0.0,
+    signUv = null,
     glow = null,
   } = opts;
 
@@ -503,8 +592,8 @@ function addGroundedVestibule(face, bY, world, opts) {
   const doorY = Math.min(canopyBot - openH - 0.12, Math.max(gWall, gOut) + 0.08);
 
   // Grounded stone landing pad & threshold
-  const padW = openW + 2.6;
-  const padD = canopyD + 0.15;
+  const padW = openW + 2.4;
+  const padD = canopyD + 0.12;
   const skirt = Math.max(0.75, doorY - (gMin - 0.85));
   face.box(padW, skirt, padD, u, doorY - skirt * 0.5, padD * 0.5, P.limestoneShade, 3);
   face.box(openW + 0.4, 0.035, 0.9, u, doorY + 0.018, 0.52, P.steelBlack, 0);
@@ -520,12 +609,11 @@ function addGroundedVestibule(face, bY, world, opts) {
     }
   }
 
-  // Limestone / charcoal portal surround + recessed double-door glazing
+  // Portal surround + recessed double-door glazing
   face.box(0.34, openH + 0.28, 0.42, u - openW * 0.5 - 0.17, doorY + openH * 0.5, 0.20, postColor, postFinish);
   face.box(0.34, openH + 0.28, 0.42, u + openW * 0.5 + 0.17, doorY + openH * 0.5, 0.20, postColor, postFinish);
-  face.box(openW + 0.84, 0.30, 0.48, u, doorY + openH + 0.15, 0.22, trimColor, trimFinish);
+  face.box(openW + 0.84, 0.28, 0.46, u, doorY + openH + 0.14, 0.21, trimColor, trimFinish);
 
-  // Warm lobby vestibule glass + dark-bronze double doors & push bars
   const [gwx, gwz] = face.worldPoint(u, 0.18);
   const lobbyTag = windowFinish(true, gwx, bY + 1.5, gwz, 'lobby');
   face.box(openW, openH, 0.14, u, doorY + openH * 0.5, 0.11, P.bronzeDark, 0);
@@ -541,25 +629,23 @@ function addGroundedVestibule(face, bY, world, opts) {
   }
   for (const s of [-1, 1]) {
     face.quad(doorPairW * 0.38, 0.055, u + s * (doorPairW * 0.25), doorY + 1.06, 0.245, P.limestoneLight, 0);
-    // Flanking entry wall sconces
     const su = u + s * (openW * 0.5 + 0.18);
-    face.box(0.14, 0.34, 0.16, su, doorY + 2.10, 0.42, P.bronzeDark, 0);
-    face.quad(0.10, 0.22, su, doorY + 2.10, 0.505, P.lampWarm, 5);
+    face.box(0.14, 0.32, 0.16, su, doorY + 2.10, 0.42, P.bronzeDark, 0);
+    face.quad(0.10, 0.20, su, doorY + 2.10, 0.505, P.lampWarm, 5);
   }
 
   // Projecting architectural entry canopy + soffit light strip
   const cy = canopyBot + canopyThick * 0.5;
   face.box(canopyW, canopyThick, canopyD, u, cy, canopyD * 0.5, canopyColor, 0);
-  face.box(canopyW + 0.18, 0.12, canopyD + 0.14, u, canopyBot + canopyThick + 0.05, canopyD * 0.5, trimColor, trimFinish);
-  face.box(canopyW + 0.10, 0.08, canopyD + 0.08, u, canopyBot + 0.02, canopyD * 0.5, trimColor, trimFinish);
-  face.box(canopyW - 1.2, 0.04, 0.32, u, canopyBot - 0.015, canopyD * 0.55, P.lampWarm, 5);
+  face.box(canopyW + 0.14, 0.09, canopyD + 0.10, u, canopyBot + canopyThick + 0.04, canopyD * 0.5, trimColor, trimFinish);
+  face.box(canopyW + 0.08, 0.06, canopyD + 0.06, u, canopyBot + 0.02, canopyD * 0.5, trimColor, trimFinish);
+  face.box(canopyW - 1.2, 0.04, 0.30, u, canopyBot - 0.015, canopyD * 0.55, P.lampWarm, 5);
 
   if (glow) {
     const [lx, lz] = face.worldPoint(u, canopyD * 0.55);
     glow.box(canopyW - 1.6, 0.04, 0.18, lx, bY + canopyBot - 0.025, lz, P.lampWarm, face.angle);
   }
 
-  // Canopy support columns (or steel tie-rods for modern cantilevered canopy)
   if (!cantilever) {
     const postOff = canopyW * 0.5 - 0.55;
     const postOut = canopyD - 0.36;
@@ -571,16 +657,15 @@ function addGroundedVestibule(face, bY, world, opts) {
       face.box(0.36, pH, 0.36, pu, pBot + pH * 0.5, postOut, postColor, postFinish);
       face.box(0.50, 0.34, 0.50, pu, Math.max(doorY, pG) + 0.15, postOut, P.limestoneShade, 3);
     }
-  } else {
-    // Sleek steel diagonal tension tie-rods anchoring cantilevered canopy to wall
+  } else if (tieRods) {
     for (const s of [-1, 1]) {
       const tu = u + s * (canopyW * 0.36);
-      face.box(0.08, 0.08, canopyD * 0.9, tu, canopyBot + canopyThick + 0.55, canopyD * 0.45, P.twBlack, 0);
+      face.box(0.07, 0.07, canopyD * 0.85, tu, canopyBot + canopyThick + 0.45, canopyD * 0.42, P.twBlack, 0);
     }
   }
 
   if (signList) {
-    const [sx, sz] = face.worldPoint(u, canopyD + 0.085);
+    const [sx, sz] = face.worldPoint(u, canopyD + 0.075);
     signList.push({
       x: sx,
       y: bY + cy + signYOff,
@@ -588,11 +673,139 @@ function addGroundedVestibule(face, bY, world, opts) {
       w: signW,
       h: signH,
       yaw: face.angle,
+      uv: signUv || null,
     });
   }
 }
 
-// Circular outdoor fire pit (Indiana limestone for Honors, charcoal-precast for 3rd & West)
+// 1-story flat-roofed Indiana limestone entrance colonnade/portal (Honors North 2nd St south gable)
+// 3 recessed glazed bays + central double glass doors, NO projecting metal awning
+function addLimestoneColonnadePortal(face, bY, world, glow) {
+  const totalW = 9.4;
+  const projD = 1.95;
+  const colTop = 3.55;
+  const roofTop = 4.32;
+
+  const gAt = (uu, oo) => {
+    const [wx, wz] = face.worldPoint(uu, oo);
+    return (world ? world.ground(wx, wz) : bY) - bY;
+  };
+  const gWall = gAt(0, 0.25);
+  const gOut = gAt(0, projD + 0.35);
+  const gMin = Math.min(gWall, gOut);
+  const floorY = Math.max(gWall, gOut) + 0.08;
+
+  // Grounded Indiana limestone terrace plinth & adaptive entry steps
+  const skirt = Math.max(0.8, floorY - (gMin - 0.85));
+  face.box(totalW + 0.4, skirt, projD + 0.25, 0, floorY - skirt * 0.5, (projD + 0.25) * 0.5, P.limestoneShade, 3);
+  const drop = floorY - gOut;
+  if (drop > 0.18 && drop < 1.8) {
+    const steps = Math.min(4, Math.max(1, Math.round(drop / 0.17)));
+    for (let s = 0; s < steps; s++) {
+      const sy = floorY - ((s + 1) / (steps + 1)) * drop;
+      const sh = Math.max(0.35, sy - (gMin - 0.65));
+      face.box(totalW - 0.4, sh, 0.40, 0, sy - sh * 0.5, projD + 0.30 + s * 0.38, P.limestoneLight, 3);
+    }
+  }
+
+  // Flat-roofed Indiana limestone entablature & parapet coping (NO projecting metal awning!)
+  face.box(totalW + 0.16, 0.62, projD + 0.16, 0, colTop + 0.31, projD * 0.5, P.limestone, 3);
+  face.box(totalW + 0.38, 0.18, projD + 0.32, 0, roofTop - 0.05, projD * 0.5, P.limestoneLight, 3);
+  face.box(totalW - 0.3, 0.08, projD - 0.25, 0, roofTop - 0.12, projD * 0.5, P.slateMid, 2);
+
+  // 4 square Indiana-limestone columns forming 3 recessed glazed bays
+  const colPositions = [-4.35, -1.55, 1.55, 4.35];
+  for (const cu of colPositions) {
+    const pG = gAt(cu, projD - 0.26);
+    const pBot = Math.min(floorY, pG) - 0.65;
+    const pH = Math.max(1.2, colTop - pBot);
+    face.box(0.52, pH, 0.52, cu, pBot + pH * 0.5, projD - 0.26, P.limestone, 3);
+    face.box(0.66, 0.36, 0.66, cu, floorY + 0.18, projD - 0.26, P.limestoneShade, 3);
+    face.box(0.64, 0.20, 0.64, cu, colTop - 0.10, projD - 0.26, P.limestoneLight, 3);
+  }
+  // Solid limestone end return pilasters tying colonnade cleanly to gable wall
+  for (const side of [-1, 1]) {
+    face.box(0.46, colTop - floorY + 0.6, projD - 0.4, side * 4.45, (colTop + floorY - 0.6) * 0.5, projD * 0.48, P.limestone, 3);
+  }
+
+  // 3 recessed glazed bays behind the limestone colonnade (center bay = double glass doors)
+  const baySpecs = [
+    { u: -2.95, w: 2.35, isDoor: false },
+    { u: 0.0, w: 2.65, isDoor: true },
+    { u: 2.95, w: 2.35, isDoor: false },
+  ];
+  const bayH = Math.max(2.6, colTop - floorY - 0.10);
+  for (const bay of baySpecs) {
+    const [wx, wz] = face.worldPoint(bay.u, 0.25);
+    const tag = windowFinish(true, wx, bY + floorY + 1.5, wz, 'lobby');
+    face.box(bay.w + 0.16, bayH, 0.16, bay.u, floorY + bayH * 0.5, 0.26, P.bronzeDark, 0);
+    face.quad(bay.w, bayH - 0.12, bay.u, floorY + bayH * 0.5, 0.36, bay.isDoor ? P.glassWarmB : P.glassWarmA, tag);
+    face.quad(0.065, bayH, bay.u, floorY + bayH * 0.5, 0.38, P.bronzeDark, 0);
+    face.quad(bay.w, 0.075, bay.u, floorY + 2.20, 0.38, P.bronzeDark, 0);
+    if (bay.isDoor) {
+      face.quad(bay.w, 0.24, bay.u, floorY + 0.12, 0.38, P.bronzeDark, 0);
+      for (const s of [-1, 1]) {
+        face.quad(0.76, 0.055, bay.u + s * 0.52, floorY + 1.06, 0.40, P.limestoneLight, 0);
+      }
+    } else {
+      face.box(bay.w + 0.24, 0.48, 0.28, bay.u, floorY + 0.24, 0.34, P.limestone, 3);
+    }
+  }
+
+  // Subtle recessed soffit lights under the limestone colonnade ceiling
+  if (glow) {
+    for (const lu of [-2.95, 0.0, 2.95]) {
+      const [lx, lz] = face.worldPoint(lu, projD * 0.52);
+      glow.box(0.55, 0.04, 0.22, lx, bY + colTop - 0.03, lz, P.lampWarm, face.angle);
+    }
+  }
+}
+
+// Full-height 5-story projecting Indiana-limestone & glass curtain-wall bay (Honors North & South)
+function addLimestoneCurtainBay(face, u, bayW, projD, heightH, bY) {
+  // Base limestone watertable plinth
+  face.box(bayW + 0.16, 1.35, projD + 0.14, u, 0.25, projD * 0.5, P.limestoneShade, 3);
+  // Backing structural enclosure (limestone side cheeks)
+  for (const s of [-1, 1]) {
+    face.box(0.56, heightH + 0.5, projD + 0.08, u + s * (bayW * 0.5 - 0.28), heightH * 0.5 + 0.1, projD * 0.5, P.limestone, 3);
+  }
+  // Top limestone cornice & parapet cap
+  face.box(bayW + 0.34, 0.52, projD + 0.28, u, heightH + 0.18, projD * 0.5 + 0.04, P.limestoneLight, 3);
+  face.box(bayW + 0.10, 0.16, projD + 0.08, u, heightH + 0.46, projD * 0.5, P.limestone, 3);
+
+  // Dark-bronze glazed curtain wall across all 5 stories + horizontal limestone spandrel bands
+  const glassW = bayW - 1.12;
+  const spandrels = [4.15, 7.35, 10.55, 13.75];
+  const bands = [
+    [0.95, 3.92, 'lobby'],
+    [4.42, 7.12, 'curtain'],
+    [7.62, 10.32, 'curtain'],
+    [10.82, 13.52, 'curtain'],
+    [14.02, heightH - 0.12, 'curtain'],
+  ];
+  const [gwx, gwz] = face.worldPoint(u, projD);
+  face.box(glassW + 0.10, heightH - 0.95, projD - 0.12, u, (heightH + 0.95) * 0.5, projD * 0.5 - 0.04, P.bronzeDark, 0);
+
+  for (const [y0, y1, kind] of bands) {
+    const bh = y1 - y0;
+    const cy = (y0 + y1) * 0.5;
+    const warm = kind === 'lobby' || hash01(gwx, cy, gwz) < 0.78;
+    const col = warm ? (kind === 'lobby' ? P.glassWarmB : P.glassWarmA) : P.glassCoolB;
+    face.quad(glassW, bh, u, cy, projD + 0.03, col, windowFinish(warm, gwx, bY + cy, gwz, kind));
+    // Vertical multi-pane curtain-wall mullions
+    const panes = Math.max(3, Math.round(glassW / 1.15));
+    for (let pi = 1; pi < panes; pi++) {
+      const mu = u - glassW * 0.5 + (pi / panes) * glassW;
+      face.quad(0.06, bh, mu, cy, projD + 0.05, P.bronzeDark, 0);
+    }
+    face.quad(glassW, 0.055, u, cy + bh * 0.18, projD + 0.05, P.bronzeDark, 0);
+  }
+  for (const sy of spandrels) {
+    face.box(bayW + 0.08, 0.44, projD + 0.14, u, sy, projD * 0.5 + 0.02, P.limestoneLight, 3);
+  }
+}
+
+// Circular outdoor fire pit (Indiana limestone for Honors North U-courtyard)
 function addFirePit(m, glow, wx, wz, baseWorldY, opts = {}) {
   const {
     radius = 1.45,
@@ -603,9 +816,7 @@ function addFirePit(m, glow, wx, wz, baseWorldY, opts = {}) {
     capFinish = 3,
   } = opts;
 
-  // Deep skirt so fire pit never floats
   m.cyl(radius + 0.04, radius + 0.08, wallH + 0.45, 16, wx, baseWorldY + (wallH - 0.45) * 0.5, wz, wallColor, wallFinish);
-  // Overhanging coping rim (ring built from 12 stone cap segments so inner pit reads recessed)
   const segs = 12;
   const capR = radius - 0.12;
   for (let i = 0; i < segs; i++) {
@@ -615,49 +826,40 @@ function addFirePit(m, glow, wx, wz, baseWorldY, opts = {}) {
     const segW = (2 * Math.PI * capR) / segs + 0.08;
     m.wbox(segW, 0.11, 0.42, cx, baseWorldY + wallH + 0.04, cz, capColor, capFinish, -a + Math.PI * 0.5);
   }
-  // Recessed charred lava-rock pit floor & stacked timber logs
   const pitY = baseWorldY + wallH - 0.08;
   m.cyl(radius - 0.34, radius - 0.34, 0.16, 12, wx, pitY, wz, P.emberChar, 0);
   for (let k = 0; k < 5; k++) {
     const a = k * 1.26 + 0.25;
-    m.wbox(0.88, 0.11, 0.12, wx + Math.cos(a) * 0.14, pitY + 0.11, wz + Math.sin(a) * 0.14, P.emberChar, 0, a, 0.18);
+    m.wbox(0.86, 0.11, 0.12, wx + Math.cos(a) * 0.14, pitY + 0.11, wz + Math.sin(a) * 0.14, P.emberChar, 0, a, 0.18);
   }
-  // Glowing ember core & inner flame mound in shared emissive mesh
-  glow.cyl(radius - 0.46, radius - 0.40, 0.09, 12, wx, pitY + 0.08, wz, P.emberHot);
-  glow.sphere(0.46, 8, 6, wx, pitY + 0.18, wz, P.emberBright, 0.65);
+  glow.cyl(radius - 0.46, radius - 0.40, 0.09, 10, wx, pitY + 0.08, wz, P.emberHot);
+  glow.sphere(0.44, 8, 6, wx, pitY + 0.18, wz, P.emberBright, 0.65);
   for (let k = 0; k < 4; k++) {
     const a = k * 1.57 + 0.4;
-    glow.sphere(0.22, 6, 5, wx + Math.cos(a) * 0.34, pitY + 0.14, wz + Math.sin(a) * 0.34, P.emberHot, 0.55);
+    glow.sphere(0.20, 6, 5, wx + Math.cos(a) * 0.32, pitY + 0.14, wz + Math.sin(a) * 0.32, P.emberHot, 0.55);
   }
 }
 
-// Wood-slat Adirondack / contemporary lounge bench facing yaw
-function addLoungeBench(m, wx, wz, baseWorldY, yaw, len = 1.65, modern = false) {
+// Wood-slat Adirondack lounge bench facing yaw
+function addLoungeBench(m, wx, wz, baseWorldY, yaw, len = 1.60) {
   const cos = Math.cos(yaw);
   const sin = Math.sin(yaw);
   const pt = (u, d) => [wx + u * cos + d * sin, wz - u * sin + d * cos];
-  const frameCol = modern ? P.steelBlack : P.woodDark;
-  const slatCol = P.woodCedar;
-
-  // Support legs
   for (const s of [-1, 1]) {
     const [lx, lz] = pt(s * (len * 0.42), 0);
-    m.wbox(0.09, 0.44, 0.64, lx, baseWorldY + 0.22, lz, frameCol, 0, yaw);
-    // Wide Adirondack paddle armrest
+    m.wbox(0.09, 0.44, 0.62, lx, baseWorldY + 0.22, lz, P.woodDark, 0, yaw);
     const [ax, az] = pt(s * (len * 0.45), 0.02);
-    m.wbox(0.16, 0.055, 0.72, ax, baseWorldY + 0.60, az, slatCol, 0, yaw);
-    const [px, pz] = pt(s * (len * 0.45), 0.28);
-    m.wbox(0.07, 0.22, 0.07, px, baseWorldY + 0.49, pz, frameCol, 0, yaw);
+    m.wbox(0.15, 0.055, 0.70, ax, baseWorldY + 0.59, az, P.woodCedar, 0, yaw);
+    const [px, pz] = pt(s * (len * 0.45), 0.26);
+    m.wbox(0.07, 0.22, 0.07, px, baseWorldY + 0.48, pz, P.woodDark, 0, yaw);
   }
-  // Reclined seat slats (tilted slightly back)
   const [sx, sz] = pt(0, 0.04);
-  m.wbox(len - 0.10, 0.06, 0.58, sx, baseWorldY + 0.42, sz, slatCol, 0, yaw, -0.10);
-  // Reclined slatted backrest
-  const [bx, bz] = pt(0, -0.28);
-  m.wbox(len - 0.12, 0.62, 0.065, bx, baseWorldY + 0.74, bz, slatCol, 0, yaw, -0.26);
+  m.wbox(len - 0.10, 0.06, 0.56, sx, baseWorldY + 0.42, sz, P.woodCedar, 0, yaw, -0.10);
+  const [bx, bz] = pt(0, -0.26);
+  m.wbox(len - 0.12, 0.60, 0.065, bx, baseWorldY + 0.73, bz, P.woodCedar, 0, yaw, -0.26);
 }
 
-// Curved limestone / precast seat wall built from smooth chord segments
+// Curved Indiana-limestone built-in seating ledge
 function addCurvedSeatWall(m, cx, cz, radius, aStart, aEnd, segs, baseWorldY, wallCol, capCol, finish = 3) {
   const step = (aEnd - aStart) / segs;
   for (let i = 0; i < segs; i++) {
@@ -666,77 +868,226 @@ function addCurvedSeatWall(m, cx, cz, radius, aStart, aEnd, segs, baseWorldY, wa
     const z = cz + Math.sin(a) * radius;
     const chord = Math.abs(radius * step) + 0.08;
     const yaw = -a + Math.PI * 0.5;
-    m.wbox(chord, 0.85, 0.52, x, baseWorldY + 0.08, z, wallCol, finish, yaw);
-    m.wbox(chord + 0.05, 0.10, 0.62, x, baseWorldY + 0.53, z, capCol, finish, yaw);
+    m.wbox(chord, 0.82, 0.54, x, baseWorldY + 0.08, z, wallCol, finish, yaw);
+    m.wbox(chord + 0.05, 0.10, 0.64, x, baseWorldY + 0.52, z, capCol, finish, yaw);
   }
 }
 
-// Study picnic table with integrated benches
-function addPicnicTable(m, wx, wz, baseWorldY, yaw = 0, modern = false) {
+// Outdoor café dining table & 4 chairs (Honors terrace & 3rd and West yellow patio sets)
+function addCafeTableSet(m, wx, wz, baseWorldY, opts = {}) {
+  const {
+    tableCol = P.bronzeWarm,
+    chairCol = P.bronzeDark,
+    legCol = P.steelBlack,
+    chairs = 4,
+    rot = 0.4,
+  } = opts;
+  // Pedestal round café table
+  m.cyl(0.28, 0.32, 0.05, 10, wx, baseWorldY + 0.025, wz, legCol, 0);
+  m.cyl(0.05, 0.055, 0.72, 8, wx, baseWorldY + 0.39, wz, legCol, 0);
+  m.cyl(0.56, 0.56, 0.055, 12, wx, baseWorldY + 0.76, wz, tableCol, 0);
+
+  for (let i = 0; i < chairs; i++) {
+    const a = rot + (i / chairs) * Math.PI * 2;
+    const r = 0.88;
+    const cx = wx + Math.cos(a) * r;
+    const cz = wz + Math.sin(a) * r;
+    const yaw = Math.atan2(wx - cx, wz - cz);
+    const cos = Math.cos(yaw);
+    const sin = Math.sin(yaw);
+    // Chair seat + legs + backrest
+    m.wbox(0.44, 0.045, 0.44, cx, baseWorldY + 0.46, cz, chairCol, 0, yaw);
+    for (const sx of [-0.18, 0.18]) {
+      for (const sz of [-0.18, 0.18]) {
+        const lx = cx + sx * cos + sz * sin;
+        const lz = cz - sx * sin + sz * cos;
+        m.wbox(0.035, 0.45, 0.035, lx, baseWorldY + 0.225, lz, legCol, 0, yaw);
+      }
+    }
+    const bx = cx - 0.20 * sin;
+    const bz = cz - 0.20 * cos;
+    m.wbox(0.44, 0.42, 0.045, bx, baseWorldY + 0.68, bz, chairCol, 0, yaw, -0.10);
+  }
+}
+
+// Low Indiana-limestone-capped planter/retaining seat wall with evergreen shrubs
+function addLimestonePlanterSeatWall(m, wx, wz, baseWorldY, w, d, yaw = 0) {
+  m.wbox(w, 0.86, d, wx, baseWorldY + 0.08, wz, P.limestone, 3, yaw);
+  m.wbox(w + 0.14, 0.11, d + 0.16, wx, baseWorldY + 0.54, wz, P.limestoneLight, 3, yaw);
+  m.wbox(w - 0.26, 0.08, d - 0.28, wx, baseWorldY + 0.51, wz, P.soilDark, 0, yaw);
+
+  const cos = Math.cos(yaw);
+  const sin = Math.sin(yaw);
+  const count = Math.max(3, Math.round(w / 1.10));
+  for (let i = 0; i < count; i++) {
+    const frac = count === 1 ? 0 : i / (count - 1) - 0.5;
+    const u = frac * (w - 0.85);
+    const v = ((i % 2) * 2 - 1) * Math.min(0.20, d * 0.18);
+    const sx = wx + u * cos + v * sin;
+    const sz = wz - u * sin + v * cos;
+    const r = 0.44 + (i % 3) * 0.06;
+    const col = i % 3 === 0 ? P.foliageEvergreen : i % 3 === 1 ? P.foliageA : P.foliageB;
+    m.sphere(r, 7, 5, sx, baseWorldY + 0.72, sz, col, 0, 0.74);
+  }
+}
+
+// Low dark-wood / architectural concrete contemporary bench block (3rd & West North Plaza)
+function addModernBenchBlock(m, wx, wz, baseWorldY, len = 2.4, yaw = 0) {
+  m.wbox(len, 0.54, 0.66, wx, baseWorldY + 0.14, wz, P.twPrecastLight, 4, yaw);
+  m.wbox(len - 0.14, 0.09, 0.58, wx, baseWorldY + 0.45, wz, P.woodDark, 0, yaw);
+}
+
+// Black-framed modern outdoor lounge sofa / seating set with cushions (3rd & West South Patio)
+function addModernLoungeSofa(m, wx, wz, baseWorldY, yaw = 0, len = 2.15) {
   const cos = Math.cos(yaw);
   const sin = Math.sin(yaw);
   const pt = (u, d) => [wx + u * cos + d * sin, wz - u * sin + d * cos];
-  const frameCol = P.steelBlack;
-  const woodCol = modern ? P.woodCedar : P.woodDark;
-
-  // Tabletop
-  m.wbox(1.95, 0.075, 0.86, wx, baseWorldY + 0.76, wz, woodCol, 0, yaw);
-  // Two integrated benches
-  for (const side of [-1, 1]) {
-    const [bx, bz] = pt(0, side * 0.74);
-    m.wbox(1.95, 0.065, 0.34, bx, baseWorldY + 0.45, bz, woodCol, 0, yaw);
-  }
-  // Steel frame crossbars & legs
-  for (const end of [-0.68, 0.68]) {
-    const [fx, fz] = pt(end, 0);
-    m.wbox(0.07, 0.07, 1.56, fx, baseWorldY + 0.39, fz, frameCol, 0, yaw);
-    for (const side of [-0.36, 0.36]) {
-      const [lx, lz] = pt(end, side);
-      m.wbox(0.07, 0.75, 0.07, lx, baseWorldY + 0.375, lz, frameCol, 0, yaw);
+  // Black steel perimeter base & armrests
+  m.wbox(len, 0.07, 0.78, wx, baseWorldY + 0.30, wz, P.steelBlack, 0, yaw);
+  for (const sx of [-len * 0.46, len * 0.46]) {
+    for (const sz of [-0.34, 0.34]) {
+      const [lx, lz] = pt(sx, sz);
+      m.wbox(0.055, 0.32, 0.055, lx, baseWorldY + 0.16, lz, P.steelBlack, 0, yaw);
     }
-    for (const side of [-0.74, 0.74]) {
-      const [lx, lz] = pt(end, side);
-      m.wbox(0.06, 0.44, 0.06, lx, baseWorldY + 0.22, lz, frameCol, 0, yaw);
-    }
+    const [ax, az] = pt(sx, 0);
+    m.wbox(0.06, 0.30, 0.78, ax, baseWorldY + 0.46, az, P.steelBlack, 0, yaw);
   }
+  const [bkx, bkz] = pt(0, -0.35);
+  m.wbox(len, 0.44, 0.06, bkx, baseWorldY + 0.54, bkz, P.steelBlack, 0, yaw);
+  // Warm gray/cream cushions
+  m.wbox(len - 0.16, 0.16, 0.68, wx, baseWorldY + 0.41, wz, P.twCushion, 0, yaw);
+  const [cx, cz] = pt(0, -0.24);
+  m.wbox(len - 0.18, 0.34, 0.16, cx, baseWorldY + 0.64, cz, P.twCushion, 0, yaw, -0.14);
 }
 
-// Raised masonry planter bed with layered native shrubs & ornamental grasses
-function addPlanterBed(m, wx, wz, baseWorldY, w, d, yaw = 0, modern = false) {
-  const wallCol = modern ? P.twCharcoalMid : P.limestone;
-  const capCol = modern ? P.twPrecast : P.limestoneLight;
-  const wallFin = modern ? 4 : 3;
-  m.wbox(w, 0.82, d, wx, baseWorldY + 0.06, wz, wallCol, wallFin, yaw);
-  m.wbox(w + 0.12, 0.09, d + 0.12, wx, baseWorldY + 0.50, wz, capCol, 3, yaw);
-  m.wbox(w - 0.22, 0.08, d - 0.22, wx, baseWorldY + 0.47, wz, P.soilDark, 0, yaw);
-
+// Sleek outdoor counter / kitchen bar with grill hood & barstools (3rd & West South Patio)
+function addOutdoorKitchenBar(m, wx, wz, baseWorldY, yaw = 0) {
   const cos = Math.cos(yaw);
   const sin = Math.sin(yaw);
-  const count = Math.max(2, Math.round(w / 1.15));
+  const pt = (u, d) => [wx + u * cos + d * sin, wz - u * sin + d * cos];
+  // Concrete & dark-charcoal architectural counter base
+  m.wbox(4.8, 0.96, 0.92, wx, baseWorldY + 0.44, wz, P.twCharcoalMid, 4, yaw);
+  // Light precast stone countertop overhang (facing front +d for barstools)
+  const [tx, tz] = pt(0, 0.12);
+  m.wbox(5.05, 0.09, 1.24, tx, baseWorldY + 0.96, tz, P.twPrecastLight, 4, yaw);
+  // Built-in stainless steel grill hood & side access doors
+  const [gx, gz] = pt(-1.05, -0.05);
+  m.wbox(1.12, 0.34, 0.64, gx, baseWorldY + 1.16, gz, P.twStainless, 0, yaw);
+  const [fx, fz] = pt(1.15, -0.04);
+  m.wbox(0.82, 0.06, 0.54, fx, baseWorldY + 1.02, fz, P.twStainless, 0, yaw);
+  // 4 sleek black barstools along the front bar overhang
+  for (const su of [-1.65, -0.55, 0.55, 1.65]) {
+    const [sx, sz] = pt(su, 0.88);
+    m.cyl(0.18, 0.20, 0.04, 8, sx, baseWorldY + 0.02, sz, P.steelBlack, 0);
+    m.cyl(0.035, 0.04, 0.66, 6, sx, baseWorldY + 0.35, sz, P.steelBlack, 0);
+    m.cyl(0.20, 0.19, 0.06, 8, sx, baseWorldY + 0.70, sz, P.woodCedar, 0);
+  }
+}
+
+// Hammock grove cluster: timber/steel posts + catenary-slung Purdue gold / gray / cream hammocks
+function addHammockGrove(m, cx, cz, baseWorldY, radius = 3.2, count = 3, rot = 0.2) {
+  // Subtle circular mulch/gravel grove pad set into the lawn
+  m.cyl(radius + 0.95, radius + 1.0, 0.10, 16, cx, baseWorldY - 0.02, cz, P.soilDark, 0);
+  const posts = [];
   for (let i = 0; i < count; i++) {
-    const u = -((count - 1) * 0.5) * (w - 0.7) / Math.max(1, count - 1) + i * ((w - 0.7) / Math.max(1, count - 1));
-    const v = ((i % 2) * 2 - 1) * Math.min(0.22, d * 0.18);
-    const sx = wx + u * cos + v * sin;
-    const sz = wz - u * sin + v * cos;
-    const r = 0.42 + (i % 3) * 0.07;
-    m.sphere(r, 7, 5, sx, baseWorldY + 0.68, sz, i % 2 === 0 ? P.foliageA : P.foliageB, 0, 0.72);
-    if (i % 2 === 1) {
-      m.cone(0.28, 0.68, 6, sx, baseWorldY + 0.82, sz, P.grassTip, 0);
+    const a = rot + (i / count) * Math.PI * 2;
+    const px = cx + Math.cos(a) * radius;
+    const pz = cz + Math.sin(a) * radius;
+    posts.push([px, pz]);
+    // Sturdy dark-stained timber/steel hammock post with steel cap collar
+    m.wbox(0.22, 2.35, 0.22, px, baseWorldY + 1.05, pz, P.woodDark, 0, a);
+    m.wbox(0.26, 0.12, 0.26, px, baseWorldY + 2.24, pz, P.steelBlack, 0, a);
+  }
+  const palette = [P.hammockGold, P.hammockGray, P.hammockCream];
+  for (let i = 0; i < count; i++) {
+    const [ax, az] = posts[i];
+    const [bx, bz] = posts[(i + 1) % count];
+    const dx = bx - ax;
+    const dz = bz - az;
+    const dist = Math.hypot(dx, dz);
+    const yaw = Math.atan2(-dz, dx);
+    const col = palette[i % palette.length];
+    // 5-segment catenary sling hanging cleanly between posts (y = 1.65 at ends dipping to 0.72 at center)
+    const segs = 5;
+    for (let s = 0; s < segs; s++) {
+      const t0 = 0.08 + (s / segs) * 0.84;
+      const t1 = 0.08 + ((s + 1) / segs) * 0.84;
+      const tm = (t0 + t1) * 0.5;
+      const yAt = (t) => baseWorldY + 0.74 + 3.4 * (t - 0.5) * (t - 0.5);
+      const y0 = yAt(t0);
+      const y1 = yAt(t1);
+      const ym = (y0 + y1) * 0.5;
+      const segLen = Math.hypot((t1 - t0) * dist, y1 - y0) + 0.04;
+      const tilt = Math.atan2(y1 - y0, (t1 - t0) * dist);
+      const mx = ax + dx * tm;
+      const mz = az + dz * tm;
+      // Fabric width tapers near post suspension ropes and widens in the middle
+      const width = 0.24 + (1 - Math.abs(tm - 0.5) * 1.7) * 0.78;
+      m.wbox(segLen, 0.055, width, mx, ym, mz, s === 0 || s === segs - 1 ? P.steelBlack : col, 0, yaw, 0, tilt);
     }
   }
 }
 
-// Black steel inverted-U bike rack row on grounded pad
-function addBikeRack(m, wx, wz, baseWorldY, yaw = 0, hoops = 5) {
-  const len = hoops * 0.72 + 0.5;
-  m.wbox(len, 0.14, 1.05, wx, baseWorldY + 0.02, wz, P.paverMid, 4, yaw);
+// River-rock stormwater swale with smooth cobbles & flat concrete stepping-slab crossings (3rd & West)
+function addRiverRockSwale(m, wx, wz, baseWorldY, len, width, yaw = 0, crossings = []) {
+  const cos = Math.cos(yaw);
+  const sin = Math.sin(yaw);
+  // Recessed gray-tan river-rock gravel bed framed by thin precast curbs
+  m.wbox(len, 0.26, width, wx, baseWorldY - 0.09, wz, P.riverRock, 4, yaw);
+  for (const s of [-1, 1]) {
+    const cx = wx + s * (width * 0.5 + 0.08) * sin;
+    const cz = wz + s * (width * 0.5 + 0.08) * cos;
+    m.wbox(len + 0.16, 0.14, 0.16, cx, baseWorldY + 0.01, cz, P.twPrecastLight, 4, yaw);
+  }
+  // Scattered smooth river cobbles & low native sedge tufts along swale
+  const cobbles = Math.max(5, Math.round(len / 2.2));
+  for (let i = 0; i < cobbles; i++) {
+    const u = ((i + 0.5) / cobbles - 0.5) * (len - 1.2);
+    const v = ((i % 3) - 1) * (width * 0.26);
+    const rx = wx + u * cos + v * sin;
+    const rz = wz - u * sin + v * cos;
+    m.sphere(0.24 + (i % 2) * 0.08, 6, 4, rx, baseWorldY + 0.06, rz, P.riverCobble, 4, 0.45);
+    if (i % 3 === 0) {
+      m.cone(0.26, 0.52, 5, rx + 0.22 * sin, baseWorldY + 0.26, rz + 0.22 * cos, P.grassTip, 0);
+    }
+  }
+  // Flat concrete stepping slabs bridging cleanly across the stormwater swale
+  for (const cu of crossings) {
+    const sx = wx + cu * cos;
+    const sz = wz - cu * sin;
+    m.wbox(1.55, 0.14, width + 0.36, sx, baseWorldY + 0.05, sz, P.twPrecastLight, 4, yaw);
+  }
+}
+
+// Perennial / ornamental grass / mulch planting bed (3rd & West courtyards)
+function addPerennialMulchBed(m, wx, wz, baseWorldY, len, width, yaw = 0) {
+  m.wbox(len, 0.22, width, wx, baseWorldY - 0.04, wz, P.soilDark, 0, yaw);
+  const cos = Math.cos(yaw);
+  const sin = Math.sin(yaw);
+  const count = Math.max(3, Math.round(len / 1.45));
+  for (let i = 0; i < count; i++) {
+    const u = ((i + 0.5) / count - 0.5) * (len - 0.8);
+    const v = ((i % 2) * 2 - 1) * Math.min(0.32, width * 0.24);
+    const px = wx + u * cos + v * sin;
+    const pz = wz - u * sin + v * cos;
+    if (i % 2 === 0) {
+      m.sphere(0.38 + (i % 3) * 0.06, 6, 4, px, baseWorldY + 0.24, pz, i % 4 === 0 ? P.foliageA : P.foliageB, 0, 0.65);
+    } else {
+      m.cone(0.30, 0.66, 5, px, baseWorldY + 0.36, pz, P.grassTip, 0);
+    }
+  }
+}
+
+// Black steel inverted-U loop bike rack row on grounded pad
+function addBikeRack(m, wx, wz, baseWorldY, yaw = 0, hoops = 6) {
+  const len = hoops * 0.72 + 0.48;
+  m.wbox(len, 0.14, 0.92, wx, baseWorldY + 0.02, wz, P.paverMid, 4, yaw);
   const cos = Math.cos(yaw);
   const sin = Math.sin(yaw);
   for (let i = 0; i < hoops; i++) {
     const u = -((hoops - 1) * 0.5) * 0.72 + i * 0.72;
     const cx = wx + u * cos;
     const cz = wz - u * sin;
-    // Two vertical legs + top crossbar forming crisp inverted-U hoop
     for (const s of [-0.30, 0.30]) {
       const lx = cx + s * sin;
       const lz = cz + s * cos;
@@ -746,24 +1097,29 @@ function addBikeRack(m, wx, wz, baseWorldY, yaw = 0, hoops = 5) {
   }
 }
 
-// Classic Purdue courtyard globe lamp post (Honors)
-function addGlobeLamp(m, glow, wx, wz, baseWorldY) {
-  m.cyl(0.16, 0.22, 0.55, 8, wx, baseWorldY + 0.18, wz, P.steelBlack, 0);
-  m.cyl(0.065, 0.09, 3.15, 8, wx, baseWorldY + 1.85, wz, P.steelBlack, 0);
-  m.cyl(0.16, 0.10, 0.16, 8, wx, baseWorldY + 3.45, wz, P.bronzeWarm, 0);
-  glow.sphere(0.24, 9, 7, wx, baseWorldY + 3.70, wz, P.lampWarm);
-  m.cone(0.26, 0.14, 8, wx, baseWorldY + 3.94, wz, P.steelBlack, 0);
+// Classic black Purdue lantern pedestrian light pole (Honors courtyard & 2nd St corridor)
+function addPurdueLanternPole(m, glow, wx, wz, baseWorldY) {
+  m.cyl(0.16, 0.23, 0.62, 8, wx, baseWorldY + 0.22, wz, P.steelBlack, 0);
+  m.cyl(0.065, 0.095, 3.10, 8, wx, baseWorldY + 1.95, wz, P.steelBlack, 0);
+  m.cyl(0.18, 0.10, 0.14, 6, wx, baseWorldY + 3.52, wz, P.steelBlack, 0);
+  // 4-sided lantern glass housing + dark pagoda lantern roof + finial
+  glow.box(0.30, 0.44, 0.30, wx, baseWorldY + 3.80, wz, P.lampWarm);
+  for (const [dx, dz] of [[-0.16, -0.16], [0.16, -0.16], [-0.16, 0.16], [0.16, 0.16]]) {
+    m.wbox(0.035, 0.46, 0.035, wx + dx, baseWorldY + 3.80, wz + dz, P.steelBlack, 0);
+  }
+  m.cone(0.30, 0.22, 4, wx, baseWorldY + 4.13, wz, P.steelBlack, 0);
+  m.cyl(0.025, 0.04, 0.16, 6, wx, baseWorldY + 4.28, wz, P.steelBlack, 0);
 }
 
 // Sleek modern bollard light (3rd and West)
 function addModernBollard(m, glow, wx, wz, baseWorldY) {
-  m.cyl(0.095, 0.105, 0.74, 8, wx, baseWorldY + 0.34, wz, P.twBlack, 0);
-  glow.cyl(0.088, 0.088, 0.18, 8, wx, baseWorldY + 0.79, wz, P.lampWarm);
-  m.cyl(0.10, 0.10, 0.07, 8, wx, baseWorldY + 0.91, wz, P.twBlack, 0);
+  m.cyl(0.09, 0.10, 0.72, 8, wx, baseWorldY + 0.33, wz, P.twBlack, 0);
+  glow.cyl(0.085, 0.085, 0.17, 8, wx, baseWorldY + 0.77, wz, P.lampWarm);
+  m.cyl(0.095, 0.095, 0.065, 8, wx, baseWorldY + 0.89, wz, P.twBlack, 0);
 }
 
 // ============================================================================
-// 1. HONORS COLLEGE & RESIDENCES (NORTH + SOUTH + COURTYARDS)
+// 1. HONORS COLLEGE & RESIDENCES (NORTH + SOUTH + COURTYARDS + 2ND ST)
 // ============================================================================
 
 function buildHonorsCampus(scene, bNorth, bSouth, world, material, glow, signEntries) {
@@ -779,38 +1135,69 @@ function buildHonorsCampus(scene, bNorth, bSouth, world, material, glow, signEnt
 
   const groundY = (x, z) => (world ? world.ground(x, z) : oy);
 
-  // Build one Honors Collegiate Gothic building (North or South)
+  // Build one Honors Collegiate Gothic building (North stepped 5/4 stories, South 5 stories)
   function buildHonorsWing(b, opts) {
-    const { isNorth, signList, portals, chimneys, commonsCheck } = opts;
+    const { isNorth, signList, portals, chimneys, commonsCheck, curtainBays = [] } = opts;
     const baseY = b.y - 1.7;
-    const plinthTop = b.y + 0.95;
-    const podiumTop = b.y + 4.55;
-    const eavesY = b.y + 17.60;
-    const roofRise = 4.00; // eaves 17.60 + rise 4.00 = 21.60m exact!
+    const plinthTop = b.y + 0.90;
+    const podiumTop = b.y + 4.15;
+    const eaves4H = 14.00; // 4-story West U-wings & 3rd St West wing (~17.8m ridge)
+    const eaves5H = 17.20; // 5-story East Russell St spine & corner gable wings (~21.2m ridge)
 
-    // 1. Grounded Indiana-limestone 1st-floor academic podium + warm Purdue red brick upper floors
+    // 1. Stepped real-world massing:
+    //    1-story Indiana-limestone water-table podium + red brick stories + steep dark charcoal slate roof
     m.extrudeRing(b.ring, baseY, plinthTop - baseY, P.limestoneShade, 3, b.holes);
     m.extrudeRing(b.ring, plinthTop, podiumTop - plinthTop, P.limestone, 3, b.holes);
-    m.extrudeRing(b.ring, podiumTop, eavesY - podiumTop, P.honorsBrick, 1, b.holes);
 
-    // 2. Steep dark-slate Collegiate Gothic pitched roof (ridge at 21.6m)
-    addPitchedRoof(m, b.ring, eavesY - 0.06, roofRise, 0.48, P.slateDark);
+    if (isNorth) {
+      // Full footprint rises to 4-story eaves (14.0m) with pitched slate roof (ridge 17.8m)
+      m.extrudeRing(b.ring, podiumTop, (b.y + eaves4H) - podiumTop, P.honorsBrick, 1, b.holes);
+      addPitchedRoof(m, b.ring, b.y + eaves4H - 0.06, 3.80, 0.46, P.slateDark);
 
-    // 3. Rhythmic Collegiate Gothic facades: stringcourses, limestone vertical pier bays,
-    //    double-height Honors Commons storefronts, dorm windows & roof dormers
+      // East Russell St Spine & corner gable wings (x >= -496.0) step up to 5 stories (eaves 17.2m, ridge 21.2m)
+      const eastSpine = clipRingXGe(b.ring, -496.0);
+      if (eastSpine.length >= 3) {
+        m.extrudeRing(eastSpine, b.y + eaves4H, eaves5H - eaves4H, P.honorsBrick, 1);
+        addPitchedRoof(m, eastSpine, b.y + eaves5H - 0.06, 4.00, 0.48, P.slateDark);
+        // Clean limestone eaves trim along the two west-facing step-down walls above the 4-story U-wings
+        for (const [z0, z1] of [[166.5, 178.7], [220.7, 232.4]]) {
+          const zMid = (z0 + z1) * 0.5;
+          const zLen = z1 - z0;
+          m.wbox(0.32, 0.34, zLen + 0.2, -496.02, b.y + eaves5H - 0.14, zMid, P.limestoneLight, 3);
+        }
+      }
+    } else {
+      // Honors South along N Russell St is full 5 stories (eaves 17.2m, ridge 21.2m)
+      m.extrudeRing(b.ring, podiumTop, (b.y + eaves5H) - podiumTop, P.honorsBrick, 1, b.holes);
+      addPitchedRoof(m, b.ring, b.y + eaves5H - 0.06, 4.00, 0.48, P.slateDark);
+    }
+
+    // 2. Collegiate Gothic facades: stringcourses, limestone piers, double-height Commons,
+    //    stepped brick/limestone gable parapets, and dark-clad shed/hipped dormers
     visitRingEdges(m, b.ring, b.y, 3.8, (wall, e) => {
-      const { span, mx, mz } = e;
+      const { span, mx, mz, nx, nz } = e;
+      const isFiveStory = !isNorth || mx >= -496.2;
+      const eavesH = isFiveStory ? eaves5H : eaves4H;
 
       // Continuous Indiana-limestone watertable, podium cornice, upper sill band & eaves cornice
-      wall.box(span + 0.16, 0.22, 0.24, 0, 0.96, 0.08, P.limestoneLight, 3);
-      wall.box(span + 0.22, 0.34, 0.34, 0, 4.56, 0.13, P.limestoneLight, 3);
-      wall.box(span + 0.16, 0.16, 0.22, 0, 14.32, 0.07, P.limestone, 3);
-      wall.box(span + 0.28, 0.38, 0.44, 0, 17.46, 0.18, P.limestoneLight, 3);
+      wall.box(span + 0.16, 0.22, 0.24, 0, 0.90, 0.08, P.limestoneLight, 3);
+      wall.box(span + 0.22, 0.32, 0.32, 0, 4.16, 0.12, P.limestoneLight, 3);
+      if (isFiveStory) {
+        wall.box(span + 0.16, 0.16, 0.22, 0, 13.95, 0.07, P.limestone, 3);
+      }
+      wall.box(span + 0.28, 0.36, 0.42, 0, eavesH - 0.14, 0.17, P.limestoneLight, 3);
 
-      // Check whether this edge carries double-height Honors Commons storefronts
+      // Check if this edge hosts any full-height 5-story projecting limestone-and-glass curtain bay
+      const edgeCurtains = curtainBays.filter((cb) => cb.edge === e.i);
+      for (const cb of edgeCurtains) {
+        addLimestoneCurtainBay(wall, cb.u, cb.w, cb.projD || 0.92, eavesH, b.y);
+      }
+
       const isCommons = commonsCheck(e);
+      const isSouthGableColonnade = isNorth && e.i === 29; // North south gable facing 2nd St
+      const isBehindPavilion = (wx, wz) => isNorth && nx < -0.85 && wz >= 191.0 && wz <= 209.6;
 
-      // Rhythmic vertical limestone pier bays + dorm windows (Floors 2-5)
+      // Rhythmic vertical limestone pier bays + residential windows
       const bayPitch = 3.25;
       const bays = Math.floor((span - 1.2) / bayPitch);
       if (bays >= 1) {
@@ -821,114 +1208,146 @@ function buildHonorsCampus(scene, bNorth, bSouth, world, material, glow, signEnt
           const u = startU + bi * step;
           const [wx, wz] = wall.worldPoint(u, 0.1);
 
-          // Skip ground-floor window right behind an entrance portal
-          let nearPortal = false;
-          for (const p of portals) {
-            if (Math.hypot(wx - p.x, wz - p.z) < p.openW * 0.55 + 1.4) {
-              nearPortal = true;
+          // Skip bays occluded by projecting full-height curtain bays
+          let inCurtainBay = false;
+          for (const cb of edgeCurtains) {
+            if (Math.abs(u - cb.u) < cb.w * 0.5 + 0.45) {
+              inCurtainBay = true;
               break;
             }
           }
+          if (inCurtainBay) continue;
 
-          // Vertical limestone pier dividing every 2-3 bays for authentic Collegiate Gothic rhythm
+          // Skip ground-floor windows behind portals, limestone colonnade, or projecting Honors Hall pavilion
+          let nearPortal = isSouthGableColonnade;
+          if (!nearPortal) {
+            for (const p of portals) {
+              if (Math.hypot(wx - p.x, wz - p.z) < p.openW * 0.55 + 1.4) {
+                nearPortal = true;
+                break;
+              }
+            }
+          }
+          const behindPav = isBehindPavilion(wx, wz);
+
+          // Vertical limestone pier every 3 bays
           if (bi > 0 && bi % 3 === 0) {
-            wall.box(0.46, 16.55, 0.26, u - step * 0.5, 9.22, 0.10, P.limestone, 3);
-            wall.box(0.58, 0.24, 0.34, u - step * 0.5, 17.48, 0.14, P.limestoneLight, 3);
+            wall.box(0.44, eavesH - 0.95, 0.24, u - step * 0.5, (eavesH + 0.95) * 0.5, 0.09, P.limestone, 3);
+            wall.box(0.56, 0.24, 0.32, u - step * 0.5, eavesH - 0.12, 0.13, P.limestoneLight, 3);
           }
 
-          // Ground floor (Floor 1) glazing: double-height Commons storefront OR tall limestone-framed academic window
-          if (!nearPortal) {
+          // Floor 1 glazing
+          if (!nearPortal && !behindPav) {
             if (isCommons) {
-              // Double-height glazed Honors Hall / Academic Commons bay spanning Floor 1 & Floor 2!
-              const cw = Math.min(2.35, step - 0.55);
-              wall.box(cw + 0.18, 6.85, 0.12, u, 4.10, 0.06, P.bronzeDark, 0);
-              const f1Tag = windowFinish(true, wx, b.y + 2.2, wz, 'lobby');
-              const f2Tag = windowFinish(true, wx, b.y + 6.0, wz, 'curtain');
-              wall.quad(cw, 3.30, u, 2.35, 0.14, P.glassWarmB, f1Tag);
-              wall.quad(cw, 2.55, u, 6.10, 0.14, P.glassWarmA, f2Tag);
-              // Bronze spandrel transom & slim central mullion
-              wall.box(cw + 0.22, 0.44, 0.22, u, 4.46, 0.12, P.limestoneLight, 3);
-              wall.quad(0.07, 6.75, u, 4.10, 0.16, P.bronzeDark, 0);
-              wall.box(cw + 0.30, 0.22, 0.26, u, 7.62, 0.12, P.limestoneLight, 3);
+              const cw = Math.min(2.30, step - 0.55);
+              wall.box(cw + 0.18, 6.45, 0.12, u, 3.85, 0.06, P.bronzeDark, 0);
+              wall.quad(cw, 3.05, u, 2.25, 0.14, P.glassWarmB, windowFinish(true, wx, b.y + 2.2, wz, 'lobby'));
+              wall.quad(cw, 2.40, u, 5.75, 0.14, P.glassWarmA, windowFinish(true, wx, b.y + 5.8, wz, 'curtain'));
+              wall.box(cw + 0.22, 0.40, 0.20, u, 4.18, 0.11, P.limestoneLight, 3);
+              wall.quad(0.07, 6.35, u, 3.85, 0.16, P.bronzeDark, 0);
+              wall.box(cw + 0.28, 0.20, 0.24, u, 7.16, 0.11, P.limestoneLight, 3);
             } else {
-              // Standard tall 1st-floor limestone academic window
-              const w1 = Math.min(1.65, step - 0.85);
+              const w1 = Math.min(1.62, step - 0.85);
               const warm1 = hash01(wx, 1, wz) < 0.65;
-              wall.box(w1 + 0.22, 0.14, 0.22, u, 1.38, 0.08, P.limestoneLight, 3);
-              wall.box(w1 + 0.24, 0.18, 0.22, u, 3.66, 0.08, P.limestoneLight, 3);
-              wall.quad(w1 + 0.10, 2.16, u, 2.52, 0.06, P.bronzeDark, 0);
-              wall.quad(w1, 2.04, u, 2.52, 0.095, warm1 ? P.glassWarmA : P.glassCoolA, windowFinish(warm1, wx, b.y + 2.5, wz, 'lobby'));
-              wall.quad(0.055, 2.04, u, 2.52, 0.115, P.bronzeDark, 0);
+              wall.box(w1 + 0.22, 0.14, 0.20, u, 1.32, 0.07, P.limestoneLight, 3);
+              wall.box(w1 + 0.24, 0.18, 0.20, u, 3.48, 0.07, P.limestoneLight, 3);
+              wall.quad(w1 + 0.10, 2.02, u, 2.40, 0.055, P.bronzeDark, 0);
+              wall.quad(w1, 1.90, u, 2.40, 0.09, warm1 ? P.glassWarmA : P.glassCoolA, windowFinish(warm1, wx, b.y + 2.4, wz, 'lobby'));
+              wall.quad(0.055, 1.90, u, 2.40, 0.11, P.bronzeDark, 0);
             }
           }
 
-          // Upper residential dorm windows (Floors 2-5; skip Floor 2 if double-height Commons already fills it)
-          const floors = isCommons && !nearPortal ? [9.35, 12.55, 15.70] : [6.15, 9.35, 12.55, 15.70];
-          const winW = Math.min(1.42, step - 0.95);
+          // Upper residential dorm windows (4-story wings: Floors 2-4; 5-story spine: Floors 2-5)
+          const skipFloor2 = (isCommons && !nearPortal) || behindPav;
+          const allUpper = isFiveStory ? [5.75, 8.95, 12.15, 15.35] : [5.75, 8.95, 12.15];
+          const floors = skipFloor2 ? allUpper.slice(1) : allUpper;
+          const winW = Math.min(1.40, step - 0.95);
           for (const wy of floors) {
             const h = hash01(wx, wy, wz);
             const warm = h < 0.64;
             const gCol = warm ? (h < 0.32 ? P.glassWarmA : P.glassWarmB) : (h < 0.82 ? P.glassCoolA : P.glassCoolB);
             const fTag = windowFinish(warm, wx, b.y + wy, wz, 'dorm');
-            // Limestone sill + lintel with Collegiate Gothic keystone
-            wall.box(winW + 0.24, 0.12, 0.18, u, wy - 0.94, 0.07, P.limestoneLight, 3);
-            wall.box(winW + 0.26, 0.18, 0.18, u, wy + 0.96, 0.07, P.limestoneLight, 3);
-            wall.box(0.22, 0.26, 0.20, u, wy + 0.99, 0.09, P.limestone, 3);
-            // Recessed bronze frame + living glass + Gothic cross mullion
-            wall.quad(winW + 0.10, 1.80, u, wy, 0.045, P.bronzeDark, 0);
-            wall.quad(winW, 1.70, u, wy, 0.08, gCol, fTag);
-            wall.quad(0.05, 1.70, u, wy, 0.10, P.bronzeDark, 0);
-            wall.quad(winW, 0.05, u, wy + 0.18, 0.10, P.bronzeDark, 0);
+            wall.box(winW + 0.22, 0.12, 0.16, u, wy - 0.90, 0.06, P.limestoneLight, 3);
+            wall.box(winW + 0.24, 0.17, 0.16, u, wy + 0.92, 0.06, P.limestoneLight, 3);
+            wall.box(0.20, 0.24, 0.18, u, wy + 0.95, 0.08, P.limestone, 3);
+            wall.quad(winW + 0.10, 1.72, u, wy, 0.045, P.bronzeDark, 0);
+            wall.quad(winW, 1.62, u, wy, 0.08, gCol, fTag);
+            wall.quad(0.05, 1.62, u, wy, 0.10, P.bronzeDark, 0);
+            wall.quad(winW, 0.05, u, wy + 0.16, 0.10, P.bronzeDark, 0);
           }
         }
       }
 
-      // Projecting Collegiate Gothic limestone-coped gable accent on signature pavilions
-      const isGablePavilion =
-        (span >= 6.8 && span <= 11.2 && (Math.abs(mz - 158.4) < 1.5 || Math.abs(mz - 244.6) < 1.5 || Math.abs(mz - 265.4) < 1.5)) ||
-        (span >= 20.0 && Math.abs(mz - 358.3) < 1.5);
-      if (isGablePavilion) {
-        const gw = Math.min(span * 0.44, 4.4);
-        wall.extrude([[-gw, 0], [gw, 0], [0, 3.35]], 1.45, 0, 17.48, -1.35, P.honorsBrick, 1);
-        wall.extrude([[-gw - 0.22, -0.05], [gw + 0.22, -0.05], [0, 3.60]], 0.34, 0, 17.52, -0.06, P.limestoneLight, 3);
-        wall.quad(1.45, 1.65, 0, 18.65, 0.30, P.glassWarmB, windowFinish(true, mx, b.y + 18.7, mz, 'dorm'));
-        wall.quad(0.06, 1.65, 0, 18.65, 0.32, P.bronzeDark, 0);
+      // Stepped brick & Indiana-limestone Collegiate Gothic gable parapet walls on signature wings
+      const isSteppedGable =
+        (isNorth && (e.i === 42 || e.i === 29 || e.i === 49 || e.i === 20)) ||
+        (!isNorth && (e.i === 4 || e.i === 22));
+      if (isSteppedGable) {
+        const gw = Math.min(span * 0.44, 4.6);
+        const gh = isFiveStory ? 3.55 : 3.25;
+        wall.extrude([[-gw, 0], [gw, 0], [0, gh]], 1.45, 0, eavesH - 0.08, -1.36, P.honorsBrick, 1);
+        // Stepped crow-stepped brick & limestone parapet blocks rising up both gable rakes
+        const steps = 4;
+        for (let st = 0; st < steps; st++) {
+          const frac = (st + 0.5) / steps;
+          const sw = (gw / steps) + 0.22;
+          const sy = eavesH + frac * gh;
+          const su = (1 - frac) * gw;
+          for (const side of [-1, 1]) {
+            wall.box(sw, 0.52, 0.36, side * su, sy - 0.12, -0.02, P.honorsBrickDeep, 1);
+            wall.box(sw + 0.14, 0.16, 0.44, side * su, sy + 0.18, 0.00, P.limestoneLight, 3);
+          }
+        }
+        // Central limestone apex finial cap
+        wall.box(0.84, 0.58, 0.46, 0, eavesH + gh + 0.12, 0.00, P.limestoneLight, 3);
+        // Gothic paired attic lancet window inside the gable tympanum
+        wall.box(1.78, 0.14, 0.22, 0, eavesH + 0.56, 0.10, P.limestoneLight, 3);
+        wall.quad(1.52, 1.56, 0, eavesH + 1.42, 0.13, P.glassWarmB, windowFinish(true, mx, b.y + eavesH + 1.4, mz, 'dorm'));
+        wall.quad(0.08, 1.56, 0, eavesH + 1.42, 0.15, P.bronzeDark, 0);
       }
 
-      // Limestone-trimmed Collegiate Gothic roof dormers along major wings
-      if (span >= 12.5) {
+      // 5th-floor dark-clad shed/hipped dormers tucked cleanly inside the steep dark charcoal slate roof
+      if (span >= 12.0 && !isSteppedGable) {
         const dCount = Math.max(2, Math.min(6, Math.floor(span / 8.8)));
         const dStep = (span - 4.4) / dCount;
         for (let di = 0; di < dCount; di++) {
           const du = -((dCount - 1) * 0.5) * dStep + di * dStep;
-          const [dwx, dwz] = wall.worldPoint(du, -0.8);
-          const dWarm = hash01(dwx, 19.0, dwz) < 0.58;
-          wall.box(1.92, 2.05, 2.15, du, 18.55, -0.92, P.limestone, 3);
-          wall.extrude([[-1.12, 0], [1.12, 0], [0, 0.96]], 2.35, du, 19.56, -2.02, P.slateMid, 2);
-          wall.box(2.12, 0.14, 0.28, du, 19.56, 0.18, P.limestoneLight, 3);
-          wall.quad(1.22, 1.38, du, 18.52, 0.19, dWarm ? P.glassWarmA : P.glassCoolB, windowFinish(dWarm, dwx, b.y + 18.5, dwz, 'dorm'));
-          wall.quad(0.05, 1.38, du, 18.52, 0.21, P.bronzeDark, 0);
+          const [dwx, dwz] = wall.worldPoint(du, -0.9);
+          const dWarm = hash01(dwx, eavesH + 1.2, dwz) < 0.58;
+          // Dark charcoal slate-clad shed/hipped dormer body tucked into steep roof slope
+          wall.box(2.15, 1.88, 2.25, du, eavesH + 0.92, -1.08, P.slateMid, 2);
+          // Shallow sloped hipped/shed dark-charcoal roof hood
+          wall.box(2.42, 0.16, 2.48, du, eavesH + 1.90, -1.06, P.slateDark, 2);
+          wall.extrude([[-1.18, 0], [1.18, 0], [0.72, 0.46], [-0.72, 0.46]], 2.32, du, eavesH + 1.96, -2.26, P.slateDark, 2);
+          // Recessed dark-bronze paired dormer window
+          wall.quad(1.52, 1.24, du, eavesH + 0.94, 0.06, P.bronzeDark, 0);
+          wall.quad(1.38, 1.12, du, eavesH + 0.94, 0.085, dWarm ? P.glassWarmA : P.glassCoolB, windowFinish(dWarm, dwx, b.y + eavesH + 1.0, dwz, 'dorm'));
+          wall.quad(0.06, 1.12, du, eavesH + 0.94, 0.105, P.bronzeDark, 0);
         }
       }
     });
 
-    // 4. Brick Collegiate Gothic chimney accents with stepped Indiana-limestone caps
+    // 3. Tall red-brick Collegiate Gothic chimneys with stepped Indiana-limestone caps
     for (const [cx, cz] of chimneys) {
-      m.wbox(1.45, 5.2, 1.15, cx, b.y + 19.8, cz, P.honorsBrickDeep, 1);
-      m.wbox(1.68, 0.26, 1.38, cx, b.y + 22.35, cz, P.limestoneLight, 3);
-      m.wbox(1.26, 0.28, 0.96, cx, b.y + 22.62, cz, P.limestone, 3);
+      m.wbox(1.56, 5.8, 1.26, cx, b.y + 20.1, cz, P.honorsBrickDeep, 1);
+      m.wbox(1.74, 0.24, 1.44, cx, b.y + 22.65, cz, P.limestone, 3);
+      m.wbox(1.92, 0.28, 1.62, cx, b.y + 23.02, cz, P.limestoneLight, 3);
+      m.wbox(1.36, 0.26, 1.06, cx, b.y + 23.28, cz, P.limestone, 3);
+      // Paired dark clay chimney pots
+      m.cyl(0.18, 0.22, 0.44, 6, cx, b.y + 23.58, cz - 0.28, P.bronzeDark, 0);
+      m.cyl(0.18, 0.22, 0.44, 6, cx, b.y + 23.58, cz + 0.28, P.bronzeDark, 0);
     }
 
-    // 5. Projecting bronze & Indiana-limestone entry canopies + grounded vestibules
+    // 4. Grounded architectural entry portals
     for (const p of portals) {
       const pf = m.wallFrame(p.x, b.y, p.z, p.nx, p.nz);
       addGroundedVestibule(pf, b.y, world, {
         openW: p.openW,
         openH: 2.95,
         canopyW: p.canopyW,
-        canopyD: p.canopyD || 2.55,
-        canopyBot: p.canopyBot || 3.85,
-        canopyThick: 0.56,
+        canopyD: p.canopyD || 2.50,
+        canopyBot: p.canopyBot || 3.70,
+        canopyThick: 0.54,
         canopyColor: P.bronzeDark,
         trimColor: P.limestoneLight,
         trimFinish: 3,
@@ -941,22 +1360,70 @@ function buildHonorsCampus(scene, bNorth, bSouth, world, material, glow, signEnt
       });
     }
 
-    // North-only inner U-courtyard glazed patio portal
+    // 5. Honors North unique projecting architectural features:
     if (isNorth) {
-      const cf = m.wallFrame(-495.8, b.y, 200.3, -1.0, 0.01);
-      addGroundedVestibule(cf, b.y, world, {
-        openW: 3.4,
-        openH: 2.90,
-        canopyW: 6.4,
-        canopyD: 2.1,
-        canopyBot: 3.75,
-        canopyThick: 0.46,
-        canopyColor: P.bronzeDark,
-        trimColor: P.limestoneLight,
-        trimFinish: 3,
-        postColor: P.limestone,
-        postFinish: 3,
-      });
+      // A) 1-story flat-roofed Indiana limestone entrance colonnade/portal on South Gable facing 2nd St (e29)
+      //    3 recessed glazed bays + central double glass doors, NO projecting metal awning!
+      const sf = m.wallFrame(-483.45, b.y, 244.65, 0.01, 1.0);
+      addLimestoneColonnadePortal(sf, b.y, world, glow);
+
+      // B) 3rd St & N Russell St NE Corner Pier wrapping the two 5-story curtain-wall bays at (-473.3, 161.1)
+      m.wbox(1.15, eaves5H + 0.55, 1.15, -472.95, b.y + (eaves5H + 0.55) * 0.5 - 0.2, 160.75, P.limestone, 3);
+      m.wbox(1.36, 0.52, 1.36, -472.95, b.y + eaves5H + 0.18, 160.75, P.limestoneLight, 3);
+
+      // C) 1.5-2 story flat-roofed projecting Honors Hall / Commons glass pavilion centered inside North's U-courtyard
+      //    Projects west from east courtyard wall (x = -495.8) to x = -499.4, z = 191.5..209.1
+      const pavW = 17.6;
+      const pavD = 3.7;
+      const pavH = 7.45;
+      const pavX = -495.75 - pavD * 0.5; // -497.60 (west face at -499.45)
+      const pavZ = 200.3;
+      const pavG = groundY(-499.5, pavZ);
+      const pavBot = pavG - 0.9;
+
+      // Grounded Indiana limestone base watertable + flat dark roof slab
+      m.wbox(pavD + 0.2, (b.y + 0.95) - pavBot, pavW + 0.2, pavX, (b.y + 0.95 + pavBot) * 0.5, pavZ, P.limestoneShade, 3);
+      // Backing enclosure shell (brick parapet upper band y=6.25..7.35 + overhanging limestone coping y=7.35..7.60)
+      m.wbox(pavD, 1.12, pavW, pavX, b.y + 6.80, pavZ, P.honorsBrick, 1);
+      m.wbox(pavD + 0.28, 0.26, pavW + 0.28, pavX, b.y + 7.46, pavZ, P.limestoneLight, 3);
+      m.wbox(pavD - 0.35, 0.10, pavW - 0.35, pavX, b.y + 7.12, pavZ, P.slateMid, 2);
+
+      // Large multi-pane floor-to-ceiling Honors Hall curtain-wall glazing on West, North & South pavilion faces
+      const wf = m.wallFrame(-499.45, b.y, pavZ, -1.0, 0.0);
+      // 6 slim Indiana-limestone structural piers dividing the west curtain wall into 5 dramatic glazed bays
+      for (let pi = 0; pi <= 5; pi++) {
+        const pu = -pavW * 0.5 + (pi / 5) * pavW;
+        wf.box(0.46, 5.55, 0.52, pu, 3.60, -0.10, P.limestone, 3);
+      }
+      // Continuous bronze curtain wall & floor-to-ceiling multi-pane glass across all 5 bays
+      for (let bi = 0; bi < 5; bi++) {
+        const bu = -pavW * 0.5 + ((bi + 0.5) / 5) * pavW;
+        const bw = pavW / 5 - 0.46;
+        const [gwx, gwz] = wf.worldPoint(bu, 0.05);
+        const isCenterDoor = bi === 2;
+        wf.box(bw + 0.08, 5.40, 0.20, bu, 3.60, -0.06, P.bronzeDark, 0);
+        wf.quad(bw, 2.75, bu, 2.30, 0.06, P.glassWarmB, windowFinish(true, gwx, b.y + 2.3, gwz, 'lobby'));
+        wf.quad(bw, 2.25, bu, 5.10, 0.06, P.glassWarmA, windowFinish(true, gwx, b.y + 5.1, gwz, 'curtain'));
+        // Multi-pane dark bronze mullions + mid-height transom
+        wf.quad(bw, 0.14, bu, 3.82, 0.08, P.bronzeDark, 0);
+        wf.quad(0.06, 5.30, bu - bw * 0.25, 3.60, 0.08, P.bronzeDark, 0);
+        wf.quad(0.06, 5.30, bu + bw * 0.25, 3.60, 0.08, P.bronzeDark, 0);
+        if (isCenterDoor) {
+          wf.quad(0.08, 2.65, bu, 2.22, 0.085, P.bronzeDark, 0);
+          wf.quad(bw, 0.22, bu, 1.02, 0.085, P.bronzeDark, 0);
+          for (const s of [-1, 1]) {
+            wf.quad(0.65, 0.05, bu + s * 0.48, 1.98, 0.10, P.limestoneLight, 0);
+          }
+        }
+      }
+      // Glazed North & South return walls of the Honors Hall pavilion
+      for (const [rz, rnz] of [[pavZ - pavW * 0.5, -1.0], [pavZ + pavW * 0.5, 1.0]]) {
+        const rf = m.wallFrame(pavX, b.y, rz, 0.0, rnz);
+        rf.box(pavD - 0.5, 5.40, 0.18, 0, 3.60, -0.04, P.bronzeDark, 0);
+        rf.quad(pavD - 0.65, 5.15, 0, 3.60, 0.06, P.glassWarmA, windowFinish(true, pavX, b.y + 3.6, rz, 'curtain'));
+        rf.quad(0.06, 5.15, 0, 3.60, 0.08, P.bronzeDark, 0);
+        rf.quad(pavD - 0.65, 0.12, 0, 3.82, 0.08, P.bronzeDark, 0);
+      }
     }
   }
 
@@ -968,19 +1435,27 @@ function buildHonorsCampus(scene, bNorth, bSouth, world, material, glow, signEnt
       isNorth: true,
       signList: northSignPlacements,
       commonsCheck: (e) =>
-        (e.nx > 0.85 && e.span > 15) || // Russell St grand east academic commons
-        (e.nz < -0.85 && e.span > 6.5 && e.mz < 166) || // Third St academic commons
-        (e.nx < -0.85 && e.span > 14 && e.mx > -498 && e.mz > 182 && e.mz < 218), // Inner U-courtyard lounge
-      portals: [
-        { x: -472.75, z: 202.90, nx: 1.0, nz: -0.02, openW: 4.2, canopyW: 9.6, canopyD: 2.75, signed: true },
-        { x: -512.70, z: 164.72, nx: -0.01, nz: -1.0, openW: 3.6, canopyW: 8.0, canopyD: 2.45, signed: true },
+        (e.nx > 0.85 && e.span > 15) ||
+        (e.nz < -0.85 && e.span > 6.5 && e.mz < 166),
+      curtainBays: [
+        // 3rd St & N Russell St NE corner 5-story projecting limestone-and-glass curtain-wall bays
+        { edge: 39, u: 0.4, w: 6.2, projD: 0.90 },
+        { edge: 40, u: -0.2, w: 5.8, projD: 0.90 },
+        // Projecting 5-story bays along N Russell St East facade (e37 & e35 flanking entrance)
+        { edge: 37, u: 0.0, w: 5.4, projD: 0.72 },
+        { edge: 35, u: -16.8, w: 6.4, projD: 0.92 },
+        { edge: 35, u: 16.8, w: 6.4, projD: 0.92 },
       ],
+      portals: [
+        { x: -472.75, z: 202.90, nx: 1.0, nz: -0.02, openW: 4.2, canopyW: 9.6, canopyD: 2.70, signed: true },
+        { x: -512.70, z: 164.72, nx: -0.01, nz: -1.0, openW: 3.6, canopyW: 8.0, canopyD: 2.40, signed: true },
+      ],
+      // 4 tall red-brick chimneys along North's main East Spine ridge
       chimneys: [
-        [-483.8, 176.5],
-        [-483.8, 203.0],
-        [-483.8, 228.5],
-        [-512.0, 171.8],
-        [-512.0, 228.0],
+        [-483.8, 171.0],
+        [-483.8, 192.5],
+        [-483.8, 213.5],
+        [-483.8, 232.5],
       ],
     });
   }
@@ -989,140 +1464,133 @@ function buildHonorsCampus(scene, bNorth, bSouth, world, material, glow, signEnt
     buildHonorsWing(bSouth, {
       isNorth: false,
       signList: southSignPlacements,
-      commonsCheck: (e) =>
-        (e.nx > 0.85 && e.span > 14 && e.mz < 330), // Russell St east Honors Commons
+      commonsCheck: (e) => e.nx > 0.85 && e.span > 14 && e.mz < 330,
+      curtainBays: [
+        // Full-height 5-story projecting limestone-and-glass curtain-wall bays along South N Russell St facade
+        { edge: 9, u: 0.0, w: 6.2, projD: 0.88 },
+        { edge: 19, u: 0.0, w: 6.6, projD: 0.88 },
+      ],
       portals: [
-        { x: -468.10, z: 314.10, nx: 1.0, nz: -0.01, openW: 4.0, canopyW: 8.8, canopyD: 2.65, signed: true },
-        // North entrance facing 2nd St promenade
+        { x: -468.10, z: 314.10, nx: 1.0, nz: -0.01, openW: 4.0, canopyW: 8.8, canopyD: 2.60, signed: true },
         { x: -483.60, z: 265.35, nx: 0.0, nz: -1.0, openW: 3.2, canopyW: 6.4, canopyD: 1.85, canopyBot: 3.55, signed: true },
       ],
       chimneys: [
-        [-483.2, 285.0],
-        [-480.0, 318.0],
-        [-480.0, 345.0],
+        [-483.0, 281.0],
+        [-479.8, 314.0],
+        [-479.8, 344.0],
       ],
     });
   }
 
   // --------------------------------------------------------------------------
-  // HONORS COURTYARD & FIRE-PIT PATIO + 2ND ST TERRACES + WEST LAWN NOOK
+  // HONORS INNER NORTH U-COURTYARD & OPEN-AIR 2ND ST CORRIDOR
   // --------------------------------------------------------------------------
 
-  // A) Honors North Inner U-Courtyard Fire-Pit Oasis centered at (-508.5, 200.0)
-  //    Fits cleanly inside curved OSM courtyard loop (x = -521..-497, z = 183..217)
+  // A) Honors North Inner U-Courtyard:
+  //    1) Brick/tan stone-paved outdoor café dining terrace right outside Honors Hall glass pavilion
+  //    2) Circular Indiana-limestone outdoor fire pit + curved built-in stone seating ledges
   {
-    const fx = -508.5;
+    // 1. Brick & tan-stone outdoor terrace directly west of the projecting Honors Hall pavilion (-499.45)
+    const tx = -502.3;
+    const tz = 200.3;
+    const ty = groundY(tx, tz) + 0.26;
+    m.wbox(5.6, 0.70, 18.8, tx, ty - 0.33, tz, P.limestoneShade, 3);
+    m.wbox(5.2, 0.05, 18.4, tx, ty + 0.015, tz, P.paverBrick, 1);
+    m.wbox(4.2, 0.06, 17.2, tx, ty + 0.025, tz, P.paverLight, 3);
+    // Central brick-paver path connecting pavilion doors straight to the circular fire-pit ring
+    m.wbox(3.4, 0.065, 2.8, -504.8, ty + 0.028, 200.3, P.paverBrick, 1);
+
+    // 4 outdoor café dining tables & chairs on the brick/tan stone terrace flanking the central walkway
+    for (const [cx, cz, r] of [
+      [-502.1, 193.5, 0.35],
+      [-502.1, 197.2, 0.75],
+      [-502.1, 203.4, 0.20],
+      [-502.1, 207.1, 0.60],
+    ]) {
+      addCafeTableSet(m, cx, cz, ty + 0.05, {
+        tableCol: P.limestoneLight,
+        chairCol: P.bronzeWarm,
+        legCol: P.steelBlack,
+        chairs: 4,
+        rot: r,
+      });
+    }
+
+    // 2. Circular Indiana-limestone outdoor fire pit & curved built-in stone seating ledges at (-511.2, 200.0)
+    const fx = -511.2;
     const fz = 200.0;
-    const fy = groundY(fx, fz) + 0.28;
+    const fy = groundY(fx, fz) + 0.26;
 
-    // Circular Indiana-limestone patio deck with contrasting Purdue red-brick perimeter band
-    m.cyl(7.55, 7.65, 0.72, 24, fx, fy - 0.34, fz, P.limestoneShade, 3);
-    m.cyl(7.42, 7.42, 0.05, 24, fx, fy + 0.01, fz, P.paverBrick, 1);
-    m.cyl(6.75, 6.75, 0.06, 24, fx, fy + 0.025, fz, P.paverLight, 3);
+    m.cyl(6.25, 6.35, 0.70, 22, fx, fy - 0.33, fz, P.limestoneShade, 3);
+    m.cyl(6.12, 6.12, 0.05, 22, fx, fy + 0.01, fz, P.paverBrick, 1);
+    m.cyl(5.50, 5.50, 0.06, 22, fx, fy + 0.025, fz, P.paverLight, 3);
 
-    // Circular Indiana-limestone outdoor fire pit + warm glowing ember core
     addFirePit(m, glow, fx, fz, fy + 0.05, {
-      radius: 1.48,
-      wallH: 0.58,
+      radius: 1.45,
+      wallH: 0.56,
       wallColor: P.limestone,
       capColor: P.limestoneLight,
     });
 
-    // 6 wood-slat Adirondack lounge benches facing inward around the fire pit
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2 + 0.26;
-      const bx = fx + Math.cos(a) * 3.35;
-      const bz = fz + Math.sin(a) * 3.35;
-      const yaw = Math.atan2(fx - bx, fz - bz);
-      addLoungeBench(m, bx, bz, fy + 0.04, yaw, 1.65, false);
+    // 3 sweeping curved built-in Indiana-limestone seating ledges encircling the fire pit (with open walkways)
+    addCurvedSeatWall(m, fx, fz, 4.55, -Math.PI * 0.80, -Math.PI * 0.24, 6, fy + 0.04, P.limestone, P.limestoneLight, 3);
+    addCurvedSeatWall(m, fx, fz, 4.55, Math.PI * 0.24, Math.PI * 0.80, 6, fy + 0.04, P.limestone, P.limestoneLight, 3);
+    addCurvedSeatWall(m, fx, fz, 4.55, Math.PI * 0.88, Math.PI * 1.12, 3, fy + 0.04, P.limestone, P.limestoneLight, 3);
+
+    // 4 wood-slat Adirondack chairs facing the fire pit
+    for (const a of [-Math.PI * 0.50, Math.PI * 0.50, -Math.PI * 0.16, Math.PI * 0.16]) {
+      const bx = fx + Math.cos(a) * 3.10;
+      const bz = fz + Math.sin(a) * 3.10;
+      addLoungeBench(m, bx, bz, fy + 0.04, Math.atan2(fx - bx, fz - bz), 1.45);
     }
 
-    // 2 sweeping curved Indiana-limestone seat walls framing North & South patio arcs
-    addCurvedSeatWall(m, fx, fz, 5.75, -Math.PI * 0.78, -Math.PI * 0.22, 7, fy + 0.04, P.limestone, P.limestoneLight, 3);
-    addCurvedSeatWall(m, fx, fz, 5.75, Math.PI * 0.22, Math.PI * 0.78, 7, fy + 0.04, P.limestone, P.limestoneLight, 3);
+    // Native limestone-capped planter beds tucked cleanly behind the north & south curved seat walls
+    addLimestonePlanterSeatWall(m, fx, fz - 7.35, groundY(fx, fz - 7.35) + 0.22, 5.2, 1.35, 0);
+    addLimestonePlanterSeatWall(m, fx, fz + 7.35, groundY(fx, fz + 7.35) + 0.22, 5.2, 1.35, 0);
 
-    // Native planter beds tucked behind the curved seat walls
-    addPlanterBed(m, fx, fz - 6.65, groundY(fx, fz - 6.65) + 0.24, 5.2, 1.35, 0, false);
-    addPlanterBed(m, fx, fz + 6.65, groundY(fx, fz + 6.65) + 0.24, 5.2, 1.35, 0, false);
-
-    // 4 courtyard globe lamps illuminating the fire-pit terrace
-    for (const [dx, dz] of [[-5.2, -4.6], [-5.2, 4.6], [5.2, -4.6], [5.2, 4.6]]) {
-      addGlobeLamp(m, glow, fx + dx, fz + dz, groundY(fx + dx, fz + dz) + 0.25);
+    // 4 classic black Purdue lantern poles illuminating the Honors courtyard terrace & fire pit
+    for (const [lx, lz] of [[-505.4, 192.6], [-505.4, 207.8], [-516.0, 195.2], [-516.0, 204.8]]) {
+      addPurdueLanternPole(m, glow, lx, lz, groundY(lx, lz) + 0.22);
     }
+  }
 
-    // 4 study picnic tables on paved U-courtyard side bays (clear of walkways & walls)
-    for (const [px, pz, pyaw] of [
-      [-502.8, 187.4, 0.05],
-      [-502.8, 212.4, -0.05],
-      [-515.8, 190.8, 0.55],
-      [-515.8, 209.2, -0.55],
+  // B) Open-Air 2nd Street Corridor (100% open sky, NO skybridge! Strictly clear of 2nd St z=254.5..260.0)
+  //    Low Indiana-limestone-capped planter/retaining seat walls with evergreen shrubs,
+  //    classic black Purdue lantern pedestrian light poles, and rows of black U-loop bike racks further west
+  {
+    // Low limestone-capped planter/retaining seat walls along North & South edges of 2nd St promenade
+    for (const [px, pz, pw, pd, pyaw] of [
+      // North side of 2nd St, east & west of central walk (x = -485.5..-481.5)
+      [-473.0, 251.4, 8.2, 1.35, 0],
+      [-468.2, 246.2, 5.4, 1.25, Math.PI * 0.5],
+      [-490.2, 251.4, 5.2, 1.35, 0],
+      // South side of 2nd St, east & west of central walk
+      [-473.0, 262.6, 8.2, 1.35, 0],
+      [-468.2, 267.4, 4.8, 1.25, Math.PI * 0.5],
+      [-490.2, 262.6, 5.2, 1.35, 0],
     ]) {
-      const py = groundY(px, pz) + 0.25;
-      m.wbox(3.0, 0.55, 2.8, px, py - 0.25, pz, P.paverLight, 3, pyaw);
-      addPicnicTable(m, px, pz, py + 0.02, pyaw, false);
+      addLimestonePlanterSeatWall(m, px, pz, groundY(px, pz) + 0.22, pw, pd, pyaw);
     }
 
-    // Black steel bike racks along North & South courtyard edges near entrances
-    addBikeRack(m, -501.2, 181.2, groundY(-501.2, 181.2) + 0.24, 0, 5);
-    addBikeRack(m, -501.2, 218.6, groundY(-501.2, 218.6) + 0.24, 0, 5);
-  }
+    // Classic black Purdue lantern pedestrian light poles lining both sides of the 2nd St corridor
+    for (const [lx, lz] of [
+      [-468.0, 252.6],
+      [-479.4, 252.6],
+      [-492.4, 252.6],
+      [-503.8, 252.6],
+      [-468.0, 261.8],
+      [-479.4, 261.8],
+      [-492.4, 261.8],
+      [-503.8, 261.8],
+    ]) {
+      addPurdueLanternPole(m, glow, lx, lz, groundY(lx, lz) + 0.22);
+    }
 
-  // B) North-South 2nd Street Courtyard Terraces (strictly clear of 2nd St z=254.5..260.0 & sidewalks)
-  {
-    // East-North Terrace Pocket (x=-475.5..-467.2, z=242.0..250.2)
-    const tx1 = -471.4;
-    const tz1 = 246.2;
-    const ty1 = groundY(tx1, tz1) + 0.26;
-    m.wbox(7.8, 0.65, 7.2, tx1, ty1 - 0.30, tz1, P.paverLight, 3);
-    addPicnicTable(m, -472.6, 244.4, ty1 + 0.02, 0, false);
-    addPicnicTable(m, -472.6, 248.0, ty1 + 0.02, 0, false);
-    addPlanterBed(m, -468.2, 246.2, ty1 + 0.02, 5.2, 1.25, Math.PI * 0.5, false);
-    addBikeRack(m, -474.2, 240.6, groundY(-474.2, 240.6) + 0.24, 0, 4);
-    addGlobeLamp(m, glow, -468.2, 242.6, ty1 + 0.02);
-    addGlobeLamp(m, glow, -468.2, 249.6, ty1 + 0.02);
-
-    // West-North Terrace Pocket (x=-507.2..-499.6, z=244.5..251.5, south of existing trees)
-    const tx2 = -503.4;
-    const tz2 = 248.2;
-    const ty2 = groundY(tx2, tz2) + 0.26;
-    m.wbox(7.2, 0.65, 6.2, tx2, ty2 - 0.30, tz2, P.paverLight, 3);
-    addPicnicTable(m, -503.4, 248.2, ty2 + 0.02, 0, false);
-    addPlanterBed(m, -503.4, 250.6, ty2 + 0.02, 5.0, 1.15, 0, false);
-    addGlobeLamp(m, glow, -500.2, 245.5, ty2 + 0.02);
-
-    // East-South Terrace Pocket (x=-475.5..-467.2, z=262.0..269.6)
-    const tx3 = -471.4;
-    const tz3 = 265.8;
-    const ty3 = groundY(tx3, tz3) + 0.26;
-    m.wbox(7.8, 0.65, 6.8, tx3, ty3 - 0.30, tz3, P.paverLight, 3);
-    addPicnicTable(m, -472.6, 265.8, ty3 + 0.02, 0, false);
-    addPlanterBed(m, -468.2, 265.8, ty3 + 0.02, 4.8, 1.25, Math.PI * 0.5, false);
-    addBikeRack(m, -473.6, 269.2, groundY(-473.6, 269.2) + 0.24, 0, 4);
-    addGlobeLamp(m, glow, -468.2, 262.6, ty3 + 0.02);
-
-    // West-South Terrace Pocket (x=-503.2..-492.0, z=262.4..269.6)
-    const tx4 = -497.6;
-    const tz4 = 266.0;
-    const ty4 = groundY(tx4, tz4) + 0.26;
-    m.wbox(9.6, 0.65, 6.4, tx4, ty4 - 0.30, tz4, P.paverLight, 3);
-    addPicnicTable(m, -499.6, 266.0, ty4 + 0.02, 0, false);
-    addPicnicTable(m, -495.2, 266.0, ty4 + 0.02, 0, false);
-    addPlanterBed(m, -497.6, 263.2, ty4 + 0.02, 5.6, 1.15, 0, false);
-    addGlobeLamp(m, glow, -493.2, 268.6, ty4 + 0.02);
-  }
-
-  // C) Honors West Lawn Reading Nook (clear of West cycleway x=-496 and footway x=-537)
-  {
-    const wx = -518.5;
-    const wz = 308.0;
-    const wy = groundY(wx, wz) + 0.16;
-    m.cyl(5.2, 5.3, 0.55, 18, wx, wy - 0.25, wz, P.paverLight, 3);
-    addPicnicTable(m, wx, wz - 1.6, wy + 0.02, 0.15, false);
-    addPicnicTable(m, wx, wz + 1.6, wy + 0.02, -0.15, false);
-    addLoungeBench(m, wx - 3.4, wz, wy + 0.02, Math.PI * 0.5, 1.8, false);
-    addLoungeBench(m, wx + 3.4, wz, wy + 0.02, -Math.PI * 0.5, 1.8, false);
-    addGlobeLamp(m, glow, wx - 3.6, wz - 3.2, wy + 0.02);
-    addGlobeLamp(m, glow, wx + 3.6, wz + 3.2, wy + 0.02);
+    // Rows of black U-loop bike racks further west along the 2nd St corridor (clear of roads, cycleway & trees)
+    addBikeRack(m, -505.4, 250.2, groundY(-505.4, 250.2) + 0.22, 0, 7);
+    addBikeRack(m, -512.8, 250.2, groundY(-512.8, 250.2) + 0.22, 0, 7);
+    addBikeRack(m, -510.2, 262.8, groundY(-510.2, 262.8) + 0.22, 0, 6);
+    addBikeRack(m, -517.2, 262.8, groundY(-517.2, 262.8) + 0.22, 0, 6);
   }
 
   const structMesh = m.build(material, 'Honors College & Residences Structure');
@@ -1177,7 +1645,7 @@ function buildHonorsCampus(scene, bNorth, bSouth, world, material, glow, signEnt
 }
 
 // ============================================================================
-// 2. 3RD AND WEST (OSM 1324500897, 5 STORIES, 18.2m, OPENED AUG 2025)
+// 2. 3RD AND WEST (OSM 1324500897, 5 STORIES, 18.2m, 1401 THIRD ST., AUG 2025)
 // ============================================================================
 
 function buildThirdAndWest(scene, b, world, material, glow, signEntries) {
@@ -1193,387 +1661,414 @@ function buildThirdAndWest(scene, b, world, material, glow, signEntries) {
   const groundY = (x, z) => (world ? world.ground(x, z) : oy);
 
   const baseY = b.y - 1.7;
-  const podiumTop = b.y + 4.55;
-  const wallTop = b.y + 17.55;
-  const parapetTop = b.y + 18.20; // exact 18.2m 5-story height
+  const plinthTop = b.y + 0.72;
+  const podiumTop = b.y + 4.45; // 1st story height
+  const wallTop = b.y + 17.55;  // top of 5th story
+  // Parapet crown at 18.20m exact
 
-  // 1. Clean 5-story architectural massing extruded on full OSM ring
-  m.extrudeRing(b.ring, baseY, 0.85 - (-1.7), P.twCharcoal, 0, b.holes);
-  m.extrudeRing(b.ring, b.y + 0.85, podiumTop - (b.y + 0.85), P.twPrecast, 3, b.holes);
-  m.extrudeRing(b.ring, podiumTop, wallTop - podiumTop, P.twBrick, 1, b.holes);
+  // 1. Real 5-story architectural massing:
+  //    Ground floor = dark brown / charcoal-red textured brick (#4a322b / #3e2923)
+  //    Upper floors (2-5) = warm off-white / cream-tan panels (#ded6c6)
+  m.extrudeRing(b.ring, baseY, plinthTop - baseY, P.twGroundBrickDeep, 1, b.holes);
+  m.extrudeRing(b.ring, plinthTop, podiumTop - plinthTop, P.twGroundBrick, 1, b.holes);
+  m.extrudeRing(b.ring, podiumTop, wallTop - podiumTop, P.twCream, 4, b.holes);
   m.extrudeRing(b.ring, wallTop, 0.14, P.twRoof, 4, b.holes);
 
+  // Authentic 1401 Third St entrance (e13) & secondary East McCutcheon entrance (e2)
   const portals = [
-    { x: -1357.70, z: 146.10, nx: -0.01, nz: -1.0, openW: 4.4, canopyW: 10.6, canopyD: 2.85, signed: true },
-    { x: -1299.30, z: 209.10, nx: 1.0, nz: -0.01, openW: 3.8, canopyW: 8.4, canopyD: 2.55, signed: true },
+    { x: -1332.0, z: 145.79, nx: -0.01, nz: -1.0, openW: 4.2, canopyW: 9.2, canopyD: 2.65, isMain1401: true },
+    { x: -1299.3, z: 209.10, nx: 1.0, nz: -0.01, openW: 3.6, canopyW: 7.4, canopyD: 2.35, isMain1401: false },
   ];
   const signPlacements = [];
 
-  // 2. Contemporary 2025 Purdue Discovery Park District facades:
-  //    Alternating vertical brick, matte-charcoal architectural panel & cream precast bays,
-  //    tall black-mullion windows, projecting dark-steel balconies & cantilevered parapet overhang
+  // UV sub-rects on our single 512x128 3rd & West CanvasTexture:
+  //   Top band (v = 0.47..0.98): gold square "3" badge + white dimensional "rd & West"
+  //   Bottom band (v = 0.02..0.41): dark charcoal fascia with centered white "1401"
+  const UV_TOWER_LOGO = [0.01, 0.47, 0.99, 0.98];
+  const UV_CANOPY_1401 = [0.01, 0.02, 0.99, 0.41];
+
+  // 2. Real-World 3rd and West Facade Articulation (ZERO projecting balconies! All upper windows flush!)
   visitRingEdges(m, b.ring, b.y, 6.0, (wall, e) => {
     const { span, nx, nz, mx, mz } = e;
+    const isThirdSt = e.i === 13;
+    const isMcCutcheon = e.i === 2;
+    const isNEWingEnd = e.i === 12;
+    const isMcCormick = e.i === 0;
+    const isCentralTip = e.i === 5;
+    const isSECornerWing = e.i === 7 || e.i === 8;
 
-    // Continuous cream precast floor-slab bands & crisp cantilevered charcoal roof parapet overhang
-    wall.box(span + 0.24, 0.28, 0.30, 0, 4.55, 0.12, P.twPrecast, 3);
-    for (const fy of [7.80, 11.05, 14.30]) {
-      wall.box(span + 0.16, 0.20, 0.22, 0, fy, 0.08, P.twPrecast, 3);
+    // Crisp horizontal panel band joints separating warm cream-tan floors 2-5
+    wall.box(span + 0.14, 0.16, 0.14, 0, 4.45, 0.05, P.twCharcoal, 0);
+    for (const fy of [7.72, 11.00, 14.28]) {
+      wall.box(span + 0.10, 0.10, 0.08, 0, fy, 0.03, P.twCreamShade, 4);
     }
-    // Crisp cantilevered dark-charcoal parapet cornice (17.55..18.20) with precast underside soffit
-    wall.box(span + 0.50, 0.14, 0.62, 0, 17.58, 0.26, P.twPrecastShade, 4);
-    wall.box(span + 0.56, 0.56, 0.66, 0, 17.92, 0.28, P.twCharcoal, 0);
-    wall.box(span + 0.60, 0.08, 0.70, 0, 18.20, 0.28, P.twBlack, 0);
 
-    // Major bay divisions (~8.6m alternating warm brick / sleek charcoal panel / precast pier accents)
-    const isThirdSt = nz < -0.85 && mz < 152;
-    const isEastFace = nx > 0.85 && mx > -1312;
-    const isCourtyardFace =
-      (nz > 0.85 && Math.abs(mz - 162.3) < 3.0) ||
-      (nz < -0.85 && mz > 180 && mz < 190);
-    const hasBalconies = isThirdSt || isEastFace || isCourtyardFace;
+    // Standard flush dark-charcoal roof parapet coping (17.55..18.14)
+    wall.box(span + 0.18, 0.56, 0.24, 0, 17.83, 0.08, P.twCharcoal, 0);
+    wall.box(span + 0.22, 0.08, 0.28, 0, 18.14, 0.08, P.twBlack, 0);
 
-    const moduleW = 8.4;
-    const mods = Math.max(1, Math.floor((span - 1.2) / moduleW));
-    const modStep = (span - 0.8) / mods;
+    // Bay modulation (~8.6m modules)
+    const moduleW = 8.6;
+    const mods = Math.max(1, Math.floor((span - 1.0) / moduleW));
+    const modStep = (span - 0.6) / mods;
 
     for (let mi = 0; mi < mods; mi++) {
       const uMod = -((mods - 1) * 0.5) * modStep + mi * modStep;
       const [mwx, mwz] = wall.worldPoint(uMod, 0.1);
-      const isCharcoalBay = (mi + e.i) % 3 === 1;
-      const isPrecastAccent = (mi + e.i) % 3 === 2 && modStep > 7.0;
 
-      // Proud vertical architectural cladding panels for alternating contemporary material rhythm
-      if (isCharcoalBay) {
-        wall.box(modStep - 0.36, 13.02, 0.18, uMod, 11.06, 0.07, P.twCharcoal, 0);
-        // Subtle horizontal charcoal panel reveal trim
-        for (const ry of [6.18, 9.42, 12.68, 15.92]) {
-          wall.box(modStep - 0.30, 0.06, 0.21, uMod, ry, 0.09, P.twCharcoalMid, 0);
-        }
-      } else if (isPrecastAccent) {
-        // Flanking bright cream precast vertical accent pilasters framing brick bay
-        for (const s of [-1, 1]) {
-          wall.box(0.56, 13.02, 0.22, uMod + s * (modStep * 0.5 - 0.30), 11.06, 0.09, P.twPrecast, 3);
-        }
+      // Identify authentic facade material accent bays:
+      // 1) Prominent 5-story dark brown brick tower pier facing 3rd St (just east of 1401 entrance)
+      const isThirdStTowerPier = isThirdSt && mwx > -1326.5 && mwx < -1317.5;
+      // 2) East McCutcheon brick tower pier near NE corner of central peninsula
+      const isEastTowerPier = isMcCutcheon && mwz > 184.0 && mwz < 193.5;
+      // 3) Dark charcoal cladding + 5th-floor glazed corner study lounges on courtyard-facing wing ends
+      const isStudyLoungeBay =
+        isNEWingEnd ||
+        isCentralTip ||
+        (isSECornerWing && mi === 0) ||
+        (isThirdSt && mwx > -1316.0) ||
+        (e.i === 3 && mwx > -1309.0);
+      // 4) Vertical dark brown brick accent piers/bays on other elevations
+      const isBrickAccentPier =
+        isThirdStTowerPier ||
+        isEastTowerPier ||
+        (!isStudyLoungeBay && (mi + e.i) % 4 === 1 && span > 24);
+      // 5) Select McCormick-facing ground-floor bays clad in light gray/tan striated precast panels
+      const isStriatedPrecastGround =
+        (isMcCormick && mi % 2 === 0) ||
+        (isThirdSt && mwx < -1382.0 && mi % 2 === 1);
+
+      // Cantilevered/projecting dark charcoal flat roof overhangs accenting key corners & end bays
+      const hasRoofOverhang =
+        isStudyLoungeBay ||
+        isThirdStTowerPier ||
+        isEastTowerPier ||
+        (isMcCutcheon && mi === 0);
+      if (hasRoofOverhang) {
+        const ovW = modStep + 0.35;
+        wall.box(ovW, 0.14, 1.15, uMod, 17.62, 0.56, P.twCreamWarm, 4);
+        wall.box(ovW + 0.08, 0.44, 1.22, uMod, 17.90, 0.58, P.twCharcoalDeep, 0);
+        wall.box(ovW + 0.12, 0.08, 1.26, uMod, 18.16, 0.58, P.twBlack, 0);
       }
 
-      // Ground-floor glazing: Double-height Leasing Lobby & 24/7 Fitness/Study Lounge on Third St & East Corner
-      const isLeasingZone =
-        (isThirdSt && mwx > -1369 && mwx < -1309) ||
-        (isEastFace && ((mwz > 146 && mwz < 161) || (mwz > 195 && mwz < 224)));
+      // Upper-story (Floors 2-5) bay cladding overlay
+      if (isStudyLoungeBay) {
+        // Dark charcoal architectural metal cladding spanning Floors 2-5
+        wall.box(modStep - 0.16, 13.10, 0.14, uMod, 11.00, 0.05, P.twCharcoal, 0);
+      } else if (isBrickAccentPier) {
+        // Dark brown textured brick vertical accent pier rising all 5 stories
+        wall.box(modStep - 0.18, 13.12, 0.16, uMod, 11.00, 0.06, P.twGroundBrick, 1);
+      } else if (mi % 2 === 1) {
+        // Subtle warm cream-tan tone variation between adjacent horizontal bands
+        wall.box(modStep - 0.14, 13.06, 0.06, uMod, 11.00, 0.02, P.twCreamWarm, 4);
+      }
 
+      // Ground Floor (1st story) cladding & glazing
       let nearPortal = false;
       for (const p of portals) {
-        if (Math.hypot(mwx - p.x, mwz - p.z) < p.openW * 0.5 + 3.0) {
+        if (Math.hypot(mwx - p.x, mwz - p.z) < p.openW * 0.5 + 2.8) {
           nearPortal = true;
           break;
         }
       }
 
-      if (isLeasingZone && !nearPortal) {
-        // Double-height glazed Leasing Lobby / 24/7 Fitness & Study Lounge storefront (y = 0.25..7.55)
-        const gw = modStep - 0.85;
-        wall.box(gw + 0.16, 7.25, 0.12, uMod, 3.90, 0.06, P.twBlack, 0);
-        const f1Tag = windowFinish(true, mwx, b.y + 2.2, mwz, 'lobby');
-        const f2Tag = windowFinish(true, mwx, b.y + 6.0, mwz, 'curtain');
-        wall.quad(gw, 3.85, uMod, 2.25, 0.14, P.glassWarmB, f1Tag);
-        wall.quad(gw, 2.68, uMod, 6.12, 0.14, P.glassWarmA, f2Tag);
-        // Sleek black aluminum curtain-wall mullions & horizontal spandrel bar
-        wall.box(gw + 0.20, 0.42, 0.22, uMod, 4.46, 0.12, P.twBlack, 0);
-        wall.box(gw + 0.22, 0.10, 0.24, uMod, 4.46, 0.14, P.twGold, 0);
-        for (const sub of [-0.25, 0.25]) {
-          wall.quad(0.08, 7.15, uMod + sub * gw, 3.90, 0.16, P.twBlack, 0);
-        }
-      } else if (!nearPortal) {
-        // Crisp 1st-floor modern apartment / amenity windows
-        for (const sub of [-0.24, 0.24]) {
-          const su = uMod + sub * modStep;
-          const [wx, wz] = wall.worldPoint(su, 0.1);
-          const warm = hash01(wx, 2.3, wz) < 0.60;
-          wall.quad(1.95, 2.35, su, 2.40, 0.07, P.twBlack, 0);
-          wall.quad(1.80, 2.20, su, 2.40, 0.10, warm ? P.glassWarmA : P.glassCoolA, windowFinish(warm, wx, b.y + 2.4, wz, 'lobby'));
-          wall.quad(0.06, 2.20, su, 2.40, 0.12, P.twBlack, 0);
+      const isLobbyGlazingZone =
+        (isThirdSt && mwx > -1362.0) ||
+        isNEWingEnd ||
+        (isMcCutcheon && mwz < 218.0) ||
+        (e.i === 3 && mwx > -1322.0) ||
+        (e.i === 11 && mwx > -1338.0);
+
+      if (isStriatedPrecastGround && !nearPortal) {
+        // Light gray/tan striated precast panels on select McCormick-facing ground bays
+        wall.box(modStep - 0.16, 3.75, 0.14, uMod, 2.55, 0.06, P.twPrecastLight, 4);
+        for (const gy of [1.45, 2.25, 3.05, 3.85]) {
+          wall.box(modStep - 0.14, 0.06, 0.17, uMod, gy, 0.07, P.twPrecastGroove, 4);
         }
       }
 
-      // Upper 4 stories (Floors 2-5): Tall black-mullion modern apartment windows + private balconies!
-      const floorSpecs = isLeasingZone && !nearPortal
-        ? [[9.42, 7.80], [12.68, 11.05], [15.92, 14.30]]
-        : [[6.18, 4.55], [9.42, 7.80], [12.68, 11.05], [15.92, 14.30]];
+      if (isLobbyGlazingZone && !nearPortal) {
+        // Floor-to-ceiling black-mullioned lobby / leasing / amenity glazing on Ground Floor
+        const gw = modStep - 0.65;
+        wall.box(gw + 0.16, 3.92, 0.10, uMod, 2.26, 0.06, P.twBlack, 0);
+        wall.quad(gw, 3.74, uMod, 2.26, 0.125, P.glassWarmB, windowFinish(true, mwx, b.y + 2.2, mwz, 'lobby'));
+        // Crisp black vertical & transom aluminum mullions
+        const panes = Math.max(3, Math.round(gw / 1.55));
+        for (let pi = 1; pi < panes; pi++) {
+          const mu = uMod - gw * 0.5 + (pi / panes) * gw;
+          wall.quad(0.065, 3.74, mu, 2.26, 0.145, P.twBlack, 0);
+        }
+        wall.quad(gw, 0.075, uMod, 3.32, 0.145, P.twBlack, 0);
+      } else if (!nearPortal) {
+        // Flush 1st-floor paired dark-framed residential/amenity windows with charcoal infill
+        const ribW = Math.min(modStep - 1.25, 6.2);
+        const winW = ribW * 0.36;
+        const [wx, wz] = wall.worldPoint(uMod, 0.12);
+        wall.quad(ribW, 2.15, uMod, 2.35, 0.13, P.twCharcoal, 0);
+        for (const s of [-1, 1]) {
+          const su = uMod + s * (ribW * 0.5 - winW * 0.5 - 0.08);
+          const warm = hash01(wx + s * 2, 2.3, wz) < 0.58;
+          wall.quad(winW + 0.10, 2.12, su, 2.35, 0.145, P.twBlack, 0);
+          wall.quad(winW, 1.98, su, 2.35, 0.16, warm ? P.glassWarmA : P.glassCoolA, windowFinish(warm, wx + s, b.y + 2.35, wz, 'lobby'));
+          wall.quad(0.05, 1.98, su, 2.35, 0.175, P.twBlack, 0);
+        }
+      }
 
-      const balcHere = hasBalconies && (mi % 2 === 0) && mwx > -1370.5;
+      // Upper Floors (2-5): ZERO balconies! Every window sits completely FLUSH!
+      // Floors 2, 3, 4, 5 center heights: 6.10, 9.38, 12.66, 15.94
+      const upperFloors = [6.10, 9.38, 12.66, 15.94];
+      for (let fi = 0; fi < upperFloors.length; fi++) {
+        const wy = upperFloors[fi];
+        const isFifthFloor = fi === 3;
 
-      for (const [wy, slabY] of floorSpecs) {
-        if (balcHere) {
-          // Projecting contemporary apartment balcony with dark-steel railings & tall sliding glass doors
-          const bw = Math.min(3.8, modStep - 1.6);
-          const bd = 1.22;
-          const [wx, wz] = wall.worldPoint(uMod, 0.2);
-          const warm = hash01(wx, wy, wz) < 0.62;
+        // High 5th-floor dark brown brick tower pier sign placement (leave top pier face clean for logo!)
+        if (isFifthFloor && (isThirdStTowerPier || isEastTowerPier)) {
+          const [sx, sz] = wall.worldPoint(uMod, 0.20);
+          signPlacements.push({
+            x: sx,
+            y: b.y + 15.95,
+            z: sz,
+            w: Math.min(modStep - 1.2, 6.4),
+            h: 1.48,
+            yaw: wall.angle,
+            uv: UV_TOWER_LOGO,
+          });
+          continue;
+        }
+
+        // 5th-floor floor-to-ceiling glazed corner study lounges on courtyard-facing dark charcoal wing ends!
+        if (isFifthFloor && isStudyLoungeBay) {
+          const lw = modStep - 0.55;
+          wall.box(lw + 0.14, 2.95, 0.08, uMod, 15.88, 0.10, P.twBlack, 0);
+          wall.quad(lw, 2.80, uMod, 15.88, 0.155, P.glassWarmB, windowFinish(true, mwx, b.y + 15.9, mwz, 'curtain'));
+          const lPanes = Math.max(3, Math.round(lw / 1.45));
+          for (let pi = 1; pi < lPanes; pi++) {
+            const mu = uMod - lw * 0.5 + (pi / lPanes) * lw;
+            wall.quad(0.06, 2.80, mu, 15.88, 0.175, P.twBlack, 0);
+          }
+          wall.quad(lw, 0.06, uMod, 16.58, 0.175, P.twBlack, 0);
+          continue;
+        }
+
+        // Standard Floors 2-5: Paired FLUSH dark-framed windows linked by dark charcoal infill panel (#2a2e34)
+        // forming crisp horizontal window ribbons across the warm off-white/cream-tan facade bands!
+        const ribW = Math.min(modStep - 0.95, 6.8);
+        const winH = 1.92;
+        const winW = ribW * 0.34;
+        const zBase = isBrickAccentPier || isStudyLoungeBay ? 0.145 : 0.075;
+
+        // Dark charcoal infill panel linking the paired flush windows into a horizontal ribbon
+        wall.quad(ribW, winH + 0.08, uMod, wy, zBase, P.twCharcoal, 0);
+        // Subtle crisp dark horizontal frame top/bottom edges of ribbon
+        wall.quad(ribW + 0.06, 0.06, uMod, wy + winH * 0.5 + 0.04, zBase + 0.015, P.twBlack, 0);
+        wall.quad(ribW + 0.06, 0.06, uMod, wy - winH * 0.5 - 0.04, zBase + 0.015, P.twBlack, 0);
+
+        for (const s of [-1, 1]) {
+          const su = uMod + s * (ribW * 0.5 - winW * 0.5 - 0.06);
+          const [wx, wz] = wall.worldPoint(su, 0.12);
+          const h = hash01(wx, wy, wz);
+          const warm = h < 0.60;
+          const gCol = warm ? (h < 0.30 ? P.glassWarmA : P.glassWarmB) : (h < 0.80 ? P.glassCoolA : P.glassCoolB);
           const fTag = windowFinish(warm, wx, b.y + wy, wz, 'dorm');
-
-          // Sliding glass balcony door pair behind railing
-          wall.quad(bw - 0.55, 2.30, uMod, slabY + 1.24, 0.16, P.twBlack, 0);
-          wall.quad(bw - 0.72, 2.16, uMod, slabY + 1.24, 0.185, warm ? P.glassWarmA : P.glassCoolB, fTag);
-          wall.quad(0.065, 2.16, uMod, slabY + 1.24, 0.205, P.twBlack, 0);
-
-          // Cantilevered precast balcony deck slab
-          wall.box(bw, 0.22, bd, uMod, slabY + 0.06, bd * 0.5 + 0.04, P.twPrecastShade, 4);
-          wall.box(bw + 0.04, 0.08, bd + 0.04, uMod, slabY + 0.17, bd * 0.5 + 0.04, P.twBlack, 0);
-
-          // Dark-steel perimeter handrail, corner posts & vertical pickets
-          const rY = slabY + 1.12;
-          const rOut = bd + 0.02;
-          wall.box(bw, 0.065, 0.065, uMod, rY, rOut, P.twBlack, 0);
-          wall.box(bw, 0.045, 0.045, uMod, slabY + 0.30, rOut, P.twBlack, 0);
-          for (const s of [-1, 1]) {
-            const su = uMod + s * (bw * 0.5 - 0.03);
-            wall.box(0.065, 0.065, bd, su, rY, bd * 0.5 + 0.04, P.twBlack, 0);
-            wall.box(0.065, 0.96, 0.065, su, slabY + 0.64, rOut, P.twBlack, 0);
-          }
-          // Vertical steel railing pickets
-          const pickets = 5;
-          for (let pk = 1; pk < pickets; pk++) {
-            const pu = uMod - bw * 0.5 + (pk / pickets) * bw;
-            wall.box(0.035, 0.84, 0.035, pu, slabY + 0.70, rOut, P.twBlack, 0);
-          }
-
-          // Flanking slim bedroom window if module is wide enough
-          if (modStep > 7.4) {
-            for (const s of [-1, 1]) {
-              const fu = uMod + s * (modStep * 0.36);
-              const [fwx, fwz] = wall.worldPoint(fu, 0.1);
-              const fWarm = hash01(fwx, wy + 1, fwz) < 0.54;
-              wall.quad(1.16, 2.02, fu, wy, 0.16, P.twBlack, 0);
-              wall.quad(1.04, 1.90, fu, wy, 0.185, fWarm ? P.glassWarmB : P.glassCoolA, windowFinish(fWarm, fwx, b.y + wy, fwz, 'dorm'));
-            }
-          }
-        } else {
-          // Crisp twin tall black-mullion contemporary apartment windows
-          for (const sub of [-0.24, 0.24]) {
-            const su = uMod + sub * modStep;
-            const [wx, wz] = wall.worldPoint(su, 0.1);
-            const h = hash01(wx, wy, wz);
-            const warm = h < 0.60;
-            const gCol = warm ? (h < 0.30 ? P.glassWarmA : P.glassWarmB) : (h < 0.80 ? P.glassCoolA : P.glassCoolB);
-            const fTag = windowFinish(warm, wx, b.y + wy, wz, 'dorm');
-            const winW = Math.min(2.15, modStep * 0.36);
-            wall.quad(winW + 0.14, 2.08, su, wy, 0.16, P.twBlack, 0);
-            wall.quad(winW, 1.94, su, wy, 0.185, gCol, fTag);
-            wall.quad(0.055, 1.94, su, wy, 0.205, P.twBlack, 0);
-            wall.quad(winW, 0.05, su, wy + 0.42, 0.205, P.twBlack, 0);
-          }
+          // Flush dark-framed window unit
+          wall.quad(winW + 0.10, winH + 0.06, su, wy, zBase + 0.01, P.twBlack, 0);
+          wall.quad(winW, winH - 0.06, su, wy, zBase + 0.025, gCol, fTag);
+          wall.quad(0.05, winH - 0.06, su, wy, zBase + 0.04, P.twBlack, 0);
+          wall.quad(winW, 0.045, su, wy + 0.38, zBase + 0.04, P.twBlack, 0);
         }
       }
     }
   });
 
-  // 3. Rooftop mechanical screen enclosures (strictly inside x >= -1368)
+  // 3. Rooftop mechanical screen enclosures (strictly inside x >= -1366)
   for (const [rx, rz, rw, rd] of [
-    [-1348.0, 154.0, 14.5, 5.2],
-    [-1307.2, 208.0, 5.4, 14.0],
-    [-1348.0, 229.0, 13.5, 5.0],
+    [-1348.0, 154.0, 14.0, 5.0],
+    [-1307.2, 208.0, 5.2, 13.5],
+    [-1348.0, 229.0, 13.0, 4.8],
   ]) {
-    m.wbox(rw, 1.95, rd, rx, wallTop + 1.02, rz, P.twCharcoalMid, 0);
-    m.wbox(rw + 0.18, 0.12, rd + 0.18, rx, wallTop + 2.02, rz, P.twBlack, 0);
+    m.wbox(rw, 1.85, rd, rx, wallTop + 0.96, rz, P.twCharcoalMid, 0);
+    m.wbox(rw + 0.16, 0.10, rd + 0.16, rx, wallTop + 1.92, rz, P.twBlack, 0);
   }
 
-  // 4. Sleek matte-black & Purdue Old Gold cantilevered entrance canopies + lobby vestibules
+  // 4. Flat cantilevered dark charcoal entrance canopies (1401 Third St canopy with centered white "1401")
   for (const p of portals) {
     const pf = m.wallFrame(p.x, b.y, p.z, p.nx, p.nz);
     addGroundedVestibule(pf, b.y, world, {
       openW: p.openW,
-      openH: 3.15,
+      openH: 3.12,
       canopyW: p.canopyW,
       canopyD: p.canopyD,
-      canopyBot: 4.05,
-      canopyThick: 0.58,
-      canopyColor: P.twBlack,
-      trimColor: P.goldPurdue,
+      canopyBot: 3.92,
+      canopyThick: 0.56,
+      canopyColor: P.twCharcoalDeep,
+      trimColor: P.twBlack,
       trimFinish: 0,
-      postColor: P.twPrecast,
-      postFinish: 3,
+      postColor: P.twGroundBrick,
+      postFinish: 1,
       cantilever: true,
-      signList: p.signed ? signPlacements : null,
-      signW: Math.min(p.canopyW - 0.8, 7.2),
-      signH: 0.52,
+      tieRods: false,
+      signList: p.isMain1401 ? signPlacements : null,
+      signW: 3.6,
+      signH: 0.48,
+      signUv: UV_CANOPY_1401,
       glow,
     });
   }
 
-  // 5. NE Corner Monument Sign at Third St & McCutcheon Dr (-1302.5, 143.6)
-  //    Strictly clear of 3rd St sidewalk (z=140.3) and McCutcheon sidewalk (x=-1294.5)
-  {
-    const mx = -1302.5;
-    const mz = 143.6;
-    const my = groundY(mx, mz) + 0.24;
-    const yaw = 0.42; // angled gracefully toward Third St & McCutcheon intersection
-    m.wbox(4.6, 0.85, 0.95, mx, my + 0.10, mz, P.twPrecast, 3, yaw);
-    m.wbox(4.2, 1.38, 0.48, mx, my + 1.18, mz, P.twBlack, 0, yaw);
-    m.wbox(4.32, 0.10, 0.54, mx, my + 1.90, mz, P.goldPurdue, 0, yaw);
-    const nx = Math.sin(yaw);
-    const nz = Math.cos(yaw);
-    signPlacements.push({
-      x: mx - nx * 0.26,
-      y: my + 1.18,
-      z: mz - nz * 0.26,
-      w: 3.85,
-      h: 0.96,
-      yaw: yaw + Math.PI,
-    });
-    signPlacements.push({
-      x: mx + nx * 0.26,
-      y: my + 1.18,
-      z: mz + nz * 0.26,
-      w: 3.85,
-      h: 0.96,
-      yaw,
-    });
-    // Flanking ornamental grasses at monument base
-    m.sphere(0.45, 7, 5, mx - 2.35, my + 0.42, mz + 0.6, P.foliageA, 0, 0.72);
-    m.sphere(0.45, 7, 5, mx + 2.35, my + 0.42, mz - 0.6, P.foliageB, 0, 0.72);
-  }
-
   // --------------------------------------------------------------------------
-  // 3RD AND WEST LANDSCAPED OUTDOOR AMENITY COURTYARDS (STRICTLY x >= -1370!)
+  // 3RD AND WEST REAL DUAL OUTDOOR COURTYARDS
+  // NO pergola! NO fire pit! Strictly x >= -1366 & >= 1.8m clear of all walls!
   // --------------------------------------------------------------------------
 
-  // A) Primary NE Outdoor Amenity Courtyard (x = -1366..-1303, z = 164.5..180.0)
-  //    Bounded by North wing (z=162.3) & Central Peninsula (z=182.3..188.6), open East!
+  // A) North Public Entry Courtyard (3rd St / NE):
+  //    Red brick-paver plaza walkways, river-rock stormwater swales with flat concrete
+  //    stepping slabs, perennial/grass/mulch beds, low dark-wood/concrete bench blocks,
+  //    and long rows of black loop bike racks along 3rd St & East McCutcheon edge
   {
-    const cx = -1334.0;
-    const cz = 172.2;
-    const cy = groundY(cx, cz) + 0.26;
+    const cx = -1333.0;
+    const cz = 172.3;
+    const cy = groundY(cx, cz) + 0.24;
 
-    // Paved architectural concrete & warm limestone amenity courtyard plaza
-    m.wbox(62.0, 0.68, 15.2, cx, cy - 0.32, cz, P.paverLight, 3);
-    // Sleek charcoal paver accent bands running across plaza
-    for (const bx of [-1355.0, -1335.0, -1312.0]) {
-      m.wbox(0.55, 0.04, 14.8, bx, cy + 0.025, cz, P.twCharcoalMid, 4);
-    }
+    // Grounded courtyard base slab (strictly x = -1364.5..-1301.5, z = 164.6..180.0 -> >=2.1m clear of walls!)
+    m.wbox(63.0, 0.64, 15.4, cx, cy - 0.31, cz, P.paverMid, 4);
 
-    // Modern Timber-and-Steel Shade Pergola (x = -1324..-1310, z = 168.0..176.0)
-    const px = -1317.0;
-    const pz = 172.0;
-    const py = groundY(px, pz) + 0.28;
-    const pW = 14.0;
-    const pD = 7.6;
-    const pH = 3.25;
-    // 8 matte-black steel H-columns
-    for (const dx of [-6.8, -2.25, 2.25, 6.8]) {
-      for (const dz of [-3.6, 3.6]) {
-        m.wbox(0.22, pH + 0.4, 0.22, px + dx, py + (pH - 0.4) * 0.5, pz + dz, P.twBlack, 0);
-      }
+    // Broad red brick-paver main plaza walkway running E-W through the North Courtyard
+    m.wbox(62.4, 0.055, 6.2, cx, cy + 0.025, 172.3, P.paverBrick, 1);
+    // Crisp concrete walkway curb strips bordering the brick plaza
+    m.wbox(62.4, 0.06, 0.26, cx, cy + 0.03, 169.1, P.twPrecastLight, 4);
+    m.wbox(62.4, 0.06, 0.26, cx, cy + 0.03, 175.5, P.twPrecastLight, 4);
+    // Cross red brick-paver spur walkways linking North Wing, Central Peninsula & NE Entry
+    for (const bx of [-1352.0, -1333.0, -1314.0]) {
+      m.wbox(2.6, 0.058, 14.8, bx, cy + 0.028, 172.3, P.paverBrick, 1);
     }
-    // Perimeter black steel roof beams
-    for (const dz of [-3.6, 3.6]) {
-      m.wbox(pW + 0.4, 0.26, 0.22, px, py + pH, pz + dz, P.twBlack, 0);
-    }
-    for (const dx of [-6.8, 6.8]) {
-      m.wbox(0.22, 0.26, pD + 0.3, px + dx, py + pH, pz, P.twBlack, 0);
-    }
-    // 18 warm cedar timber shade rafters across pergola roof
-    const slats = 18;
-    for (let i = 0; i < slats; i++) {
-      const sx = px - pW * 0.48 + (i / (slats - 1)) * (pW * 0.96);
-      m.wbox(0.11, 0.18, pD + 0.55, sx, py + pH + 0.16, pz, P.woodCedar, 0);
-    }
-    // Warm suspended pergola accent glow bars
-    for (const dz of [-1.8, 1.8]) {
-      glow.box(pW - 2.4, 0.05, 0.08, px, py + pH - 0.10, pz + dz, P.lampWarm);
-    }
-    // 4 modern picnic/study tables shaded underneath pergola
-    for (const [tx, tz] of [
-      [-1321.0, 170.2],
-      [-1321.0, 173.8],
-      [-1313.0, 170.2],
-      [-1313.0, 173.8],
+    // NE corner red brick-paver entry forecourt apron (x = -1305.2..-1297.2, z = 148.0..178.0)
+    const ney = groundY(-1301.2, 162.0) + 0.24;
+    m.wbox(7.8, 0.62, 28.0, -1301.2, ney - 0.30, 163.0, P.paverBrick, 1);
+
+    // River-rock stormwater swales with flat concrete stepping-slab crossings!
+    // North swale along z = 166.7 (x = -1362..-1306)
+    addRiverRockSwale(m, -1342.5, 166.7, cy + 0.04, 15.6, 2.3, 0, [-4.0, 4.0]);
+    addRiverRockSwale(m, -1323.5, 166.7, cy + 0.04, 15.6, 2.3, 0, [-4.0, 4.0]);
+    // South swale along z = 177.9 (x = -1360..-1306)
+    addRiverRockSwale(m, -1342.5, 177.9, cy + 0.04, 15.6, 2.2, 0, [-4.0, 4.0]);
+    addRiverRockSwale(m, -1323.5, 177.9, cy + 0.04, 15.6, 2.2, 0, [-4.0, 4.0]);
+    // NE McCutcheon entry stormwater swale with east-west stepping slabs (x = -1303.4, z = 148.5..159.5)
+    addRiverRockSwale(m, -1303.4, 154.0, groundY(-1303.4, 154.0) + 0.24, 10.6, 2.1, Math.PI * 0.5, [-2.8, 2.8]);
+
+    // Perennial / ornamental grass / mulch planting beds flanking the swales & courtyard edges
+    for (const [bx, bz, bl, bw, byaw] of [
+      [-1359.0, 166.7, 9.6, 2.1, 0],
+      [-1359.0, 177.9, 9.6, 2.1, 0],
+      [-1307.6, 166.7, 8.2, 2.1, 0],
+      [-1307.6, 177.9, 8.2, 2.1, 0],
+      [-1300.0, 147.8, 5.4, 1.8, 0],
     ]) {
-      addPicnicTable(m, tx, tz, py + 0.02, 0, true);
+      addPerennialMulchBed(m, bx, bz, groundY(bx, bz) + 0.25, bl, bw, byaw);
     }
 
-    // Contemporary Circular Outdoor Fire-Pit Lounge centered at (-1345.0, 172.4)
-    const fx = -1345.0;
-    const fz = 172.4;
-    const fy = groundY(fx, fz) + 0.28;
-    addFirePit(m, glow, fx, fz, fy + 0.02, {
-      radius: 1.42,
-      wallH: 0.52,
-      wallColor: P.twCharcoalMid,
-      wallFinish: 4,
-      capColor: P.twPrecast,
-      capFinish: 3,
-    });
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2 + 0.20;
-      const bx = fx + Math.cos(a) * 3.25;
-      const bz = fz + Math.sin(a) * 3.25;
-      const yaw = Math.atan2(fx - bx, fz - bz);
-      addLoungeBench(m, bx, bz, fy + 0.02, yaw, 1.60, true);
-    }
-    // Curved cream precast lounge seat wall framing the west side of the fire pit (x >= -1351)
-    addCurvedSeatWall(m, fx, fz, 5.45, Math.PI * 0.65, Math.PI * 1.35, 6, fy + 0.02, P.twCharcoalMid, P.twPrecast, 3);
-
-    // Ornamental raised planter beds along courtyard perimeter (all x >= -1364)
-    for (const [plx, plz, plw] of [
-      [-1358.0, 165.8, 6.0],
-      [-1334.0, 165.8, 6.4],
-      [-1358.0, 179.0, 6.0],
-      [-1334.0, 179.0, 6.4],
-      [-1305.2, 165.8, 4.4],
-      [-1305.2, 178.8, 4.4],
+    // Low dark-wood / concrete contemporary bench blocks lining the brick-paver plaza
+    for (const [bx, bz, byaw] of [
+      [-1346.5, 169.8, 0],
+      [-1338.5, 169.8, 0],
+      [-1327.5, 169.8, 0],
+      [-1319.5, 169.8, 0],
+      [-1346.5, 174.8, 0],
+      [-1327.5, 174.8, 0],
+      [-1309.0, 172.3, Math.PI * 0.5],
+      [-1300.2, 166.5, Math.PI * 0.5],
     ]) {
-      addPlanterBed(m, plx, plz, groundY(plx, plz) + 0.28, plw, 1.35, 0, true);
+      addModernBenchBlock(m, bx, bz, cy + 0.04, 2.35, byaw);
     }
 
-    // Black steel bike racks along east courtyard entry & Third St frontage (x >= -1344)
-    addBikeRack(m, -1304.8, 172.0, groundY(-1304.8, 172.0) + 0.26, Math.PI * 0.5, 6);
-    addBikeRack(m, -1336.0, 143.6, groundY(-1336.0, 143.6) + 0.24, 0, 6);
-    addBikeRack(m, -1296.6, 224.0, groundY(-1296.6, 224.0) + 0.24, Math.PI * 0.5, 5);
+    // Long rows of black loop bike racks along 3rd St frontage (>=2.0m clear of wall & sidewalk)
+    // and East McCutcheon edge (x=-1296.75, >=1.95m clear of wall & McCutcheon sidewalk)
+    addBikeRack(m, -1359.5, 143.25, groundY(-1359.5, 143.25) + 0.24, 0, 8);
+    addBikeRack(m, -1351.0, 143.25, groundY(-1351.0, 143.25) + 0.24, 0, 8);
+    addBikeRack(m, -1342.5, 143.25, groundY(-1342.5, 143.25) + 0.24, 0, 7);
+    addBikeRack(m, -1303.2, 144.20, groundY(-1303.2, 144.20) + 0.24, 0, 7);
+    // Long East McCutcheon bike-rack rows
+    addBikeRack(m, -1296.75, 187.5, groundY(-1296.75, 187.5) + 0.24, Math.PI * 0.5, 7);
+    addBikeRack(m, -1296.75, 196.0, groundY(-1296.75, 196.0) + 0.24, Math.PI * 0.5, 7);
+    addBikeRack(m, -1296.75, 222.0, groundY(-1296.75, 222.0) + 0.24, Math.PI * 0.5, 7);
+    addBikeRack(m, -1296.75, 230.0, groundY(-1296.75, 230.0) + 0.24, Math.PI * 0.5, 6);
 
-    // Warm modern bollard lights lining the NE Amenity Courtyard & McCutcheon edge
+    // Modern black bollard lights illuminating the North Public Entry Courtyard & McCutcheon edge
     for (const [bx, bz] of [
-      [-1363.5, 168.0],
-      [-1363.5, 176.5],
-      [-1345.0, 166.2],
-      [-1345.0, 178.6],
-      [-1328.0, 166.2],
-      [-1328.0, 178.6],
-      [-1308.5, 168.0],
-      [-1308.5, 176.5],
-      [-1297.0, 186.0],
-      [-1297.0, 198.0],
-      [-1297.0, 218.0],
-      [-1297.0, 231.0],
+      [-1362.5, 169.3],
+      [-1362.5, 175.3],
+      [-1342.5, 169.3],
+      [-1342.5, 175.3],
+      [-1323.5, 169.3],
+      [-1323.5, 175.3],
+      [-1305.0, 169.3],
+      [-1305.0, 175.3],
+      [-1301.2, 152.0],
+      [-1301.2, 161.0],
     ]) {
-      addModernBollard(m, glow, bx, bz, groundY(bx, bz) + 0.26);
+      addModernBollard(m, glow, bx, bz, groundY(bx, bz) + 0.25);
     }
   }
 
-  // B) Secondary SE Quiet Garden Courtyard (x = -1366..-1319, z = 204.8..218.5, strictly x >= -1366!)
+  // B) South Private Resident Courtyard (SE):
+  //    Strictly x = -1365.5..-1318.2, z = 203.8..219.6 (all x >= -1366 & >= 2.2m clear of all walls!)
+  //    Open sky (NO pergola!): red brick-paver patio, bright yellow café tables & chairs (#e5b82e),
+  //    black-framed lounge seating, sleek outdoor counter/kitchen bar, open green lawn & hammock grove!
   {
-    const gx = -1342.0;
-    const gz = 211.6;
-    const gy = groundY(gx, gz) + 0.26;
-    m.wbox(44.0, 0.65, 11.4, gx, gy - 0.30, gz, P.paverLight, 3);
-    for (const tx of [-1355.0, -1342.0, -1329.0]) {
-      addPicnicTable(m, tx, gz, gy + 0.02, 0, true);
-    }
-    for (const [plx, plz] of [
-      [-1356.0, 206.8],
-      [-1328.0, 206.8],
-      [-1356.0, 216.4],
-      [-1328.0, 216.4],
+    const sy = groundY(-1341.0, 211.6) + 0.24;
+
+    // 1. Open green lawn occupying the west/central garden zone (x = -1364.8..-1336.4, z = 204.2..219.2)
+    m.wbox(28.4, 0.58, 15.0, -1350.6, sy - 0.29, 211.7, P.lawnGreen, 0);
+    // Crisp concrete lawn curbing framing the open green lawn
+    m.wbox(28.8, 0.14, 0.24, -1350.6, sy + 0.01, 204.1, P.twPrecastLight, 4);
+    m.wbox(28.8, 0.14, 0.24, -1350.6, sy + 0.01, 219.3, P.twPrecastLight, 4);
+
+    // 2. Red brick-paver resident patio occupying the east amenity half (x = -1336.2..-1318.4, z = 204.2..219.2)
+    m.wbox(17.8, 0.62, 15.0, -1327.3, sy - 0.30, 211.7, P.twPrecastLight, 4);
+    m.wbox(17.2, 0.055, 14.4, -1327.3, sy + 0.02, 211.7, P.paverBrick, 1);
+
+    // 3. Sleek outdoor counter / kitchen bar with grill hood & 4 barstools along north patio edge
+    addOutdoorKitchenBar(m, -1327.5, 205.5, sy + 0.05, 0);
+
+    // 4. Bright yellow café tables & chairs (#e5b82e) on the red brick-paver patio
+    for (const [cx, cz, r] of [
+      [-1332.2, 209.6, 0.35],
+      [-1332.2, 214.2, 0.80],
+      [-1326.8, 210.8, 0.20],
+      [-1326.8, 215.6, 0.65],
     ]) {
-      addPlanterBed(m, plx, plz, groundY(plx, plz) + 0.26, 5.4, 1.25, 0, true);
+      addCafeTableSet(m, cx, cz, sy + 0.05, {
+        tableCol: P.twYellowCafe,
+        chairCol: P.twYellowCafe,
+        legCol: P.steelBlack,
+        chairs: 4,
+        rot: r,
+      });
     }
+
+    // 5. Black-framed lounge seating cluster with low coffee table on east patio edge
+    addModernLoungeSofa(m, -1320.6, 211.6, sy + 0.05, -Math.PI * 0.5, 2.4);
+    addModernLoungeSofa(m, -1322.8, 208.8, sy + 0.05, 0, 1.85);
+    addModernLoungeSofa(m, -1322.8, 214.4, sy + 0.05, Math.PI, 1.85);
+    m.wbox(1.15, 0.38, 0.72, -1322.8, sy + 0.24, 211.6, P.twBlack, 0);
+    m.wbox(1.08, 0.05, 0.66, -1322.8, sy + 0.44, 211.6, P.woodCedar, 0);
+
+    // 6. Hammock grove on the open green lawn (2 inviting 3-post triangular clusters = 6 slung hammocks
+    //    in Purdue gold, warm gray & cream, strictly inside x = -1362..-1340, z = 206..218!)
+    addHammockGrove(m, -1356.5, 211.7, sy + 0.02, 3.15, 3, 0.35);
+    addHammockGrove(m, -1344.2, 211.7, sy + 0.02, 3.15, 3, 1.40);
+
+    // 7. Perennial/mulch edge accents & modern bollards lining the South Resident Courtyard
+    addPerennialMulchBed(m, -1350.5, 204.8, sy + 0.04, 14.0, 1.25, 0);
+    addPerennialMulchBed(m, -1350.5, 218.6, sy + 0.04, 14.0, 1.25, 0);
     for (const [bx, bz] of [
-      [-1361.5, 211.6],
-      [-1348.5, 206.8],
-      [-1335.5, 216.4],
-      [-1322.5, 211.6],
+      [-1363.2, 206.2],
+      [-1363.2, 217.2],
+      [-1336.5, 205.5],
+      [-1336.5, 217.8],
+      [-1319.4, 205.5],
+      [-1319.4, 217.8],
     ]) {
-      addModernBollard(m, glow, bx, bz, groundY(bx, bz) + 0.26);
+      addModernBollard(m, glow, bx, bz, sy + 0.04);
     }
   }
 
@@ -1584,19 +2079,39 @@ function buildThirdAndWest(scene, b, world, material, glow, signEntries) {
   group.updateMatrix();
   scene.add(group);
 
-  // Compact 512x128 CanvasTexture signage for 3rd and West (canopies + NE monument sign)
+  // Single compact 512x128 CanvasTexture packing BOTH authentic 3rd and West signs:
+  //   Top band (y = 0..72):  Gold square badge with cutout/dark "3" + white dimensional "rd & West"
+  //   Bottom band (y = 72..128): Dark charcoal canopy fascia with centered white dimensional "1401"
   const twSign = buildCanvasSign(
     '3rd and West Signage',
     {
-      bg: '#1b1e23',
-      accentBar: P.goldPurdue,
-      border: '#5e5546',
-      fg: '#f7f3ea',
-      font: '800 44px system-ui, sans-serif',
-      title: '3RD & WEST',
-      sub: '1401 THIRD ST. · PURDUE RESIDENCES',
-      subColor: '#d9c088',
-      subFont: '700 18px system-ui, sans-serif',
+      customDraw(ctx) {
+        // Top band: dark brown brick-matching mount behind gold square "3" badge + white "rd & West"
+        ctx.fillStyle = '#3d2822';
+        ctx.fillRect(0, 0, 512, 72);
+        // Gold square badge with crisp cutout/dark "3"
+        ctx.fillStyle = '#cfb991';
+        ctx.fillRect(26, 9, 56, 54);
+        ctx.fillStyle = '#2a1d19';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '800 44px system-ui, sans-serif';
+        ctx.fillText('3', 54, 38);
+        // Paired white dimensional text "rd & West"
+        ctx.fillStyle = '#f8f5ee';
+        ctx.textAlign = 'left';
+        ctx.font = '700 42px system-ui, sans-serif';
+        ctx.fillText('rd & West', 96, 38, 396);
+
+        // Bottom band: flat cantilevered dark charcoal canopy fascia with centered white "1401"
+        ctx.fillStyle = '#21252a';
+        ctx.fillRect(0, 72, 512, 56);
+        ctx.fillStyle = '#f8f6f0';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '700 40px system-ui, sans-serif';
+        ctx.fillText('1401', 256, 102);
+      },
     },
     signPlacements,
   );

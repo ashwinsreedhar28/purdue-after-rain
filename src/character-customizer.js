@@ -1152,6 +1152,46 @@ export function customPerson(initialProfile = DEFAULT_PROFILE, options = {}) {
     }
   }
 
+  function dance(elapsed = 0, beatHz = 124 / 60) {
+    height(0);
+    const beat = elapsed * beatHz;
+    const beatFrac = beat - Math.floor(beat);
+    const pulse = Math.pow(1 - beatFrac, 2.5);
+    const beatRad = beat * Math.PI * 2;
+    const halfBeatRad = beat * Math.PI;
+    const bounce = Math.abs(Math.sin(halfBeatRad));
+
+    // Rhythmic hip bounce + shoulder groove
+    torso.position.y = bounce * 0.085 - 0.025;
+    torso.position.z = 0;
+    torso.rotation.set(
+      0.04 + pulse * 0.09,
+      Math.sin(halfBeatRad) * 0.24,
+      Math.sin(halfBeatRad) * 0.13
+    );
+
+    // Alternate between overhead hype pumps and disco sky-points every 8 beats
+    const discoMode = Math.floor(beat / 8) % 2 === 1;
+    const swap = Math.sin(halfBeatRad * 0.5) > 0;
+
+    for (let i = 0; i < 2; i++) {
+      const hip = pivots[i][0], shoulder = pivots[i][1];
+      const sgn = i === 0 ? -1 : 1;
+      hip.position.y = 0.88 + bounce * 0.04;
+      hip.scale.y = 1 - bounce * 0.05;
+      hip.rotation.x = Math.sin(beatRad + i * Math.PI) * 0.34;
+
+      if (discoMode) {
+        const raised = (i === 0) === swap;
+        shoulder.rotation.x = raised ? (-2.62 + pulse * 0.28) : -0.68;
+        shoulder.rotation.z = raised ? (sgn * 0.52) : (sgn * 0.20);
+      } else {
+        shoulder.rotation.x = -2.18 + Math.sin(beatRad + i * Math.PI) * 0.62;
+        shoulder.rotation.z = sgn * (0.42 + bounce * 0.36);
+      }
+    }
+  }
+
   function gesture(left, right, leftSpread, rightSpread) {
     pivots[0][1].rotation.x = left;
     pivots[1][1].rotation.x = right;
@@ -1179,6 +1219,7 @@ export function customPerson(initialProfile = DEFAULT_PROFILE, options = {}) {
     ride,
     sit,
     dive,
+    dance,
     gesture,
     relaxed,
     dispose,

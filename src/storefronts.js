@@ -4,6 +4,8 @@ import { standaloneRestaurantIds, standaloneRestaurantFronts } from './landmarks
 import { chaunceyPodiumIds } from './landmarks/chauncey-podiums.js';
 import { cornerModeledShopNames } from './landmarks/corner-entrances.js';
 import { northwesternStadiumIds } from './landmarks/northwestern-stadium.js';
+import { chaunceyNorthwesternIds } from './landmarks/chauncey-northwestern.js';
+import { STATE_STREET_COMMONS_ID } from './landmarks/state-street-commons.js';
 import { wabashLandingIds } from './landmarks/wabash-landing.js';
 import { lafayetteIds } from './landmarks/lafayette.js';
 import { RIVER_MARKET_ID } from './landmarks/river-market.js';
@@ -151,7 +153,7 @@ function indoorGroup(shop){
     interiorGroups.find(group=>group.names.includes(shop.name));
 }
 const modeled=new Set(['Harry’s Chocolate Shop','Target','Neon Cactus',"Brother's",'Where Else',"McDonald's",'Chick-fil-A',"Jersey Mike's"]);
-const modeledBuildingIds=new Set([116427236,230052563,-3001,256640455,116427228,301932787,886353320,HI_VINE_ID,RIVER_MARKET_ID,...northwesternStadiumIds,...wabashLandingIds,...lafayetteIds]);
+const modeledBuildingIds=new Set([116427236,230052563,-3001,256640455,116427228,301932787,886353320,HI_VINE_ID,RIVER_MARKET_ID,STATE_STREET_COMMONS_ID,...northwesternStadiumIds,...chaunceyNorthwesternIds,...wabashLandingIds,...lafayetteIds]);
 const eateryTypes=new Set(['restaurant','fast_food','cafe','bar','ice_cream','confectionery']);
 
 function archetype(shop){
@@ -833,7 +835,8 @@ export function buildStorefronts(scene,world,shops){
   const occupied=[], signs=[], frames=[], awnings=[], lamps=[], tables=[], umbrellas=[], chalkboards=[];
   const storefrontWindows=[], bistroTables=[], bespokeFronts=[];
   const grouped=interiorGroups.map(group=>({group,shops:[]}));
-  const priority=[...shops.filter(shop=>shop.name==="Henni's Hair Shop"),...shops.filter(shop=>shop.name!=="Henni's Hair Shop")];
+  const pinnedNames=new Set(["Henni's Hair Shop",'Miss Sugar Dessert']);
+  const priority=[...shops.filter(shop=>pinnedNames.has(shop.name)),...shops.filter(shop=>!pinnedNames.has(shop.name))];
 
   for(const shop of priority){
     shop.storefront=storefrontIdentity(shop);
@@ -841,9 +844,16 @@ export function buildStorefronts(scene,world,shops){
     if(modeled.has(shop.name))continue;
     const inside=indoorGroup(shop);
     if(inside){grouped.find(entry=>entry.group===inside).shops.push(shop);continue;}
+    if(shop.name==='Miss Sugar Dessert'){
+      // 107 N Chauncey Ave — sits right beside Taco Express on the east Chauncey Ave frontage, not the rear parking lot wall.
+      shop.x=570.90;
+      shop.z=491.8;
+    }
     const front=shop.name==="Henni's Hair Shop"
       ? {x:482.25,z:437.8,nx:1,nz:0,y:world.ground(483.2,437.8),width:5.55,building:world.buildings.find(item=>item.id===116427257)}
-      : findFront(world,shop,segments,occupied);
+      : shop.name==='Miss Sugar Dessert'
+        ? {x:570.90,z:491.8,nx:0.9999,nz:0.0166,y:world.ground(572.2,491.8),width:5.4,building:world.buildings.find(item=>item.id===116427239)}
+        : findFront(world,shop,segments,occupied);
     if(front){
       const {x,z,nx,nz,y,width,building}=front;
       const yaw=Math.atan2(nx,nz);

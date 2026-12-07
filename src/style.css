@@ -542,6 +542,8 @@ body.riding #brake-hint{display:inline}
 #special-boost.boosting{border-color:#ffd452;background:linear-gradient(135deg,#c93408,#ff7d18);color:#fff9e6;box-shadow:0 0 14px rgba(255,120,24,.75)}
 #drum-hit{border-color:rgba(216,183,104,.75);background:linear-gradient(135deg,rgba(24,22,18,.94),rgba(52,43,24,.94));color:#f7e2a8;font-weight:700}
 #drum-hit.booming{border-color:#ffe380;background:linear-gradient(135deg,#8f6c22,#d8b154);color:#171410;box-shadow:0 0 14px rgba(232,193,102,.8)}
+#morph-dance{border-color:rgba(45,230,75,.78);background:linear-gradient(135deg,rgba(14,34,20,.94),rgba(22,64,34,.94));color:#d8ffe0;font-weight:700}
+#morph-dance.dancing{border-color:#ffe45e;background:linear-gradient(135deg,#1db947,#1f7ae0);color:#ffffff;box-shadow:0 0 14px rgba(45,230,75,.75)}
 #world-message{position:absolute;left:50%;top:62%;transform:translateX(-50%);max-width:85%;padding:5px 9px;border:1px solid var(--edge);border-radius:5px;background:var(--panel);text-align:center;font-size:.84rem}
 #world-message:empty{display:none}
 #health-status{position:absolute;left:28px;top:240px;padding:.40rem .55rem;background:var(--panel);border:1px solid var(--edge);border-radius:5px;font-size:.72rem}

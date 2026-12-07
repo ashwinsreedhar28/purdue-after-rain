@@ -53,6 +53,9 @@ import { residenceHallIds, residenceHallHeights, belowFriedaParkerBridge, belowH
 import { lillyHallIds, lillyHallHeights } from './landmarks/lilly-hall.js';
 import { meExteriorIds, meExteriorHeights } from './landmarks/me-exterior.js';
 import { honorsThirdWestIds, honorsThirdWestHeights } from './landmarks/honors-third-west.js';
+import { fireStationAquaticIds, fireStationAquaticHeights } from './landmarks/fire-station-aquatic.js';
+import { chaunceyNorthwesternIds, chaunceyNorthwesternHeights } from './landmarks/chauncey-northwestern.js';
+import { STATE_STREET_COMMONS_ID, STATE_STREET_COMMONS_HEIGHT } from './landmarks/state-street-commons.js';
 import { WINIFRED_PARKER_ID, WINIFRED_PARKER_HEIGHT, isWinifredParkerPrunedTree, isWinifredParkerPlazaExclusion } from './landmarks/winifred-parker.js';
 import { WANG_ID, WANG_HEIGHT } from './landmarks/wang-hall.js';
 import { discoveryParkIds, discoveryParkHeights } from './landmarks/discovery-park.js';
@@ -525,7 +528,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
   const chunks=new Map(), collision=new Map();
   const buildings=[];
   const residenceStyle=residentialDesign(roads,data.places);
-  const laboratoryHeights={...chemistryHeights,...chaneyHaleHeights,...woodStreetHeights,...skybridgeHeights,...centralCoreHeights,...engineeringIconHeights,...northwesternStadiumHeights,...campusLifeHeights,...standaloneRestaurantHeights,...athleticsHeights,...riverfrontHeights,...wabashLandingHeights,...lafayetteHeights,...diningCourtHeights,...discoveryParkHeights,...golfCourseHeights,...NW_CHAPTER_HEIGHTS,...lillyHallHeights,...meExteriorHeights,...honorsThirdWestHeights,[MATH_ID]:MATH_HEIGHT,[HAAS_ID]:HAAS_HEIGHT,[EVER_ID]:EVER_HEIGHT,[UNIVERSITY_CHURCH_ID]:UNIVERSITY_CHURCH_HEIGHT,[WINIFRED_PARKER_ID]:WINIFRED_PARKER_HEIGHT,[WANG_ID]:WANG_HEIGHT,[RIVER_MARKET_ID]:RIVER_MARKET_HEIGHT};
+  const laboratoryHeights={...chemistryHeights,...chaneyHaleHeights,...woodStreetHeights,...skybridgeHeights,...centralCoreHeights,...engineeringIconHeights,...northwesternStadiumHeights,...campusLifeHeights,...standaloneRestaurantHeights,...athleticsHeights,...riverfrontHeights,...wabashLandingHeights,...lafayetteHeights,...diningCourtHeights,...discoveryParkHeights,...golfCourseHeights,...NW_CHAPTER_HEIGHTS,...lillyHallHeights,...meExteriorHeights,...honorsThirdWestHeights,...fireStationAquaticHeights,...chaunceyNorthwesternHeights,[MATH_ID]:MATH_HEIGHT,[HAAS_ID]:HAAS_HEIGHT,[EVER_ID]:EVER_HEIGHT,[UNIVERSITY_CHURCH_ID]:UNIVERSITY_CHURCH_HEIGHT,[WINIFRED_PARKER_ID]:WINIFRED_PARKER_HEIGHT,[WANG_ID]:WANG_HEIGHT,[RIVER_MARKET_ID]:RIVER_MARKET_HEIGHT,[STATE_STREET_COMMONS_ID]:STATE_STREET_COMMONS_HEIGHT};
   const campusCalibratedHeights={
     [parkShelterId]:parkShelterHeight,[saintTomsId]:saintTomsHeight,[COREC_ID]:COREC_HEIGHT,[HICKS_ID]:HICKS_HEIGHT,[STEWART_ID]:STEWART_HEIGHT,[WALC_ID]:WALC_HEIGHT,[EDGE_ID]:EDGE_HEIGHT,[VERVE_ID]:VERVE_HEIGHT,[HI_VINE_ID]:HI_VINE_HEIGHT,
     128488704:22.8,74144839:19.2,195521218:6,117396592:13.65,1558636642:27,[GATEWAY_ID]:GATEWAY_HEIGHT,[KNOY_ID]:KNOY_HEIGHT,
@@ -538,12 +541,49 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     14483073:13.5,283275025:19.5,75498205:16.5,158307997:16.5,520127810:16.5,111471105:16.5,
     309492283:9.8,117396615:6.2,117396626:10.5,283275001:10.2,117396594:8.5,1106726514:9.5,
     301832273:9.0,301832276:7.5,283274993:8.0,159752235:8.2,117146486:10.8,[SLAYTER_ID]:SLAYTER_HEIGHT,13928949:11.5,...airportBuildingHeights,
+    // Wave 2 — Central Academic Core & Grant St / Northwestern residential
+    117147173:12.4,117147167:13.5,117146488:8.8,332361174:8.6,309492284:11.8,
+    301932788:9.6,301932789:9.2,301932790:8.6,301932792:8.4,301932785:7.8,301932786:7.6,
+    // Wave 3 — Purdue West, West Res, Mitch Daniels Blvd & Discovery Park / Ag Campus
+    283526729:5.0,283526730:5.2,283526731:4.8,256639576:5.0,
+    14669620:18.0,327303064:15.8,158620074:9.2,283275000:10.5,158619961:5.4,283275006:9.8,
+    1558638276:13.6,886346925:13.8,886348186:14.2,117396587:13.5,117396598:13.2,117396629:16.8,
+    117396622:13.8,550881239:13.2,117396601:8.2,12701379:16.2,117396603:13.4,117396624:13.4,1106726513:8.8,
+    // Wave 4 — Athletics & North Campus
+    860918857:8.2,1089874449:5.4,1089875810:10.2,869993662:4.8,
+    1121116085:6.8,1121116087:7.4,1121116091:7.2,1121116098:6.8,
+    // Wave 5 — The Island, Chauncey Village, Littleton/Salisbury & Wabash Landing
+    117147172:13.2,693623661:9.8,960201468:12.6,301838026:5.4,301838025:5.6,159752232:9.0,
+    301840871:10.8,301840870:10.4,301836568:9.2,301838781:8.2,301838782:10.6,
+    159752237:10.8,116427240:10.2,302408405:13.4,71497499:7.8,116427245:21.5,283273591:10.4,
+    1203330946:6.8,1203330947:6.2,
+    581739532:10.8,581739533:10.4,581739534:10.2,581700404:10.6,283273602:11.2,
+    283273606:10.2,283273607:10.0,283273608:10.0,764679346:10.0,955889857:9.8,
   };
-  const custom=new Set([parkShelterId,saintTomsId,UNIVERSITY_CHURCH_ID,...NW_CHAPTER_IDS,...Object.keys(laboratoryHeights).map(Number),...academicIds,...chapterIds,...woodStreetIds,...skybridgeIds,...centralCoreIds,...engineeringIconIds,...northwesternStadiumIds,...campusLifeIds,...standaloneRestaurantIds,...athleticsIds,...riverfrontIds,...wabashLandingIds,...lafayetteIds,...diningCourtIds,...residenceHallIds,...lillyHallIds,...meExteriorIds,...honorsThirdWestIds,...discoveryParkIds,...golfCourseIds,...airportBuildingIds,MATH_ID,EVER_ID,...mcdonaldBranches.map(branch=>branch.id),COREC_ID,HICKS_ID,STEWART_ID,WALC_ID,EDGE_ID,VERVE_ID,HI_VINE_ID,GATEWAY_ID,KNOY_ID,SLAYTER_ID,301837711,128488704,117396592,74144839,195521218,116427236,230052563,-3001]);
+  const custom=new Set([parkShelterId,saintTomsId,UNIVERSITY_CHURCH_ID,...NW_CHAPTER_IDS,...Object.keys(laboratoryHeights).map(Number),...academicIds,...chapterIds,...woodStreetIds,...skybridgeIds,...centralCoreIds,...engineeringIconIds,...northwesternStadiumIds,...campusLifeIds,...standaloneRestaurantIds,...athleticsIds,...riverfrontIds,...wabashLandingIds,...lafayetteIds,...diningCourtIds,...residenceHallIds,...lillyHallIds,...meExteriorIds,...honorsThirdWestIds,...fireStationAquaticIds,...chaunceyNorthwesternIds,STATE_STREET_COMMONS_ID,...discoveryParkIds,...golfCourseIds,...airportBuildingIds,MATH_ID,EVER_ID,...mcdonaldBranches.map(branch=>branch.id),COREC_ID,HICKS_ID,STEWART_ID,WALC_ID,EDGE_ID,VERVE_ID,HI_VINE_ID,GATEWAY_ID,KNOY_ID,SLAYTER_ID,301837711,128488704,117396592,74144839,195521218,116427236,230052563,-3001]);
   const bespokeCanopySkipIds=new Set([117146490,74340895,158307862,158307860,117147170,158307858,604071163,843163261,116427239,71497514,116427224,116427226,116427249,302408404,301838019,860916350,1040689750,WLPL_ID]);
   const shopPlacePts=data.places.filter(([, , ,t,shop])=>shop||t==='restaurant'||t==='cafe'||t==='fast_food'||t==='bar'||t==='pub'||t==='convenience'||t==='supermarket').map(([,x,z])=>[x/10,z/10]);
   const demolishedNwSet=new Set(DEMOLISHED_NW_IDS);
   const dinerIds=new Set(mcdonaldBranches.map(branch=>branch.id));
+  const rooftopBox=(()=>{
+    const raw=new T.BoxGeometry(1,1,1).toNonIndexed();
+    const pos=raw.attributes.position, norm=raw.attributes.normal, uv=raw.attributes.uv;
+    const p=[], n=[], u=[];
+    for(let i=0;i<pos.count;i+=3){
+      if(norm.getY(i)<-.5&&norm.getY(i+1)<-.5&&norm.getY(i+2)<-.5)continue;
+      for(let k=0;k<3;k++){
+        p.push(pos.getX(i+k),pos.getY(i+k),pos.getZ(i+k));
+        n.push(norm.getX(i+k),norm.getY(i+k),norm.getZ(i+k));
+        u.push(uv.getX(i+k),uv.getY(i+k));
+      }
+    }
+    raw.dispose();
+    const g=new T.BufferGeometry();
+    g.setAttribute('position',new T.Float32BufferAttribute(p,3));
+    g.setAttribute('normal',new T.Float32BufferAttribute(n,3));
+    g.setAttribute('uv',new T.Float32BufferAttribute(u,2));
+    return g;
+  })();
   const proceduralMeta=[];
   for(const [id,name,type,height,raw,rawHoles,roofShape] of data.buildings){
     if(demolishedNwSet.has(id))continue;
@@ -556,10 +596,12 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     const top=y+(dinerIds.has(id)?4.25:laboratoryHeights[id]??towerAcresHeights[id]??residenceHallHeights[id]??academicHeights[id]??campusCalibratedHeights[id]??height);
     let procInfo=null;
     if(!custom.has(id)){
+      const calHeight=top-y;
+      const spanW=box[2]-box[0], spanD=box[3]-box[1];
       const style=residenceStyle(id,id===1558636642?'South Hall':name,type,box)??facadeStyle(id,name,type,box);
       const explicitlyPitched=roofShape==='gabled';
-      const pitched=explicitlyPitched||!roofShape&&style.type===3&&Math.max(box[2]-box[0],box[3]-box[1])<19;
-      const rise=Math.min(style.roofRise??(style.hip?3.8:2.8),Math.min(box[2]-box[0],box[3]-box[1])*.25,height*.35);
+      const pitched=explicitlyPitched||!roofShape&&style.type===3&&Math.max(spanW,spanD)<19;
+      const rise=Math.min(style.roofRise??(style.hip?3.8:2.8),Math.min(spanW,spanD)*.25,calHeight*.35);
       const shape=shapeOf(ring,holes);
       const roof=!holes.length&&roofShape!=='flat'&&(pitched||style.hip)
         ? (pitched?gable(ring,top-rise,top):null)??(style.hip?hippedRoof(shape,ring,top-rise,rise):null)
@@ -571,8 +613,78 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
       const key=cell(x,z,250);
       addTo(chunks,key,facadeAttributes(geometry,style,id,ring[0],y,wallTop));
       if(roof)addTo(chunks,key,facadeAttributes(roof,style,id,ring[0],y,wallTop));
-      if(Math.max(box[2]-box[0],box[3]-box[1])>12&&style.type!==4){
+      if(Math.max(spanW,spanD)>12&&style.type!==4){
         addBuildingTrim(ring,holes,style,id,y,wallTop,roof,inRing,part=>addTo(chunks,key,part),true);
+      }
+      if(!roof&&!pitched&&calHeight>=9.5&&spanW>=18&&spanD>=18&&style.type!==13){
+        const hId=Math.abs(id);
+        const minSpan=Math.min(spanW,spanD), maxSpan=Math.max(spanW,spanD);
+        const rcx=ring.reduce((s,[px])=>s+px,0)/ring.length;
+        const rcz=ring.reduce((s,[,pz])=>s+pz,0)/ring.length;
+        const trimModern=style.type===2||style.type===6||style.type===12;
+        const trimHasPent=style.type!==4&&((trimModern&&calHeight>=8.5)||(calHeight>=14&&maxSpan>=18)||(calHeight>=11&&maxSpan>=18&&(hId%3)!==0));
+        const trimOx=((hId%5)-2)*Math.min(2.2,minSpan*.10), trimOz=(((hId>>2)%5)-2)*Math.min(2.2,minSpan*.10);
+        const trimDir=(hId%2)?1:-1, trimShift=Math.min(8.5,minSpan*.24);
+        const placed=[];
+        if(trimHasPent)placed.push({x:rcx+trimOx,z:rcz+trimOz,hw:2.8,hd:2.0},{x:rcx,z:rcz,hw:2.8,hd:2.0});
+        if(style.type!==4&&minSpan>=22){
+          const px0=trimHasPent?rcx+trimOx:rcx, pz0=trimHasPent?rcz+trimOz:rcz;
+          placed.push({x:px0+trimDir*trimShift,z:pz0,hw:3.0,hd:2.0},{x:px0,z:pz0+trimDir*trimShift,hw:3.0,hd:2.0});
+        }
+        const roofOk=(px,pz,hw,hd)=>{
+          const mx=hw+1.15, mz=hd+1.15;
+          const pts=[[0,0],[-mx,-mz],[mx,-mz],[-mx,mz],[mx,mz],[0,-mz],[0,mz],[-mx,0],[mx,0]];
+          if(!pts.every(([ox,oz])=>inRing(px+ox,pz+oz,ring)&&!holes.some(h=>inRing(px+ox,pz+oz,h))))return false;
+          return placed.every(b=>Math.abs(px-b.x)>(hw+b.hw+1.2)||Math.abs(pz-b.z)>(hd+b.hd+1.2));
+        };
+        const addRoofUnit=(w,h,d,px,pz,wallCol,topCol)=>{
+          const g=rooftopBox.clone().scale(w,h,d).translate(px,wallTop+h*.5,pz);
+          addTo(chunks,key,facadeAttributes(g,{...style,type:9,walls:[wallCol],roof:topCol},id,ring[0],y,wallTop));
+          placed.push({x:px,z:pz,hw:w*.5,hd:d*.5});
+        };
+        const qx=spanW*.24, qz=spanD*.24;
+        const sx=(hId%2)?-1:1, sz=((hId>>1)%2)?1:-1;
+        const cands=[
+          [x+sx*qx,z+sz*qz],[x-sx*qx,z+sz*qz],[x+sx*qx,z-sz*qz],[x-sx*qx,z-sz*qz],
+          [rcx-trimDir*Math.min(7.5,minSpan*.22),rcz+sz*Math.min(5.5,minSpan*.18)],
+          [rcx+sx*Math.min(5.5,minSpan*.18),rcz-trimDir*Math.min(7.5,minSpan*.22)],
+          [x,z],[rcx,rcz],
+        ];
+        const edgeStep=Math.max(1,Math.floor(ring.length/6));
+        for(let i=0;i<ring.length;i+=edgeStep){
+          const [ax,az]=ring[i],[bx,bz]=ring[(i+1)%ring.length];
+          const ex=bx-ax,ez=bz-az,el=Math.hypot(ex,ez);
+          if(el<8)continue;
+          const mx=(ax+bx)*.5,mz=(az+bz)*.5;
+          let nx=-ez/el,nz=ex/el;
+          if(!inRing(mx+nx*2,mz+nz*2,ring)){nx=-nx;nz=-nz;}
+          cands.push([mx+nx*4.2,mz+nz*4.2]);
+        }
+        if(!trimHasPent||maxSpan>=34){
+          const pw=3.2+(hId%3)*.5, pd=2.5+((hId>>2)%2)*.5, ph=1.65+((hId>>3)%4)*.25;
+          const pentWall=(style.type===2||style.type===4||style.type===12)?'#6b7278':style.walls[hId%style.walls.length];
+          for(const [px,pz] of cands){
+            if(roofOk(px,pz,pw*.5,pd*.5)){
+              addRoofUnit(pw,ph,pd,px,pz,pentWall,'#4a4f55');
+              break;
+            }
+          }
+        }
+        for(const [px,pz] of cands){
+          if(roofOk(px,pz,1.9,1.0)){
+            addRoofUnit(2.35,1.02,1.55,px-.45,pz,'#737980','#585e64');
+            addRoofUnit(.78,1.55,.78,px+1.25,pz,'#5f666d','#43484e');
+            break;
+          }
+        }
+        if(spanW>=36&&spanD>=36){
+          for(const [px,pz] of cands){
+            if(roofOk(px,pz,1.25,.95)){
+              addRoofUnit(2.1,.94,1.45,px,pz,'#697077','#4f555b');
+              break;
+            }
+          }
+        }
       }
       procInfo={style,wallTop,chunkKey:key,type};
     }
@@ -583,6 +695,7 @@ export function buildWorld(scene, data, rawHeight, materials, landcover=null) {
     for(let i=Math.floor(box[0]/24);i<=Math.floor(box[2]/24);i++)
       for(let j=Math.floor(box[1]/24);j<=Math.floor(box[3]/24);j++)addTo(collision,i+','+j,record);
   }
+  rooftopBox.dispose();
   const osmEntrances=(data.entrances||[]).map(([x,z,main])=>({x:x/10,z:z/10,main}));
   addBuildingEntrances({
     proceduralMeta,

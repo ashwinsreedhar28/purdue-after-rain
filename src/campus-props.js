@@ -248,19 +248,263 @@ function lamp(){
   });
 }
 
-// Tall Modern Roadway Cobra-Head / Davit Streetlight (~8.6m tall, luminaire head at x=+2.15, y=8.55)
+// Tall Galvanized Steel Highway Cobra-Head Streetlight (~9.0m tall, flat LED luminaire head at x=+2.36, y=8.95)
 function roadStreetLight(){
+  const galvBase='#8f9396', galvFlange='#767e84', galvLow='#a2aab0', galvHigh='#bac2c8', galvArm='#c5ccd2';
+  const cobraTop='#cfd5da', cobraUnder='#7c848a';
   return model(({box,cylinder,rod})=>{
-    box(.44,.58,.44,0,-.06,0,darkIron);
-    cylinder(.135,.18,.65,0,.55,0,poleDark,6,true);
-    cylinder(.065,.128,7.25,0,4.48,0,poleMid,6,true);
-    cylinder(.082,.084,.09,0,7.65,0,goldMuted,6,true);
-    rod([0,7.95,0],[.92,8.58,0],.050,.060,poleDark,5);
-    rod([.92,8.58,0],[1.96,8.66,0],.042,.048,poleDark,5);
-    rod([0,7.45,0],[.88,8.46,0],.024,.028,brushed,4);
-    box(.68,.12,.30,2.15,8.64,0,poleCap);
-    box(.44,.06,.24,2.18,8.71,0,poleDark);
+    // Chamfered octagonal concrete foundation pedestal sunk -0.22m for highway embankments
+    cylinder(.22,.26,.48,0,-.02,0,galvBase,8,false);
+    // Steel anchor bolt flange & lower galvanized collar
+    cylinder(.165,.195,.12,0,.27,0,galvFlange,8,false);
+    cylinder(.132,.158,.58,0,.62,0,galvLow,7,true);
+    // Tall slender tapered galvanized steel shaft (~8.2m)
+    cylinder(.064,.128,7.60,0,4.68,0,galvHigh,7,true);
+    cylinder(.072,.072,.08,0,8.46,0,galvFlange,7,false);
+    // Smooth upswept galvanized steel cantilever davit/cobra arm + sleek gusset strut
+    rod([0,8.18,0],[.98,8.86,0],.048,.058,galvArm,5);
+    rod([.98,8.86,0],[2.12,9.02,0],.038,.046,galvArm,5);
+    rod([0,7.64,0],[.92,8.72,0],.022,.026,galvLow,4);
+    // Sleek flat die-cast LED cobra-head fixture housing
+    box(.74,.095,.30,2.36,9.00,0,cobraTop);
+    box(.56,.055,.26,2.34,8.95,0,cobraUnder);
+    box(.38,.045,.20,2.24,9.06,0,galvHigh);
   });
+}
+
+// Crisp Purdue Old Gold & Black vertical street banner texture (128x256, <= 256x256 budget)
+function purdueBannerTexture(){
+  const w=128, h=256;
+  const canvas=document.createElement('canvas'); canvas.width=w; canvas.height=h;
+  const ctx=canvas.getContext('2d');
+  // Deep Boilermaker black fabric field
+  ctx.fillStyle='#16181c';
+  ctx.fillRect(0,0,w,h);
+  // Subtle diagonal tonal athletic chevron stripes
+  ctx.fillStyle='#1e2228';
+  ctx.beginPath();
+  ctx.moveTo(0,152); ctx.lineTo(w,108); ctx.lineTo(w,144); ctx.lineTo(0,188); ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(0,56); ctx.lineTo(w,22); ctx.lineTo(w,40); ctx.lineTo(0,74); ctx.closePath();
+  ctx.fill();
+  // Crisp Purdue Old Gold outer & inner trim borders
+  ctx.fillStyle='#cfb16a';
+  ctx.fillRect(0,10,w,6);
+  ctx.fillRect(0,h-26,w,6);
+  ctx.strokeStyle='#cfb16a';
+  ctx.lineWidth=4;
+  ctx.strokeRect(8,22,w-16,h-54);
+  ctx.strokeStyle='#9e8549';
+  ctx.lineWidth=1.5;
+  ctx.strokeRect(13,27,w-26,h-64);
+  // Stylized varsity Purdue block "P" motif (slanted athletic stance, Old Gold fill + crisp highlight)
+  ctx.save();
+  ctx.translate(w*.5,104);
+  ctx.transform(1,0,-.15,1,0,0);
+  ctx.font='900 104px Georgia, serif';
+  ctx.textAlign='center';
+  ctx.textBaseline='middle';
+  ctx.lineWidth=7;
+  ctx.strokeStyle='#8e743b';
+  ctx.strokeText('P',0,2);
+  ctx.fillStyle='#cfb16a';
+  ctx.fillText('P',0,0);
+  ctx.lineWidth=2;
+  ctx.strokeStyle='#ebd59a';
+  ctx.strokeText('P',0,0);
+  ctx.restore();
+  // Gold divider rule & crisp "PURDUE" wordmark
+  ctx.fillStyle='#cfb16a';
+  ctx.fillRect(24,164,w-48,2.5);
+  ctx.fillStyle='#e2c985';
+  ctx.font='800 20px system-ui, -apple-system, sans-serif';
+  ctx.textAlign='center';
+  ctx.textBaseline='middle';
+  ctx.fillText('PURDUE',w*.5,188);
+  ctx.fillStyle='#cfb16a';
+  ctx.font='700 9px system-ui, -apple-system, sans-serif';
+  ctx.fillText('WEST LAFAYETTE',w*.5,208);
+  // Dark matte-iron mounting rod swatch strip at bottom (y=246..256 -> UV v=0..0.039)
+  ctx.fillStyle='#181c1f';
+  ctx.fillRect(0,h-10,w,10);
+  const texture=new T.CanvasTexture(canvas);
+  texture.colorSpace=T.SRGBColorSpace;
+  texture.anisotropy=4;
+  return texture;
+}
+
+// Double-sided non-mirrored Purdue banner + upper/lower mounting rods (1 single InstancedMesh draw call!)
+function purdueBannerGeometry(){
+  const parts=[];
+  const mapUv=(geo,u0,u1,v0,v1)=>{
+    const uv=geo.attributes.uv;
+    for(let i=0;i<uv.count;i++){
+      uv.setXY(i,u0+uv.getX(i)*(u1-u0),v0+uv.getY(i)*(v1-v0));
+    }
+  };
+  // Front & back faces mapped to UV v=0.05..1.0 so "P / PURDUE" reads left-to-right from both approaches
+  const front=new T.PlaneGeometry(.46,1.14).toNonIndexed();
+  mapUv(front,0,1,.05,1);
+  front.translate(.32,2.66,.005);
+  parts.push(front);
+  const back=new T.PlaneGeometry(.46,1.14).toNonIndexed();
+  mapUv(back,0,1,.05,1);
+  back.rotateY(Math.PI);
+  back.translate(.32,2.66,-.005);
+  parts.push(back);
+  // Twin dark-iron horizontal banner arms sampling the dark swatch at bottom of texture (v=0.01..0.03)
+  for(const y of [3.24,2.08]){
+    const arm=new T.BoxGeometry(.56,.024,.024).toNonIndexed();
+    mapUv(arm,.1,.9,.01,.03);
+    arm.translate(.31,y,0);
+    parts.push(arm);
+  }
+  const merged=mergeGeometries(parts);
+  parts.forEach(p=>p.dispose());
+  return merged;
+}
+
+// Authentic West Lafayette red/yellow municipal fire hydrant (local +X = steamer nozzle toward street)
+function fireHydrant(){
+  const red='#b82c25', redDark='#99221c', yellow='#dfb124', capMetal='#c2c8cc', pad='#77756f';
+  return model(({cylinder,box})=>{
+    // Grounded concrete curb collar
+    cylinder(.165,.195,.14,0,-.01,0,pad,6,false);
+    // Cast-iron red lower flange & main barrel
+    cylinder(.145,.155,.06,0,.09,0,redDark,6,false);
+    cylinder(.122,.136,.52,0,.38,0,red,6,true);
+    cylinder(.148,.148,.052,0,.64,0,redDark,6,false);
+    // Safety-yellow domed bonnet (tapered hex dome) & silver operating nut
+    cylinder(.062,.132,.10,0,.71,0,yellow,6,false);
+    cylinder(.030,.034,.06,0,.79,0,capMetal,5,false);
+    // Twin side hose nozzles (along Z) + front steamer cap facing street (+X)
+    box(.082,.082,.32,0,.47,0,yellow);
+    cylinder(.058,.058,.14,.11,.44,0,yellow,5,false,0,0,Math.PI/2);
+    box(.03,.04,.04,.185,.44,0,capMetal);
+  });
+}
+
+// Green pad-mounted utility / transformer box for lawn verges
+function utilityBox(){
+  const pad='#9c9a92', body='#2d4f38', dark='#223c2a', seam='#1c2124', latch='#b2babf', decal='#dfb124';
+  return model(({box})=>{
+    // Precast concrete equipment pad sunk slightly for gentle lawn slopes
+    box(1.56,.24,1.36,0,-.06,0,pad);
+    // Matte utility-green steel enclosure & overhanging rain-shedding hinged lid
+    box(1.24,1.06,1.04,0,.59,0,body);
+    box(1.30,.065,1.10,0,1.14,0,dark);
+    // Rear cooling radiator fins
+    for(const x of [-.38,-.13,.13,.38]){
+      box(.045,.76,.10,x,.56,-.56,dark);
+    }
+    // Front access door seam, padlock hasp & small yellow high-voltage decal
+    box(.028,.88,.025,0,.58,.525,seam);
+    box(.09,.12,.04,.12,.54,.535,latch);
+    box(.14,.10,.02,-.28,.78,.528,decal);
+  });
+}
+
+// CityBus blue/gold route sign pole texture (128x170, <= 256x256 budget) with embedded 12px material swatches
+function cityBusSignTexture(){
+  const w=128, h=170;
+  const canvas=document.createElement('canvas'); canvas.width=w; canvas.height=h;
+  const ctx=canvas.getContext('2d');
+  const signH=154;
+  // CityBus royal blue sign face
+  ctx.fillStyle='#1a4f8b';
+  ctx.fillRect(0,0,w,signH);
+  ctx.strokeStyle='#f2f0e8';
+  ctx.lineWidth=4;
+  ctx.strokeRect(4,4,w-8,signH-8);
+  // Gold header banner
+  ctx.fillStyle='#e0be6e';
+  ctx.fillRect(8,8,w-16,34);
+  ctx.fillStyle='#142236';
+  ctx.font='800 19px system-ui, -apple-system, sans-serif';
+  ctx.textAlign='center';
+  ctx.textBaseline='middle';
+  ctx.fillText('CityBus',w*.5,25);
+  // Crisp bus silhouette icon
+  ctx.fillStyle='#f7f5ee';
+  ctx.fillRect(36,52,56,38);
+  ctx.fillStyle='#1a4f8b';
+  ctx.fillRect(41,58,46,16);
+  ctx.fillStyle='#e0be6e';
+  ctx.fillRect(41,79,11,7);
+  ctx.fillRect(76,79,11,7);
+  // BUS STOP & route labels
+  ctx.fillStyle='#f7f5ee';
+  ctx.font='800 14px system-ui, -apple-system, sans-serif';
+  ctx.fillText('BUS STOP',w*.5,112);
+  ctx.fillStyle='#e0be6e';
+  ctx.font='700 12px system-ui, -apple-system, sans-serif';
+  ctx.fillText('1B · 4B · 15',w*.5,134);
+  // Bottom 16px solid material swatch strip (y=154..170 -> UV v=0..0.094) for pole, concrete base, blue backing & gold cap
+  ctx.fillStyle='#8d959b'; ctx.fillRect(0,signH,32,h-signH);   // Swatch 0: galvanized steel U-channel post
+  ctx.fillStyle='#6e6c66'; ctx.fillRect(32,signH,32,h-signH);  // Swatch 1: concrete curb socket
+  ctx.fillStyle='#1a4f8b'; ctx.fillRect(64,signH,32,h-signH);  // Swatch 2: blue backing & schedule header
+  ctx.fillStyle='#e0be6e'; ctx.fillRect(96,signH,32,h-signH);  // Swatch 3: gold top cap trim
+  const texture=new T.CanvasTexture(canvas);
+  texture.colorSpace=T.SRGBColorSpace;
+  texture.anisotropy=4;
+  return texture;
+}
+
+// Complete CityBus route sign pole (socket + steel post + backing + double-sided sign faces in 1 single draw call!)
+function cityBusSignPoleGeometry(){
+  const parts=[];
+  const mapUv=(geo,u0,u1,v0,v1)=>{
+    const uv=geo.attributes.uv;
+    for(let i=0;i<uv.count;i++){
+      uv.setXY(i,u0+uv.getX(i)*(u1-u0),v0+uv.getY(i)*(v1-v0));
+    }
+  };
+  const swatch=(geo,idx)=>{
+    const u=(idx+.5)/4;
+    mapUv(geo,u-.04,u+.04,.02,.06);
+  };
+  // Concrete base socket sunk slightly for sloped curbs
+  const base=new T.CylinderGeometry(.095,.125,.24,6).toNonIndexed();
+  swatch(base,1);
+  base.translate(0,-.04,0);
+  parts.push(base);
+  // Galvanized steel U-channel post (2.68m tall)
+  const post=new T.BoxGeometry(.052,2.68,.044).toNonIndexed();
+  swatch(post,0);
+  post.translate(0,1.32,0);
+  parts.push(post);
+  // Sign backing plate + gold top bar + small lower schedule placard
+  const backPlate=new T.BoxGeometry(.44,.58,.026).toNonIndexed();
+  swatch(backPlate,2);
+  backPlate.translate(0,2.34,0);
+  parts.push(backPlate);
+  const topCap=new T.BoxGeometry(.46,.042,.034).toNonIndexed();
+  swatch(topCap,3);
+  topCap.translate(0,2.65,0);
+  parts.push(topCap);
+  const sched=new T.BoxGeometry(.24,.30,.024).toNonIndexed();
+  swatch(sched,0);
+  sched.translate(0,1.76,0);
+  parts.push(sched);
+  const schedHead=new T.BoxGeometry(.22,.065,.028).toNonIndexed();
+  swatch(schedHead,2);
+  schedHead.translate(0,1.87,0);
+  parts.push(schedHead);
+  // Crisp front (+Z) & back (-Z) CityBus sign face quads (local +X points toward street, +/-Z face along street)
+  const vMin=16/170;
+  const front=new T.PlaneGeometry(.42,.55).toNonIndexed();
+  mapUv(front,.01,.99,vMin,1);
+  front.translate(0,2.34,.016);
+  parts.push(front);
+  const back=new T.PlaneGeometry(.42,.55).toNonIndexed();
+  mapUv(back,.01,.99,vMin,1);
+  back.rotateY(Math.PI);
+  back.translate(0,2.34,-.016);
+  parts.push(back);
+  const merged=mergeGeometries(parts);
+  parts.forEach(p=>p.dispose());
+  return merged;
 }
 
 // Upgraded CityBus glass transit shelter with architectural steel frame & cedar bench
@@ -482,10 +726,10 @@ export function buildProps(scene,world){
 
   const walkTypes=new Set(['footway','path','pedestrian','steps','cycleway']);
   const driveCells=new Map(), cycleCells=new Map(), walkCells=new Map(), stepCells=new Map();
-  function indexSegment(map,ax,az,bx,bz,hw){
+  function indexSegment(map,ax,az,bx,bz,hw,name=''){
     const len=Math.hypot(bx-ax,bz-az);
     if(len<.2)return;
-    const seg=[ax,az,bx,bz,hw];
+    const seg=[ax,az,bx,bz,hw,name];
     for(let d=0;d<=len;d+=14){
       const px=ax+(bx-ax)*d/len,pz=az+(bz-az)*d/len;
       const key=Math.floor(px/20)+','+Math.floor(pz/20);
@@ -521,12 +765,12 @@ export function buildProps(scene,world){
     const effW=effectiveRoadWidth(type,name,width,points);
     for(let i=1;i<points.length;i++){
       const [ax,az]=points[i-1],[bx,bz]=points[i];
-      if(type==='cycleway')indexSegment(cycleCells,ax,az,bx,bz,effW*.5);
+      if(type==='cycleway')indexSegment(cycleCells,ax,az,bx,bz,effW*.5,name);
       else if(type==='steps'){
-        indexSegment(walkCells,ax,az,bx,bz,effW*.5);
-        indexSegment(stepCells,ax,az,bx,bz,effW*.5);
-      }else if(type==='footway'||type==='path'||type==='pedestrian')indexSegment(walkCells,ax,az,bx,bz,effW*.5);
-      else if(!walkTypes.has(type))indexSegment(driveCells,ax,az,bx,bz,effW*.5);
+        indexSegment(walkCells,ax,az,bx,bz,effW*.5,name);
+        indexSegment(stepCells,ax,az,bx,bz,effW*.5,name);
+      }else if(type==='footway'||type==='path'||type==='pedestrian')indexSegment(walkCells,ax,az,bx,bz,effW*.5,name);
+      else if(!walkTypes.has(type))indexSegment(driveCells,ax,az,bx,bz,effW*.5,name);
     }
   }
   function isRestrictedTerrainOrFixture(x,z,cmPad=.55){
@@ -756,13 +1000,36 @@ export function buildProps(scene,world){
   }
 
   const allPoleGrid=new Map();
-  const pedLamps=[];    // 4.6m Purdue ornamental pedestrian lampposts [x,z,angle]
-  const roadLights=[];  // 8.6m tall cobra-head / davit roadway streetlights [x,z,angle]
+  const pedLamps=[];    // 4.45m black fluted Purdue acorn/lantern lamps [x,z,angle]
+  const roadLights=[];  // 9.0m tall galvanized steel cobra-head highway lights [x,z,angle]
+  const bannerPoles=[]; // Purdue Old Gold & Black light-pole banners on signature campus corridors [x,z,angle]
+  const bannerGrid=new Map();
 
-  function tooClosePole(x,z,minDist){
-    const cx=Math.floor(x/22), cz=Math.floor(z/22), m2=minDist*minDist;
+  function isCampusChaunceyZone(x,z){
+    return x>=-1380&&x<=740&&z>=-560&&z<=820;
+  }
+  function isHighwayCobraZone(x,z,roadName=''){
+    // Outer highways & arterials: River Rd (x > 740), US-231 / Airport Rd (x < -1380 || z > 820), far north (z < -560),
+    // and Northwestern Ave north of Stadium (z < -340)
+    if(!isCampusChaunceyZone(x,z))return true;
+    if(z<-340&&/Northwestern/i.test(roadName||''))return true;
+    return false;
+  }
+  function isBannerCorridor(x,z,roadName=''){
+    if(!isCampusChaunceyZone(x,z))return false;
+    const rn=roadName||'';
+    if(/Mitch Daniels/i.test(rn)&&x>=-1120&&x<=310)return true;
+    if(/West State Street/i.test(rn)&&x>=280&&x<=560)return true;
+    if(/Grant Street/i.test(rn)&&z>=-320&&z<=760)return true;
+    if(/West Stadium Avenue/i.test(rn)&&x>=-1080&&x<=290)return true;
+    if(x>=-65&&x<=75&&z>=-145&&z<=95)return true;                       // Engineering Mall
+    if(/Memorial Mall/i.test(rn)||(x>=-80&&x<=105&&z>=275&&z<=495))return true; // Memorial Mall
+    return false;
+  }
+  function tooCloseInGrid(grid,cellSize,x,z,minDist){
+    const cx=Math.floor(x/cellSize), cz=Math.floor(z/cellSize), m2=minDist*minDist;
     for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){
-      const list=allPoleGrid.get((cx+dx)+','+(cz+dz));
+      const list=grid.get((cx+dx)+','+(cz+dz));
       if(!list)continue;
       for(const [lx,lz] of list){
         const rx=x-lx, rz=z-lz;
@@ -771,18 +1038,35 @@ export function buildProps(scene,world){
     }
     return false;
   }
+  function addToSpatialGrid(grid,cellSize,pt){
+    const k=Math.floor(pt[0]/cellSize)+','+Math.floor(pt[1]/cellSize);
+    if(!grid.has(k))grid.set(k,[]);
+    grid.get(k).push(pt);
+  }
+  function maybeAddBanner(pt,roadName=''){
+    if(!pt||bannerPoles.length>=150)return;
+    const [x,z,angle]=pt;
+    if(!isBannerCorridor(x,z,roadName))return;
+    if(tooCloseInGrid(bannerGrid,24,x,z,21))return;
+    const tipX=x+.58*Math.cos(angle), tipZ=z-.58*Math.sin(angle);
+    if(world.buildingAt(tipX,tipZ))return;
+    bannerPoles.push(pt);
+    addToSpatialGrid(bannerGrid,24,pt);
+  }
+
+  function tooClosePole(x,z,minDist){
+    return tooCloseInGrid(allPoleGrid,22,x,z,minDist);
+  }
   function registerPole(list,x,z,targetX,targetZ,minDist,drivePad=.55){
-    if(tooClosePole(x,z,minDist)||!poleClear(x,z,drivePad))return false;
+    if(tooClosePole(x,z,minDist)||!poleClear(x,z,drivePad))return null;
     const angle=Math.atan2(-(targetZ-z),targetX-x);
     const pt=[x,z,angle];
     list.push(pt);
-    const k=Math.floor(x/22)+','+Math.floor(z/22);
-    if(!allPoleGrid.has(k))allPoleGrid.set(k,[]);
-    allPoleGrid.get(k).push(pt);
-    return true;
+    addToSpatialGrid(allPoleGrid,22,pt);
+    return pt;
   }
 
-  // 1. Existing OSM & curated lamps -> pedestrian ornamental lampposts (curb-nudged & facing nearest path/road)
+  // 1. Existing OSM & curated lamps -> campus fluted Purdue lanterns (or highway cobras outside campus/NW north of Stadium)
   const cmGapOffsets=[
     [0,1.8],[0,-1.8],[0,2.5],[0,-2.5],[0,3.2],[0,-3.2],
     [1.8,0],[-1.8,0],[2.5,0],[-2.5,0],[3.2,0],[-3.2,0],
@@ -823,17 +1107,24 @@ export function buildProps(scene,world){
       const best=[wN,cN,dN].sort((a,b)=>a.margin-b.margin)[0];
       const tx=best.seg?best.px:x+Math.cos(hash(x,z,11)*6.2832);
       const tz=best.seg?best.pz:z+Math.sin(hash(x,z,11)*6.2832);
-      registerPole(pedLamps,x,z,tx,tz,6.0);
+      const nearDriveName=(dN.seg&&dN.margin<7)?(dN.seg[5]||''):'';
+      if(isHighwayCobraZone(x,z,nearDriveName)){
+        registerPole(roadLights,x,z,dN.seg?dN.px:tx,dN.seg?dN.pz:tz,14.0,.62);
+      }else{
+        const pt=registerPole(pedLamps,x,z,tx,tz,6.0);
+        if(pt)maybeAddBanner(pt,nearDriveName||(wN.seg?wN.seg[5]:''));
+      }
     }
   }
 
-  // 2. Tall 8.6m Modern Roadway Cobra-Head / Davit Streetlights overhanging lanes across Purdue & West Lafayette
+  // 2. Streetlight Differentiation: Black fluted Purdue lanterns inside campus & Chauncey Village;
+  //    Tall galvanized steel cobra-head lights on outer highways & arterials (NW Ave north of Stadium, River Rd, US-231 / Airport Rd)
   const arterialRe=/State Street|Mitch Daniels|Northwestern Avenue|Grant Street|West Stadium|Harrison Street|Martin Jischke|Russell Street|University Street|3rd Street|Salisbury Street|Chauncey Avenue|North River|South River|Old US Highway|Tapawingo|Fowler|Wiggins|Columbia Street|South Street|Wood Street|McCormick|Lindberg|Cherry Lane|Tower Drive|David Ross|Steven Beering/i;
   for(const [type,name,width,pts] of world.roads){
     if(walkTypes.has(type)||type==='service'||type==='corridor'||type==='track')continue;
     const isArterial=type==='primary'||type==='secondary'||type==='tertiary'||arterialRe.test(name);
-    const step=isArterial?32:44;
-    const minDist=isArterial?22:30;
+    const step=isArterial?30:44;
+    const minDist=isArterial?21:30;
     let accum=0;
     for(let i=1;i<pts.length;i++){
       const [ax,az]=pts[i-1],[bx,bz]=pts[i];
@@ -846,10 +1137,20 @@ export function buildProps(scene,world){
       for(;d<len-3;d+=step,idx++){
         const px=ax+dx*d/len, pz=az+dz*d/len;
         const side=((idx+Math.round(ax*.2))&1)?1:-1;
+        const highway=isHighwayCobraZone(px,pz,name);
+        const targetList=highway?roadLights:pedLamps;
         for(const extra of [.90,1.85,2.95]){
           const off=width*.5+extra;
-          if(registerPole(roadLights,px+nx*off*side,pz+nz*off*side,px,pz,minDist,.62))break;
-          if(registerPole(roadLights,px-nx*off*side,pz-nz*off*side,px,pz,minDist,.62))break;
+          const ptA=registerPole(targetList,px+nx*off*side,pz+nz*off*side,px,pz,minDist,.62);
+          if(ptA){
+            if(!highway)maybeAddBanner(ptA,name);
+            break;
+          }
+          const ptB=registerPole(targetList,px-nx*off*side,pz-nz*off*side,px,pz,minDist,.62);
+          if(ptB){
+            if(!highway)maybeAddBanner(ptB,name);
+            break;
+          }
         }
       }
       accum+=len;
@@ -878,9 +1179,9 @@ export function buildProps(scene,world){
         const px=ax+dx*d/len, pz=az+dz*d/len;
         const side=hash(px,pz,31)>.5?1:-1;
         const off=effW*.5+(type==='cycleway'?.95:.72);
-        if(!registerPole(pedLamps,px+nx*off*side,pz+nz*off*side,px,pz,minDist)){
-          registerPole(pedLamps,px-nx*off*side,pz-nz*off*side,px,pz,minDist);
-        }
+        const pt=registerPole(pedLamps,px+nx*off*side,pz+nz*off*side,px,pz,minDist)
+          ||registerPole(pedLamps,px-nx*off*side,pz-nz*off*side,px,pz,minDist);
+        if(pt)maybeAddBanner(pt,name);
       }
       accum+=len;
     }
@@ -905,11 +1206,10 @@ export function buildProps(scene,world){
         const ang=Math.atan2(pz+4.7,px-.75);
         const ox=Math.cos(ang), oz=Math.sin(ang);
         const half=width*.5;
-        if(!registerPole(pedLamps,px+ox*(half+.85),pz+oz*(half+.85),px,pz,13.0)){
-          if(!registerPole(pedLamps,px+ox*(half+1.55),pz+oz*(half+1.55),px,pz,13.0)){
-            registerPole(pedLamps,px-ox*(half+.85),pz-oz*(half+.85),px,pz,13.0);
-          }
-        }
+        const pt=registerPole(pedLamps,px+ox*(half+.85),pz+oz*(half+.85),px,pz,13.0)
+          ||registerPole(pedLamps,px+ox*(half+1.55),pz+oz*(half+1.55),px,pz,13.0)
+          ||registerPole(pedLamps,px-ox*(half+.85),pz-oz*(half+.85),px,pz,13.0);
+        if(pt)maybeAddBanner(pt,'Engineering Mall');
         next+=16.5;
       }
       acc+=len;
@@ -943,25 +1243,25 @@ export function buildProps(scene,world){
     transform.matrix.toArray(pedHaloMats,i*16);
     lampLights.push([x,z,8.4,.92]);
   }
-  const roadHaloYScale=8.55/4.36;
+  const roadHaloYScale=8.95/4.36;
   for(let i=0;i<nRoad;i++){
     const [x,z,angle]=roadLights[i];
     const gy=world.ground(x,z)+.30;
-    const lx=x+2.15*Math.cos(angle), lz=z-2.15*Math.sin(angle);
+    const lx=x+2.36*Math.cos(angle), lz=z-2.36*Math.sin(angle);
     roadX[i]=x; roadZ[i]=z;
     transform.scale.set(1,1,1);
     transform.rotation.set(0,angle,0);
     transform.position.set(x,gy,z);
     transform.updateMatrix();
     transform.matrix.toArray(roadPoleMats,i*16);
-    transform.position.set(lx,gy+8.56,lz);
+    transform.position.set(lx,gy+8.92,lz);
     transform.updateMatrix();
     transform.matrix.toArray(roadLensMats,i*16);
-    transform.position.set(lx,gy+8.55,lz);
-    transform.scale.set(1.55,roadHaloYScale,1.55);
+    transform.position.set(lx,gy+8.95,lz);
+    transform.scale.set(1.62,roadHaloYScale,1.62);
     transform.updateMatrix();
     transform.matrix.toArray(roadHaloMats,i*16);
-    lampLights.push([lx,lz,13.5,1.0]);
+    lampLights.push([lx,lz,14.2,1.0]);
   }
   transform.scale.set(1,1,1);
   if(Array.isArray(world.extraLights)){
@@ -984,8 +1284,8 @@ export function buildProps(scene,world){
     return mesh;
   }
 
-  const pedCap=Math.max(1,Math.min(nPed,750));
-  const roadCap=Math.max(1,Math.min(nRoad,550));
+  const pedCap=Math.max(1,Math.min(nPed,900));
+  const roadCap=Math.max(1,Math.min(nRoad,420));
   const haloCap=Math.max(1,Math.min(nPed+nRoad,1250));
 
   const pedPoleMesh=makeStreamed(lamp(),material,pedCap,'Pedestrian lampposts');
@@ -993,10 +1293,10 @@ export function buildProps(scene,world){
   glow.color.setRGB(1.45,1.08,.56);
   const pedGlobeMesh=makeStreamed(new T.CylinderGeometry(.139,.133,.54,6),glow,pedCap,'Pedestrian lamp globes');
 
-  const roadPoleMesh=makeStreamed(roadStreetLight(),material,roadCap,'Roadway streetlights');
-  const roadGlow=new T.MeshBasicMaterial({color:'#f6ead4'});
-  roadGlow.color.setRGB(1.02,.88,.70);
-  const roadLensMesh=makeStreamed(new T.BoxGeometry(.48,.05,.20),roadGlow,roadCap,'Roadway streetlight lenses');
+  const roadPoleMesh=makeStreamed(roadStreetLight(),material,roadCap,'Highway galvanized cobra lights');
+  const roadGlow=new T.MeshBasicMaterial({color:'#eef4ff'});
+  roadGlow.color.setRGB(1.06,1.02,.96);
+  const roadLensMesh=makeStreamed(new T.BoxGeometry(.52,.045,.20),roadGlow,roadCap,'Highway cobra LED lenses');
 
   // Shared dusk/night volumetric lamp halo + full-height downward light cone + ground-kissing disc (0 midday draw calls!)
   const haloMaterial=new T.MeshBasicMaterial({
@@ -1112,6 +1412,198 @@ export function buildProps(scene,world){
   const shelterLights=instance(new T.BoxGeometry(2.74,.042,.15).translate(0,2.47,-.04),glow,shelters);
   shelterLights.name='Bus shelter lights';
 
+  // 5. Tier-D Streetscape Fine Details (strictly <= 4 added InstancedMesh draw calls, all distance-culled):
+  //    (a) Purdue Old Gold & Black light-pole banners (1 InstancedMesh, 128x256 CanvasTexture)
+  //    (b) West Lafayette red/yellow fire hydrants (1 InstancedMesh, vertexColors)
+  //    (c) Green pad-mounted utility / transformer boxes (1 InstancedMesh, vertexColors)
+  //    (d) CityBus blue/gold route sign poles on OSM bus_stop locations (1 InstancedMesh, 128x170 CanvasTexture)
+  const bannerMaterial=new T.MeshLambertMaterial({map:purdueBannerTexture()});
+  const bannerStream=bannerPoles.length
+    ?bakeFurnitureStream(purdueBannerGeometry(),bannerMaterial,bannerPoles,'Purdue light-pole banners',false,false)
+    :null;
+
+  // (b) Fire hydrants (~45-60 instances spaced every ~95-120m along campus & neighborhood curbs)
+  const hydrants=[], hydrantGrid=new Map();
+  function nearShelter(x,z,minDist=4.2){
+    for(const [sx,sz] of shelters)if(Math.hypot(x-sx,z-sz)<minDist)return true;
+    return false;
+  }
+  function clearHydrant(x,z){
+    if(x<-1320||x>820||z<-620||z>920)return false;
+    if(Math.hypot(x+538,z+321)<35)return false; // Avoid duplicating Owen Hall landmark hydrant
+    if(tooCloseInGrid(hydrantGrid,100,x,z,96))return false;
+    if(tooClosePole(x,z,2.8)||nearShelter(x,z,4.5))return false;
+    if(!poleClear(x,z,.74))return false;
+    if(marginOf(walkCells,x,z)<.42||marginOf(cycleCells,x,z)<.75)return false;
+    if(isStewartPmuCourtyardZone(x,z))return false;
+    return true;
+  }
+  for(const coreOnly of [true,false]){
+    const cap=coreOnly?40:58;
+    for(const [type,,width,pts] of world.roads){
+      if(hydrants.length>=cap)break;
+      if(walkTypes.has(type)||type==='service'||type==='corridor'||type==='track')continue;
+      if(width<5.0)continue;
+      let accum=hash(pts[0][0],pts[0][1],733)*85;
+      for(let i=1;i<pts.length&&hydrants.length<cap;i++){
+        const [ax,az]=pts[i-1],[bx,bz]=pts[i];
+        const dx=bx-ax, dz=bz-az, len=Math.hypot(dx,dz);
+        if(len<6)continue;
+        const mx=(ax+bx)*.5, mz=(az+bz)*.5;
+        const inCore=mx>=-880&&mx<=660&&mz>=-480&&mz<=740;
+        if(inCore!==coreOnly){accum+=len;continue;}
+        const nx=-dz/len, nz=dx/len;
+        const step=coreOnly?96:114;
+        let d=(step-(accum%step))%step;
+        if(d<4)d+=step;
+        for(;d<len-3&&hydrants.length<cap;d+=step){
+          const px=ax+dx*d/len, pz=az+dz*d/len;
+          const side=hash(px,pz,811)>.5?1:-1;
+          let placed=false;
+          for(const s of [side,-side]){
+            for(const extra of [.88,1.38]){
+              const hx=px+nx*(width*.5+extra)*s, hz=pz+nz*(width*.5+extra)*s;
+              if(clearHydrant(hx,hz)){
+                const angle=Math.atan2(-(pz-hz),px-hx);
+                const pt=[hx,hz,angle];
+                hydrants.push(pt);
+                addToSpatialGrid(hydrantGrid,100,pt);
+                placed=true;
+                break;
+              }
+            }
+            if(placed)break;
+          }
+        }
+        accum+=len;
+      }
+    }
+  }
+  const hydrantStream=hydrants.length
+    ?bakeFurnitureStream(fireHydrant(),material,hydrants,'Curbside fire hydrants',false,false)
+    :null;
+
+  // (c) Green pad-mounted utility / transformer boxes (~30-40 instances discreetly tucked on lawn verges)
+  const utilBoxes=[], utilGrid=new Map();
+  const utilFootprint=[[0,0],[.84,.72],[.84,-.72],[-.84,.72],[-.84,-.72]];
+  function clearUtilBox(x,z,angle){
+    if(x<-1250||x>760||z<-580||z>860)return false;
+    if(Math.hypot(x+262,z+325)<32)return false; // Avoid duplicating Cary Quad east-lawn transformers
+    if(tooCloseInGrid(utilGrid,115,x,z,112))return false;
+    if(tooCloseInGrid(hydrantGrid,100,x,z,6.5))return false;
+    if(tooClosePole(x,z,3.0)||nearShelter(x,z,5.5)||nearEntrance(x,z,4.8))return false;
+    if(isStewartPmuCourtyardZone(x,z))return false;
+    const c=Math.cos(angle), s=Math.sin(angle);
+    for(const [lx,lz] of utilFootprint){
+      const px=x+lx*c+lz*s, pz=z-lx*s+lz*c;
+      if(world.buildingAt(px,pz)||inBlockedArea(px,pz)||isRestrictedTerrainOrFixture(px,pz,.55))return false;
+      if(marginOf(driveCells,px,pz)<1.25||marginOf(cycleCells,px,pz)<1.0||marginOf(walkCells,px,pz)<.70||marginOf(stepCells,px,pz)<1.8)return false;
+    }
+    return true;
+  }
+  for(const coreOnly of [true,false]){
+    const cap=coreOnly?26:38;
+    for(const [type,,width,pts] of world.roads){
+      if(utilBoxes.length>=cap)break;
+      if(walkTypes.has(type)||type==='service'||type==='corridor'||type==='track')continue;
+      if(width<5.0)continue;
+      let accum=hash(pts[0][0],pts[0][1],919)*95;
+      for(let i=1;i<pts.length&&utilBoxes.length<cap;i++){
+        const [ax,az]=pts[i-1],[bx,bz]=pts[i];
+        const dx=bx-ax, dz=bz-az, len=Math.hypot(dx,dz);
+        if(len<8)continue;
+        const mx=(ax+bx)*.5, mz=(az+bz)*.5;
+        const inCore=mx>=-880&&mx<=660&&mz>=-480&&mz<=740;
+        if(inCore!==coreOnly){accum+=len;continue;}
+        const nx=-dz/len, nz=dx/len;
+        const step=coreOnly?108:124;
+        let d=(step-(accum%step))%step;
+        if(d<5)d+=step;
+        for(;d<len-4&&utilBoxes.length<cap;d+=step){
+          const px=ax+dx*d/len, pz=az+dz*d/len;
+          const side=hash(px,pz,947)>.5?1:-1;
+          let placed=false;
+          for(const s of [side,-side]){
+            for(const extra of [2.5,3.6,4.8]){
+              const ux=px+nx*(width*.5+extra)*s, uz=pz+nz*(width*.5+extra)*s;
+              const angle=Math.atan2(-(pz-uz),px-ux)+Math.PI/2;
+              if(clearUtilBox(ux,uz,angle)){
+                const pt=[ux,uz,angle];
+                utilBoxes.push(pt);
+                addToSpatialGrid(utilGrid,115,pt);
+                placed=true;
+                break;
+              }
+            }
+            if(placed)break;
+          }
+        }
+        accum+=len;
+      }
+    }
+  }
+  const utilBoxStream=utilBoxes.length
+    ?bakeFurnitureStream(utilityBox(),material,utilBoxes,'Utility transformer boxes',true,true)
+    :null;
+
+  // (d) CityBus blue/gold route sign poles on real OSM bus_stop locations (avoiding the 2 Stadium Ave landmark poles)
+  const busSignPoles=[], busSignGrid=new Map();
+  const rawStops=[
+    ...(Array.isArray(world.stops)?world.stops:[]),
+    ...((world.places||[]).filter(p=>p&&p.type==='bus_stop')),
+  ];
+  function clearBusPole(x,z){
+    if(world.buildingAt(x,z)||inBlockedArea(x,z)||isRestrictedTerrainOrFixture(x,z,.55))return false;
+    if(nearEntrance(x,z,2.4)||nearShelter(x,z,2.3))return false;
+    if(marginOf(driveCells,x,z)<.68||marginOf(cycleCells,x,z)<.55||marginOf(stepCells,x,z)<1.5)return false;
+    return true;
+  }
+  for(const st of rawStops){
+    const sx=st.x??st[0], sz=st.z??st[1];
+    if(!Number.isFinite(sx)||!Number.isFinite(sz))continue;
+    // Avoid duplicating the 2 curated Stadium Ave CityBus poles at (-462, -319) and (-10, -314)
+    if(Math.hypot(sx+462,sz+319)<22||Math.hypot(sx+10,sz+314)<22)continue;
+    if(tooCloseInGrid(busSignGrid,20,sx,sz,14))continue;
+    const dN=nearestSeg(driveCells,sx,sz);
+    let bx=sx, bz=sz, ok=clearBusPole(bx,bz)&&dN.margin<=4.5;
+    if(!ok&&dN.seg){
+      const [ax,az,ex,ez,hw]=dN.seg;
+      const slen=Math.hypot(ex-ax,ez-az)||1;
+      const tx=(ex-ax)/slen, tz=(ez-az)/slen;
+      const nx=-tz, nz=tx;
+      const side=((sx-dN.px)*nx+(sz-dN.pz)*nz)>=0?1:-1;
+      for(const along of [0,2.8,-2.8,4.6,-4.6]){
+        for(const s of [side,-side]){
+          for(const extra of [.88,1.55,2.35]){
+            const cx=dN.px+tx*along+nx*(hw+extra)*s;
+            const cz=dN.pz+tz*along+nz*(hw+extra)*s;
+            if(clearBusPole(cx,cz)){bx=cx;bz=cz;ok=true;break;}
+          }
+          if(ok)break;
+        }
+        if(ok)break;
+      }
+    }
+    if(ok){
+      const rN=nearestSeg(driveCells,bx,bz);
+      const angle=rN.seg?Math.atan2(-(rN.pz-bz),rN.px-bx):0;
+      const pt=[bx,bz,angle];
+      busSignPoles.push(pt);
+      addToSpatialGrid(busSignGrid,20,pt);
+    }
+  }
+  const busSignMaterial=new T.MeshLambertMaterial({map:cityBusSignTexture()});
+  const busSignStream=busSignPoles.length
+    ?bakeFurnitureStream(cityBusSignPoleGeometry(),busSignMaterial,busSignPoles,'CityBus route sign poles',false,false)
+    :null;
+
+  const tierDStreams=[
+    bannerStream&&{stream:bannerStream,rMed:115,rHigh:200},
+    hydrantStream&&{stream:hydrantStream,rMed:85,rHigh:148},
+    utilBoxStream&&{stream:utilBoxStream,rMed:85,rHigh:152},
+    busSignStream&&{stream:busSignStream,rMed:110,rHigh:195},
+  ].filter(Boolean);
+
   // Zero-allocation camera-distance streaming state
   let lastLampX=Infinity, lastLampZ=Infinity, lastLampTier=-1, lastHaloOn=false;
   let lastWinX=Infinity, lastWinZ=Infinity, lastWinTier=-1, lastWinEve=-1, lastWinHr=-1;
@@ -1134,7 +1626,7 @@ export function buildProps(scene,world){
     const evening=world.evening.value;
     const hour=world.evening.clock?world.evening.clock.value.x:21;
     glow.color.setRGB(.84+.64*evening,.83+.27*evening,.79-.21*evening);
-    roadGlow.color.setRGB(.48+1.02*evening,.46+.52*evening,.42+.34*evening);
+    roadGlow.color.setRGB(.54+.96*evening,.56+.92*evening,.58+.88*evening);
     const haloAlpha=Math.max(0,(evening-.10)/.90);
     const halosActive=haloAlpha>.02;
     haloMaterial.opacity=haloAlpha*(t===0?.42:.74);
@@ -1179,6 +1671,23 @@ export function buildProps(scene,world){
         veoStream.mesh.count=vOut;
         veoStream.mesh.visible=vOut>0;
         if(vOut>0)veoStream.mesh.instanceMatrix.needsUpdate=true;
+      }
+      for(let k=0;k<tierDStreams.length;k++){
+        const item=tierDStreams[k], st=item.stream;
+        if(t===0){
+          st.mesh.count=0;
+          st.mesh.visible=false;
+          continue;
+        }
+        const rad=t===1?item.rMed:item.rHigh, rad2=rad*rad;
+        let dOut=0;
+        for(let i=0;i<st.n;i++){
+          const dx=st.xs[i]-cx, dz=st.zs[i]-cz;
+          if(dx*dx+dz*dz<=rad2)copyMat(st.mats,i,st.arr,dOut++);
+        }
+        st.mesh.count=dOut;
+        st.mesh.visible=dOut>0;
+        if(dOut>0)st.mesh.instanceMatrix.needsUpdate=true;
       }
       let pOut=0, rOut=0, hOut=0;
       for(let i=0;i<nPed;i++){
@@ -1267,6 +1776,10 @@ export function buildProps(scene,world){
       propStreams[1].mesh.visible=minor&&propStreams[1].mesh.count>0;
       propStreams[3].mesh.visible=minor&&propStreams[3].mesh.count>0;
       if(propStreams[4])propStreams[4].mesh.visible=minor&&propStreams[4].mesh.count>0;
+      for(let k=0;k<tierDStreams.length;k++){
+        const m=tierDStreams[k].stream.mesh;
+        m.visible=minor&&m.count>0;
+      }
     }
   };
 }

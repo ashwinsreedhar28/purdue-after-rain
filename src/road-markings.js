@@ -16,6 +16,7 @@ const BRICK_CROSSWALK_STREETS = /mitch daniels|state st|grant st|university st|n
 const PRIORITY_CAMPUS_STREETS = /mitch daniels|state st|northwestern|grant st|stadium ave|jischke|university st|oval dr|wood st|pierce|chauncey|russell st|waldron|marsteller|harrison st|williams st|3rd st|fowler/i;
 
 const PAINT_Y_OFFSET = 0.321;
+const CAST_IRON_Y_OFFSET = 0.315;
 const BRICK_Y_OFFSET = 0.314;
 const BIKE_PAINT_Y_OFFSET = 0.299;
 const CURB_INNER_INSET = 0.04;
@@ -144,6 +145,10 @@ export function buildRoadMarkings(scene, world) {
   const cCurbTop = new T.Color('#c4c0b5');
   const cCurbFace = new T.Color('#9e9a90');
   const cCurbBack = new T.Color('#928e85');
+  const cAdaRed = new T.Color('#9e3b2e');
+  const cIronFrame = new T.Color('#2c3035');
+  const cIronLid = new T.Color('#3f454c');
+  const cIronSlot = new T.Color('#16191c');
 
   const whiteRGB = [cWhite.r, cWhite.g, cWhite.b];
   const edgeRGB = [cEdgeWhite.r, cEdgeWhite.g, cEdgeWhite.b];
@@ -151,6 +156,10 @@ export function buildRoadMarkings(scene, world) {
   const curbTopRGB = [cCurbTop.r, cCurbTop.g, cCurbTop.b];
   const curbFaceRGB = [cCurbFace.r, cCurbFace.g, cCurbFace.b];
   const curbBackRGB = [cCurbBack.r, cCurbBack.g, cCurbBack.b];
+  const adaRedRGB = [cAdaRed.r, cAdaRed.g, cAdaRed.b];
+  const ironFrameRGB = [cIronFrame.r, cIronFrame.g, cIronFrame.b];
+  const ironLidRGB = [cIronLid.r, cIronLid.g, cIronLid.b];
+  const ironSlotRGB = [cIronSlot.r, cIronSlot.g, cIronSlot.b];
 
   // Cell accumulators keyed by 250m grid cell.
   const paintCells = new Map();
@@ -861,6 +870,8 @@ export function buildRoadMarkings(scene, world) {
   // ---------------------------------------------------------------------------
   let brickCrosswalkCount = 0;
   let stopBarCount = 0;
+  let adaStripCount = 0;
+  const adaStreetBuf = [];
 
   for (let i = 0; i < crosswalks.length; i++) {
     const cw = crosswalks[i];
@@ -909,6 +920,62 @@ export function buildRoadMarkings(scene, world) {
           cx + tx * d1, cz + tz * d1,
           rx, rz, sliceHalfW((d0 + d1) * 0.5), lat - barW * 0.5, lat + barW * 0.5, PAINT_Y_OFFSET, whiteRGB
         );
+      }
+    }
+
+    // Brick-red ADA truncated-dome tactile warning strips (#9e3b2e) flush at both curb ends of campus & Chauncey crosswalks (+0 draw calls).
+    if (isCampusCore(cx, cz)) {
+      const cwKey = cellKey(cx, cz, CELL_SIZE);
+      const adaBuf = getCellBuf(paintCells, cx, cz, true, cwKey);
+      const adaHalfL = 0.98;
+      const emitAdaQuad = (d0, d1, latA, latB, yLift, rgb) => {
+        const lo = Math.min(latA, latB);
+        const hi = Math.max(latA, latB);
+        const acx = cx + tx * d0, acz = cz + tz * d0;
+        const bcx = cx + tx * d1, bcz = cz + tz * d1;
+        const sHalf = sliceHalfW((d0 + d1) * 0.5);
+        const aLx = acx + rx * lo, aLz = acz + rz * lo;
+        const aRx = acx + rx * hi, aRz = acz + rz * hi;
+        const bLx = bcx + rx * lo, bLz = bcz + rz * lo;
+        const bRx = bcx + rx * hi, bRz = bcz + rz * hi;
+        const clampApronY = (scx, scz, px, pz, lat) => {
+          const gEdge = roadSurfaceY(scx, scz, rx, rz, sHalf, Math.max(-sHalf, Math.min(sHalf, lat)));
+          if (Math.abs(lat) <= sHalf + 0.05) return gEdge + 0.320 + yLift;
+          const gOut = roadY(px, pz);
+          const delta = Math.max(-0.06, Math.min(0.14, gOut - gEdge));
+          return gEdge + delta + 0.323 + yLift;
+        };
+        const aLy = clampApronY(acx, acz, aLx, aLz, lo);
+        const aRy = clampApronY(acx, acz, aRx, aRz, hi);
+        const bLy = clampApronY(bcx, bcz, bLx, bLz, lo);
+        const bRy = clampApronY(bcx, bcz, bRx, bRz, hi);
+        pushTri(adaBuf, aLx, aLy, aLz, bRx, bRy, bRz, bLx, bLy, bLz, rgb);
+        pushTri(adaBuf, aLx, aLy, aLz, aRx, aRy, aRz, bRx, bRy, bRz, rgb);
+      };
+
+      for (let side = -1; side <= 1; side += 2) {
+        const latIn = side * (roadHalfW + 0.04);
+        const latOut = side * (roadHalfW + 0.58);
+        const midLat = (latIn + latOut) * 0.5;
+        const mx = cx + rx * midLat, mz = cz + rz * midLat;
+        const ox = cx + rx * latOut, oz = cz + rz * latOut;
+        if (world.buildingAt && (world.buildingAt(mx, mz) || world.buildingAt(ox, oz))) continue;
+        // Ensure curb apron strip never lands inside a perpendicular vehicle carriageway.
+        queryGrid(streetSegGrid, mx - 8, mz - 8, mx + 8, mz + 8, 16, adaStreetBuf);
+        let inOtherStreet = false;
+        for (let sIdx = 0; sIdx < adaStreetBuf.length; sIdx++) {
+          const os = adaStreetBuf[sIdx];
+          if (os.id === hostSeg.id || os.roadIdx === hostSeg.roadIdx) continue;
+          const pr = (mx - os.ax) * os.tx + (mz - os.az) * os.tz;
+          if (pr < -0.5 || pr > os.len + 0.5) continue;
+          const pp = Math.abs((mx - os.ax) * os.rx + (mz - os.az) * os.rz);
+          if (pp < os.width * 0.5 + 0.25) { inOtherStreet = true; break; }
+        }
+        if (inOtherStreet) continue;
+
+        // Crisp brick-red ADA truncated-dome warning pad (2 tris per curb ramp, +0 draw calls)
+        emitAdaQuad(-adaHalfL, adaHalfL, latIn, latOut, 0, adaRedRGB);
+        adaStripCount++;
       }
     }
 
@@ -1495,6 +1562,163 @@ export function buildRoadMarkings(scene, world) {
   }
 
   // ---------------------------------------------------------------------------
+  // 4c. Cast-Iron Storm Drain Grates & Circular Manhole Covers (merged into existing paintCells, +0 draw calls)
+  // ---------------------------------------------------------------------------
+  let manholeCount = 0;
+  let stormGrateCount = 0;
+  {
+    const existingPaintKeys = [];
+    for (const key of paintCells.keys()) {
+      const [gx, gz] = key.split(',').map(Number);
+      existingPaintKeys.push({ key, cx: (gx + 0.5) * CELL_SIZE, cz: (gz + 0.5) * CELL_SIZE });
+    }
+    const resolveIronPaintKey = (x, z) => {
+      const own = cellKey(x, z, CELL_SIZE);
+      if (paintCells.has(own) || !existingPaintKeys.length) return own;
+      let bestKey = own, bestD2 = Infinity;
+      for (let i = 0; i < existingPaintKeys.length; i++) {
+        const e = existingPaintKeys[i];
+        const d2 = (e.cx - x) ** 2 + (e.cz - z) ** 2;
+        if (d2 < bestD2) { bestD2 = d2; bestKey = e.key; }
+      }
+      return bestKey;
+    };
+
+    const ironGrid = new Map();
+    const ironCheckBuf = [];
+    const nearIron = (x, z, minDist) => {
+      queryGrid(ironGrid, x - minDist, z - minDist, x + minDist, z + minDist, 40, ironCheckBuf);
+      const m2 = minDist * minDist;
+      for (let i = 0; i < ironCheckBuf.length; i++) {
+        const p = ironCheckBuf[i];
+        const dx = p.x - x, dz = p.z - z;
+        if (dx * dx + dz * dz < m2) return true;
+      }
+      return false;
+    };
+    const nearAnyCrosswalk = (x, z, pad) => {
+      queryGrid(crosswalkGrid, x - pad - 2, z - pad - 2, x + pad + 2, z + pad + 2, 10, ironCheckBuf);
+      for (let i = 0; i < ironCheckBuf.length; i++) {
+        const cw = ironCheckBuf[i];
+        if (Math.hypot(cw.cx - x, cw.cz - z) < pad) return true;
+      }
+      return false;
+    };
+    const nearAnyIntersection = (x, z, pad) => {
+      queryGrid(intersectionGrid, x - pad - 4, z - pad - 4, x + pad + 4, z + pad + 4, 24, ironCheckBuf);
+      for (let i = 0; i < ironCheckBuf.length; i++) {
+        const n = ironCheckBuf[i];
+        if (Math.hypot(n.x - x, n.z - z) < n.maxWidth * 0.5 + pad) return true;
+      }
+      return false;
+    };
+
+    const emitManholeDisc = (seg, sDist, lat) => {
+      const halfW = seg.width * 0.5;
+      const cx = seg.ax + seg.tx * sDist;
+      const cz = seg.az + seg.tz * sDist;
+      const mx = cx + seg.rx * lat;
+      const mz = cz + seg.rz * lat;
+      const buf = getCellBuf(paintCells, mx, mz, true, resolveIronPaintKey(mx, mz));
+      const yCenter = roadSurfaceY(cx, cz, seg.rx, seg.rz, halfW, lat);
+      const emitHex = (radius, yOff, rgb) => {
+        for (let k = 0; k < 6; k++) {
+          const a0 = (k * Math.PI) / 3;
+          const a1 = ((k + 1) * Math.PI) / 3;
+          const c0 = Math.cos(a0) * radius, s0 = Math.sin(a0) * radius;
+          const c1 = Math.cos(a1) * radius, s1 = Math.sin(a1) * radius;
+          const l0 = Math.max(-halfW, Math.min(halfW, lat + c0));
+          const l1 = Math.max(-halfW, Math.min(halfW, lat + c1));
+          const p0x = cx + seg.tx * (-s0) + seg.rx * (lat + c0);
+          const p0z = cz + seg.tz * (-s0) + seg.rz * (lat + c0);
+          const p1x = cx + seg.tx * (-s1) + seg.rx * (lat + c1);
+          const p1z = cz + seg.tz * (-s1) + seg.rz * (lat + c1);
+          const y0 = roadSurfaceY(cx + seg.tx * (-s0), cz + seg.tz * (-s0), seg.rx, seg.rz, halfW, l0) + yOff;
+          const y1 = roadSurfaceY(cx + seg.tx * (-s1), cz + seg.tz * (-s1), seg.rx, seg.rz, halfW, l1) + yOff;
+          // CCW +Y winding: (center, p0, p1) in (r, -t) plane -> r x (-t) = +Y
+          pushTri(buf, mx, yCenter + yOff, mz, p0x, y0, p0z, p1x, y1, p1z, rgb);
+        }
+      };
+      emitHex(0.37, CAST_IRON_Y_OFFSET, ironFrameRGB);
+      emitHex(0.30, CAST_IRON_Y_OFFSET + 0.002, ironLidRGB);
+      manholeCount++;
+    };
+
+    const emitStormGrate = (seg, sDist, side) => {
+      const halfW = seg.width * 0.5;
+      const cx = seg.ax + seg.tx * sDist;
+      const cz = seg.az + seg.tz * sDist;
+      const gutterCenter = side * (halfW - 0.34);
+      const gx = cx + seg.rx * gutterCenter;
+      const gz = cz + seg.rz * gutterCenter;
+      const targetKey = resolveIronPaintKey(gx, gz);
+      // Dark cast-iron outer gutter grate frame (0.42m wide x 0.78m long)
+      pushRoadQuad(
+        paintCells,
+        cx - seg.tx * 0.39, cz - seg.tz * 0.39,
+        cx + seg.tx * 0.39, cz + seg.tz * 0.39,
+        seg.rx, seg.rz, halfW,
+        gutterCenter - 0.21, gutterCenter + 0.21,
+        CAST_IRON_Y_OFFSET, ironFrameRGB, targetKey
+      );
+      // Twin crisp recessed cast-iron drainage slots across the grate
+      for (const sd of [-0.15, 0.15]) {
+        pushRoadQuad(
+          paintCells,
+          cx + seg.tx * (sd - 0.09), cz + seg.tz * (sd - 0.09),
+          cx + seg.tx * (sd + 0.09), cz + seg.tz * (sd + 0.09),
+          seg.rx, seg.rz, halfW,
+          gutterCenter - 0.16, gutterCenter + 0.16,
+          CAST_IRON_Y_OFFSET + 0.002, ironSlotRGB, targetKey
+        );
+      }
+      stormGrateCount++;
+    };
+
+    // Place circular manholes & curb-gutter storm drain grates (campus core first, then outer Chauncey/west campus)
+    for (const coreOnly of [true, false]) {
+      const mhCap = coreOnly ? 52 : 68;
+      const grCap = coreOnly ? 64 : 84;
+      for (let i = 0; i < streetSegs.length; i++) {
+        const s = streetSegs[i];
+        if (s.width < 6.0 || s.len < 8.0) continue;
+        const midX = (s.ax + s.bx) * 0.5, midZ = (s.az + s.bz) * 0.5;
+        if (midX < -1380 || midX > 740 || midZ < -560 || midZ > 820) continue;
+        if (isCampusCore(midX, midZ) !== coreOnly) continue;
+        const halfW = s.width * 0.5;
+
+        // 1) Circular cast-iron manhole covers (~96m street rhythm, offset slightly from centerline)
+        if (manholeCount < mhCap) {
+          const mhStep = 96;
+          const firstD = 12 + ((s.id * 37) % 40);
+          for (let d = firstD; d < s.len - 6 && manholeCount < mhCap; d += mhStep) {
+            const lat = ((s.id & 1) ? 1 : -1) * Math.min(1.45, Math.max(0.65, halfW * 0.34));
+            const mx = s.ax + s.tx * d + s.rx * lat;
+            const mz = s.az + s.tz * d + s.rz * lat;
+            if (nearIron(mx, mz, 48) || nearAnyCrosswalk(mx, mz, 5.2)) continue;
+            emitManholeDisc(s, d, lat);
+            addToGrid(ironGrid, mx, mz, 40, { x: mx, z: mz });
+          }
+        }
+
+        // 2) Curb-gutter cast-iron storm drain grates (~84m spacing strictly along curb edge, clear of curb cuts)
+        if (stormGrateCount < grCap) {
+          const grStep = 84;
+          const firstG = 9 + ((s.id * 53) % 34);
+          for (let d = firstG; d < s.len - 5 && stormGrateCount < grCap; d += grStep) {
+            const side = ((s.id + Math.floor(d / grStep)) & 1) ? 1 : -1;
+            const gx = s.ax + s.tx * d + s.rx * (side * (halfW - 0.34));
+            const gz = s.az + s.tz * d + s.rz * (side * (halfW - 0.34));
+            if (nearIron(gx, gz, 40) || nearAnyCrosswalk(gx, gz, 4.8) || nearAnyIntersection(gx, gz, 3.2)) continue;
+            emitStormGrate(s, d, side);
+            addToGrid(ironGrid, gx, gz, 40, { x: gx, z: gz });
+          }
+        }
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
   // 5. Bake per-250m cell meshes (frozen matrixAutoUpdate = false, distance-culled)
   // ---------------------------------------------------------------------------
   const chunks = [];
@@ -1604,6 +1828,9 @@ export function buildRoadMarkings(scene, world) {
     crosswalks: crosswalks.length,
     brickCrosswalks: brickCrosswalkCount,
     bikeCrosswalks: bikeCrosswalkCount,
+    adaStrips: adaStripCount,
+    manholes: manholeCount,
+    stormGrates: stormGrateCount,
     stopBars: stopBarCount,
     chunks: chunks.length,
     paintChunks: paintCells.size,

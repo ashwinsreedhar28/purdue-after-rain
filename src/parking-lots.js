@@ -699,7 +699,7 @@ export function buildParkingLots(scene, world) {
     if (!ring || ring.length < 3) continue;
     const area = polyArea(ring);
     if (area < 75) continue;
-    // Skip buried Chauncey Plaza lot area#1190 (centroid ~(534.8, 470.3), underneath Chauncey Plaza concrete)
+    // Skip generic area#1190 (centroid ~(534.8, 470.3), below Chauncey Plaza concrete); built flush in bespoke Chauncey rear apartment/Vienna lot below.
     let lCx = 0, lCz = 0;
     for (let i = 0; i < ring.length; i++) { lCx += ring[i][0]; lCz += ring[i][1]; }
     lCx /= ring.length; lCz /= ring.length;
@@ -1007,7 +1007,7 @@ export function buildParkingLots(scene, world) {
         }
       }
     };
-    const pushCurbSpan = (ax, az, bx, bz, h = 0.14, w = 0.22) => {
+    const pushCurbSpan = (ax, az, bx, bz, h = 0.14, w = 0.22, targetCh = ch) => {
       const dx = bx - ax, dz = bz - az;
       const len = Math.hypot(dx, dz);
       if (len < 0.2) return;
@@ -1019,20 +1019,20 @@ export function buildParkingLots(scene, world) {
         const ya = baseGround(sx0, sz0) + BAY_Y - 0.04;
         const yb = baseGround(sx1, sz1) + BAY_Y - 0.04;
         const bodyH = h + 0.02;
-        pushSlopedCurbPrism(ch.fixtures, sx0, ya, sz0, sx1, yb, sz1, w, bodyH, RGB_CURB, i > 0, i < steps - 1);
-        pushSlopedCurbPrism(ch.fixtures, sx0, ya + bodyH, sz0, sx1, yb + bodyH, sz1, w * 0.92, 0.025, RGB_CURB_TOP, i > 0, i < steps - 1);
+        pushSlopedCurbPrism(targetCh.fixtures, sx0, ya, sz0, sx1, yb, sz1, w, bodyH, RGB_CURB, i > 0, i < steps - 1);
+        pushSlopedCurbPrism(targetCh.fixtures, sx0, ya + bodyH, sz0, sx1, yb + bodyH, sz1, w * 0.92, 0.025, RGB_CURB_TOP, i > 0, i < steps - 1);
       }
     };
-    const pushFlushWheelStop = (wx, wz, yaw) => {
+    const pushFlushWheelStop = (wx, wz, yaw, targetCh = ch) => {
       const f = makeWheelStopFrame(wx, wz, yaw, baseGround, BAY_Y);
-      pushPrism(ch.fixtures, f, 0, 0, 0, 1.58, 1.58, 0.125, 0.16, 0.16, 0, RGB_CURB, true);
-      pushPrism(ch.fixtures, f, 0, 0.125, 0, 1.50, 1.50, 0.02, 0.12, 0.12, 0, RGB_CURB_TOP, true);
+      pushPrism(targetCh.fixtures, f, 0, 0, 0, 1.58, 1.58, 0.125, 0.16, 0.16, 0, RGB_CURB, true);
+      pushPrism(targetCh.fixtures, f, 0, 0.125, 0, 1.50, 1.50, 0.02, 0.12, 0.12, 0, RGB_CURB_TOP, true);
     };
-    const pushFlushCar = (px, pz, fx, fz, style, colorIdx) => {
+    const pushFlushCar = (px, pz, fx, fz, style, colorIdx, targetCh = ch) => {
       const frame = makeSlopeFrame(px, pz, fx, fz, ground);
       if (!frame) return;
       frame.oy += BAY_BOOST;
-      ch.cars.push({ frame, style, rgb: CAR_RGB[colorIdx % CAR_RGB.length], sortKey: hash(px, pz, 733) });
+      targetCh.cars.push({ frame, style, rgb: CAR_RGB[colorIdx % CAR_RGB.length], sortKey: hash(px, pz, 733) });
       stats.cars++;
     };
 
@@ -1132,6 +1132,73 @@ export function buildParkingLots(scene, world) {
       stats.stalls++;
       if (i === 0 || i === 2 || i === 4) {
         pushFlushCar(548.8, sz, 1, 0, i % 4, (i * 3 + 9) % CAR_RGB.length);
+      }
+    }
+
+    // 3. Chauncey Hill / Vienna & Apartments Rear Parking Lot (area#1190, x = 521.0..551.0, z = 466.1..474.0)
+    //    Flush above the y=0.281 Chauncey concrete apron between the service alley (z ~464..466.9)
+    //    and building 116427239's rear north walkway (wall at z = 477.1..478.1).
+    {
+      const chRear = getChunk(536, 470);
+      const xStart = 521.0, xEnd = 551.0;
+      const slope = 0.028; // matches service alley & building 116427239 north wall slope
+      const zNorthAt = (x) => 466.10 + (x - xStart) * slope;
+      const zSouthAt = (x) => 473.15 + (x - xStart) * slope;
+      const lenN = Math.hypot(1, slope);
+      const southFx = -slope / lenN, southFz = 1 / lenN; // perpendicular facing south toward building
+      const southYaw = Math.atan2(southFx, southFz);
+
+      // Sloped asphalt pad flush at BAY_Y = 0.294
+      const nx = 8, nz = 2;
+      for (let ix = 0; ix < nx; ix++) {
+        const ax = xStart + ((xEnd - xStart) * ix) / nx;
+        const bx = xStart + ((xEnd - xStart) * (ix + 1)) / nx;
+        const an = zNorthAt(ax), as = zSouthAt(ax);
+        const bn = zNorthAt(bx), bs = zSouthAt(bx);
+        for (let iz = 0; iz < nz; iz++) {
+          const v0 = iz / nz, v1 = (iz + 1) / nz;
+          const az0 = an + (as - an) * v0, az1 = an + (as - an) * v1;
+          const bz0 = bn + (bs - bn) * v0, bz1 = bn + (bs - bn) * v1;
+          const y00 = baseGround(ax, az0) + BAY_Y, y10 = baseGround(bx, bz0) + BAY_Y;
+          const y11 = baseGround(bx, bz1) + BAY_Y, y01 = baseGround(ax, az1) + BAY_Y;
+          pushQuad(chRear.fixtures, ax, y00, az0, ax, y01, az1, bx, y11, bz1, bx, y10, bz0, RGB_ASPHALT);
+        }
+      }
+      // Concrete curb framing south walkway border and east/west lot ends (open north to service alley)
+      pushCurbSpan(xStart, zSouthAt(xStart), xEnd, zSouthAt(xEnd), 0.13, 0.22, chRear);
+      pushCurbSpan(xStart, zNorthAt(xStart) + 0.55, xStart, zSouthAt(xStart), 0.13, 0.20, chRear);
+      pushCurbSpan(xEnd, zNorthAt(xEnd) + 0.55, xEnd, zSouthAt(xEnd), 0.13, 0.20, chRear);
+
+      // 10 perpendicular stalls (2.84m pitch) with crisp white stall lines, wheel stops & 7 parked cars
+      const stallPitch = 2.84;
+      const stallX0 = 521.8;
+      const stallCount = 10;
+      const rearCars = new Map([
+        [0, { style: 0, color: 1, backedIn: false }], // charcoal sedan
+        [1, { style: 1, color: 4, backedIn: true }],  // navy SUV (backed in)
+        [3, { style: 2, color: 0, backedIn: false }], // silver hatchback
+        [4, { style: 0, color: 6, backedIn: false }], // crimson sedan
+        [6, { style: 1, color: 3, backedIn: false }], // white SUV
+        [7, { style: 3, color: 2, backedIn: true }],  // dark slate compact (backed in)
+        [9, { style: 0, color: 5, backedIn: false }], // slate blue sedan
+      ]);
+      for (let i = 0; i <= stallCount; i++) {
+        const lx = stallX0 + i * stallPitch;
+        const zN = zNorthAt(lx) + 1.15;
+        const zS = zSouthAt(lx) - 0.15;
+        pushPaintLine(chRear.paint, lx, zN, lx + southFx * (zS - zN), zS, 0.055, ground, RGB_LINE, BAY_PAINT_Y);
+      }
+      for (let i = 0; i < stallCount; i++) {
+        const cx = stallX0 + (i + 0.5) * stallPitch;
+        const zS = zSouthAt(cx);
+        pushFlushWheelStop(cx, zS - 0.88, southYaw, chRear);
+        stats.stalls++;
+        const car = rearCars.get(i);
+        if (car) {
+          const fx = car.backedIn ? -southFx : southFx;
+          const fz = car.backedIn ? -southFz : southFz;
+          pushFlushCar(cx, zS - 2.95, fx, fz, car.style, car.color, chRear);
+        }
       }
     }
   }

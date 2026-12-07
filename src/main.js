@@ -102,6 +102,9 @@ import { buildResidenceHalls, residenceHallLandmarks } from './landmarks/residen
 import { buildLillyHall, lillyHallLandmarks } from './landmarks/lilly-hall.js';
 import { buildMeExterior } from './landmarks/me-exterior.js';
 import { buildHonorsThirdWest, honorsThirdWestLandmarks } from './landmarks/honors-third-west.js';
+import { buildFireStationAndAquatic, fireStationAquaticLandmarks } from './landmarks/fire-station-aquatic.js';
+import { buildChaunceyNorthwestern } from './landmarks/chauncey-northwestern.js';
+import { buildStateStreetCommons } from './landmarks/state-street-commons.js';
 import { buildWileyTarkAndNorthStadium } from './landmarks/wiley-tark-stadium.js';
 import { buildWinifredParker, winifredParkerLandmarks } from './landmarks/winifred-parker.js';
 import { buildWangHall, wangHallLandmarks } from './landmarks/wang-hall.js';
@@ -114,7 +117,9 @@ import { buildParachute } from './parachute.js';
 import { AIRPORT_BOUNDS, airportLandmarks, buildAirport, isInAirportZone } from './landmarks/airport.js';
 import { buildAirportBuildings } from './landmarks/airport-buildings.js';
 import { buildBoilermakerSpecial } from './boilermaker-special.js';
+import { buildFireDepartment } from './fire-department.js';
 import { buildWorldsLargestDrum } from './worlds-largest-drum.js';
+import { buildMorphDudes } from './morph-dudes.js';
 import { buildRoadMarkings } from './road-markings.js';
 import { createCampusMusic } from './campus-music.js';
 import { createFountainRun } from './fountain-run.js';
@@ -203,6 +208,7 @@ const landmarks=[
   ...residenceHallLandmarks,
   ...lillyHallLandmarks,
   honorsThirdWestLandmarks[2],
+  ...fireStationAquaticLandmarks,
   ...winifredParkerLandmarks,
   ...wangHallLandmarks,
   ...discoveryParkLandmarks,
@@ -319,6 +325,9 @@ async function boot(){
   const lazyLillyHall=lazy.register({name:'lillyHall',x:-380,z:620,radius:360,build:s=>buildLillyHall(s,world,finishMaterial)});
   const lazyHonorsThirdWest=lazy.register({name:'honorsThirdWest',points:[[-495,255],[-1340,190]],radius:400,build:s=>buildHonorsThirdWest(s,world,finishMaterial)});
   const lazyWileyTarkStadium=lazy.register({name:'wileyTarkStadium',points:[[-586,-160],[-360,-322],[45,-318]],radius:380,build:s=>buildWileyTarkAndNorthStadium(s,world,finishMaterial)});
+  const lazyFireStationAquatic=lazy.register({name:'fireStationAquatic',x:-825,z:105,radius:360,build:s=>buildFireStationAndAquatic(s,world,finishMaterial)});
+  const lazyChaunceyNorthwestern=lazy.register({name:'chaunceyNorthwestern',x:475,z:405,radius:310,build:s=>buildChaunceyNorthwestern(s,world,finishMaterial)});
+  const lazyStateStreetCommons=lazy.register({name:'stateStreetCommons',x:411,z:472,radius:340,build:s=>buildStateStreetCommons(s,world,finishMaterial)});
   const updateChapters=(...a)=>lazyChapters.update(...a);
   const updateGreekCoop=(...a)=>lazyGreekCoop.update(...a);
   const updateGolfCourse=(...a)=>lazyGolfCourse.update(...a);
@@ -402,7 +411,9 @@ async function boot(){
   const pedestrians=students(scene,world,poi), transit=campusBuses(scene,world,poi);
   const traffic=buildTraffic(scene,world), vehicles=streetLife(scene,world,traffic);
   const special=buildBoilermakerSpecial(scene,world,traffic);
+  const fireDept=buildFireDepartment(scene,world);
   const bigDrum=buildWorldsLargestDrum(scene,world);
+  const morphDudes=buildMorphDudes(scene,world);
   const guide=navigation(world);
   const shops=corridorShops(world,poi).filter(shop=>shop.name!=='The Pint');
   shops.push({name:'Red Wok',x:399.4,z:603.8,type:'restaurant',shop:true,buildingId:1040689750,address:'128 Pierce St.'});
@@ -625,29 +636,61 @@ async function boot(){
   let riding=false, driveHeading=0, driveSpeed=0, scooterLean=0, snowHit=0, nextThrow=0, snowMessageUntil=0;
   let anchor=null, ropeLength=0, webAttachAt=-10, bus=null, focus=null, face=null, last=performance.now(), runtime=0, nextHud=0, nextAnchor=0;
   let busParty=0, snapCamera=true, contextLost=false, wasPlayingOnLoss=false;
-  const crouchButton=$('#emote-crouch'), emoteMenu=$('#emote-menu');
-  let crouching=false,crouch=0,handAction=0,handAt=-Infinity;
+  const crouchButton=$('#emote-crouch'), danceButton=$('#emote-dance'), morphDanceButton=$('#morph-dance'), emoteMenu=$('#emote-menu');
+  let crouching=false,crouch=0,handAction=0,handAt=-Infinity,dancing=false;
   function setCrouching(value){
     crouching=value;
     crouchButton.setAttribute('aria-pressed',String(value));
   }
+  function setDancing(value){
+    if(dancing===value)return;
+    dancing=value;
+    danceButton?.setAttribute('aria-pressed',String(value));
+    if(!value)avatar.relaxed();
+    nextHud=0;
+  }
   function resetEmotes(){
     setCrouching(false);
+    setDancing(false);
     crouch=handAction=0;handAt=-Infinity;
     avatar.relaxed();
   }
   function emote(flag){
     if(!playing||!grounded||anchor||riding||bus||isCaught()||ampmArrest!==null)return;
+    setDancing(false);
     if(flag===crouchFlag){setCrouching(!crouching);return;}
     if(runtime-handAt<emoteDuration(handAction)+.28)return;
     handAction=flag;
     handAt=runtime;
     if(Math.hypot(velocity.x,velocity.z)<.18)avatar.model.rotation.y=Math.PI-yaw;
   }
+  function toggleDance(){
+    if(!playing||indoors||!grounded||anchor||riding||bus||special.driving()||flyable.flying()||parachute.active()||isCaught()||ampmArrest!==null||policeChase)return false;
+    if(dancing){
+      setDancing(false);
+      return true;
+    }
+    setCrouching(false);
+    crouch=handAction=0;handAt=-Infinity;
+    velocity.x=0;velocity.z=0;
+    setDancing(true);
+    if(soundSetting.checked)morphDudes.unlockAudio();
+    if(morphDudes.canDanceWith(position)){
+      const mp=morphDudes.pose();
+      avatar.model.rotation.y=Math.atan2(mp.x-position.x,mp.z-position.z);
+      worldNotice('🕺 Dancing with the Morph Suit Dudes! Move or press Y to stop.');
+    }else{
+      avatar.model.rotation.y=Math.PI-yaw;
+      worldNotice('🕺 Dancing! Move or press Y to stop.');
+    }
+    return true;
+  }
   const currentGesture=()=>runtime-handAt<emoteDuration(handAction)?handAction:0;
   crouchButton.addEventListener('click',()=>emote(crouchFlag));
   $('#emote-punch').addEventListener('click',()=>emote(punchFlag));
   $('#emote-wave').addEventListener('click',()=>emote(waveFlag));
+  danceButton?.addEventListener('click',toggleDance);
+  morphDanceButton?.addEventListener('click',toggleDance);
   let frameAvg=16, qualityScale=1, autoTierOffset=0, slowWindows=0, nextQuality=2.5, pointer=null;
   let lastCullX=Infinity, lastCullZ=Infinity, lastCullTier=-1, lastCullIndoors=null, cullFrame=0;
   const [west,north,east,south]=world.bounds;
@@ -821,7 +864,7 @@ async function boot(){
   }
   function start(join=false){
     if(playing)return;
-    playing=true;if(soundSetting.checked){sound.unlock();special.unlockAudio();flyable.unlockAudio();parachute.unlockAudio();bigDrum.unlockAudio();campusMusic.unlock();fountainRun.unlockAudio();lionInteract.unlockAudio();}document.body.classList.add('playing');
+    playing=true;if(soundSetting.checked){sound.unlock();special.unlockAudio();fireDept.unlockAudio();flyable.unlockAudio();parachute.unlockAudio();bigDrum.unlockAudio();morphDudes.unlockAudio();campusMusic.unlock();fountainRun.unlockAudio();lionInteract.unlockAudio();}document.body.classList.add('playing');
     $('#title').hidden=true;$('#hud').hidden=false;chatButton.hidden=false;photoButton.hidden=false;passportButton.hidden=false;avatar.model.visible=!firstPerson;
     travel(spawn);
     if(join){onlineSetting.checked=true;online.setEnabled(true);}
@@ -1257,7 +1300,7 @@ async function boot(){
     yaw=Math.atan2(targetX-x,z-targetZ);pitch=-.02;
     avatar.model.rotation.y=Math.PI-yaw;
     grounded=true;focus=room===phi?(enter?'Phi Delta Theta · '+phi.label:'Phi Delta Theta'):room===walc?'WALC':'AM:PM General Store';nextHud=0;
-    if(enter){pete.reset(true);sound.silence();special.silence();flyable.silence();parachute.cancel();parachute.silence();bigDrum.silence();campusMusic.silence();fountainRun.silenceAudio();}
+    if(enter){pete.reset(true);sound.silence();special.silence();fireDept.silence();flyable.silence();parachute.cancel();parachute.silence();bigDrum.silence();morphDudes.silence();campusMusic.silence();fountainRun.silenceAudio();}
   }
   phiDoor.addEventListener('click',useDoor);
   function finishWalcCrossing(){
@@ -1429,7 +1472,7 @@ async function boot(){
   }
   igniteButton.addEventListener('click',ignite);
 
-  $('#pete-retry').addEventListener('click',()=>{if(soundSetting.checked){sound.unlock();special.unlockAudio();bigDrum.unlockAudio();campusMusic.unlock();fountainRun.unlockAudio();}travel(spawn);});
+  $('#pete-retry').addEventListener('click',()=>{if(soundSetting.checked){sound.unlock();special.unlockAudio();fireDept.unlockAudio();bigDrum.unlockAudio();morphDudes.unlockAudio();campusMusic.unlock();fountainRun.unlockAudio();}travel(spawn);});
   $('#pete-disable').addEventListener('click',()=>{setPeteEnabled(false);travel(spawn);});
   caught.addEventListener('cancel',event=>event.preventDefault());
   chaseSetting.addEventListener('change',()=>setPeteEnabled(chaseSetting.checked));
@@ -1437,7 +1480,7 @@ async function boot(){
   peteToggle.addEventListener('click',()=>setPeteEnabled(!chaseSetting.checked));
   soundSetting.addEventListener('change',()=>{
     localStorage.setItem('purdue-pete-sound',soundSetting.checked?'on':'off');
-    if(soundSetting.checked){sound.unlock();special.unlockAudio();bigDrum.unlockAudio();campusMusic.unlock();fountainRun.unlockAudio();}else{sound.silence();special.silence();bigDrum.silence();campusMusic.silence();fountainRun.silenceAudio();}
+    if(soundSetting.checked){sound.unlock();special.unlockAudio();fireDept.unlockAudio();bigDrum.unlockAudio();morphDudes.unlockAudio();campusMusic.unlock();fountainRun.unlockAudio();}else{sound.silence();special.silence();fireDept.silence();bigDrum.silence();morphDudes.silence();campusMusic.silence();fountainRun.silenceAudio();}
     syncPhiMusic();
   });
   $('#settings-button').addEventListener('click',()=>open(settings));
@@ -1583,6 +1626,8 @@ async function boot(){
   }
   function studentNearby(){
     if(!canSpeakNearby())return null;
+    const fireSpeaker=fireDept.nearbySpeaker(position);
+    if(fireSpeaker)return fireSpeaker;
     const walking=pedestrians.nearby(position);
     const range=walking?position.distanceToSquared(walking.position):4.5**2;
     const hood=neighborhood.nearby(position,range);
@@ -1590,7 +1635,8 @@ async function boot(){
     const fbNear=woodStreetFootball.nearby(position,nextRange);
     const drumRange=fbNear?position.distanceToSquared(fbNear.position):nextRange;
     const slayterNear=slayterResult()?.nearby(position);
-    return bigDrum.nearby(position,Math.max(drumRange,6.8*6.8))??slayterNear??fbNear??hood??walking;
+    const morphRange=(walking||hood||fbNear)?drumRange:6.8*6.8;
+    return morphDudes.nearby(position,morphRange)??bigDrum.nearby(position,Math.max(drumRange,6.8*6.8))??slayterNear??fbNear??hood??walking;
   }
   function nearbyPhiResident(){
     return indoorRoom===phi&&playing&&!paintDialog.open&&!studentDialog.open&&!dialogMap.open&&
@@ -1626,14 +1672,17 @@ async function boot(){
     }
     const student=studentNearby();
     if(!student)return;
-    const {name,major,complaint}=student.profile;
+    const fireOverride=!student.profile.major?.name?.includes('Purdue Fire Dept')&&!student.profile.major?.name?.includes('Resident')?fireDept.fireDialogue(position):null;
+    const {name,major}=student.profile;
+    const complaint=fireOverride?fireOverride.complaint:student.profile.complaint;
+    const activeStudent=fireOverride?{...student,profile:{...student.profile,complaint,reply:fireOverride.reply}}:student;
     $('#student-heading').textContent=name;
     $('#student-major').textContent=major.name;
     $('#student-line').textContent=complaint;
     studentReply.hidden=false;
     studentReportLuke.hidden=true;
     studentGiveAmpm.hidden=true;
-    talking=student;
+    talking=activeStudent;
     open(studentDialog);
     velocity.set(0,0,0);
   }
@@ -1810,6 +1859,7 @@ async function boot(){
     if(event.code==='KeyZ'&&!event.repeat&&!flyable.flying()&&!parachute.active())emote(crouchFlag);
     if(event.code==='KeyJ'&&!event.repeat)emote(punchFlag);
     if(event.code==='KeyV'&&!event.repeat)emote(waveFlag);
+    if(event.code==='KeyY'&&!event.repeat&&!flyable.flying()&&!parachute.active())toggleDance();
     if(event.code==='Space'&&event.target.closest?.('#emote-menu'))return;
     if(['KeyQ','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.code))event.preventDefault();
     pressed.add(event.code);
@@ -2214,6 +2264,7 @@ async function boot(){
       velocity.addScaledVector(look,8);
     }
     sprinting=!crouching&&(pressed.has('ShiftLeft')||pressed.has('ShiftRight')||Math.hypot(stick.x,stick.z)>=.94);
+    if(dancing&&(Math.abs(forward)>.05||Math.abs(strafe)>.05||anchor||indoors))setDancing(false);
     const speed=(crouching?1.8:sprinting?11.5:4.2)*(grounded&&!indoors&&fountainRun.inWaterAt(position.x,position.z)?.90:1);
     const limit=Math.max(1,Math.hypot(forward,strafe));
     aim.set((look.x*forward-look.z*strafe)/limit,0,(look.z*forward+look.x*strafe)/limit);
@@ -2258,7 +2309,15 @@ async function boot(){
     crouch=T.MathUtils.lerp(crouch,Number(crouching),Math.min(1,dt*14));
     const stairMotion=indoorRoom===walc&&velocity.y<=0
       ? walc.stairMotion(position.x,position.z,position.y,position.z-previousZ) : 0;
-    avatar.pose(walking,pace>.18,!grounded&&!stairMotion,crouch,currentGesture(),runtime-handAt,stairMotion);
+    if(dancing&&grounded&&!crouching){
+      if(morphDudes.canDanceWith(position)){
+        const mp=morphDudes.pose();
+        avatar.model.rotation.y=Math.atan2(mp.x-position.x,mp.z-position.z);
+      }
+      avatar.dance(runtime);
+    }else{
+      avatar.pose(walking,pace>.18,!grounded&&!stairMotion,crouch,currentGesture(),runtime-handAt,stairMotion);
+    }
     if(pace>1&&!indoors)focus=null;
   }
   function isCaught(){return pete.phase==='caught'||pete.phase==='down';}
@@ -2602,6 +2661,15 @@ async function boot(){
       drumHitButton.hidden=!nearDrum;
       drumHitButton.classList.toggle('booming',nearDrum&&bigDrum.isBooming());
     }
+    if(morphDanceButton){
+      const canDanceUi=!indoors&&!bus&&!riding&&!special.driving()&&!flyable.flying()&&!parachute.active()&&!anchor&&!isCaught()&&ampmArrest===null&&!policeChase&&(morphDudes.canDanceWith(position)||dancing);
+      morphDanceButton.hidden=!canDanceUi;
+      morphDanceButton.classList.toggle('dancing',dancing);
+      if(canDanceUi){
+        const lbl=dancing?'🕺 Stop dancing ':'🕺 Dance with Morph Dudes ';
+        if(morphDanceButton.firstChild.textContent!==lbl)morphDanceButton.firstChild.textContent=lbl;
+      }
+    }
     const pondAllow=!indoors&&!bus&&!anchor&&!isCaught()&&ampmArrest===null&&!special.driving()&&(!riding||pondInteract.active())&&!nearbyName;
     const pondUi=pondAllow?pondInteract.uiState(position):{sitVisible:false,diveVisible:false,sitLabel:'',diveLabel:''};
     pondSitButton.hidden=!pondUi.sitVisible;
@@ -2626,7 +2694,8 @@ async function boot(){
     if(fountainRun.debugState?.().bestSeconds)passport.earn('fountain-run');
     const spPose=special.driving()?special.cabPose():null;
     const flyText=flyable.flying()?flyable.hudText(touch):parachute.active()?parachute.hudText(touch):'';
-    $('#activity').textContent=flyText?flyText:spPose?'Boilermaker Special · '+Math.round(Math.abs(spPose.speed)*3.6)+' km/h'+(spPose.boosting?' · 🔥 BOOST!':touch?' · Stick Drive · Brake · Horn':' · Shift/B Boost · H Horn · E Exit'):anchor?'Web attached':bus?'Campus Loop · '+transit.destinations[(bus.leg+1)%transit.destinations.length]:riding?'Scooter · '+Math.round(Math.abs(driveSpeed)*3.6)+' km/h':die.active?`West Wood Beer Die · You & ${die.teammateName} ${die.youScore}–${die.oppScore} Mark & Kirby`:sp.active?`${sp.icon} ${sp.label} · ${sp.scoreA}-${sp.scoreB}`:fb.joined?'West Wood Catch · '+(fb.hasBall?(fb.targetName?'Aim: '+fb.targetName+' · Press X':'Hold ball · Press X'):'Open for pass')+(fb.streak?' · Streak '+fb.streak:''):sledText||pondText||lionText||fountainText;
+    const morphText=dancing?(morphDudes.canDanceWith(position)?'🕺 Dancing with Morph Suit Dudes · Move or press Y to stop':'🕺 Dancing · Move or press Y to stop'):'';
+    $('#activity').textContent=flyText?flyText:spPose?'Boilermaker Special · '+Math.round(Math.abs(spPose.speed)*3.6)+' km/h'+(spPose.boosting?' · 🔥 BOOST!':touch?' · Stick Drive · Brake · Horn':' · Shift/B Boost · H Horn · E Exit'):anchor?'Web attached':bus?'Campus Loop · '+transit.destinations[(bus.leg+1)%transit.destinations.length]:riding?'Scooter · '+Math.round(Math.abs(driveSpeed)*3.6)+' km/h':die.active?`West Wood Beer Die · You & ${die.teammateName} ${die.youScore}–${die.oppScore} Mark & Kirby`:sp.active?`${sp.icon} ${sp.label} · ${sp.scoreA}-${sp.scoreB}`:fb.joined?'West Wood Catch · '+(fb.hasBall?(fb.targetName?'Aim: '+fb.targetName+' · Press X':'Hold ball · Press X'):'Open for pass')+(fb.streak?' · Streak '+fb.streak:''):morphText||sledText||pondText||lionText||fountainText;
     const party=bus?.leg===2&&bus.wait===0;
     $('#bus-party').hidden=!party||busParty>0;
     $('#bus-prompt').textContent=bus?(bus.wait>0?'Stop · '+transit.destinations[bus.arrived]+' · '+(touch?'Tap Bus':'Press E')+' to get off':'Campus Loop · '+(bus.leg===2?(busParty?'You raise a 44-ounce cup with the Levee crew.':'The Levee crew passes around 44-ounce cups.'):'Next stop '+transit.destinations[(bus.leg+1)%transit.destinations.length])):closestBus()?(touch?'Tap Bus':'Press E')+' to board the Campus Loop':'';
@@ -2740,7 +2809,7 @@ async function boot(){
     if(indoorRoom===walc)walc.update(runtime);
     const tier=materials.tier.value, evening=world.evening.value;
     if((import.meta.env?.PROD||!reviewView)&&!dialogMap.open&&!settings.open&&!characterDialog.open){
-      transit.update(dt,evening);pedestrians.update(dt,clock,position,talking,tier,weather);vehicles.update(dt,runtime,position,evening,tier);special.update(dt,runtime,position,yaw,evening,tier,indoors,soundSetting.checked);bigDrum.update(dt,runtime,clock,position,yaw,tier,indoors,soundSetting.checked);campusMusic.update(dt,clock,position,yaw,indoors,weather,soundSetting.checked);
+      transit.update(dt,evening);pedestrians.update(dt,clock,position,talking,tier,weather);vehicles.update(dt,runtime,position,evening,tier);special.update(dt,runtime,position,yaw,evening,tier,indoors,soundSetting.checked);fireDept.update(dt,runtime,clock,camera,position,yaw,evening,tier,indoors,soundSetting.checked);bigDrum.update(dt,runtime,clock,position,yaw,tier,indoors,soundSetting.checked);morphDudes.update(dt,runtime,clock,camera,position,yaw,tier,indoors,soundSetting.checked,dancing,weather);campusMusic.update(dt,clock,position,yaw,indoors,weather,soundSetting.checked);
       if(!studentDialog.open&&!fraternityDialog.open)updatePlayer(dt);
     }
     if(playing)online.update(dt,position,avatar.model.rotation.y,
@@ -2783,6 +2852,9 @@ async function boot(){
     lazyLillyHall.update(camera,tier,evening);
     lazyHonorsThirdWest.update(camera,tier,evening);
     lazyWileyTarkStadium.update(camera,tier,evening);
+    lazyFireStationAquatic.update(camera,tier,evening);
+    lazyChaunceyNorthwestern.update(camera,tier,evening);
+    lazyStateStreetCommons.update(camera,tier,evening);
     updatePrecipitation(indoors?{kind:'clear',strength:0}:weather,camera,runtime,1-world.evening.value,tier);
     aircraft.update(dt,runtime,camera.position,evening,weather,tier,indoors);
     flyable.update(dt,runtime,camera.position,evening,weather,tier,indoors,soundSetting.checked);
@@ -2915,13 +2987,16 @@ async function boot(){
         quality.value=mode;qualityScale=1;autoTierOffset=0;resize();clockPreview=hour;
         weatherOverride={kind:weatherKind,strength:weatherKind==='clear'?0:1};nextClimate=-1;
         sky(hour,camera,world,weatherOverride,position,runtime);
-        transit.update(0,world.evening.value);pedestrians.update(0,hour,position,null,materials.tier.value,weatherOverride);vehicles.update(0,0,position,world.evening.value,materials.tier.value);special.update(0,0,position,yaw,world.evening.value,materials.tier.value,false,false);bigDrum.update(0,0,hour,position,yaw,materials.tier.value,false,false);
+        transit.update(0,world.evening.value);pedestrians.update(0,hour,position,null,materials.tier.value,weatherOverride);vehicles.update(0,0,position,world.evening.value,materials.tier.value);special.update(0,0,position,yaw,world.evening.value,materials.tier.value,false,false);fireDept.update(0,runtime,hour,{position:reviewView.eye},position,yaw,world.evening.value,materials.tier.value,false,false);bigDrum.update(0,0,hour,position,yaw,materials.tier.value,false,false);morphDudes.update(0,runtime,hour,{position:reviewView.eye},position,yaw,materials.tier.value,false,false,dancing,weatherOverride);
         lazyAirport.update(0,runtime,camera,materials.tier.value,world.evening.value);
         lazyAirportBuildings.update(0,runtime,camera,materials.tier.value,world.evening.value);
         meExterior.update(world.evening.value);
         lazyLillyHall.update(camera,materials.tier.value,world.evening.value);
         lazyHonorsThirdWest.update(camera,materials.tier.value,world.evening.value);
         lazyWileyTarkStadium.update(camera,materials.tier.value,world.evening.value);
+        lazyFireStationAquatic.update(camera,materials.tier.value,world.evening.value);
+        lazyChaunceyNorthwestern.update(camera,materials.tier.value,world.evening.value);
+        lazyStateStreetCommons.update(camera,materials.tier.value,world.evening.value);
         aircraft.update(0,runtime,camera.position,world.evening.value,weatherOverride,materials.tier.value,false);
         flyable.update(0,runtime,camera.position,world.evening.value,weatherOverride,materials.tier.value,false,false);
         updateStorefronts(x,z,true,materials.tier.value);
@@ -3009,10 +3084,15 @@ async function boot(){
       goToBus(index=1){const b=transit.buses[index];position.set(b.x+6,world.ground(b.x+6,b.z)+.3,b.z);nextHud=0;},
       buses:()=>transit.buses.map(({x,z,wait,arrived})=>({x,z,wait,stop:transit.destinations[arrived]})),
       boilermakerSpecial:()=>special.pose(),
+      triggerFireAlarm:(target,startPhase='on_scene')=>{const st=fireDept.triggerAlarm(target,startPhase);render(0);return st;},
+      fireAlarmStatus:()=>fireDept.status(),
       xtraSpecial:()=>special.xtraPose(),
       worldsLargestDrum:()=>bigDrum.pose(),
       goToDrum(dist=6.5,side=4.5){const p=bigDrum.pose(),sh=Math.sin(p.heading),ch=Math.cos(p.heading);const sx=p.x+sh*dist+ch*side,sz=p.z+ch*dist-sh*side;position.set(sx,world.ground(sx,sz)+.3,sz);yaw=Math.atan2(p.x-sx,p.z-sz);pitch=.04;nextHud=0;},
       hitDrum:()=>hitBigDrum(),
+      morphDudes:()=>morphDudes.status(),
+      goToMorphDudes(dist=5.2,side=2.8){const p=morphDudes.pose(),sh=Math.sin(p.heading),ch=Math.cos(p.heading);const sx=p.x+sh*dist+ch*side,sz=p.z+ch*dist-sh*side;position.set(sx,world.ground(sx,sz)+.3,sz);yaw=Math.atan2(p.x-sx,p.z-sz);pitch=.04;nextHud=0;},
+      toggleDance,
       driveSpecial:(summon=true)=>enterSpecialDrive(summon),
       exitSpecial:exitSpecialDrive,
       honkSpecial:()=>special.honk(position,yaw,soundSetting.checked),

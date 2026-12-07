@@ -1,19 +1,38 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-// Additive Streetscape & Courtyard Module:
-// 1) Wiley Hall (12647701) <-> Tarkington Hall (12647702) Courtyard & Parking Court
-//    - Open grassy central dorm lawn with Purdue globe lamps, benches & walkways
-//    - Wiley-Tarkington Courtyard gateway brick/limestone monument piers, bronze lanterns & plaque
-//    - 2 covered bike-rack shelters with colorful parked student bikes
-//    - Purdue Old Gold & Black picnic tables, slatted benches, 2 cornhole courts, 2 Adirondack hangout circles
-//    - Lived-in Wiley-Tark parking court polish (perimeter curbs, yellow entry markers, 4 LED light poles, 5 parked cars in verified-empty stalls)
-// 2) North of West Stadium Avenue (Owen/Ford, Cary Quad South, Lambert Fieldhouse & East of Northwestern Ave)
-//    - Purdue red-brick & Indiana-limestone campus knee-walls with topped monument piers
-//    - 2 illuminated CityBus / Purdue Transit shelters ("STADIUM AVE · PURDUE TRANSIT")
-//    - Boulevard benches, black steel bike racks, dual trash/recycling bins, brick ornamental planters & vintage Purdue globe streetlamps
+// Real-World Accuracy Streetscape & Courtyard Module (Apr 2026 Street View + Maps 3D ground truth):
+// 1) Space Between Wiley Hall (12647701) & Tarkington Hall (12647702) (x=-656..-526, z=-194..-124)
+//    - West frontage (N Martin Jischke Dr): open green lawns, flush concrete pads with uncovered
+//      black metal U-loop bike racks, pairs of slatted wood/metal campus benches, mulch rings,
+//      and classic black Purdue lantern lamps.
+//    - Central shared asphalt parking & service court (AREA#470): concrete perimeter curbs,
+//      wheel stops, yellow drive-lane entry markers, 4 double-head LED lot poles, 5 parked cars
+//      in verified-empty stalls, plus loading/service bays and dark-blue/green commercial dumpsters
+//      tucked cleanly along Wiley's north interior service wall (z~-132) & Tarkington's south
+//      interior service wall (z~-186).
+//    - East frontage (Tarkington Dr entry): authentic yellow-painted concrete curbs flanking the
+//      E-W asphalt service driveway, neat concrete entry steps with metal handrails + low foundation
+//      shrubs at the facing side doors, open grass lawns, and a pole-mounted streetlamp.
+// 2) North of West Stadium Avenue (x=-632..+115, z=-338..-311)
+//    - Owen Hall: open grass lawn, black fluted Purdue lantern lamps, yellow curb fire hydrant,
+//      and low curved red-brick & Indiana-limestone seat-wall tucked back along Owen's central lobby path.
+//    - Ford Dining Court: sloped green lawn bordered along W Stadium Ave / Steven Beering Dr by a
+//      low black 2-rail post-and-rod fence (~0.68m tall), uncovered black bike racks, round concrete
+//      planters & outdoor cafe tables near the south dining plaza, black Purdue lanterns, and a
+//      CityBus blue/gold route sign pole near Steven Beering Dr (no glass shelter).
+//    - Cary Quadrangle South: open grass lawn strip with black fluted Purdue lanterns, green
+//      pad-mounted utility transformer boxes on the east lawn, and set back at the central curved
+//      entry plaza a low red-brick knee-wall with Indiana-limestone coping & carved plaque reading
+//      "CARY QUADRANGLE" framing the Collegiate Gothic arched portal.
+//    - Lambert Fieldhouse / Mackey Arena frontage: low rectangular Indiana-limestone/concrete
+//      benches flanking the wide entry walkway/plaza, uncovered black bike racks, black fluted
+//      Purdue lantern lamps, and near Northwestern Ave a CityBus sign pole + black trash receptacle.
+//    - East of Northwestern Ave: clean transition from campus Purdue lanterns to modern tall steel
+//      cobra-head streetlights along the off-campus retail / Circle K frontage.
 //
-// Performance budget: 1 merged finishMaterial static mesh + 1 merged emissive glow mesh + 2 compact canvas sign meshes.
+// Performance budget: <= 4 draw calls (1 static finishMaterial mesh + 1 emissive glow mesh +
+// 2 compact canvas sign meshes), <= 35k tris, distance-culled via zoneAnchors.
 
 const P = {
   brick: '#8e4d3f',
@@ -22,33 +41,36 @@ const P = {
   limestoneLight: '#e2dac9',
   limestoneShade: '#b8ae99',
   concrete: '#b5b0a6',
+  concreteLight: '#c4bfb4',
   concreteDark: '#8b877f',
-  steelDark: '#262a30',
-  steelMid: '#484f57',
+  steelDark: '#24282e',
+  steelMid: '#4c535b',
+  steelGalv: '#9fa7af',
   steelSilver: '#c6cdd3',
   bronze: '#332921',
-  bronzeTrim: '#5c4936',
   gold: '#cfb16a',
   goldBright: '#e0be6e',
-  cedar: '#a87447',
-  cedarDark: '#7c5332',
-  woodDeck: '#caa876',
-  lineWhite: '#f1efe8',
-  roofSlate: '#393f47',
-  glassTint: '#3e5968',
+  cedar: '#a47044',
   mulch: '#433529',
   shrubA: '#325634',
   shrubB: '#426a3d',
   shrubC: '#547b47',
   grassGold: '#a99552',
   trashBlack: '#22262b',
-  recycleBlue: '#2462a8',
   curbYellow: '#d9ae30',
+  hydrantYellow: '#e0b322',
+  utilityGreen: '#2f523a',
+  utilityGreenDark: '#233e2b',
+  dumpsterBlue: '#1f456e',
+  dumpsterGreen: '#234c3a',
+  citybusBlue: '#1a4f8b',
   tireBlack: '#1b1f24',
   rimSilver: '#b8c0c8',
+  glassTint: '#3e5968',
   // Emissive colors
   glowGlobe: '#ffe6b0',
   glowLed: '#fff5de',
+  glowCobra: '#f0f5ff',
   glowHeadlight: '#fff6dc',
   glowTaillight: '#d9302a',
 };
@@ -56,8 +78,6 @@ const P = {
 const BIKE_COLORS = [
   '#cfb16a', '#b83232', '#2b5d96', '#2aa48b', '#d97236', '#3a414a', '#557d42',
 ];
-
-const ADIRONDACK_COLORS = ['#cfb16a', '#2c323a', '#a87447', '#354f6b'];
 
 const LOT_Y = 0.22;
 const GRASS_CONTAINED_Y = 0.225;
@@ -182,7 +202,7 @@ function createCanvasSignMesh(name, width, height, drawFn, placements, matOpts =
     metalness: matOpts.metalness ?? 0.08,
     emissive: new T.Color(matOpts.emissive ?? '#ffffff'),
     emissiveMap: tex,
-    emissiveIntensity: matOpts.emissiveIntensity ?? 0.28,
+    emissiveIntensity: matOpts.emissiveIntensity ?? 0.16,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
@@ -201,193 +221,38 @@ function createCanvasSignMesh(name, width, height, drawFn, placements, matOpts =
 // REUSABLE ARCHITECTURAL & STREETSCAPE PROP BUILDERS
 // ============================================================================
 
-function addBrickPier(sb, gb, x, y, z, yaw = 0, opts = {}) {
-  const f = makeLocalFrame(sb, gb, x, y, z, yaw);
-  const w = opts.width ?? 0.72;
-  const h = opts.height ?? 1.56;
-  const hasLantern = !!opts.lantern;
-
-  // Deep concrete footing + stepped Indiana-limestone plinth
-  f.box(w + 0.14, 0.34, w + 0.14, 0, -0.14, 0, P.concreteDark, 4);
-  f.box(w + 0.10, 0.22, w + 0.10, 0, 0.11, 0, P.limestone, 3);
-  // Purdue red-brick shaft + subtle mid-band trim
-  const shaftH = h - 0.36;
-  f.box(w, shaftH, w, 0, 0.22 + shaftH * 0.5, 0, P.brick, 1);
-  f.box(w + 0.04, 0.07, w + 0.04, 0, 0.22 + shaftH * 0.78, 0, P.limestoneShade, 3);
-  // Stepped beveled Indiana-limestone cap
-  f.box(w + 0.14, 0.11, w + 0.14, 0, h - 0.08, 0, P.limestoneLight, 3);
-  f.box(w + 0.04, 0.07, w + 0.04, 0, h + 0.01, 0, P.limestone, 3);
-
-  if (hasLantern) {
-    // Classic Purdue matte-bronze pier lantern with warm milk-glass globe
-    f.box(0.28, 0.06, 0.28, 0, h + 0.07, 0, P.bronze, 2);
-    f.cyl(0.055, 0.08, 0.16, 0, h + 0.17, 0, P.bronze, 2, 0, 0, 0, 8);
-    f.glowSphere(0.18, 0, h + 0.37, 0, P.glowGlobe, 1, 1.0, 1.15, 1.0);
-    // Lantern crown ribs & finial cap
-    f.cyl(0.16, 0.21, 0.06, 0, h + 0.56, 0, P.bronze, 2, 0, 0, 0, 8);
-    f.cyl(0.025, 0.09, 0.12, 0, h + 0.64, 0, P.gold, 0, 0, 0, 0, 6);
-  }
-}
-
-function addKneeWallSpan(sb, gb, gAt, yOff, x0, z0, x1, z1, pierXs = [], lanternSet = new Set()) {
-  const dx = x1 - x0;
-  const dz = z1 - z0;
-  const totalLen = Math.hypot(dx, dz);
-  if (totalLen < 1.0) return;
-  const yaw = Math.atan2(-dz, dx); // local +X along wall from (x0,z0) to (x1,z1)
-
-  // Break wall cleanly into ~4m terrain-following segments so it hugs gentle Indiana grade without floating
-  const segCount = Math.max(1, Math.round(totalLen / 4.2));
-  for (let i = 0; i < segCount; i++) {
-    const t0 = i / segCount;
-    const t1 = (i + 1) / segCount;
-    const tm = (t0 + t1) * 0.5;
-    const ax = x0 + dx * t0, az = z0 + dz * t0;
-    const bx = x0 + dx * t1, bz = z0 + dz * t1;
-    const mx = x0 + dx * tm, mz = z0 + dz * tm;
-    const yA = gAt(ax, az) + yOff;
-    const yB = gAt(bx, bz) + yOff;
-    const yMin = Math.min(yA, yB);
-    const yMid = (yA + yB) * 0.5;
-    const segLen = totalLen / segCount + 0.06;
-    const footDepth = (yMid - yMin) + 0.30;
-
-    const f = makeLocalFrame(sb, gb, mx, yMid, mz, yaw);
-    // Concrete footing below ground
-    f.box(segLen, footDepth, 0.46, 0, -footDepth * 0.5 + 0.02, 0, P.concreteDark, 4);
-    // Limestone plinth
-    f.box(segLen, 0.20, 0.42, 0, 0.10, 0, P.limestone, 3);
-    // Running-bond Purdue red-brick knee wall
-    f.box(segLen, 0.66, 0.36, 0, 0.53, 0, P.brick, 1);
-    // Beveled Indiana-limestone coping cap
-    f.box(segLen + 0.02, 0.11, 0.48, 0, 0.91, 0, P.limestoneLight, 3);
-  }
-
-  // Monument piers along this wall span
-  for (const px of pierXs) {
-    const t = Math.abs(dx) > 0.01 ? (px - x0) / dx : 0;
-    const pz = z0 + dz * t;
-    const py = gAt(px, pz) + yOff;
-    const isLantern = lanternSet.has(px);
-    addBrickPier(sb, gb, px, py, pz, yaw, {
-      width: isLantern ? 0.78 : 0.70,
-      height: isLantern ? 1.72 : 1.48,
-      lantern: isLantern,
-    });
-  }
-}
-
-function addPicnicTable(sb, gb, x, y, z, yaw = 0) {
-  const f = makeLocalFrame(sb, gb, x, y, z, yaw);
-  const len = 1.88;
-  // Black powder-coated steel A-frame legs (grounded slightly below surface)
-  for (const sx of [-0.66, 0.66]) {
-    f.box(0.06, 0.92, 0.06, sx, 0.34, -0.34, P.steelDark, 2, 0.34, 0, 0);
-    f.box(0.06, 0.92, 0.06, sx, 0.34, 0.34, P.steelDark, 2, -0.34, 0, 0);
-    // Horizontal bench support crossbar
-    f.box(0.06, 0.055, 1.44, sx, 0.42, 0, P.steelDark, 2);
-    // Under-table brace
-    f.box(0.055, 0.055, 0.66, sx, 0.71, 0, P.steelDark, 2);
-  }
-  // Center longitudinal spine bar
-  f.box(1.34, 0.05, 0.05, 0, 0.42, 0, P.steelDark, 2);
-
-  // Purdue Old Gold slatted tabletop (3 crisp planks with dark edge trim)
-  for (const tz of [-0.25, 0, 0.25]) {
-    f.box(len, 0.048, 0.22, 0, 0.76, tz, P.gold, 0);
-  }
-  f.box(len + 0.02, 0.035, 0.76, 0, 0.735, 0, P.steelDark, 2);
-
-  // Twin attached Old Gold & Black benches
-  for (const sz of [-0.66, 0.66]) {
-    f.box(len, 0.046, 0.26, 0, 0.465, sz, P.gold, 0);
-    f.box(len + 0.02, 0.028, 0.28, 0, 0.44, sz, P.steelDark, 2);
-  }
-}
-
 function addCampusBench(sb, gb, x, y, z, yaw = 0) {
   const f = makeLocalFrame(sb, gb, x, y, z, yaw);
   const len = 1.82;
-  // Twin curved/cast black steel end frames + armrests + feet embedded below grade
+  // Twin black metal end frames + armrests + feet embedded below grade
   for (const sx of [-0.78, 0.78]) {
     f.box(0.065, 0.56, 0.065, sx, 0.16, 0.22, P.steelDark, 2);
     f.box(0.065, 0.94, 0.065, sx, 0.35, -0.22, P.steelDark, 2, -0.14, 0, 0);
     f.box(0.065, 0.06, 0.52, sx, 0.42, 0, P.steelDark, 2);
-    // Armrest loop
     f.box(0.055, 0.045, 0.46, sx, 0.64, 0.02, P.steelDark, 2);
     f.box(0.055, 0.24, 0.055, sx, 0.53, 0.22, P.steelDark, 2);
   }
-  // Center support bracket
   f.box(0.05, 0.05, 0.46, 0, 0.42, 0, P.steelDark, 2);
-  // Warm cedar seat slats (3 slats)
+  // Slatted wood seat (3 slats)
   for (const sz of [-0.14, 0.01, 0.16]) {
     f.box(len, 0.042, 0.125, 0, 0.465, sz, P.cedar, 0);
   }
-  // Warm cedar contoured backrest slats (3 slats)
+  // Slatted wood contoured backrest (3 slats)
   for (let i = 0; i < 3; i++) {
     f.box(len, 0.11, 0.038, 0, 0.62 + i * 0.135, -0.23 - i * 0.022, P.cedar, 0, -0.16, 0, 0);
   }
 }
 
-function addAdirondackChair(sb, gb, x, y, z, yaw = 0, color = P.cedar) {
+function addLimestoneSlabBench(sb, gb, x, y, z, yaw = 0, len = 2.15) {
   const f = makeLocalFrame(sb, gb, x, y, z, yaw);
-  // Reclined seat frame + front/rear legs grounded cleanly
-  for (const sx of [-0.28, 0.28]) {
-    f.box(0.06, 0.52, 0.07, sx, 0.22, 0.24, color, 0);
-    f.box(0.06, 0.08, 0.78, sx, 0.26, -0.06, color, 0, 0.22, 0, 0);
-    // Wide signature Adirondack armrests
-    f.box(0.14, 0.036, 0.68, sx * 1.12, 0.50, 0.02, color, 0);
+  // Grounded concrete plinth base + twin recessed architectural limestone supports
+  f.box(len - 0.16, 0.22, 0.50, 0, -0.07, 0, P.concreteDark, 4);
+  for (const sx of [-len * 0.34, len * 0.34]) {
+    f.box(0.32, 0.36, 0.48, sx, 0.20, 0, P.limestoneShade, 3);
   }
-  // Slanted seat slats
-  for (let i = 0; i < 4; i++) {
-    f.box(0.56, 0.032, 0.12, 0, 0.34 - i * 0.034, 0.20 - i * 0.135, color, 0, 0.22, 0, 0);
-  }
-  // Iconic fan-back vertical slats (5 splayed planks)
-  for (let i = -2; i <= 2; i++) {
-    const h = 0.78 - Math.abs(i) * 0.05;
-    f.box(0.088, h, 0.03, i * 0.105, 0.62, -0.34, color, 0, -0.34, 0, -i * 0.055);
-  }
-}
-
-function addAdirondackCircle(sb, gb, gAt, yOff, cx, cz, radius = 1.95, baseYaw = 0) {
-  const cy = gAt(cx, cz) + yOff;
-  const tf = makeLocalFrame(sb, gb, cx, cy, cz, 0);
-  // Low circular Indiana-limestone outdoor hangout side table
-  tf.cyl(0.28, 0.34, 0.56, 0, 0.14, 0, P.limestoneShade, 3, 0, 0, 0, 10);
-  tf.cyl(0.58, 0.56, 0.09, 0, 0.45, 0, P.limestoneLight, 3, 0, 0, 0, 12);
-  tf.cyl(0.26, 0.26, 0.03, 0, 0.505, 0, P.steelDark, 2, 0, 0, 0, 10);
-
-  for (let i = 0; i < 4; i++) {
-    const ang = baseYaw + (i * Math.PI) * 0.5 + 0.35;
-    const ax = cx + Math.sin(ang) * radius;
-    const az = cz + Math.cos(ang) * radius;
-    const ay = gAt(ax, az) + yOff;
-    addAdirondackChair(sb, gb, ax, ay, az, ang + Math.PI, ADIRONDACK_COLORS[i % ADIRONDACK_COLORS.length]);
-  }
-}
-
-function addCornholeBoard(sb, gb, x, y, z, yaw = 0, seed = 0) {
-  const f = makeLocalFrame(sb, gb, x, y, z, yaw);
-  const pitch = 0.205;
-  // Grounded rear folding legs + front skirt
-  f.box(0.055, 0.36, 0.075, -0.25, 0.14, -0.52, P.cedarDark, 0, -0.10, 0, 0);
-  f.box(0.055, 0.36, 0.075, 0.25, 0.14, -0.52, P.cedarDark, 0, -0.10, 0, 0);
-  f.box(0.60, 0.12, 0.05, 0, 0.03, 0.57, P.cedarDark, 0);
-  // Angled birch deck + Purdue Black & Old Gold racing stripes
-  f.box(0.62, 0.06, 1.24, 0, 0.205, 0, P.cedarDark, 0, pitch, 0, 0);
-  f.box(0.61, 0.024, 1.22, 0, 0.238, 0, P.woodDeck, 0, pitch, 0, 0);
-  for (const sx of [-0.265, 0.265]) {
-    f.box(0.07, 0.028, 1.20, sx, 0.242, 0, P.steelDark, 2, pitch, 0, 0);
-    f.box(0.032, 0.029, 1.18, sx * 0.72, 0.243, 0, P.goldBright, 0, pitch, 0, 0);
-  }
-  // Target hole + trim ring
-  f.cyl(0.088, 0.088, 0.03, 0, 0.305, -0.35, P.gold, 0, pitch, 0, 0, 12);
-  f.cyl(0.072, 0.072, 0.034, 0, 0.307, -0.35, '#13161a', 0, pitch, 0, 0, 12);
-  // Tossed Purdue Gold & Black bean bags on board & nearby grass
-  const bagColA = seed % 2 === 0 ? P.goldBright : P.steelDark;
-  const bagColB = seed % 2 === 0 ? P.steelDark : P.goldBright;
-  f.box(0.14, 0.032, 0.14, 0.08 * (seed % 2 ? 1 : -1), 0.265, 0.12, bagColA, 0, pitch, 0.4, 0);
-  f.box(0.14, 0.032, 0.14, -0.44, 0.02, 0.32, bagColB, 0, 0, -0.35, 0);
+  // Crisp beveled Indiana-limestone/concrete rectangular seat slab (0.48m tall)
+  f.box(len, 0.12, 0.58, 0, 0.44, 0, P.limestoneLight, 3);
+  f.box(len - 0.06, 0.025, 0.52, 0, 0.505, 0, P.limestone, 3);
 }
 
 function addLowPolyBike(f, lx, ly, lz, yaw, frameColor) {
@@ -397,155 +262,433 @@ function addLowPolyBike(f, lx, ly, lz, yaw, frameColor) {
   // Two slender wheels (front + rear)
   for (const wz of [-0.52, 0.52]) {
     const [wx, wy, wzz] = pt(0, 0.34, wz);
-    f.cyl(0.32, 0.32, 0.055, wx, wy, wzz, P.tireBlack, 2, 0, yaw, Math.PI / 2, 10);
-    f.cyl(0.24, 0.24, 0.062, wx, wy, wzz, P.steelSilver, 0, 0, yaw, Math.PI / 2, 8);
+    f.cyl(0.32, 0.32, 0.055, wx, wy, wzz, P.tireBlack, 2, 0, yaw, Math.PI / 2, 8);
+    f.cyl(0.23, 0.23, 0.062, wx, wy, wzz, P.steelSilver, 0, 0, yaw, Math.PI / 2, 6);
   }
   // Diamond frame tubes
   const [fx, fy, fz] = pt(0, 0.62, 0);
-  f.box(0.045, 0.05, 0.72, fx, fy, fz, frameColor, 0, -0.10, yaw, 0);
+  f.box(0.044, 0.048, 0.72, fx, fy, fz, frameColor, 0, -0.10, yaw, 0);
   const [dx, dy, dz] = pt(0, 0.48, 0.05);
-  f.box(0.045, 0.05, 0.76, dx, dy, dz, frameColor, 0, 0.52, yaw, 0);
+  f.box(0.044, 0.048, 0.76, dx, dy, dz, frameColor, 0, 0.52, yaw, 0);
   const [sx, sy, sz] = pt(0, 0.58, -0.22);
-  f.box(0.045, 0.52, 0.045, sx, sy, sz, frameColor, 0, -0.22, yaw, 0);
+  f.box(0.044, 0.52, 0.044, sx, sy, sz, frameColor, 0, -0.22, yaw, 0);
   const [hx, hy, hz] = pt(0, 0.66, 0.38);
-  f.box(0.045, 0.58, 0.045, hx, hy, hz, frameColor, 0, -0.22, yaw, 0);
+  f.box(0.044, 0.58, 0.044, hx, hy, hz, frameColor, 0, -0.22, yaw, 0);
   // Handlebars & saddle
   const [bx, by, bz] = pt(0, 0.94, 0.32);
-  f.box(0.54, 0.036, 0.04, bx, by, bz, P.steelDark, 2, 0, yaw, 0);
+  f.box(0.52, 0.035, 0.038, bx, by, bz, P.steelDark, 2, 0, yaw, 0);
   const [sdx, sdy, sdz] = pt(0, 0.85, -0.26);
-  f.box(0.13, 0.05, 0.24, sdx, sdy, sdz, P.tireBlack, 2, 0, yaw, 0);
+  f.box(0.13, 0.048, 0.24, sdx, sdy, sdz, P.tireBlack, 2, 0, yaw, 0);
 }
 
-function addBikeRackLoops(sb, gb, x, y, z, yaw = 0, loops = 4, bikeCount = 2, seed = 0) {
+// Uncovered flush concrete pad holding black metal inverted-U bike racks + parked student bikes
+function addBikeRackPad(sb, gb, x, y, z, yaw = 0, loops = 5, bikeCount = 3, seed = 0, padDepth = 2.15) {
   const f = makeLocalFrame(sb, gb, x, y, z, yaw);
-  const spacing = 0.82;
+  const spacing = 0.84;
   const span = (loops - 1) * spacing;
-  // Base concrete/steel mounting rail
-  f.box(span + 0.50, 0.14, 0.62, 0, -0.04, 0, P.concrete, 4);
+  const padW = span + 1.10;
+  // Flush brushed concrete pad descending cleanly below grade (no roof/canopy)
+  f.box(padW, 0.24, padDepth, 0, -0.09, 0, P.concrete, 4);
+  f.box(padW + 0.04, 0.04, padDepth + 0.04, 0, -0.01, 0, P.concreteDark, 4);
+
   for (let i = 0; i < loops; i++) {
     const lx = -span * 0.5 + i * spacing;
-    // Inverted-U black steel bike rack hoop
-    f.cyl(0.026, 0.026, 0.82, lx, 0.41, -0.24, P.steelDark, 2, 0, 0, 0, 6);
-    f.cyl(0.026, 0.026, 0.82, lx, 0.41, 0.24, P.steelDark, 2, 0, 0, 0, 6);
-    f.box(0.052, 0.052, 0.52, lx, 0.82, 0, P.steelDark, 2);
+    // Black powder-coated inverted-U steel hoop with flanged foot plates
+    f.cyl(0.026, 0.026, 0.82, lx, 0.43, -0.25, P.steelDark, 2, 0, 0, 0, 6);
+    f.cyl(0.026, 0.026, 0.82, lx, 0.43, 0.25, P.steelDark, 2, 0, 0, 0, 6);
+    f.box(0.052, 0.052, 0.54, lx, 0.84, 0, P.steelDark, 2);
+    f.box(0.11, 0.025, 0.11, lx, 0.04, -0.25, P.steelMid, 2);
+    f.box(0.11, 0.025, 0.11, lx, 0.04, 0.25, P.steelMid, 2);
   }
+
   for (let b = 0; b < bikeCount && b < loops; b++) {
     const idx = (b * 2 + seed) % loops;
-    const lx = -span * 0.5 + idx * spacing + 0.24;
+    const lx = -span * 0.5 + idx * spacing + 0.22;
     const bikeYaw = ((b + seed) % 2 === 0 ? 0.12 : Math.PI - 0.14);
     const col = BIKE_COLORS[(b + seed * 3) % BIKE_COLORS.length];
-    addLowPolyBike(f, lx, 0.02, 0.05, bikeYaw, col);
+    addLowPolyBike(f, lx, 0.03, 0.06, bikeYaw, col);
   }
 }
 
-function addCoveredBikeShelter(sb, gb, x, y, z, yaw = 0, seed = 0) {
-  const f = makeLocalFrame(sb, gb, x, y, z, yaw);
-  const w = 6.0;
-  const d = 2.4;
-  // Brushed concrete pad descending cleanly below grade
-  f.box(w + 0.55, 0.34, d + 0.55, 0, -0.13, 0, P.concrete, 4);
-
-  // 4 powder-coated dark steel corner columns + base flanges + diagonal braces
-  const postXs = [-w * 0.46, w * 0.46];
-  for (const px of postXs) {
-    // Front taller post (2.42m), rear lower post (2.14m) for sloped drainage roof
-    f.box(0.11, 2.42, 0.11, px, 1.21, d * 0.40, P.steelDark, 2);
-    f.box(0.11, 2.14, 0.11, px, 1.07, -d * 0.40, P.steelDark, 2);
-    f.box(0.24, 0.06, 0.24, px, 0.06, d * 0.40, P.steelMid, 2);
-    f.box(0.24, 0.06, 0.24, px, 0.06, -d * 0.40, P.steelMid, 2);
-    // Side tie beam + upper diagonal brace
-    f.box(0.08, 0.10, d * 0.86, px, 2.24, 0, P.steelDark, 2, 0.14, 0, 0);
-  }
-  // Longitudinal purlins
-  f.box(w + 0.10, 0.10, 0.10, 0, 2.38, d * 0.40, P.steelDark, 2);
-  f.box(w + 0.10, 0.10, 0.10, 0, 2.12, -d * 0.40, P.steelDark, 2);
-  // Rear lower windscreen horizontal steel rail & tinted polycarbonate strip
-  f.box(w * 0.90, 0.96, 0.04, 0, 1.48, -d * 0.40, P.glassTint, 6);
-  f.box(w * 0.92, 0.06, 0.07, 0, 1.98, -d * 0.40, P.steelDark, 2);
-  f.box(w * 0.92, 0.06, 0.07, 0, 0.98, -d * 0.40, P.steelDark, 2);
-
-  // Sloped standing-seam canopy roof + Old Gold front fascia strip + warm under-canopy LED bar
-  const roofPitch = 0.14;
-  f.box(w + 0.46, 0.09, d + 0.34, 0, 2.34, 0.02, P.roofSlate, 2, roofPitch, 0, 0);
-  f.box(w + 0.48, 0.065, 0.07, 0, 2.50, d * 0.56, P.gold, 0);
-  f.glowBox(w * 0.72, 0.035, 0.10, 0, 2.25, 0.06, P.glowLed, roofPitch, 0, 0);
-
-  // 6 black steel inverted-U bike rack loops + 5 colorful parked student bikes
-  const loops = 6;
-  const spacing = 0.86;
-  const span = (loops - 1) * spacing;
-  for (let i = 0; i < loops; i++) {
-    const lx = -span * 0.5 + i * spacing;
-    f.cyl(0.025, 0.025, 0.80, lx, 0.43, -0.24, P.steelDark, 2, 0, 0, 0, 6);
-    f.cyl(0.025, 0.025, 0.80, lx, 0.43, 0.24, P.steelDark, 2, 0, 0, 0, 6);
-    f.box(0.05, 0.05, 0.52, lx, 0.83, 0, P.steelDark, 2);
-    if (i !== (seed % loops)) {
-      const bikeYaw = ((i + seed) % 2 === 0 ? 0.14 : Math.PI - 0.12);
-      addLowPolyBike(f, lx + 0.22, 0.04, 0.12, bikeYaw, BIKE_COLORS[(i + seed * 2) % BIKE_COLORS.length]);
-    }
-  }
-}
-
-function addDualWasteBin(sb, gb, x, y, z, yaw = 0) {
-  const f = makeLocalFrame(sb, gb, x, y, z, yaw);
-  // Concrete plinth base
-  f.box(1.16, 0.18, 0.62, 0, -0.05, 0, P.concreteDark, 4);
-  // Left bin: Purdue Black trash
-  f.box(0.46, 0.88, 0.46, -0.27, 0.48, 0, P.trashBlack, 2);
-  f.box(0.50, 0.07, 0.50, -0.27, 0.94, 0, P.steelMid, 2);
-  f.box(0.48, 0.045, 0.48, -0.27, 0.80, 0, P.gold, 0);
-  // Right bin: Blue campus recycling
-  f.box(0.46, 0.88, 0.46, 0.27, 0.48, 0, P.recycleBlue, 0);
-  f.box(0.50, 0.07, 0.50, 0.27, 0.94, 0, P.steelMid, 2);
-  f.box(0.32, 0.04, 0.08, 0.27, 0.98, 0.14, P.lineWhite, 0);
-}
-
-function addBrickPlanter(sb, gb, x, y, z, yaw = 0, w = 2.6, d = 1.15) {
-  const f = makeLocalFrame(sb, gb, x, y, z, yaw);
-  // Deep footing + Purdue red-brick planter curb + Indiana-limestone coping lip
-  f.box(w + 0.08, 0.28, d + 0.08, 0, -0.10, 0, P.concreteDark, 4);
-  f.box(w, 0.46, d, 0, 0.23, 0, P.brick, 1);
-  f.box(w + 0.10, 0.09, d + 0.10, 0, 0.49, 0, P.limestoneLight, 3);
-  // Dark organic mulch bed
-  f.box(w - 0.22, 0.06, d - 0.22, 0, 0.50, 0, P.mulch, 0);
-
-  // Layered boxwood shrubs & golden ornamental grass tufts
-  const count = Math.max(2, Math.round(w / 0.82));
-  for (let i = 0; i < count; i++) {
-    const sx = -w * 0.34 + (count > 1 ? (i * w * 0.68) / (count - 1) : 0);
-    const col = i % 3 === 0 ? P.shrubA : i % 3 === 1 ? P.shrubB : P.shrubC;
-    f.sphere(0.30, sx, 0.68, (i % 2 ? 0.06 : -0.06), col, 0, 1, 1.15, 0.82, 0.95);
-    f.sphere(0.22, sx + 0.14, 0.62, 0.12, P.shrubC, 0, 1, 1.0, 0.78, 0.9);
-    if (i === Math.floor(count / 2)) {
-      // Ornamental golden fountain-grass accent crown
-      f.sphere(0.24, sx, 0.86, 0, P.grassGold, 0, 1, 0.85, 1.15, 0.85);
-    }
-  }
-}
-
-function addPurdueGlobeLamp(sb, gb, x, y, z, height = 3.85) {
+function addMulchRing(sb, gb, x, y, z, radius = 1.35) {
   const f = makeLocalFrame(sb, gb, x, y, z, 0);
-  // Grounded concrete footing + fluted cast-iron base pedestal
-  f.cyl(0.20, 0.24, 0.32, 0, -0.10, 0, P.concreteDark, 4, 0, 0, 0, 8);
-  f.cyl(0.14, 0.20, 0.72, 0, 0.36, 0, P.steelDark, 2, 0, 0, 0, 8);
-  f.cyl(0.16, 0.16, 0.06, 0, 0.72, 0, P.gold, 0, 0, 0, 0, 8);
-  // Slender tapered black lamp post
-  const shaftH = height - 0.72;
-  f.cyl(0.052, 0.085, shaftH, 0, 0.72 + shaftH * 0.5, 0, P.steelDark, 2, 0, 0, 0, 8);
-  // Ornate fitter collar + glowing warm milk-glass Purdue acorn globe + bronze finial
-  f.cyl(0.12, 0.06, 0.14, 0, height + 0.05, 0, P.bronze, 2, 0, 0, 0, 8);
-  f.glowSphere(0.20, 0, height + 0.28, 0, P.glowGlobe, 1, 0.95, 1.18, 0.95);
-  f.cyl(0.03, 0.13, 0.12, 0, height + 0.51, 0, P.bronze, 2, 0, 0, 0, 8);
+  // Subtle dark-mulch bed ring flush on lawn with low trimmed ornamental shrubs
+  f.cyl(radius, radius + 0.08, 0.12, 0, -0.01, 0, P.mulch, 0, 0, 0, 0, 12);
+  f.sphere(0.36, -0.28, 0.22, 0.18, P.shrubA, 0, 1, 1.15, 0.72, 1.05);
+  f.sphere(0.32, 0.30, 0.20, -0.20, P.shrubB, 0, 1, 1.10, 0.70, 1.00);
+  f.sphere(0.28, 0.06, 0.24, 0.26, P.shrubC, 0, 1, 1.00, 0.75, 0.95);
+}
+
+// Classic black fluted Purdue lantern/acorn streetlamp on concrete base
+function addPurdueLanternLamp(sb, gb, x, y, z, height = 3.85) {
+  const f = makeLocalFrame(sb, gb, x, y, z, 0);
+  // Grounded concrete footing + octagonal/fluted cast-iron base pedestal
+  f.cyl(0.21, 0.25, 0.36, 0, -0.10, 0, P.concreteDark, 4, 0, 0, 0, 8);
+  f.cyl(0.18, 0.22, 0.10, 0, 0.12, 0, P.concrete, 4, 0, 0, 0, 8);
+  f.cyl(0.13, 0.19, 0.70, 0, 0.50, 0, P.steelDark, 2, 0, 0, 0, 8);
+  f.cyl(0.15, 0.15, 0.055, 0, 0.85, 0, P.steelMid, 2, 0, 0, 0, 8);
+  // Fluted tapered black lamp post
+  const shaftH = height - 0.85;
+  f.cyl(0.052, 0.085, shaftH, 0, 0.85 + shaftH * 0.5, 0, P.steelDark, 2, 0, 0, 0, 8);
+  // Decorative fitter collar + glowing warm milk-glass Purdue acorn lantern + spire finial
+  f.cyl(0.125, 0.06, 0.14, 0, height + 0.05, 0, P.steelDark, 2, 0, 0, 0, 8);
+  f.glowSphere(0.195, 0, height + 0.29, 0, P.glowGlobe, 1, 0.95, 1.22, 0.95);
+  f.cyl(0.14, 0.18, 0.055, 0, height + 0.49, 0, P.steelDark, 2, 0, 0, 0, 8);
+  f.cyl(0.025, 0.11, 0.13, 0, height + 0.57, 0, P.steelDark, 2, 0, 0, 0, 6);
+}
+
+// Modern tall galvanized steel cobra-head streetlight (off-campus East of Northwestern Ave)
+function addCobraHeadStreetlight(sb, gb, x, y, z, yaw = 0, height = 7.6) {
+  const f = makeLocalFrame(sb, gb, x, y, z, yaw);
+  // Concrete anchor pedestal + steel flange base
+  f.cyl(0.22, 0.26, 0.42, 0, -0.08, 0, P.concreteDark, 4, 0, 0, 0, 8);
+  f.box(0.32, 0.06, 0.32, 0, 0.15, 0, P.steelMid, 2);
+  // Tall tapered galvanized steel shaft
+  f.cyl(0.065, 0.125, height, 0, 0.18 + height * 0.5, 0, P.steelGalv, 2, 0, 0, 0, 8);
+  // Upswept arched cantilever mast arm extending toward +Z (over Stadium Ave)
+  const armBaseY = height - 0.12;
+  f.box(0.075, 0.075, 1.20, 0, armBaseY + 0.22, 0.56, P.steelGalv, 2, -0.34, 0, 0);
+  f.box(0.068, 0.068, 1.10, 0, armBaseY + 0.50, 1.56, P.steelGalv, 2, -0.14, 0, 0);
+  // Streamlined modern gray LED cobra-head luminaire housing + crisp underside LED glow panel
+  f.box(0.34, 0.12, 0.72, 0, armBaseY + 0.58, 2.26, P.steelSilver, 2);
+  f.box(0.28, 0.06, 0.52, 0, armBaseY + 0.65, 2.22, P.steelMid, 2);
+  f.glowBox(0.24, 0.032, 0.54, 0, armBaseY + 0.51, 2.30, P.glowCobra);
+}
+
+// Real-world W Stadium Ave CityBus blue/gold route sign pole (NO glass transit shelter)
+function addCityBusSignPole(sb, gb, signPlacements, x, y, z, yaw = 0) {
+  const f = makeLocalFrame(sb, gb, x, y, z, yaw);
+  // Grounded curb socket + slender dark steel U-channel sign post
+  f.cyl(0.10, 0.13, 0.26, 0, -0.08, 0, P.concreteDark, 4, 0, 0, 0, 6);
+  f.box(0.055, 2.68, 0.045, 0, 1.32, 0, P.steelGalv, 2);
+  // CityBus blue/gold double-sided route sign backing plate (0.46m x 0.62m)
+  f.box(0.46, 0.62, 0.032, 0, 2.34, 0, P.citybusBlue, 0);
+  f.box(0.48, 0.05, 0.04, 0, 2.66, 0, P.goldBright, 0);
+  // Small lower white/blue route schedule placard
+  f.box(0.26, 0.34, 0.028, 0, 1.78, 0, P.steelSilver, 0);
+  f.box(0.22, 0.08, 0.032, 0, 1.90, 0, P.citybusBlue, 0);
+
+  // Register crisp front & back canvas sign planes
+  const [fx, fy, fz] = f.worldPt(0, 2.34, 0.022);
+  const [bx, by, bz] = f.worldPt(0, 2.34, -0.022);
+  signPlacements.push(
+    { x: fx, y: fy, z: fz, w: 0.44, h: 0.58, yaw },
+    { x: bx, y: by, z: bz, w: 0.44, h: 0.58, yaw: yaw + Math.PI },
+  );
+}
+
+// Single Purdue black metal street trash receptacle
+function addSingleTrashBin(sb, gb, x, y, z, yaw = 0) {
+  const f = makeLocalFrame(sb, gb, x, y, z, yaw);
+  f.cyl(0.32, 0.35, 0.16, 0, -0.04, 0, P.concreteDark, 4, 0, 0, 0, 8);
+  f.cyl(0.27, 0.25, 0.84, 0, 0.44, 0, P.trashBlack, 2, 0, 0, 0, 10);
+  f.cyl(0.29, 0.29, 0.06, 0, 0.87, 0, P.steelMid, 2, 0, 0, 0, 10);
+  // Sloped rain-hood top with disposal opening collar
+  f.cyl(0.18, 0.28, 0.16, 0, 0.98, 0, P.trashBlack, 2, 0, 0, 0, 10);
+}
+
+// Municipal yellow curb fire hydrant (Owen Hall frontage)
+function addFireHydrant(sb, gb, x, y, z, yaw = 0) {
+  const f = makeLocalFrame(sb, gb, x, y, z, yaw);
+  f.cyl(0.19, 0.22, 0.14, 0, 0.02, 0, P.concreteDark, 4, 0, 0, 0, 8);
+  f.cyl(0.125, 0.14, 0.58, 0, 0.36, 0, P.hydrantYellow, 0, 0, 0, 0, 8);
+  f.cyl(0.15, 0.15, 0.06, 0, 0.64, 0, P.hydrantYellow, 0, 0, 0, 0, 8);
+  // Domed bonnet + pentagon operating nut
+  f.sphere(0.135, 0, 0.69, 0, P.hydrantYellow, 0, 1, 1.0, 0.65, 1.0);
+  f.cyl(0.032, 0.036, 0.07, 0, 0.79, 0, P.steelSilver, 2, 0, 0, 0, 6);
+  // Twin side hose nozzles + front steamer cap
+  f.cyl(0.045, 0.045, 0.34, 0, 0.48, 0, P.hydrantYellow, 0, 0, 0, Math.PI / 2, 6);
+  f.cyl(0.062, 0.062, 0.14, 0, 0.45, 0.12, P.steelSilver, 2, Math.PI / 2, 0, 0, 6);
+}
+
+// Green pad-mounted utility transformer box (Cary Quad east lawn)
+function addUtilityTransformerBox(sb, gb, x, y, z, yaw = 0, w = 1.48, h = 1.24, d = 1.26) {
+  const f = makeLocalFrame(sb, gb, x, y, z, yaw);
+  // Flush precast concrete equipment pad
+  f.box(w + 0.34, 0.26, d + 0.34, 0, -0.07, 0, P.concrete, 4);
+  // Heavy dark-green steel enclosure + slight rain-shedding lid lip
+  f.box(w, h, d, 0, 0.06 + h * 0.5, 0, P.utilityGreen, 2);
+  f.box(w + 0.06, 0.07, d + 0.06, 0, 0.06 + h + 0.02, 0, P.utilityGreenDark, 2);
+  // Cooling radiator fins along back/sides + front latch seam
+  for (let i = -2; i <= 2; i++) {
+    f.box(0.045, h * 0.72, 0.12, i * (w * 0.18), 0.06 + h * 0.48, -d * 0.5 - 0.05, P.utilityGreenDark, 2);
+  }
+  f.box(0.03, h * 0.82, 0.03, 0, 0.06 + h * 0.5, d * 0.5 + 0.01, P.steelDark, 2);
+  f.box(0.10, 0.14, 0.05, 0.12, 0.06 + h * 0.45, d * 0.5 + 0.02, P.steelSilver, 2);
+}
+
+// Low black 2-rail post-and-rod/cable fence (~0.68m tall, Ford Dining Court corner lawn)
+function addTwoRailFencePolyline(sb, gb, gAt, yOff, points) {
+  const postH = 0.68;
+  const maxSpan = 2.45;
+  for (let s = 0; s < points.length - 1; s++) {
+    const [x0, z0] = points[s];
+    const [x1, z1] = points[s + 1];
+    const dx = x1 - x0;
+    const dz = z1 - z0;
+    const segLen = Math.hypot(dx, dz);
+    if (segLen < 0.4) continue;
+    const steps = Math.max(1, Math.round(segLen / maxSpan));
+    const yaw = Math.atan2(-dz, dx);
+
+    for (let i = 0; i < steps; i++) {
+      const t0 = i / steps;
+      const t1 = (i + 1) / steps;
+      const ax = x0 + dx * t0, az = z0 + dz * t0;
+      const bx = x0 + dx * t1, bz = z0 + dz * t1;
+      const yA = gAt(ax, az) + yOff;
+      const yB = gAt(bx, bz) + yOff;
+
+      // Place start post (and end post on final segment)
+      if (i > 0 || s === 0) {
+        const pf = makeLocalFrame(sb, gb, ax, yA, az, yaw);
+        pf.box(0.058, postH + 0.24, 0.058, 0, (postH - 0.24) * 0.5, 0, P.steelDark, 2);
+        pf.box(0.072, 0.028, 0.072, 0, postH + 0.01, 0, P.steelMid, 2);
+      }
+      if (i === steps - 1) {
+        const ef = makeLocalFrame(sb, gb, bx, yB, bz, yaw);
+        ef.box(0.058, postH + 0.24, 0.058, 0, (postH - 0.24) * 0.5, 0, P.steelDark, 2);
+        ef.box(0.072, 0.028, 0.072, 0, postH + 0.01, 0, P.steelMid, 2);
+      }
+
+      // 2 horizontal black metal rails/rods connecting posts cleanly along grade
+      const mx = (ax + bx) * 0.5, mz = (az + bz) * 0.5;
+      const yM = (yA + yB) * 0.5;
+      const subLen = Math.hypot(bx - ax, bz - az);
+      const slope = Math.atan2(yB - yA, subLen);
+      const rf = makeLocalFrame(sb, gb, mx, yM, mz, yaw);
+      rf.box(subLen + 0.02, 0.032, 0.032, 0, 0.61, 0, P.steelDark, 2, 0, 0, slope);
+      rf.box(subLen + 0.02, 0.024, 0.024, 0, 0.34, 0, P.steelDark, 2, 0, 0, slope);
+    }
+  }
+}
+
+// Round precast concrete planter with boxwoods & ornamental grasses (Ford south dining plaza)
+function addRoundConcretePlanter(sb, gb, x, y, z, radius = 0.72) {
+  const f = makeLocalFrame(sb, gb, x, y, z, 0);
+  f.cyl(radius * 0.94, radius * 0.88, 0.18, 0, -0.04, 0, P.concreteDark, 4, 0, 0, 0, 12);
+  f.cyl(radius, radius * 0.92, 0.56, 0, 0.30, 0, P.concreteLight, 3, 0, 0, 0, 12);
+  f.cyl(radius + 0.05, radius + 0.04, 0.08, 0, 0.59, 0, P.limestoneLight, 3, 0, 0, 0, 12);
+  f.cyl(radius - 0.07, radius - 0.07, 0.06, 0, 0.60, 0, P.mulch, 0, 0, 0, 0, 10);
+  // Layered evergreen shrubs & fountain grass crown
+  f.sphere(radius * 0.44, -radius * 0.22, 0.76, radius * 0.14, P.shrubA, 0, 1, 1.08, 0.82, 1.0);
+  f.sphere(radius * 0.40, radius * 0.24, 0.74, -radius * 0.16, P.shrubB, 0, 1, 1.02, 0.78, 1.0);
+  f.sphere(radius * 0.34, 0.02, 0.94, 0.02, P.grassGold, 0, 1, 0.85, 1.25, 0.85);
+}
+
+// Outdoor cafe table + 3 minimalist black metal chairs (Ford south dining plaza)
+function addCafeTableSet(sb, gb, x, y, z, yaw = 0) {
+  const f = makeLocalFrame(sb, gb, x, y, z, yaw);
+  // Round black perforated-metal dining table on pedestal base
+  f.cyl(0.32, 0.36, 0.06, 0, 0.02, 0, P.steelDark, 2, 0, 0, 0, 10);
+  f.cyl(0.045, 0.052, 0.72, 0, 0.38, 0, P.steelDark, 2, 0, 0, 0, 8);
+  f.cyl(0.56, 0.55, 0.045, 0, 0.75, 0, P.steelMid, 2, 0, 0, 0, 12);
+  // 3 sleek black metal cafe chairs arranged naturally around the table
+  for (let i = 0; i < 3; i++) {
+    const a = (i * Math.PI * 2) / 3 + 0.35;
+    const dist = 0.82;
+    const cx = Math.sin(a) * dist;
+    const cz = Math.cos(a) * dist;
+    const cyaw = a + Math.PI;
+    const cs = Math.cos(cyaw), sn = Math.sin(cyaw);
+    const pt = (lx, ly, lz) => [cx + lx * cs + lz * sn, ly, cz - lx * sn + lz * cs];
+    // Seat pan + 4 slender legs + curved backrest
+    const [sx, sy, sz] = pt(0, 0.45, 0);
+    f.box(0.42, 0.036, 0.40, sx, sy, sz, P.steelDark, 2, 0, cyaw, 0);
+    for (const lx of [-0.18, 0.18]) {
+      for (const lz of [-0.17, 0.17]) {
+        const [px, py, pz] = pt(lx, 0.22, lz);
+        f.box(0.032, 0.46, 0.032, px, py, pz, P.steelDark, 2, 0, cyaw, 0);
+      }
+    }
+    const [bx, by, bz] = pt(0, 0.70, -0.19);
+    f.box(0.42, 0.34, 0.034, bx, by, bz, P.steelDark, 2, -0.12, cyaw, 0);
+  }
+}
+
+// Low curved red-brick & Indiana-limestone seat-wall (Owen Hall central lobby path)
+function addCurvedBrickSeatWall(sb, gb, gAt, yOff, cx, cz, radius = 9.5, arcSpan = 1.05, segs = 7) {
+  for (let i = 0; i < segs; i++) {
+    const t0 = -0.5 + i / segs;
+    const t1 = -0.5 + (i + 1) / segs;
+    const tm = (t0 + t1) * 0.5;
+    const a0 = t0 * arcSpan;
+    const a1 = t1 * arcSpan;
+    const am = tm * arcSpan;
+    // Curve concave toward north (-Z, Owen's lobby), convex gently toward south (+Z)
+    const x0 = cx + Math.sin(a0) * radius;
+    const z0 = cz - radius + Math.cos(a0) * radius;
+    const x1 = cx + Math.sin(a1) * radius;
+    const z1 = cz - radius + Math.cos(a1) * radius;
+    const mx = (x0 + x1) * 0.5;
+    const mz = (z0 + z1) * 0.5;
+    const segLen = Math.hypot(x1 - x0, z1 - z0) + 0.08;
+    const yaw = Math.atan2(-(z1 - z0), x1 - x0);
+    const yM = gAt(mx, mz) + yOff;
+
+    const f = makeLocalFrame(sb, gb, mx, yM, mz, yaw);
+    // Concrete footing + low red-brick wall + wide Indiana-limestone seat coping (~0.52m high)
+    f.box(segLen, 0.28, 0.54, 0, -0.11, 0, P.concreteDark, 4);
+    f.box(segLen, 0.39, 0.46, 0, 0.22, 0, P.brick, 1);
+    f.box(segLen + 0.03, 0.11, 0.58, 0, 0.465, 0, P.limestoneLight, 3);
+
+    // Subtle limestone end piers at both tips of the curved seat-wall
+    if (i === 0 || i === segs - 1) {
+      const ex = i === 0 ? x0 : x1;
+      const ez = i === 0 ? z0 : z1;
+      const ey = gAt(ex, ez) + yOff;
+      const ef = makeLocalFrame(sb, gb, ex, ey, ez, am);
+      ef.box(0.64, 0.26, 0.64, 0, -0.10, 0, P.concreteDark, 4);
+      ef.box(0.58, 0.54, 0.58, 0, 0.30, 0, P.brick, 1);
+      ef.box(0.68, 0.12, 0.68, 0, 0.62, 0, P.limestoneLight, 3);
+    }
+  }
+}
+
+// Cary Quadrangle South low red-brick monument knee-wall + carved limestone/bronze plaque
+function addCaryMonumentWall(sb, gb, signPlacements, x, y, z, yaw = 0.022) {
+  const f = makeLocalFrame(sb, gb, x, y, z, yaw);
+  const w = 6.20;
+  // Grounded concrete footing + limestone plinth
+  f.box(w + 0.30, 0.34, 0.64, 0, -0.13, 0, P.concreteDark, 4);
+  f.box(w + 0.16, 0.20, 0.56, 0, 0.12, 0, P.limestone, 3);
+  // Central red-brick monument knee-wall + stepped Indiana-limestone coping
+  f.box(w, 0.78, 0.46, 0, 0.61, 0, P.brick, 1);
+  f.box(w + 0.18, 0.12, 0.60, 0, 1.05, 0, P.limestoneLight, 3);
+  // Slight raised center limestone tablet backing the carved CARY QUADRANGLE plaque
+  f.box(3.46, 0.64, 0.52, 0, 0.66, 0, P.limestoneLight, 3);
+  f.box(3.26, 0.54, 0.55, 0, 0.66, 0, P.bronze, 2);
+
+  // Flanking low stepped brick & limestone end piers with angled subtle wing returns
+  for (const sx of [-w * 0.5 - 0.28, w * 0.5 + 0.28]) {
+    f.box(0.68, 0.32, 0.68, sx, -0.12, 0, P.concreteDark, 4);
+    f.box(0.64, 0.22, 0.64, sx, 0.13, 0, P.limestone, 3);
+    f.box(0.58, 0.94, 0.58, sx, 0.71, 0, P.brick, 1);
+    f.box(0.70, 0.12, 0.70, sx, 1.23, 0, P.limestoneLight, 3);
+    f.box(0.52, 0.07, 0.52, sx, 1.32, 0, P.limestone, 3);
+  }
+  // Low angled wing returns curving softly back toward the plaza
+  for (const dir of [-1, 1]) {
+    f.box(1.25, 0.26, 0.48, dir * (w * 0.5 + 0.98), -0.10, -0.26, P.concreteDark, 4, 0, -dir * 0.34, 0);
+    f.box(1.20, 0.52, 0.40, dir * (w * 0.5 + 0.98), 0.28, -0.26, P.brick, 1, 0, -dir * 0.34, 0);
+    f.box(1.28, 0.10, 0.50, dir * (w * 0.5 + 0.98), 0.58, -0.26, P.limestoneLight, 3, 0, -dir * 0.34, 0);
+  }
+
+  // Neat mulch & trimmed boxwood foundation bed along south face of wall
+  f.box(w + 1.1, 0.08, 0.85, 0, 0.03, 0.64, P.mulch, 0);
+  for (const sx of [-2.4, -1.7, 1.7, 2.4]) {
+    f.sphere(0.28, sx, 0.24, 0.64, sx > 0 ? P.shrubA : P.shrubB, 0, 1, 1.15, 0.78, 0.95);
+  }
+
+  // Crisp south-facing (+Z) carved limestone/bronze plaque reading "CARY QUADRANGLE"
+  const [px, py, pz] = f.worldPt(0, 0.66, 0.286);
+  signPlacements.push({ x: px, y: py, z: pz, w: 3.16, h: 0.48, yaw });
+}
+
+// Commercial front-load steel dumpster (dark-blue / dark-green) for Wiley & Tarkington service walls
+function addCommercialDumpster(sb, gb, x, y, z, yaw = 0, bodyHex = P.dumpsterGreen) {
+  const f = makeLocalFrame(sb, gb, x, y, z, yaw);
+  const w = 1.92;
+  const h = 1.32;
+  const d = 1.48;
+  // Heavy steel caster skids + main corrugated steel bin
+  for (const sx of [-0.72, 0.72]) {
+    f.box(0.14, 0.12, d - 0.16, sx, 0.06, 0, P.steelDark, 2);
+  }
+  f.box(w, h, d, 0, 0.12 + h * 0.5, 0, bodyHex, 2);
+  // Top structural rim lip + side fork-lift pockets
+  f.box(w + 0.08, 0.08, d + 0.08, 0, 0.12 + h, 0, bodyHex, 2);
+  for (const sx of [-w * 0.5 - 0.05, w * 0.5 + 0.05]) {
+    f.box(0.10, 0.24, 0.56, sx, 0.62, 0, P.steelDark, 2);
+  }
+  // Twin slanted black hinged HDPE plastic lids
+  for (const sx of [-w * 0.24, w * 0.24]) {
+    f.box(w * 0.46, 0.065, d + 0.04, sx, 0.12 + h + 0.08, -0.02, P.trashBlack, 0, 0.09, 0, 0);
+  }
+}
+
+// Loading / service bay apron + yellow safety bollards + twin commercial dumpsters
+function addServiceDumpsterBay(sb, gb, x, y, z, yaw = 0) {
+  const f = makeLocalFrame(sb, gb, x, y, z, yaw);
+  // Heavy brushed-concrete service pad descending below grade
+  f.box(5.40, 0.26, 2.85, 0, -0.10, 0, P.concrete, 4);
+  f.box(5.48, 0.05, 0.14, 0, 0.045, 1.38, P.curbYellow, 0);
+  // 4 steel yellow-painted protective pipe bollards at corners
+  for (const bx of [-2.45, 2.45]) {
+    for (const bz of [-1.18, 1.18]) {
+      f.cyl(0.068, 0.068, 1.05, bx, 0.52, bz, P.curbYellow, 2, 0, 0, 0, 8);
+      f.sphere(0.068, bx, 1.05, bz, P.curbYellow, 2, 0);
+    }
+  }
+  // Twin commercial dumpsters (1 dark-green trash, 1 dark-blue recycling)
+  const [gx, gy, gz] = f.worldPt(-1.12, 0.03, -0.12);
+  const [bx, by, bz] = f.worldPt(1.12, 0.03, -0.12);
+  addCommercialDumpster(sb, gb, gx, gy, gz, yaw, P.dumpsterGreen);
+  addCommercialDumpster(sb, gb, bx, by, bz, yaw, P.dumpsterBlue);
+}
+
+// Low concrete loading dock platform with rubber bumpers & yellow safety stripes
+function addLoadingDockBay(sb, gb, x, y, z, yaw = 0) {
+  const f = makeLocalFrame(sb, gb, x, y, z, yaw);
+  // Concrete apron + raised dock platform
+  f.box(5.60, 0.24, 3.10, 0, -0.09, 0.35, P.concrete, 4);
+  f.box(4.80, 0.54, 1.75, 0, 0.28, -0.35, P.concreteLight, 4);
+  f.box(4.86, 0.06, 0.16, 0, 0.56, 0.48, P.curbYellow, 0);
+  // Twin heavy black rubber dock bumpers
+  for (const bx of [-1.45, 1.45]) {
+    f.box(0.32, 0.28, 0.12, bx, 0.38, 0.56, P.tireBlack, 2);
+  }
+  // Safety yellow guardrails along dock sides + protective corner bollards
+  for (const sx of [-2.28, 2.28]) {
+    f.cyl(0.032, 0.032, 0.96, sx, 1.02, -1.05, P.steelDark, 2, 0, 0, 0, 6);
+    f.cyl(0.032, 0.032, 0.96, sx, 1.02, 0.35, P.steelDark, 2, 0, 0, 0, 6);
+    f.box(0.045, 0.045, 1.46, sx, 1.48, -0.35, P.steelDark, 2);
+    f.box(0.04, 0.04, 1.44, sx, 1.02, -0.35, P.steelDark, 2);
+    f.cyl(0.068, 0.068, 1.02, sx * 1.12, 0.52, 0.96, P.curbYellow, 2, 0, 0, 0, 8);
+  }
+}
+
+// Neat concrete entry steps with metal handrails + low foundation shrubs (Wiley/Tark east side doors)
+function addEntryStoopWithRails(sb, gb, x, y, z, yaw = 0, width = 2.65) {
+  const f = makeLocalFrame(sb, gb, x, y, z, yaw);
+  // Top concrete landing pad (against wall at -Z, descending toward +Z)
+  f.box(width, 0.62, 1.35, 0, 0.24, -0.32, P.concreteLight, 4);
+  // 3 clean concrete stair risers stepping out toward +Z
+  f.box(width, 0.44, 0.36, 0, 0.15, 0.52, P.concrete, 4);
+  f.box(width, 0.28, 0.36, 0, 0.07, 0.86, P.concrete, 4);
+  f.box(width, 0.16, 0.38, 0, 0.00, 1.20, P.concreteDark, 4);
+
+  // Twin slender black tubular metal handrails flanking the steps
+  const railPitch = 0.44;
+  for (const sx of [-width * 0.46, width * 0.46]) {
+    f.cyl(0.024, 0.024, 0.94, sx, 1.00, -0.78, P.steelDark, 2, 0, 0, 0, 6);
+    f.cyl(0.024, 0.024, 0.94, sx, 0.96, 0.26, P.steelDark, 2, 0, 0, 0, 6);
+    f.cyl(0.024, 0.024, 0.92, sx, 0.52, 1.22, P.steelDark, 2, 0, 0, 0, 6);
+    // Horizontal landing rail + angled stair rail
+    f.box(0.042, 0.042, 1.12, sx, 1.44, -0.26, P.steelDark, 2);
+    f.box(0.042, 0.042, 1.14, sx, 1.18, 0.76, P.steelDark, 2, railPitch, 0, 0);
+  }
+
+  // Low foundation mulch strips & trimmed boxwood shrubs flanking the stoop
+  for (const dir of [-1, 1]) {
+    f.box(2.10, 0.10, 0.88, dir * (width * 0.5 + 1.18), 0.02, -0.22, P.mulch, 0);
+    f.sphere(0.36, dir * (width * 0.5 + 0.62), 0.32, -0.22, P.shrubA, 0, 1, 1.15, 0.82, 0.95);
+    f.sphere(0.32, dir * (width * 0.5 + 1.48), 0.28, -0.20, P.shrubB, 0, 1, 1.12, 0.78, 0.92);
+  }
+}
+
+// Precast concrete parking wheel stop (AREA#470)
+function addWheelStop(sb, gb, x, y, z, yaw = 0) {
+  const f = makeLocalFrame(sb, gb, x, y, z, yaw);
+  f.box(1.74, 0.13, 0.20, 0, 0.065, 0, P.concreteLight, 4);
+  f.box(1.66, 0.03, 0.14, 0, 0.135, 0, P.concrete, 4);
 }
 
 function addParkingLotPole(sb, gb, x, y, z, yaw = 0) {
   const f = makeLocalFrame(sb, gb, x, y, z, yaw);
-  // Chamfered concrete protective bumper pedestal (grounded cleanly below asphalt)
   f.cyl(0.26, 0.30, 0.95, 0, 0.32, 0, P.concrete, 4, 0, 0, 0, 8);
   f.cyl(0.28, 0.28, 0.06, 0, 0.79, 0, P.curbYellow, 0, 0, 0, 0, 8);
-  // Matte-dark bronze/steel square light pole (6.4m)
   f.box(0.14, 5.75, 0.14, 0, 3.65, 0, P.steelDark, 2);
-  // Twin cross-arm shoebox LED luminaire heads facing into the lot aisles
   f.box(1.38, 0.08, 0.08, 0, 6.48, 0, P.steelDark, 2);
   for (const sx of [-0.66, 0.66]) {
     f.box(0.46, 0.10, 0.28, sx, 6.50, 0, P.steelMid, 2);
@@ -564,98 +707,29 @@ function addParkedStudentCar(sb, gb, x, y, z, yaw = 0, opts = {}) {
   const cabLen = isSuv ? 2.48 : 1.98;
   const cabZ = isSuv ? -0.26 : -0.18;
 
-  // 4 tires + alloy rims touching asphalt cleanly at y = 0
   for (const sx of [-wid * 0.46, wid * 0.46]) {
     for (const sz of [-len * 0.31, len * 0.31]) {
       f.cyl(0.32, 0.32, 0.22, sx, 0.32, sz, P.tireBlack, 2, 0, 0, Math.PI / 2, 10);
       f.cyl(0.19, 0.19, 0.24, sx, 0.32, sz, P.rimSilver, 0, 0, 0, Math.PI / 2, 8);
     }
   }
-  // Lower dark rocker skirt & front/rear bumpers
   f.box(wid - 0.04, 0.18, len + 0.06, 0, 0.28, 0, P.steelDark, 2);
-  // Sculpted painted main body
   f.box(wid, bodyH, len, 0, 0.34 + bodyH * 0.5, 0, color, 0);
-  // Cabin greenhouse + tinted reflective glass (finish = 6)
   const cabBase = 0.34 + bodyH;
   f.box(wid * 0.85, cabH, cabLen, 0, cabBase + cabH * 0.46, cabZ, P.glassTint, 6);
-  // Painted roof cap & pillars
   f.box(wid * 0.87, 0.075, cabLen * 0.94, 0, cabBase + cabH - 0.02, cabZ, color, 0);
   if (isSuv) {
-    // Low-profile SUV roof rails
     for (const rx of [-wid * 0.34, wid * 0.34]) {
       f.box(0.05, 0.06, cabLen * 0.76, rx, cabBase + cabH + 0.04, cabZ, P.steelDark, 2);
     }
   }
-  // Side mirrors
   for (const sx of [-wid * 0.53, wid * 0.53]) {
     f.box(0.14, 0.10, 0.14, sx, cabBase + 0.08, cabZ + cabLen * 0.42, color, 0);
   }
-  // Subtle emissive headlights (+Z) & taillights (-Z)
   for (const sx of [-wid * 0.34, wid * 0.34]) {
     f.glowBox(0.30, 0.12, 0.04, sx, 0.34 + bodyH * 0.55, len * 0.505, P.glowHeadlight);
     f.glowBox(0.32, 0.12, 0.04, sx, 0.34 + bodyH * 0.55, -len * 0.505, P.glowTaillight);
   }
-}
-
-function addTransitShelter(sb, gb, signPlacements, x, y, z, yaw = 0) {
-  const f = makeLocalFrame(sb, gb, x, y, z, yaw);
-  const w = 4.40;
-  const d = 1.65;
-  const h = 2.52;
-
-  // Brushed concrete waiting pad (5.1m x 2.35m) with deep skirt so flush with lawn & sidewalk
-  f.box(w + 0.72, 0.38, d + 0.70, 0, -0.15, 0.08, P.concrete, 4);
-  // Tactile yellow curb-edge warning strip along front edge of pad
-  f.box(w + 0.40, 0.02, 0.24, 0, 0.045, d * 0.5 + 0.22, P.curbYellow, 0);
-
-  // Matte-black steel structural frame (4 rear posts, 2 front wing posts)
-  for (const px of [-w * 0.48, -w * 0.16, w * 0.16, w * 0.48]) {
-    f.box(0.095, h, 0.095, px, h * 0.5, -d * 0.45, P.steelDark, 2);
-  }
-  for (const px of [-w * 0.48, w * 0.48]) {
-    f.box(0.095, h, 0.095, px, h * 0.5, d * 0.42, P.steelDark, 2);
-    // Side roof cantilevered rafters
-    f.box(0.085, 0.11, d + 0.26, px, h - 0.04, 0.04, P.steelDark, 2);
-    // Tinted glass side wind-screen panels (finish = 6) + mid transom rail
-    f.box(0.036, 1.92, d * 0.80, px, 1.24, -0.02, P.glassTint, 6);
-    f.box(0.06, 0.055, d * 0.84, px, 1.08, -0.02, P.steelDark, 2);
-  }
-  // Rear tinted glass wind-screen panels (3 bays) + top/bottom/mid black mullions
-  for (let i = -1; i <= 1; i++) {
-    f.box(w * 0.30, 1.92, 0.036, i * w * 0.32, 1.24, -d * 0.45, P.glassTint, 6);
-  }
-  f.box(w, 0.075, 0.09, 0, 0.24, -d * 0.45, P.steelDark, 2);
-  f.box(w, 0.055, 0.07, 0, 1.08, -d * 0.45, P.steelDark, 2);
-  f.box(w, 0.09, 0.10, 0, h - 0.06, -d * 0.45, P.steelDark, 2);
-
-  // Cantilevered dark-slate roof canopy + Old Gold fascia trim + illuminated front header box
-  f.box(w + 0.46, 0.11, d + 0.42, 0, h + 0.04, 0.08, P.roofSlate, 2);
-  f.box(w + 0.48, 0.05, d + 0.44, 0, h + 0.115, 0.08, P.gold, 0);
-  // Front illuminated transit header lightbox casing (faces +Z toward West Stadium Ave)
-  f.box(4.12, 0.48, 0.14, 0, h - 0.14, d * 0.48, P.steelDark, 2);
-  f.box(4.16, 0.04, 0.16, 0, h + 0.11, d * 0.48, P.goldBright, 0);
-  // Warm under-canopy ceiling LED strip
-  f.glowBox(3.60, 0.035, 0.14, 0, h - 0.04, -0.05, P.glowLed);
-
-  // Interior warm-cedar & black-steel transit bench + Purdue route map display board
-  for (const bx of [-1.25, 0, 1.25]) {
-    f.box(0.06, 0.46, 0.42, bx, 0.23, -0.34, P.steelDark, 2);
-  }
-  f.box(2.90, 0.055, 0.44, 0, 0.47, -0.34, P.cedar, 0);
-  f.box(2.90, 0.24, 0.045, 0, 0.72, -0.54, P.cedar, 0, -0.10, 0, 0);
-  // Route map case on inside-right side panel
-  f.box(0.07, 0.92, 0.68, w * 0.44, 1.48, -0.02, P.steelDark, 2);
-  f.glowBox(0.02, 0.78, 0.56, w * 0.40, 1.48, -0.02, '#e6eef5');
-
-  // Matching CityBus route stop pole right beside the west side of the pad
-  const poleX = -w * 0.5 - 0.65;
-  f.cyl(0.032, 0.032, 2.55, poleX, 1.25, d * 0.35, P.steelDark, 2, 0, 0, 0, 8);
-  f.box(0.42, 0.56, 0.04, poleX, 2.26, d * 0.35, P.gold, 0);
-  f.box(0.36, 0.20, 0.048, poleX, 2.38, d * 0.35, P.steelDark, 2);
-
-  // Register front illuminated header canvas sign placement
-  const [sx, sy, sz] = f.worldPt(0, h - 0.14, d * 0.48 + 0.082);
-  signPlacements.push({ x: sx, y: sy, z: sz, w: 3.96, h: 0.40, yaw });
 }
 
 // ============================================================================
@@ -671,113 +745,68 @@ export function buildWileyTarkAndNorthStadium(scene, world, material) {
     return Number.isFinite(y) ? y : 0;
   };
 
-  const courtyardSignPlacements = [];
-  const transitSignPlacements = [];
+  const carySignPlacements = [];
+  const citybusSignPlacements = [];
 
   // ==========================================================================
-  // 1. WILEY HALL (12647701) <-> TARKINGTON HALL (12647702) COURTYARD & LOT
+  // 1. AREA 5: SPACE BETWEEN WILEY HALL (12647701) & TARKINGTON HALL (12647702)
+  //    (x = -656..-526, z = -194..-124)
   // ==========================================================================
 
-  // 1A. Inner Courtyard Lawn Bench along parking-lot edge (leaving central lawn open grass)
-  addCampusBench(sb, gb, -601.8, gAt(-601.8, -158.5), -158.5, -Math.PI * 0.5);
-
-  // 1B. Wiley-Tarkington Courtyard Gateway Piers & Monument Sign Wall
-  // West Front Gateway right at AREA#602 paved bay facing N Martin Jischke Dr (-648.0, -159.4)
-  {
-    const wy = gAt(-648.0, -159.4) + GRASS_CONTAINED_Y;
-    addBrickPier(sb, gb, -648.0, gAt(-648.0, -162.2) + GRASS_CONTAINED_Y, -162.2, 0, {
-      width: 0.78, height: 1.82, lantern: true,
-    });
-    addBrickPier(sb, gb, -648.0, gAt(-648.0, -156.6) + GRASS_CONTAINED_Y, -156.6, 0, {
-      width: 0.78, height: 1.82, lantern: true,
-    });
-    // Low connecting brick & Indiana-limestone monument sign wall (runs N-S between piers)
-    const mf = makeLocalFrame(sb, gb, -648.0, wy, -159.4, 0);
-    mf.box(0.56, 0.34, 4.95, 0, -0.14, 0, P.concreteDark, 4);
-    mf.box(0.52, 0.24, 4.90, 0, 0.12, 0, P.limestone, 3);
-    mf.box(0.44, 0.94, 4.82, 0, 0.71, 0, P.brick, 1);
-    mf.box(0.58, 0.12, 4.96, 0, 1.24, 0, P.limestoneLight, 3);
-    // Dark bronze plaque framing surround on west (-X) & east (+X) faces
-    mf.box(0.49, 0.70, 2.74, 0, 0.78, 0, P.bronze, 2);
-    courtyardSignPlacements.push(
-      { x: -648.0 - 0.255, y: wy + 0.78, z: -159.4, w: 2.60, h: 0.58, yaw: -Math.PI * 0.5 },
-      { x: -648.0 + 0.255, y: wy + 0.78, z: -159.4, w: 2.60, h: 0.58, yaw: Math.PI * 0.5 },
-    );
-  }
-  // East Courtyard Portal Piers framing the east entry off Tarkington Drive
-  addBrickPier(sb, gb, -538.5, gAt(-538.5, -163.2), -163.2, 0, { width: 0.76, height: 1.76, lantern: true });
-  addBrickPier(sb, gb, -538.5, gAt(-538.5, -154.8), -154.8, 0, { width: 0.76, height: 1.76, lantern: true });
-
-  // 1C. Two Covered Bike-Rack Shelters with Colorful Parked Student Bikes
-  addCoveredBikeShelter(sb, gb, -608.0, gAt(-608.0, -135.5), -135.5, 0, 1);
-  addCoveredBikeShelter(sb, gb, -549.0, gAt(-549.0, -152.6), -152.6, Math.PI, 4);
-
-  // 1D. Purdue Old Gold & Black Picnic Tables (6 tables across inner & east courtyard pockets)
-  const picnicSpecs = [
-    [-611.5, -182.0, 0.08],
-    [-611.5, -177.5, -0.06],
-    [-541.5, -166.2, 0.12],
-    [-542.0, -152.2, -0.10],
-    [-563.5, -142.0, Math.PI * 0.5 + 0.05],
-    [-564.5, -177.0, Math.PI * 0.5 - 0.06],
+  // 1A. West Frontage along N Martin Jischke Dr (AREA#602: x=-654..-637, z=-179..-140)
+  // Clean open green lawn with uncovered black metal U-loop bike racks on flush concrete pads,
+  // pairs of slatted wood/metal campus park benches along the front sidewalk, mulch rings,
+  // and classic black Purdue lantern lamps. (No invented gateway piers/sign, shelters, cornhole, or Adirondacks.)
+  const westBikePads = [
+    [-648.2, -166.5, GRASS_CONTAINED_Y, Math.PI * 0.5, 5, 3, 1],
+    [-648.2, -152.2, GRASS_CONTAINED_Y, Math.PI * 0.5, 5, 3, 4],
+    [-608.5, -139.0, 0, 0.0, 5, 3, 2],
+    [-608.5, -179.0, 0, 0.0, 5, 2, 5],
   ];
-  for (const [px, pz, pyaw] of picnicSpecs) {
-    addPicnicTable(sb, gb, px, gAt(px, pz), pz, pyaw);
+  for (const [rx, rz, yOff, ryaw, loops, bikes, seed] of westBikePads) {
+    addBikeRackPad(sb, gb, rx, gAt(rx, rz) + yOff, rz, ryaw, loops, bikes, seed);
   }
 
-  // 1E. Two Regulation Purdue Cornhole Courts (4 boards + bean bags)
-  // East Courtyard Tarkington Lawn Cornhole Court (E-W facing each other)
-  addCornholeBoard(sb, gb, -555.5, gAt(-555.5, -165.6), -165.6, Math.PI * 0.5, 0);
-  addCornholeBoard(sb, gb, -546.0, gAt(-546.0, -165.6), -165.6, -Math.PI * 0.5, 1);
-  // Inner Courtyard North Lawn Cornhole Court (N-S facing each other)
-  addCornholeBoard(sb, gb, -605.0, gAt(-605.0, -176.5), -176.5, Math.PI, 2);
-  addCornholeBoard(sb, gb, -605.0, gAt(-605.0, -185.5), -185.5, 0, 3);
-
-  // 1F. Two Outdoor Hangout Adirondack Chair Clusters (8 chairs + 2 limestone tables)
-  addAdirondackCircle(sb, gb, gAt, GRASS_CONTAINED_Y, -644.2, -161.2, 1.85, 0.20);
-  addAdirondackCircle(sb, gb, gAt, 0, -557.2, -153.2, 1.85, 0.55);
-
-  // 1G. Courtyard Walkway Benches, Bronze Globe Lamps & Dual Waste/Recycling Bins
-  const courtyardBenches = [
-    [-646.5, -163.4, GRASS_CONTAINED_Y, Math.PI * 0.5],
-    [-646.5, -155.4, GRASS_CONTAINED_Y, Math.PI * 0.5],
-    [-602.5, -172.0, 0, -Math.PI * 0.5],
-    [-602.5, -145.5, 0, -Math.PI * 0.5],
-    [-541.5, -163.4, 0, 0],
-    [-541.5, -155.0, 0, Math.PI],
+  // Pairs of slatted wood/metal-frame campus park benches flanking the west front & inner sidewalks
+  const wileyTarkBenches = [
+    [-651.6, -163.2, GRASS_CONTAINED_Y, -Math.PI * 0.5],
+    [-651.6, -155.6, GRASS_CONTAINED_Y, -Math.PI * 0.5],
+    [-638.4, -163.0, GRASS_CONTAINED_Y, Math.PI * 0.5],
+    [-638.4, -155.8, GRASS_CONTAINED_Y, Math.PI * 0.5],
+    [-602.0, -165.5, 0, -Math.PI * 0.5],
+    [-602.0, -152.5, 0, -Math.PI * 0.5],
   ];
-  for (const [bx, bz, yOff, byaw] of courtyardBenches) {
+  for (const [bx, bz, yOff, byaw] of wileyTarkBenches) {
     addCampusBench(sb, gb, bx, gAt(bx, bz) + yOff, bz, byaw);
   }
 
-  // Warm courtyard globe lamps illuminating walkways & lawn edges at night
-  const courtyardLamps = [
-    [-602.2, -167.2, 0],
-    [-602.2, -149.8, 0],
-    [-554.0, -163.0, 0],
-    [-554.0, -155.2, 0],
+  // Mulch rings on the open west frontage lawn (clear of diagonal walkways)
+  addMulchRing(sb, gb, -644.6, gAt(-644.6, -164.2) + GRASS_CONTAINED_Y, -164.2, 1.32);
+  addMulchRing(sb, gb, -644.6, gAt(-644.6, -154.6) + GRASS_CONTAINED_Y, -154.6, 1.32);
+
+  // Classic black Purdue lantern lamps along N Martin Jischke Dr frontage & inner west walkway
+  const westLamps = [
+    [-652.0, -168.5, GRASS_CONTAINED_Y],
+    [-652.0, -150.2, GRASS_CONTAINED_Y],
+    [-637.8, -166.8, GRASS_CONTAINED_Y],
+    [-637.8, -152.0, GRASS_CONTAINED_Y],
+    [-602.0, -172.0, 0],
+    [-602.0, -146.0, 0],
   ];
-  for (const [lx, lz, yOff] of courtyardLamps) {
-    addPurdueGlobeLamp(sb, gb, lx, gAt(lx, lz) + yOff, lz, 3.65);
+  for (const [lx, lz, yOff] of westLamps) {
+    addPurdueLanternLamp(sb, gb, lx, gAt(lx, lz) + yOff, lz, 3.70);
   }
+  addSingleTrashBin(sb, gb, -651.6, gAt(-651.6, -159.4) + GRASS_CONTAINED_Y, -159.4, -Math.PI * 0.5);
 
-  addDualWasteBin(sb, gb, -646.8, gAt(-646.8, -163.6) + GRASS_CONTAINED_Y, -163.6, -Math.PI * 0.5);
-  addDualWasteBin(sb, gb, -601.8, gAt(-601.8, -155.2), -155.2, -Math.PI * 0.5);
-  addDualWasteBin(sb, gb, -539.5, gAt(-539.5, -164.0), -164.0, 0);
-
-  // 1H. Lived-In Wiley-Tark Parking Court Polish (AREA#470: x=-599.2..-571.1, z=-190.7..-128.7)
-  // Concrete perimeter wheel-stop edge curbs cleanly broken at both drive lanes (x=-585.5, z=-159.0)
+  // 1B. Central Shared Asphalt Parking & Service Court (AREA#470: x=-599.2..-571.1, z=-190.7..-128.7)
+  // Concrete perimeter curbs broken cleanly at both drive lanes (x=-585.5, z=-159.0)
   const lotCurbSegments = [
-    // West edge (x ~ -599.0): south half & north half, broken around z=-159
     [-599.15, -129.4, -598.85, -154.6],
     [-598.70, -163.4, -598.48, -190.2],
-    // East edge (x ~ -571.5): south half & north half, broken around z=-159
     [-571.85, -129.2, -571.55, -154.6],
     [-571.40, -163.4, -571.15, -190.0],
-    // North edge (z ~ -190.5): west & east of center N-S drive lane x=-585.5
     [-598.48, -190.55, -589.2, -190.45],
     [-581.8, -190.38, -571.15, -190.28],
-    // South edge (z ~ -128.9): west & east of center N-S drive lane x=-585.5
     [-599.15, -128.98, -589.2, -128.88],
     [-581.8, -128.80, -571.85, -128.72],
   ];
@@ -789,7 +818,7 @@ export function buildWileyTarkAndNorthStadium(scene, world, material) {
     f.box(len, 0.24, 0.24, 0, 0.04, 0, P.concrete, 4);
     f.box(len + 0.02, 0.04, 0.26, 0, 0.16, 0, P.limestoneLight, 3);
   }
-  // Crisp yellow painted drive-lane entry edge markers at all 4 lot mouth corners
+  // Yellow painted drive-lane entry edge markers at lot mouths
   const entryMarkers = [
     [-598.78, -155.6, Math.PI * 0.5],
     [-598.72, -162.4, Math.PI * 0.5],
@@ -805,7 +834,24 @@ export function buildWileyTarkAndNorthStadium(scene, world, material) {
     f.box(1.50, 0.045, 0.28, 0, 0.165, 0, P.curbYellow, 0);
   }
 
-  // 4 Double-head architectural LED parking lot light poles in verified clear drive-shoulder corners
+  // Precast concrete wheel stops at head of stalls along west & east rows (strictly inside curb edge)
+  const wheelStopCoords = [
+    [-598.10, -136.5, Math.PI * 0.5],
+    [-598.06, -142.02, Math.PI * 0.5],
+    [-598.02, -147.5, Math.PI * 0.5],
+    [-597.88, -163.46, Math.PI * 0.5],
+    [-597.80, -171.5, Math.PI * 0.5],
+    [-597.72, -179.54, Math.PI * 0.5],
+    [-572.65, -138.0, Math.PI * 0.5],
+    [-572.52, -152.50, Math.PI * 0.5],
+    [-572.36, -168.5, Math.PI * 0.5],
+    [-572.24, -179.30, Math.PI * 0.5],
+  ];
+  for (const [wx, wz, wyaw] of wheelStopCoords) {
+    addWheelStop(sb, gb, wx, gAt(wx, wz) + LOT_Y, wz, wyaw);
+  }
+
+  // 4 Double-head architectural LED parking lot light poles
   const lotPoles = [
     [-598.4, -155.2, Math.PI * 0.5],
     [-598.2, -162.8, Math.PI * 0.5],
@@ -816,140 +862,227 @@ export function buildWileyTarkAndNorthStadium(scene, world, material) {
     addParkingLotPole(sb, gb, lx, gAt(lx, lz) + LOT_Y, lz, lyaw);
   }
 
-  // 5 Cleanly parked student sedans & SUVs inside 5 verified-EMPTY stalls (zero overlap with parking-lots.js cars or drive lanes!)
+  // 5 Cleanly parked student sedans & SUVs inside 5 verified-EMPTY stalls (zero overlap with parking-lots.js!)
   const parkedCars = [
-    { x: -595.95, z: -142.02, yaw: Math.PI * 0.5 + 0.03, color: '#bfa158', suv: false }, // Boilermaker gold sedan
-    { x: -595.71, z: -163.46, yaw: Math.PI * 0.5 - 0.02, color: '#8a2f36', suv: true },  // Deep crimson SUV
-    { x: -595.53, z: -179.54, yaw: -Math.PI * 0.5 + 0.02, color: '#2b4360', suv: false }, // Midnight navy sedan
-    { x: -574.63, z: -152.50, yaw: -Math.PI * 0.5 - 0.03, color: '#3b5848', suv: true }, // Forest sage SUV
-    { x: -574.33, z: -179.30, yaw: Math.PI * 0.5 - 0.02, color: '#cdd3d9', suv: false }, // Pearl silver sedan
+    { x: -595.95, z: -142.02, yaw: Math.PI * 0.5 + 0.03, color: '#bfa158', suv: false },
+    { x: -595.71, z: -163.46, yaw: Math.PI * 0.5 - 0.02, color: '#8a2f36', suv: true },
+    { x: -595.53, z: -179.54, yaw: -Math.PI * 0.5 + 0.02, color: '#2b4360', suv: false },
+    { x: -574.63, z: -152.50, yaw: -Math.PI * 0.5 - 0.03, color: '#3b5848', suv: true },
+    { x: -574.33, z: -179.30, yaw: Math.PI * 0.5 - 0.02, color: '#cdd3d9', suv: false },
   ];
   for (const car of parkedCars) {
     addParkedStudentCar(sb, gb, car.x, gAt(car.x, car.z) + LOT_Y, car.z, car.yaw, car);
   }
 
+  // Loading/service bays & dark-blue/green commercial dumpsters tucked cleanly along:
+  // - Wiley's north interior service wall (z ~ -132 & -124.2, strictly clear of AREA#470 & drive aisle)
+  // - Tarkington's south interior service wall (z ~ -186 & -194.2, strictly clear of AREA#470 & drive aisle)
+  addServiceDumpsterBay(sb, gb, -563.0, gAt(-563.0, -132.2), -132.2, -Math.PI * 0.5);
+  addLoadingDockBay(sb, gb, -594.8, gAt(-594.8, -124.2), -124.2, Math.PI);
+  addServiceDumpsterBay(sb, gb, -563.0, gAt(-563.0, -186.0), -186.0, -Math.PI * 0.5);
+  addLoadingDockBay(sb, gb, -594.8, gAt(-594.8, -194.2), -194.2, 0.0);
+
+  // 1C. East Frontage (Tarkington Dr entry, x = -554..-534, z ~ -159)
+  // Authentic yellow-painted concrete curbs flanking the E-W asphalt service driveway (z = -158.9, w = 4.3m)
+  const eastDriveCurbs = [
+    [-554.8, -161.25, -533.8, -161.18], // North curb along Tarkington lawn edge
+    [-554.8, -156.65, -533.8, -156.58], // South curb along Wiley lawn edge
+  ];
+  for (const [ax, az, bx, bz] of eastDriveCurbs) {
+    const len = Math.hypot(bx - ax, bz - az);
+    const yaw = Math.atan2(-(bz - az), bx - ax);
+    const mx = (ax + bx) * 0.5, mz = (az + bz) * 0.5;
+    const f = makeLocalFrame(sb, gb, mx, gAt(mx, mz) + LOT_Y, mz, yaw);
+    f.box(len, 0.24, 0.24, 0, 0.03, 0, P.curbYellow, 4);
+    f.box(len + 0.04, 0.045, 0.26, 0, 0.16, 0, P.curbYellow, 0);
+  }
+  // Short returned yellow curb flares at Tarkington Dr entry mouth (x = -533.8)
+  for (const [fx, fz, dir] of [[-533.8, -161.65, -1], [-533.8, -156.15, 1]]) {
+    const ff = makeLocalFrame(sb, gb, fx, gAt(fx, fz) + LOT_Y, fz, 0);
+    ff.box(0.24, 0.24, 0.96, 0, 0.03, dir * 0.20, P.curbYellow, 4);
+    ff.box(0.26, 0.045, 0.98, 0, 0.16, dir * 0.20, P.curbYellow, 0);
+  }
+
+  // Neat concrete entry steps with metal handrails + low foundation shrubs at facing east-wing side doors
+  // Tarkington east wing south wall is at z = -170.35 (facing +Z south)
+  addEntryStoopWithRails(sb, gb, -548.0, gAt(-548.0, -169.35), -169.35, 0.0, 2.65);
+  // Wiley east wing north wall is at z = -147.85 (facing -Z north)
+  addEntryStoopWithRails(sb, gb, -548.0, gAt(-548.0, -148.85), -148.85, Math.PI, 2.65);
+
+  // Pole-mounted streetlamp at the Tarkington Dr service driveway entry (open grass lawns preserved)
+  addPurdueLanternLamp(sb, gb, -535.6, gAt(-535.6, -162.4), -162.4, 4.10);
+
   // ==========================================================================
-  // 2. NORTH OF WEST STADIUM AVENUE BOULEVARD POLISH (x=-632..+115)
+  // 2. AREA 6: NORTH OF WEST STADIUM AVENUE (x = -632..+115, z = -338..-311)
   // ==========================================================================
 
-  // 2A. Purdue Red-Brick & Indiana-Limestone Campus Knee-Walls with Topped Monument Piers
-  // Owen Hall & Ford Dining Court South Lawn (z = -327.2, broken cleanly at Owen axial portal & walkways)
-  addKneeWallSpan(sb, gb, gAt, GRASS_CONTAINED_Y, -632.0, -327.2, -592.0, -327.2,
-    [-632.0, -612.0, -592.0], new Set([-632.0, -592.0]));
-  addKneeWallSpan(sb, gb, gAt, GRASS_CONTAINED_Y, -578.0, -327.2, -538.0, -327.2,
-    [-578.0, -558.0, -538.0], new Set([-578.0]));
-  addKneeWallSpan(sb, gb, gAt, GRASS_CONTAINED_Y, -530.0, -327.2, -506.0, -327.2,
-    [-530.0, -518.0, -506.0], new Set([-506.0]));
-
-  // Cary Quadrangle South Lawn (sloped naturally parallel to W Stadium Ave: z(x) = -326.8 + (x + 434) * 0.022)
-  const caryZ = (x) => -326.8 + (x + 434.0) * 0.022;
-  addKneeWallSpan(sb, gb, gAt, GRASS_CONTAINED_Y, -434.0, caryZ(-434.0), -402.0, caryZ(-402.0),
-    [-434.0, -418.0, -402.0], new Set([-434.0]));
-  addKneeWallSpan(sb, gb, gAt, GRASS_CONTAINED_Y, -394.0, caryZ(-394.0), -362.0, caryZ(-362.0),
-    [-394.0, -378.0, -362.0], new Set([-362.0]));
-  addKneeWallSpan(sb, gb, gAt, GRASS_CONTAINED_Y, -343.0, caryZ(-343.0), -314.0, caryZ(-314.0),
-    [-343.0, -328.5, -314.0], new Set([-343.0]));
-  addKneeWallSpan(sb, gb, gAt, GRASS_CONTAINED_Y, -306.0, caryZ(-306.0), -272.0, caryZ(-272.0),
-    [-306.0, -289.0, -272.0], new Set([-272.0]));
-
-  // 2B. Two Illuminated CityBus / Purdue Transit Shelters ("STADIUM AVE · PURDUE TRANSIT")
-  // Shelter 1: Owen Hall / Ford Dining Court Stop
-  addTransitShelter(sb, gb, transitSignPlacements, -516.0, gAt(-516.0, -324.2) + GRASS_CONTAINED_Y, -324.2, 0.005);
-  // Shelter 2: Cary Quad South / Mackey Arena Stop
-  addTransitShelter(sb, gb, transitSignPlacements, -268.0, gAt(-268.0, -318.6) + GRASS_CONTAINED_Y, -318.6, 0.022);
-
-  // 2C. North Stadium Ave Boulevard Furniture: Benches, Planters, Bike Racks, Dual Bins & Vintage Globe Lamps
-  // Benches (facing south +Z toward Stadium Ave promenade)
-  const blvdBenches = [
-    [-590.0, -323.8, GRASS_CONTAINED_Y, 0.0],
-    [-580.0, -323.8, GRASS_CONTAINED_Y, 0.0],
-    [-416.0, -323.6, GRASS_CONTAINED_Y, 0.022],
-    [-359.5, -323.4, GRASS_CONTAINED_Y, 0.022],
-    [-345.5, -323.0, GRASS_CONTAINED_Y, 0.022],
-    [-216.0, -318.2, GRASS_CONTAINED_Y, 0.02],
-    [-154.0, -317.8, GRASS_CONTAINED_Y, 0.02],
-    [35.0, -316.6, SIDEWALK_Y, 0.02],
-    [57.5, -316.5, SIDEWALK_Y, 0.02],
-    [73.8, -316.5, SIDEWALK_Y, 0.02],
-    [101.5, -315.6, SIDEWALK_Y, 0.0],
+  // 2A. OWEN HALL (x = -625..-545, z = -338..-318)
+  // Open green grass lawn along W Stadium Ave (no sidewalk-edge knee-wall!), black fluted Purdue
+  // lantern streetlamps on concrete bases, yellow curb fire hydrant, and low curved red-brick &
+  // Indiana-limestone seat-wall tucked back along Owen's central lobby path (clear of sidewalks & walls).
+  const owenLamps = [
+    [-622.0, -322.6, GRASS_CONTAINED_Y],
+    [-598.0, -322.6, GRASS_CONTAINED_Y],
+    [-572.0, -322.6, GRASS_CONTAINED_Y],
+    [-548.0, -322.6, GRASS_CONTAINED_Y],
   ];
-  for (const [bx, bz, yOff, byaw] of blvdBenches) {
-    addCampusBench(sb, gb, bx, gAt(bx, bz) + yOff, bz, byaw);
+  for (const [lx, lz, yOff] of owenLamps) {
+    addPurdueLanternLamp(sb, gb, lx, gAt(lx, lz) + yOff, lz, 3.90);
+  }
+  // Yellow municipal fire hydrant near W Stadium Ave north curb
+  addFireHydrant(sb, gb, -612.5, gAt(-612.5, -319.6) + SIDEWALK_Y, -319.6, 0.0);
+  // Low curved red-brick & Indiana-limestone seat-wall tucked back at Owen's central lobby path (x=-585, z=-336.0)
+  addCurvedBrickSeatWall(sb, gb, gAt, GRASS_CONTAINED_Y, -585.0, -335.4, 9.2, 1.05, 7);
+
+  // 2B. FORD DINING COURT (x = -540..-452, z = -336..-316)
+  // Sloped green grass lawn bordered cleanly along W Stadium Ave / Steven Beering Dr corner sidewalk
+  // by a low black 2-rail post-and-rod fence (~0.68m tall), uncovered black bike racks, round concrete
+  // planters & outdoor cafe tables near Ford's south dining plaza, black fluted Purdue lanterns,
+  // and a CityBus blue/gold route sign pole near Steven Beering Dr (NO glass shelter!).
+  addTwoRailFencePolyline(sb, gb, gAt, GRASS_CONTAINED_Y, [
+    [-534.0, -322.2],
+    [-518.0, -322.2],
+    [-501.5, -322.2],
+  ]);
+  addTwoRailFencePolyline(sb, gb, gAt, GRASS_CONTAINED_Y, [
+    [-495.5, -322.2],
+    [-482.0, -322.2],
+    [-468.5, -322.0],
+    [-466.0, -324.2],
+    [-466.0, -326.6],
+  ]);
+  addTwoRailFencePolyline(sb, gb, gAt, GRASS_CONTAINED_Y, [
+    [-466.2, -333.5],
+    [-466.2, -344.8],
+  ]);
+
+  // Uncovered black metal U-loop bike racks near Ford's west & south approaches
+  addBikeRackPad(sb, gb, -506.2, gAt(-506.2, -326.5) + GRASS_CONTAINED_Y, -326.5, 0.0, 5, 3, 1, 2.05);
+  addBikeRackPad(sb, gb, -472.2, gAt(-472.2, -324.5) + GRASS_CONTAINED_Y, -324.5, 0.08, 4, 2, 3, 2.00);
+
+  // Round concrete planters & outdoor cafe tables near Ford's south dining plaza
+  const fordPlanters = [
+    [-493.2, -333.8, 0.72],
+    [-487.8, -328.8, 0.70],
+    [-479.8, -330.2, 0.72],
+  ];
+  for (const [px, pz, pr] of fordPlanters) {
+    addRoundConcretePlanter(sb, gb, px, gAt(px, pz) + GRASS_CONTAINED_Y, pz, pr);
+  }
+  const fordCafeTables = [
+    [-490.0, -332.5, 0.25],
+    [-485.8, -331.0, 1.15],
+    [-482.2, -333.6, 2.10],
+  ];
+  for (const [tx, tz, tyaw] of fordCafeTables) {
+    addCafeTableSet(sb, gb, tx, gAt(tx, tz) + GRASS_CONTAINED_Y, tz, tyaw);
   }
 
-  // Brick-trimmed ornamental planter beds with boxwoods & golden grasses
-  const blvdPlanters = [
-    [-595.0, -324.2, GRASS_CONTAINED_Y, 0.0, 2.8, 1.15],
-    [-575.0, -324.2, GRASS_CONTAINED_Y, 0.0, 2.8, 1.15],
-    [-363.5, -323.8, GRASS_CONTAINED_Y, 0.022, 2.8, 1.15],
-    [-341.5, -323.2, GRASS_CONTAINED_Y, 0.022, 2.8, 1.15],
-    [-196.5, -319.2, GRASS_CONTAINED_Y, 0.02, 2.8, 1.15],
-    [-178.5, -317.8, GRASS_CONTAINED_Y, 0.02, 2.6, 1.15],
-    [31.2, -316.6, SIDEWALK_Y, 0.02, 2.1, 0.88],
-    [61.0, -316.5, SIDEWALK_Y, 0.02, 2.2, 0.92],
-    [106.5, -315.6, SIDEWALK_Y, 0.0, 2.4, 0.95],
+  // Black fluted Purdue lantern streetlamps along Ford Dining Court frontage
+  const fordLamps = [
+    [-524.0, -322.6, GRASS_CONTAINED_Y],
+    [-501.0, -322.6, GRASS_CONTAINED_Y],
+    [-482.0, -322.0, GRASS_CONTAINED_Y],
+    [-466.5, -321.5, SIDEWALK_Y],
   ];
-  for (const [px, pz, yOff, pyaw, pw, pd] of blvdPlanters) {
-    addBrickPlanter(sb, gb, px, gAt(px, pz) + yOff, pz, pyaw, pw, pd);
+  for (const [lx, lz, yOff] of fordLamps) {
+    addPurdueLanternLamp(sb, gb, lx, gAt(lx, lz) + yOff, lz, 3.90);
   }
 
-  // Black steel inverted-U bike racks along North Stadium Ave
-  const blvdBikeRacks = [
-    [-504.5, -324.0, GRASS_CONTAINED_Y, 0.0, 4, 2, 1],
-    [-397.0, -325.2, GRASS_CONTAINED_Y, 0.022, 4, 3, 2],
-    [-310.0, -323.0, GRASS_CONTAINED_Y, 0.022, 4, 2, 3],
-    [-168.0, -318.5, GRASS_CONTAINED_Y, 0.02, 4, 2, 4],
-    [39.2, -316.6, SIDEWALK_Y, 0.02, 3, 2, 5],
-    [112.0, -315.6, SIDEWALK_Y, 0.0, 3, 1, 6],
+  // CityBus blue/gold route sign pole near Steven Beering Dr (curb/sidewalk edge, NO glass shelter!)
+  addCityBusSignPole(sb, gb, citybusSignPlacements, -462.2, gAt(-462.2, -319.5) + SIDEWALK_Y, -319.5, 0.0);
+  addSingleTrashBin(sb, gb, -463.4, gAt(-463.4, -319.8) + SIDEWALK_Y, -319.8, 0.0);
+
+  // 2C. CARY QUADRANGLE SOUTH (x = -425..-250, z = -332..-317)
+  // Open green grass lawn strip along the curb (NO continuous sidewalk knee-wall, NO glass shelter!),
+  // black fluted Purdue lantern streetlamps, green utility transformer boxes tucked on the east lawn,
+  // and set back behind the front lawn at the central curved entry plaza (x=-352.5, z=-331.2) a low
+  // red-brick knee-wall with Indiana-limestone coping & carved "CARY QUADRANGLE" plaque.
+  const caryLamps = [
+    [-426.0, -320.8, GRASS_CONTAINED_Y],
+    [-402.0, -320.4, GRASS_CONTAINED_Y],
+    [-379.0, -319.9, GRASS_CONTAINED_Y],
+    [-358.5, -319.4, GRASS_CONTAINED_Y],
+    [-346.5, -319.1, GRASS_CONTAINED_Y],
+    [-322.0, -318.6, GRASS_CONTAINED_Y],
+    [-296.0, -318.0, GRASS_CONTAINED_Y],
+    [-270.0, -317.4, GRASS_CONTAINED_Y],
   ];
-  for (const [rx, rz, yOff, ryaw, loops, bikes, seed] of blvdBikeRacks) {
-    addBikeRackLoops(sb, gb, rx, gAt(rx, rz) + yOff, rz, ryaw, loops, bikes, seed);
+  for (const [lx, lz, yOff] of caryLamps) {
+    addPurdueLanternLamp(sb, gb, lx, gAt(lx, lz) + yOff, lz, 3.90);
   }
 
-  // Dual trash & recycling bins along North Stadium Ave
-  const blvdBins = [
-    [-588.2, -323.8, GRASS_CONTAINED_Y, 0.0],
-    [-512.8, -324.2, GRASS_CONTAINED_Y, 0.0],
-    [-343.2, -323.0, GRASS_CONTAINED_Y, 0.022],
-    [-264.8, -318.6, GRASS_CONTAINED_Y, 0.022],
-    [-176.2, -317.6, GRASS_CONTAINED_Y, 0.02],
-    [41.6, -316.6, SIDEWALK_Y, 0.02],
-    [63.0, -316.5, SIDEWALK_Y, 0.02],
-    [108.8, -315.6, SIDEWALK_Y, 0.0],
+  // Green pad-mounted utility transformer boxes tucked neatly on Cary South's east lawn
+  addUtilityTransformerBox(sb, gb, -264.0, gAt(-264.0, -325.2) + GRASS_CONTAINED_Y, -325.2, 0.022, 1.52, 1.26, 1.28);
+  addUtilityTransformerBox(sb, gb, -260.4, gAt(-260.4, -325.8) + GRASS_CONTAINED_Y, -325.8, 0.022, 1.18, 1.06, 1.08);
+
+  // Set-back low red-brick knee-wall + Indiana-limestone coping + carved "CARY QUADRANGLE" plaque
+  // Positioned cleanly in AREA#771 at (x=-352.5, z=-331.2), clear of both front & inner sidewalks
+  // and on axis with Cary South's central Collegiate Gothic arched entry portal.
+  addCaryMonumentWall(sb, gb, carySignPlacements, -352.5, gAt(-352.5, -331.2) + GRASS_CONTAINED_Y, -331.2, 0.022);
+
+  // 2D. LAMBERT FIELDHOUSE / MACKEY ARENA FRONTAGE (x = -235..-80, z = -328..-315)
+  // Wide concrete entry walkway/plaza flanked by low rectangular Indiana-limestone/concrete benches,
+  // uncovered black bike racks, black fluted Purdue lantern lamps, and near Northwestern Ave
+  // (x ~ -40..-10) a CityBus sign pole + black trash receptacle.
+  const lambertBenches = [
+    [-187.4, -321.2, GRASS_CONTAINED_Y, Math.PI * 0.5],
+    [-177.6, -321.2, GRASS_CONTAINED_Y, -Math.PI * 0.5],
+    [-187.4, -327.6, GRASS_CONTAINED_Y, Math.PI * 0.5],
+    [-177.6, -327.6, GRASS_CONTAINED_Y, -Math.PI * 0.5],
+    [-214.0, -317.8, GRASS_CONTAINED_Y, 0.02],
+    [-150.0, -317.2, GRASS_CONTAINED_Y, 0.02],
+    [-104.0, -320.2, GRASS_CONTAINED_Y, 0.02],
   ];
-  for (const [bx, bz, yOff, byaw] of blvdBins) {
-    addDualWasteBin(sb, gb, bx, gAt(bx, bz) + yOff, bz, byaw);
+  for (const [bx, bz, yOff, byaw] of lambertBenches) {
+    addLimestoneSlabBench(sb, gb, bx, gAt(bx, bz) + yOff, bz, byaw, 2.15);
   }
 
-  // Warm Vintage Purdue Globe Streetlamps along Cary Quad South, Lambert & East of Northwestern Ave
-  const blvdLamps = [
-    [-428.0, -322.5, GRASS_CONTAINED_Y],
-    [-404.0, -322.4, GRASS_CONTAINED_Y],
-    [-383.0, -322.2, GRASS_CONTAINED_Y],
-    [-359.5, -321.5, GRASS_CONTAINED_Y],
-    [-345.5, -321.2, GRASS_CONTAINED_Y],
-    [-324.0, -320.8, GRASS_CONTAINED_Y],
-    [-298.0, -320.2, GRASS_CONTAINED_Y],
-    [-274.0, -319.6, GRASS_CONTAINED_Y],
-    [-222.0, -317.8, GRASS_CONTAINED_Y],
-    [-196.0, -316.8, GRASS_CONTAINED_Y],
-    [-169.0, -316.6, GRASS_CONTAINED_Y],
-    [-142.0, -317.4, GRASS_CONTAINED_Y],
-    [32.8, -316.5, SIDEWALK_Y],
-    [55.0, -316.2, SIDEWALK_Y],
-    [75.0, -316.2, SIDEWALK_Y],
-    [99.0, -315.4, SIDEWALK_Y],
-    [114.5, -315.4, SIDEWALK_Y],
+  // Uncovered black metal U-loop bike racks along Lambert/Mackey frontage
+  addBikeRackPad(sb, gb, -195.0, gAt(-195.0, -319.4) + GRASS_CONTAINED_Y, -319.4, 0.02, 4, 2, 2, 1.95);
+  addBikeRackPad(sb, gb, -170.5, gAt(-170.5, -318.8) + GRASS_CONTAINED_Y, -318.8, 0.02, 5, 3, 5, 1.95);
+
+  // Black fluted Purdue lantern streetlamps along Lambert / Mackey frontage
+  const lambertLamps = [
+    [-226.0, -316.8, GRASS_CONTAINED_Y],
+    [-200.0, -315.8, GRASS_CONTAINED_Y],
+    [-174.0, -315.5, GRASS_CONTAINED_Y],
+    [-146.0, -316.2, GRASS_CONTAINED_Y],
+    [-112.0, -317.8, GRASS_CONTAINED_Y],
+    [-88.0, -318.2, GRASS_CONTAINED_Y],
   ];
-  for (const [lx, lz, yOff] of blvdLamps) {
-    addPurdueGlobeLamp(sb, gb, lx, gAt(lx, lz) + yOff, lz, 3.90);
+  for (const [lx, lz, yOff] of lambertLamps) {
+    addPurdueLanternLamp(sb, gb, lx, gAt(lx, lz) + yOff, lz, 3.90);
   }
+
+  // Near Northwestern Ave (x ~ -40..-10): CityBus blue/gold sign pole + black trash receptacle
+  // Placed cleanly on north sidewalk verge at (-10.5, -314.2), clear of both Northwestern & Stadium lanes
+  addCityBusSignPole(sb, gb, citybusSignPlacements, -10.5, gAt(-10.5, -314.2) + SIDEWALK_Y, -314.2, 0.02);
+  addSingleTrashBin(sb, gb, -9.2, gAt(-9.2, -314.2) + SIDEWALK_Y, -314.2, 0.02);
+
+  // 2E. EAST OF NORTHWESTERN AVE (x = +32..+115, z = -322..-311)
+  // Transition cleanly from campus Purdue lanterns to modern tall steel cobra-head streetlights
+  // along the off-campus retail / Circle K frontage (NO Purdue globe lamps east of Northwestern!).
+  const cobraHeadPoles = [
+    [34.0, -312.2, SIDEWALK_Y, 0.01],
+    [58.5, -312.0, SIDEWALK_Y, 0.01],
+    [79.5, -311.8, SIDEWALK_Y, 0.01],
+    [102.0, -311.6, SIDEWALK_Y, 0.0],
+    [115.0, -311.5, SIDEWALK_Y, 0.0],
+  ];
+  for (const [lx, lz, yOff, lyaw] of cobraHeadPoles) {
+    addCobraHeadStreetlight(sb, gb, lx, gAt(lx, lz) + yOff, lz, lyaw, 7.6);
+  }
+  // Minimal off-campus storefront bike rack & black trash bins (clear of building doors)
+  addBikeRackPad(sb, gb, 38.6, gAt(38.6, -316.2) + SIDEWALK_Y, -316.2, 0.02, 3, 2, 6, 1.55);
+  addSingleTrashBin(sb, gb, 41.4, gAt(41.4, -315.8) + SIDEWALK_Y, -315.8, 0.02);
+  addSingleTrashBin(sb, gb, 64.5, gAt(64.5, -315.6) + SIDEWALK_Y, -315.6, 0.02);
 
   // ==========================================================================
   // MERGE INTO 1 STATIC FINISH MESH + 1 EMISSIVE GLOW MESH + 2 CANVAS SIGNS
   // ==========================================================================
   const root = new T.Group();
-  root.name = 'Wiley-Tarkington Courtyard & North Stadium Ave';
+  root.name = 'Wiley-Tarkington & North Stadium Ave';
   const disposables = [];
 
   let ownedStaticMat = false;
@@ -999,71 +1132,83 @@ export function buildWileyTarkAndNorthStadium(scene, world, material) {
     }
   }
 
-  // Sign 1: Wiley · Tarkington Courtyard Monument Plaque
-  const courtyardSign = createCanvasSignMesh(
-    'wiley-tark-courtyard-plaque',
+  // Sign 1: Carved Indiana-limestone & bronze "CARY QUADRANGLE" monument plaque
+  const carySign = createCanvasSignMesh(
+    'cary-quadrangle-plaque',
     1024,
     256,
     (ctx, w, h) => {
-      ctx.fillStyle = '#1d2025';
+      ctx.fillStyle = '#2a221b';
       ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = '#cfb16a';
+      ctx.strokeStyle = '#d5c7ab';
       ctx.lineWidth = 10;
       ctx.strokeRect(12, 12, w - 24, h - 24);
-      ctx.strokeStyle = '#7e693b';
+      ctx.strokeStyle = '#9a865b';
       ctx.lineWidth = 3;
-      ctx.strokeRect(24, 24, w - 48, h - 48);
+      ctx.strokeRect(26, 26, w - 52, h - 52);
 
-      ctx.fillStyle = '#f4ebd4';
-      ctx.font = '700 44px Georgia, serif';
+      ctx.fillStyle = '#efe5cf';
+      ctx.font = '700 66px Georgia, "Times New Roman", serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('WILEY · TARKINGTON COURTYARD', w * 0.5, h * 0.43, w * 0.88);
+      ctx.fillText('CARY QUADRANGLE', w * 0.5, h * 0.44, w * 0.88);
 
-      ctx.fillStyle = '#d4b46a';
-      ctx.font = '600 22px system-ui, -apple-system, sans-serif';
-      ctx.fillText('PURDUE UNIVERSITY RESIDENCES  ·  WEST CAMPUS REC QUAD', w * 0.5, h * 0.75, w * 0.88);
+      ctx.fillStyle = '#cfb16a';
+      ctx.font = '600 26px Georgia, serif';
+      ctx.fillText('PURDUE UNIVERSITY  ·  EST. 1928', w * 0.5, h * 0.77, w * 0.86);
     },
-    courtyardSignPlacements,
-    { emissive: '#fff0cc', emissiveIntensity: 0.12 }
+    carySignPlacements,
+    { emissive: '#fff0cc', emissiveIntensity: 0.08 }
   );
-  if (courtyardSign) {
-    root.add(courtyardSign.mesh);
-    disposables.push(courtyardSign.geo, courtyardSign.mat, courtyardSign.tex);
+  if (carySign) {
+    root.add(carySign.mesh);
+    disposables.push(carySign.geo, carySign.mat, carySign.tex);
   }
 
-  // Sign 2: Stadium Ave · Purdue Transit Illuminated CityBus Header (shared by both shelters)
-  const transitSign = createCanvasSignMesh(
-    'stadium-ave-transit-headers',
-    1024,
-    128,
+  // Sign 2: CityBus Blue & Gold Route Sign Pole Plates (Ford/Steven Beering Dr & Northwestern Ave)
+  const citybusSign = createCanvasSignMesh(
+    'stadium-ave-citybus-signs',
+    256,
+    340,
     (ctx, w, h) => {
-      ctx.fillStyle = '#181c22';
+      ctx.fillStyle = '#1a4f8b';
       ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = '#cfb16a';
-      ctx.fillRect(0, 0, w, 10);
-      ctx.fillRect(0, h - 10, w, 10);
+      ctx.strokeStyle = '#f2f0e8';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(8, 8, w - 16, h - 16);
 
-      // Left CityBus route pill badge
-      ctx.fillStyle = '#cfb16a';
-      ctx.fillRect(26, 26, 152, 76);
-      ctx.fillStyle = '#181c22';
-      ctx.font = '800 32px system-ui, -apple-system, sans-serif';
+      // Gold header banner
+      ctx.fillStyle = '#e0be6e';
+      ctx.fillRect(16, 16, w - 32, 74);
+      ctx.fillStyle = '#142236';
+      ctx.font = '800 38px system-ui, -apple-system, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('CITYBUS', 102, 65);
+      ctx.fillText('CityBus', w * 0.5, 54);
 
-      ctx.fillStyle = '#fbf5e6';
-      ctx.font = '800 42px system-ui, -apple-system, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('STADIUM AVE · PURDUE TRANSIT', w * 0.57, h * 0.52);
+      // Bus icon silhouette
+      ctx.fillStyle = '#f7f5ee';
+      ctx.fillRect(72, 114, 112, 82);
+      ctx.fillStyle = '#1a4f8b';
+      ctx.fillRect(82, 126, 92, 34);
+      ctx.fillStyle = '#e0be6e';
+      ctx.fillRect(82, 170, 22, 14);
+      ctx.fillRect(152, 170, 22, 14);
+
+      // Route label
+      ctx.fillStyle = '#f7f5ee';
+      ctx.font = '700 28px system-ui, -apple-system, sans-serif';
+      ctx.fillText('BUS STOP', w * 0.5, 240);
+      ctx.fillStyle = '#e0be6e';
+      ctx.font = '700 24px system-ui, -apple-system, sans-serif';
+      ctx.fillText('1B · 4B · 15', w * 0.5, 286);
     },
-    transitSignPlacements,
-    { emissive: '#fff5df', emissiveIntensity: 0.42 }
+    citybusSignPlacements,
+    { emissive: '#e6f0ff', emissiveIntensity: 0.14 }
   );
-  if (transitSign) {
-    root.add(transitSign.mesh);
-    disposables.push(transitSign.geo, transitSign.mat, transitSign.tex);
+  if (citybusSign) {
+    root.add(citybusSign.mesh);
+    disposables.push(citybusSign.geo, citybusSign.mat, citybusSign.tex);
   }
 
   root.matrixAutoUpdate = false;
@@ -1072,8 +1217,9 @@ export function buildWileyTarkAndNorthStadium(scene, world, material) {
 
   const zoneAnchors = [
     [-586, -160],
-    [-360, -322],
-    [45, -318],
+    [-555, -324],
+    [-320, -322],
+    [45, -316],
   ];
 
   function update(cameraOrEvening = 0, tier = 1, evening) {
@@ -1096,8 +1242,8 @@ export function buildWileyTarkAndNorthStadium(scene, world, material) {
     const raw = typeof evArg === 'number' ? evArg : (evArg?.value ?? world.evening?.value ?? 0);
     const e = Math.max(0, Math.min(1, Number.isFinite(raw) ? raw : 0));
     glowMat.color.copy(dayGlowColor).lerp(nightGlowColor, e);
-    if (courtyardSign) courtyardSign.mat.emissiveIntensity = 0.08 + e * 0.34;
-    if (transitSign) transitSign.mat.emissiveIntensity = 0.24 + e * 0.68;
+    if (carySign) carySign.mat.emissiveIntensity = 0.05 + e * 0.28;
+    if (citybusSign) citybusSign.mat.emissiveIntensity = 0.08 + e * 0.34;
   }
 
   function dispose() {

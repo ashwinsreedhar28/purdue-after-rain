@@ -468,6 +468,23 @@ function findFrontEdge(b, prefDir, world) {
   return best;
 }
 
+// Export exact front portico & steps clear zones for every Greek / Co-op house so
+// procedural street/yard trees never spawn inside projecting portico roofs or stairs.
+export function greekCoopPorticoClearZones(world) {
+  if (!world?.buildings) return [];
+  const lookup = new Map(world.buildings.map((b) => [b.id, b]));
+  const zones = [];
+  for (const house of HOUSES) {
+    if (house.arch === 'zbt-wing') continue;
+    const b = lookup.get(house.id);
+    if (!b || !b.ring || b.ring.length < 3) continue;
+    const edge = findFrontEdge(b, house.face || [1, 0], world);
+    if (!edge) continue;
+    zones.push([edge.mx + edge.nx * 2.6, edge.mz + edge.nz * 2.6, 6.2, 5.2]);
+  }
+  return zones;
+}
+
 // Single-draw-call CanvasTexture atlas packing ALL frieze signs + lawn monuments in a district
 function createDistrictAtlas(houses) {
   const cols = 4;

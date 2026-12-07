@@ -252,76 +252,505 @@ export function buildCornerEntrances(scene, world) {
   chaunceyGroup.name = 'Chauncey Corner Entrances';
   const k = makeKit(world.evening);
 
-  // 1. GREYHOUSE COFFEE / RAMBLER (100 Northwestern Ave, ID 71497514 — NE corner of State & Northwestern)
-  // Exact OSM chamfered SW corner: [500.8, 504.4] -> [500.0, 503.8], main entrance at [500.3, 504.0].
+  // 1. RAMBLER RIVERFRONT LEASING OFFICE (100 Northwestern Ave, ID 71497514 — NE corner of State & Northwestern)
+  // Verified from Mar 2026 Street View: deep sage-green vertical board-and-batten cladding wrapping
+  // the SW corner pier, recessed main glass door with brass pull handle immediately north of the corner
+  // on Northwestern Ave, continuous wraparound black-and-white vertical-striped sloped awning,
+  // twin dark-navy "RAMBLER ✦ RIVERFRONT ✦" fascia signs over limestone lintels, warm pendant-lit
+  // leasing-lounge bays ("Ramble On" gold script), limestone archway & second striped awning on State St.
   {
-    const cx = 500.40, cz = 504.10, yaw = -0.644;
-    const y = groundAt(cx - 0.6, cz + 0.8);
-    const w = k.wall(cx, y, cz, yaw);
-    // Historic dark-charcoal timber & brick corner surround cleanly behind portal glazing
-    w.box(0, 1.98, -0.06, 3.15, 3.96, 0.16, '#222428');
-    w.box(-1.54, 1.98, 0.18, 0.28, 3.96, 0.36, '#7a493c'); // flanking brick piers
-    w.box(1.54, 1.98, 0.18, 0.28, 3.96, 0.36, '#7a493c');
-    w.box(0, 3.96, 0.22, 3.45, 0.20, 0.48, '#cfc2ae');     // limestone cornice lintel
-    k.portal(w, 2.74, 3.32, {
-      frame: '#1d1f23',
-      kick: '#25272b',
-      glass: '#4b585f',
-      interior: '#e3a252',
-      handle: '#dfb973',
-      recess: 0.36,
-      doubleDoor: true,
-    });
-    // Cantilevered matte-black steel & brass-accented corner marquee awning
-    k.canopy(w, 3.45, 3.36, 1.48, 0.42, '#1d1f23', '#cbb68e', 2);
-    w.sign(0, 3.57, 1.62, 3.24, 0.38, (ctx, W, H) => {
-      ctx.fillStyle = '#1d1f23';
+    const y = groundAt(499.6, 504.8);
+    const sageCol = '#42574c';
+    const sageRib = '#314239';
+    const frameCol = '#1c1f24';
+    const navySign = '#1b2029';
+    const limeCol = '#d2c3aa';
+    const brassCol = '#d8b46a';
+
+    // Helper: pitched black-and-white vertical-striped awning with solid dark inner soffit & optional end caps
+    const addStripedAwning = (wallObj, uStart, uEnd, yBottom = 2.48, yTop = 3.46, dWall = 0.34, dOut = 1.62, capStart = true, capEnd = true) => {
+      const span = uEnd - uStart;
+      const uMid = (uStart + uEnd) * 0.5;
+      const rise = yTop - yBottom;
+      const run = dOut - dWall;
+      const slopeLen = Math.hypot(rise, run);
+      const tilt = Math.atan2(rise, run); // positive rotateX tilts top edge back (-d) & bottom edge forward (+d)
+      const cy = (yBottom + yTop) * 0.5;
+      const cd = (dWall + dOut) * 0.5;
+      // Solid dark inner backing & drip rail so awning reads crisp from underneath
+      wallObj.box(uMid, cy - 0.03, cd - 0.02, span, 0.05, slopeLen - 0.04, '#181b20', tilt);
+      wallObj.box(uMid, yBottom + 0.02, dOut - 0.02, span, 0.06, 0.06, '#1c1e23');
+      // Crisp alternating black & off-white vertical canvas stripes
+      const stripeW = 0.23;
+      const count = Math.max(4, Math.round(span / stripeW));
+      const actualW = span / count;
+      for (let i = 0; i < count; i++) {
+        const su = uStart + (i + 0.5) * actualW;
+        const col = i % 2 === 0 ? '#1b1d22' : '#eeece4';
+        wallObj.box(su, cy, cd, actualW + 0.004, 0.055, slopeLen, col, tilt);
+      }
+      // Enclosed triangular-stepped dark charcoal end returns (skipped on mitered corner ends)
+      const endCaps = [];
+      if (capStart) endCaps.push(uStart + 0.03);
+      if (capEnd) endCaps.push(uEnd - 0.03);
+      for (const eu of endCaps) {
+        wallObj.box(eu, yBottom + rise * 0.25, dWall + run * 0.42, 0.06, rise * 0.50, run * 0.84, '#202328');
+        wallObj.box(eu, yBottom + rise * 0.68, dWall + run * 0.20, 0.06, rise * 0.46, run * 0.40, '#202328');
+      }
+    };
+
+    // Helper: paint rich warm Edison-pendant leasing-lounge interior inside aspect-corrected window pane
+    const paintRamblerGlass = (ctx, W, H, pw, ph, drawOverlay = null) => {
+      const sx = (W / H) / (pw / ph);
+      ctx.save();
+      ctx.scale(sx, 1);
+      const LW = W / sx;
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, '#1e1b18');
+      g.addColorStop(0.24, '#3a2d21');
+      g.addColorStop(0.58, '#5a4430');
+      g.addColorStop(0.86, '#2b231c');
+      g.addColorStop(1, '#181411');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, LW, H);
+      // Hanging warm Edison pendant bulbs & soft golden halos
+      const bulbCount = pw > 3.2 ? 3 : 2;
+      for (let b = 0; b < bulbCount; b++) {
+        const bx = LW * ((b + 0.5) / bulbCount);
+        ctx.fillStyle = '#141210';
+        ctx.fillRect(bx - 0.8, 0, 1.6, H * 0.24);
+        const halo = ctx.createRadialGradient(bx, H * 0.27, 1, bx, H * 0.27, 26);
+        halo.addColorStop(0, 'rgba(255, 224, 152, 0.92)');
+        halo.addColorStop(0.35, 'rgba(244, 186, 98, 0.36)');
+        halo.addColorStop(1, 'rgba(244, 186, 98, 0)');
+        ctx.fillStyle = halo;
+        ctx.fillRect(bx - 26, 0, 52, H * 0.55);
+        ctx.fillStyle = '#fff0c4';
+        ctx.beginPath();
+        ctx.arc(bx, H * 0.27, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Subtle modern lounge sofa & table silhouette along lower interior
+      ctx.fillStyle = 'rgba(20, 17, 15, 0.52)';
+      ctx.fillRect(0, H * 0.72, LW, H * 0.28);
+      ctx.fillStyle = 'rgba(138, 114, 86, 0.34)';
+      ctx.fillRect(LW * 0.14, H * 0.64, LW * 0.72, H * 0.12);
+      // Subtle glass diagonal reflection sheen
+      ctx.fillStyle = 'rgba(220, 232, 240, 0.08)';
+      ctx.beginPath();
+      ctx.moveTo(LW * 0.06, 0); ctx.lineTo(LW * 0.28, 0);
+      ctx.lineTo(LW * 0.10, H); ctx.lineTo(0, H);
+      ctx.closePath(); ctx.fill();
+      if (drawOverlay) drawOverlay(ctx, LW, H);
+      ctx.restore();
+    };
+
+    const paintRamblerSign = (ctx, W, H) => {
+      ctx.fillStyle = navySign;
       ctx.fillRect(0, 0, W, H);
-      ctx.strokeStyle = '#d6be90';
-      ctx.lineWidth = 4;
-      ctx.strokeRect(8, 8, W - 16, H - 16);
-      paintText(ctx, 'GREYHOUSE  ·  100 NORTHWESTERN', W / 2, H * 0.52, 28, '#f5ebd6', 'Georgia', 'bold');
+      ctx.strokeStyle = 'rgba(235, 226, 206, 0.28)';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(7, 7, W - 14, H - 14);
+      paintText(ctx, 'RAMBLER', W / 2, H * 0.43, 56, '#f4efe4', 'Georgia', 'bold');
+      paintText(ctx, '✦   R I V E R F R O N T   ✦', W / 2, H * 0.80, 20, '#dfd4be', 'system-ui', '700');
+    };
+
+    // --- WEST FACE ALONG NORTHWESTERN AVE (z = 492.70..504.40, flush south of Greyhouse) ---
+    const westFace = k.wall(500.20, y, 498.55, -1.6079);
+    const southFace = k.wall(508.30, y, 504.54, -0.0192);
+    // Split sage-green backing around recessed entrance (u = 1.35..3.65 stays completely open!)
+    westFace.box(-2.25, 1.72, 0.22, 7.20, 4.14, 0.24, sageCol); // north bridge & window bay (-5.85..+1.35)
+    westFace.box(2.50, 3.36, 0.22, 2.34, 0.92, 0.24, sageCol);  // sage header band above door alcove
+    // Vertical batten ribs across solid sage sections (north bridge, door pier, & proud SW corner pier)
+    for (const bu of [-5.70, -5.42, -5.14, -4.86, -4.58, -4.30, 1.32]) {
+      westFace.box(bu, 1.76, 0.355, 0.045, 3.88, 0.04, sageRib);
+    }
+    // Proud square sage-green SW corner pier wrapping cleanly across the building chamfer
+    westFace.box(4.82, 1.76, 0.28, 2.28, 4.12, 0.44, sageCol);
+    for (const bu of [3.84, 4.12, 4.40, 4.68, 4.96, 5.24, 5.52, 5.78]) {
+      westFace.box(bu, 1.76, 0.505, 0.045, 3.88, 0.035, sageRib);
+    }
+    westFace.box(4.82, 0.08, 0.34, 2.34, 0.34, 0.50, '#33453c'); // grounded plinth base
+
+    // West wide display window bay (u = -4.05..+1.15, width = 5.20 m)
+    westFace.box(-1.45, 0.20, 0.35, 5.34, 0.94, 0.12, sageCol);   // low sage bulkhead
+    westFace.box(-1.45, 0.68, 0.37, 5.36, 0.06, 0.14, frameCol);  // black window sill
+    westFace.box(-1.45, 2.66, 0.37, 5.36, 0.08, 0.14, frameCol);  // black window head
+    westFace.box(-4.08, 1.67, 0.37, 0.10, 2.04, 0.14, frameCol);  // north jamb
+    westFace.box(1.18, 1.67, 0.37, 0.10, 2.04, 0.14, frameCol);   // south jamb
+    westFace.box(-1.45, 1.67, 0.37, 0.08, 2.00, 0.10, frameCol);  // center black mullion
+    westFace.sign(-2.76, 1.67, 0.345, 2.54, 1.90, (ctx, W, H) => {
+      paintRamblerGlass(ctx, W, H, 2.54, 1.90);
     });
-    // Wrap-around dark-framed coffeehouse display bays on Northwestern Ave (west) & W State St (south)
-    const westFace = k.wall(500.08, y, 501.4, -1.608);
-    k.cornerBayWindow(westFace, 0, 2.75, 0.42, 2.86, '#1f2226', '#2b2420', '#dfa054');
-    westFace.box(0, 3.46, 0.56, 3.05, 0.14, 1.12, '#1f2226', 0.24);
-    const southFace = k.wall(503.4, y, 504.46, -0.019);
-    k.cornerBayWindow(southFace, 0, 2.95, 0.42, 2.86, '#1f2226', '#2b2420', '#dfa054');
-    southFace.box(0, 3.46, 0.56, 3.25, 0.14, 1.12, '#1f2226', 0.24);
+    westFace.sign(-0.14, 1.67, 0.345, 2.54, 1.90, (ctx, W, H) => {
+      paintRamblerGlass(ctx, W, H, 2.54, 1.90, (c, LW, LH) => {
+        // Signature gold cursive "Ramble On" decal in lower right of west window
+        c.fillStyle = '#e5c47c';
+        c.font = 'italic 700 22px Georgia, serif';
+        c.textAlign = 'right';
+        c.textBaseline = 'middle';
+        c.fillText('Ramble On', LW * 0.90, LH * 0.78);
+      });
+    });
+
+    // Recessed main entrance immediately north of SW corner pier (u = +1.35..+3.65)
+    westFace.box(2.50, 1.56, 0.12, 2.30, 3.12, 0.16, '#17191d');  // deep recessed alcove backing
+    westFace.box(1.38, 1.48, 0.34, 0.16, 2.96, 0.38, sageCol);    // north alcove return cheek
+    westFace.box(3.62, 1.48, 0.34, 0.16, 2.96, 0.38, sageCol);    // south alcove return cheek
+    westFace.box(2.50, 2.86, 0.34, 2.36, 0.20, 0.38, frameCol);   // alcove header soffit
+    westFace.glow(2.50, 2.75, 0.38, 0.42, 0.03, 0.22, '#ffe0a3'); // subtle recessed entry downlight
+    westFace.box(2.50, 0.03, 0.38, 2.32, 0.06, 0.64, '#363432');  // concrete threshold
+    westFace.box(2.50, 0.05, 0.46, 1.42, 0.025, 0.56, '#1f2125'); // black entry mat
+    // Card-reader / intercom box on sage pier just left of doorway
+    westFace.box(1.36, 1.32, 0.54, 0.11, 0.16, 0.05, '#191b1f');
+    westFace.glow(1.36, 1.37, 0.57, 0.025, 0.025, 0.01, '#68d486');
+    // Recessed single black-framed full-lite glass door (u = 1.55..2.85) + narrow right sidelight (u = 2.90..3.50)
+    westFace.box(2.50, 2.36, 0.25, 2.16, 0.07, 0.08, frameCol);   // door transom rail
+    westFace.box(1.54, 1.38, 0.25, 0.08, 2.74, 0.08, frameCol);   // left hinge jamb
+    westFace.box(2.86, 1.38, 0.25, 0.08, 2.74, 0.08, frameCol);   // latch/sidelight mullion
+    westFace.box(3.48, 1.38, 0.25, 0.08, 2.74, 0.08, frameCol);   // right sidelight jamb
+    westFace.box(2.20, 0.17, 0.25, 1.28, 0.34, 0.08, frameCol);   // wide black bottom rail
+    westFace.box(3.17, 0.17, 0.25, 0.58, 0.34, 0.08, frameCol);
+    // Tall brass/gold pull handle on rectangular brass backplate (left stile)
+    westFace.box(1.74, 1.14, 0.295, 0.09, 0.42, 0.025, brassCol);
+    westFace.box(1.74, 1.14, 0.34, 0.032, 0.48, 0.045, '#e8c77b');
+    // Recessed warm glass door & sidelight interior with gold RAMBLER lettering
+    westFace.sign(2.50, 1.50, 0.228, 1.94, 2.28, (ctx, W, H) => {
+      paintRamblerGlass(ctx, W, H, 1.94, 2.28, (c, LW, LH) => {
+        c.fillStyle = '#e5c47c';
+        c.font = 'bold 12px Georgia, serif';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText('RAMBLER', LW * 0.34, LH * 0.46, LW * 0.56);
+        // Subtle gold circular seal on right sidelight
+        c.strokeStyle = 'rgba(229, 196, 124, 0.72)';
+        c.lineWidth = 1.6;
+        c.beginPath();
+        c.arc(LW * 0.83, LH * 0.48, 10, 0, Math.PI * 2);
+        c.stroke();
+      });
+    });
+
+    // West black-and-white vertical-striped sloped awning stopping cleanly at the SW corner miter line
+    addStripedAwning(westFace, -4.25, 5.95, 2.48, 3.46, 0.34, 1.62, true, false);
+    // True geometric 45° mitered striped corner hip connecting west & south awnings with zero overlap
+    {
+      const cTop = westFace.pt(5.95, 3.46, 0.34);
+      const wOut = westFace.pt(5.95, 2.48, 1.62);
+      const sOut = southFace.pt(-8.30, 2.48, 1.62);
+      const dOut = [wOut[0], y + 2.48, sOut[2]];
+      const addTri = (a, b, c, col) => {
+        const g = new T.BufferGeometry();
+        // Double-sided by emitting both front and dark-soffit back faces cleanly
+        g.setAttribute('position', new T.Float32BufferAttribute([...a, ...b, ...c], 3));
+        g.computeVertexNormals();
+        k.add(g, col);
+      };
+      const addHipStripes = (apex, p0, p1, slices, flipParity) => {
+        for (let i = 0; i < slices; i++) {
+          const t0 = i / slices, t1 = (i + 1) / slices;
+          const q0 = [p0[0] + (p1[0] - p0[0]) * t0, p0[1], p0[2] + (p1[2] - p0[2]) * t0];
+          const q1 = [p0[0] + (p1[0] - p0[0]) * t1, p0[1], p0[2] + (p1[2] - p0[2]) * t1];
+          const col = (i + flipParity) % 2 === 0 ? '#1b1d22' : '#eeece4';
+          addTri(apex, q0, q1, col);
+          // Dark underside soffit triangle (reverse winding, offset 0.03m lower)
+          addTri([apex[0], apex[1] - 0.03, apex[2]], [q1[0], q1[1] - 0.03, q1[2]], [q0[0], q0[1] - 0.03, q0[2]], '#181b20');
+        }
+      };
+      addHipStripes(cTop, wOut, dOut, 6, 0); // West-facing mitered hip continuation
+      addHipStripes(cTop, dOut, sOut, 6, 1); // South-facing mitered hip continuation
+    }
+    // West dressed tan limestone lintel & "RAMBLER ✦ RIVERFRONT ✦" fascia sign above awning
+    westFace.box(3.05, 3.53, 0.40, 3.46, 0.14, 0.24, limeCol);
+    westFace.box(3.05, 3.92, 0.39, 3.26, 0.68, 0.14, navySign);
+    westFace.sign(3.05, 3.92, 0.468, 3.20, 0.64, paintRamblerSign);
+
+    // Sidewalk details along west bay: black slatted bench + leafy potted plant beside corner pier
+    westFace.box(-2.65, 0.44, 0.86, 1.65, 0.06, 0.44, '#1e2024'); // bench seat
+    westFace.box(-2.65, 0.74, 0.66, 1.65, 0.34, 0.06, '#1e2024'); // bench backrest
+    for (const bl of [-3.35, -1.95]) {
+      westFace.box(bl, 0.22, 0.86, 0.06, 0.44, 0.44, '#181a1d');
+    }
+    // Potted green shrub tucked cleanly at base of corner pier by the door
+    westFace.box(3.98, 0.22, 0.72, 0.44, 0.44, 0.44, '#24272b');
+    westFace.box(3.98, 0.56, 0.72, 0.54, 0.38, 0.52, '#3b5e3c');
+    westFace.box(3.96, 0.74, 0.70, 0.38, 0.24, 0.38, '#4d7649');
+
+    // --- SOUTH FACE ALONG W STATE ST (x = 500.0..516.1, yaw = -0.0192) ---
+    // (declared earlier so corner hip miter can share exact coordinates)
+    // Grounded sage-green cladding across corner pier & south display bay (u = -8.30..-1.65)
+    southFace.box(-4.98, 1.72, 0.22, 6.65, 4.14, 0.24, sageCol);
+    for (const bu of [-8.12, -7.84, -7.56, -7.28, -7.00, -6.72, -1.82]) {
+      southFace.box(bu, 1.76, 0.355, 0.045, 3.88, 0.04, sageRib);
+    }
+    // South Rambler display window bay (u = -6.45..-1.95, width = 4.50 m)
+    southFace.box(-4.20, 0.20, 0.35, 4.64, 0.94, 0.12, sageCol);
+    southFace.box(-4.20, 0.68, 0.37, 4.66, 0.06, 0.14, frameCol);
+    southFace.box(-4.20, 2.66, 0.37, 4.66, 0.08, 0.14, frameCol);
+    southFace.box(-6.48, 1.67, 0.37, 0.10, 2.04, 0.14, frameCol);
+    southFace.box(-1.92, 1.67, 0.37, 0.10, 2.04, 0.14, frameCol);
+    southFace.box(-4.20, 1.67, 0.37, 0.08, 2.00, 0.10, frameCol);
+    southFace.sign(-5.34, 1.67, 0.345, 2.20, 1.90, (ctx, W, H) => {
+      paintRamblerGlass(ctx, W, H, 2.20, 1.90);
+    });
+    southFace.sign(-3.06, 1.67, 0.345, 2.20, 1.90, (ctx, W, H) => {
+      paintRamblerGlass(ctx, W, H, 2.20, 1.90);
+    });
+    // South wraparound black-and-white vertical-striped awning (meeting mitered corner hip cleanly at u = -8.30)
+    addStripedAwning(southFace, -8.30, -1.55, 2.48, 3.46, 0.34, 1.62, false, true);
+    // South dressed tan limestone lintel & matching "RAMBLER ✦ RIVERFRONT ✦" fascia sign
+    southFace.box(-5.55, 3.53, 0.40, 3.26, 0.14, 0.24, limeCol);
+    southFace.box(-5.55, 3.92, 0.39, 3.06, 0.68, 0.14, navySign);
+    southFace.sign(-5.55, 3.92, 0.468, 3.00, 0.64, paintRamblerSign);
+
+    // Rusticated tan limestone archway entrance east of Rambler corner bay (u = -1.65..+1.25)
+    southFace.box(-0.20, 1.88, 0.26, 2.90, 3.84, 0.28, limeCol);
+    southFace.box(-1.38, 1.84, 0.42, 0.46, 3.74, 0.22, '#c4b397'); // left rusticated pier
+    southFace.box(0.98, 1.84, 0.42, 0.46, 3.74, 0.22, '#c4b397');  // right rusticated pier
+    southFace.box(-0.20, 3.56, 0.44, 2.96, 0.34, 0.26, '#c4b397'); // limestone arch crown lintel
+    southFace.box(-0.20, 1.56, 0.32, 1.86, 2.86, 0.12, '#1c1f24'); // recessed dark glass vestibule
+    southFace.glow(-0.20, 1.56, 0.39, 1.48, 2.44, 0.03, '#4c555f');
+    southFace.box(-0.20, 2.38, 0.42, 1.64, 0.07, 0.08, frameCol);
+    southFace.box(-0.20, 1.24, 0.42, 0.07, 2.32, 0.08, frameCol);
+    southFace.box(-0.08, 1.12, 0.47, 0.03, 0.34, 0.04, brassCol);  // brass door pulls
+    southFace.box(-0.32, 1.12, 0.47, 0.03, 0.34, 0.04, brassCol);
+    southFace.box(-0.20, 0.03, 0.46, 2.10, 0.06, 0.40, '#363432'); // threshold step
+
+    // East sage-green bay & second black-and-white striped awning (u = +1.25..+7.55)
+    southFace.box(4.40, 1.72, 0.22, 6.30, 4.14, 0.24, sageCol);
+    for (const bu of [1.46, 1.74, 7.06, 7.34]) {
+      southFace.box(bu, 1.76, 0.355, 0.045, 3.88, 0.04, sageRib);
+    }
+    southFace.box(4.40, 0.20, 0.35, 5.10, 0.94, 0.12, sageCol);
+    southFace.box(4.40, 0.68, 0.37, 5.14, 0.06, 0.14, frameCol);
+    southFace.box(4.40, 2.66, 0.37, 5.14, 0.08, 0.14, frameCol);
+    southFace.box(1.88, 1.67, 0.37, 0.10, 2.04, 0.14, frameCol);
+    southFace.box(6.92, 1.67, 0.37, 0.10, 2.04, 0.14, frameCol);
+    southFace.box(4.40, 1.67, 0.37, 0.08, 2.00, 0.10, frameCol);
+    southFace.sign(3.14, 1.67, 0.345, 2.44, 1.90, (ctx, W, H) => {
+      paintRamblerGlass(ctx, W, H, 2.44, 1.90);
+    });
+    southFace.sign(5.66, 1.67, 0.345, 2.44, 1.90, (ctx, W, H) => {
+      paintRamblerGlass(ctx, W, H, 2.44, 1.90);
+    });
+    addStripedAwning(southFace, 1.45, 7.45, 2.48, 3.46, 0.34, 1.62);
   }
 
-  // 2. MAD MUSHROOM PIZZA (320 W State St, ID 116427224 — NE corner of Pierce St & W State St)
-  // Exact OSM chamfered SW corner: [402.3, 499.2] -> [403.1, 500.7], mid = (402.70, 499.95), yaw = -1.081.
+  // 1b. HUB CHAUNCEY LEASING OFFICE (108 Northwestern Ave — north west-facing bay of ID 71497514,
+  // directly north of Greyhouse Coffee along Northwestern Ave: z = 466.9..486.1, yaw = -1.6079).
+  // Verified from Mar 2026 Street View: dark slate-blue horizontal clapboard frieze (no awning),
+  // black textured block bulkhead, silver-aluminum mullions, left 2-pane bay, recessed entry alcove,
+  // and 4-pane display bank with periwinkle-blue & white leasing vinyls.
   {
-    const cx = 402.70, cz = 499.95, yaw = -1.081;
-    const y = groundAt(cx - 0.9, cz + 0.5);
+    const cx = 501.014, cz = 476.50, yaw = -1.6079;
+    const y = groundAt(cx - 1.0, cz);
     const w = k.wall(cx, y, cz, yaw);
-    w.box(0, 1.92, -0.06, 2.55, 3.84, 0.16, '#2b212a');
-    w.box(0, 3.86, 0.18, 2.85, 0.18, 0.42, '#c8b8a2');
-    k.portal(w, 2.24, 3.24, {
-      frame: '#261e26',
-      kick: '#332234',
-      glass: '#4c575f',
-      interior: '#e39a48',
-      handle: '#f0cf7b',
-      recess: 0.32,
-      doubleDoor: false,
-      stripe: '#e8c45a',
-    });
-    k.canopy(w, 2.82, 3.28, 1.32, 0.46, '#5f2952', '#f0cf7b', 2);
-    w.sign(0, 3.51, 1.46, 2.66, 0.40, (ctx, W, H) => {
-      ctx.fillStyle = '#5f2952';
+    const totalW = 19.2; // u = -9.6 (north alley pier) to +9.6 (0.26 m north of Greyhouse frame)
+    const friezeCol = '#2a3e4d';
+    const battenCol = '#21323f';
+    const bulkCol = '#1b1e23';
+    const frameCol = '#c5ccd3';
+    const periCol = '#6c86d6';
+    const transomGlow = '#8b8378';
+
+    // Helper: draw rich modern leasing-office interior glass backdrop inside aspect-corrected coords
+    const paintPaneInterior = (ctx, W, H, pw, ph, drawOverlay) => {
+      const sx = (W / H) / (pw / ph);
+      ctx.save();
+      ctx.scale(sx, 1);
+      const LW = W / sx;
+      // Tinted architectural glass looking into warm modern leasing lounge
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, '#1c2530');
+      g.addColorStop(0.22, '#2d3b49');
+      g.addColorStop(0.55, '#464d52');
+      g.addColorStop(0.84, '#2a3038');
+      g.addColorStop(1, '#181d23');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, LW, H);
+      // Warm interior recessed ceiling wash & modern pendant globe accents
+      const wash = ctx.createLinearGradient(0, 0, 0, H * 0.45);
+      wash.addColorStop(0, 'rgba(255, 224, 178, 0.24)');
+      wash.addColorStop(1, 'rgba(255, 224, 178, 0.0)');
+      ctx.fillStyle = wash;
+      ctx.fillRect(0, 0, LW, H * 0.45);
+      // Subtle interior lounge table / architectural wall silhouette
+      ctx.fillStyle = 'rgba(18, 22, 28, 0.42)';
+      ctx.fillRect(0, H * 0.74, LW, H * 0.26);
+      ctx.fillStyle = 'rgba(255, 232, 198, 0.14)';
+      ctx.fillRect(LW * 0.12, H * 0.18, LW * 0.76, 3);
+      // Subtle diagonal glass sky reflection sheen
+      ctx.fillStyle = 'rgba(195, 218, 240, 0.08)';
+      ctx.beginPath();
+      ctx.moveTo(LW * 0.08, 0); ctx.lineTo(LW * 0.34, 0);
+      ctx.lineTo(LW * 0.14, H); ctx.lineTo(0, H);
+      ctx.closePath(); ctx.fill();
+      drawOverlay(ctx, LW, H);
+      ctx.restore();
+    };
+
+    const paintFitted = (ctx, text, x, yPos, size, color, maxW, weight = '800') => {
+      ctx.fillStyle = color;
+      ctx.font = `${weight} ${size}px system-ui`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, x, yPos, maxW);
+    };
+
+    // Grounded backing cabinets (extending down to v = -0.35 to seal sidewalk slope cleanly)
+    w.box(-6.8, 1.62, 0.20, 5.6, 3.96, 0.22, '#1c2229'); // north wing backing (-9.6..-4.0)
+    w.box(-2.5, 1.62, 0.14, 3.0, 3.96, 0.14, '#181e25'); // recessed alcove backing (-4.0..-1.0)
+    w.box(4.3, 1.62, 0.20, 10.6, 3.96, 0.22, '#1c2229'); // south 4-pane wing backing (-1.0..+9.6)
+
+    // Full-width dark slate-blue horizontal clapboard frieze above windows (no awning)
+    w.box(0, 3.27, 0.36, totalW + 0.08, 0.66, 0.14, friezeCol);
+    for (const bv of [3.04, 3.19, 3.34, 3.49]) {
+      w.box(0, bv, 0.432, totalW + 0.08, 0.024, 0.018, battenCol);
+    }
+    w.box(0, 3.62, 0.39, totalW + 0.14, 0.06, 0.18, '#aeb7c0'); // aluminum drip cap
+    w.box(0, 2.93, 0.38, totalW + 0.10, 0.06, 0.16, frameCol);  // continuous silver transom lintel
+
+    // Black painted brick/block bulkhead below display windows (interrupted at service door & alcove)
+    w.box(-6.1, 0.16, 0.35, 4.2, 0.94, 0.10, bulkCol);  // left 2-pane bulkhead (-8.2..-4.0)
+    w.box(4.3, 0.16, 0.35, 10.6, 0.94, 0.10, bulkCol);  // right 4-pane bulkhead (-1.0..+9.6)
+    w.box(-6.1, 0.64, 0.37, 4.24, 0.055, 0.12, frameCol); // silver window sill
+    w.box(4.3, 0.64, 0.37, 10.64, 0.055, 0.12, frameCol);
+
+    // Far-left dark charcoal alley service door (u = -9.6..-8.2)
+    w.box(-8.9, 1.46, 0.34, 1.38, 2.92, 0.08, '#23272d');
+    w.box(-8.9, 1.24, 0.37, 1.04, 2.42, 0.06, '#1c2025');
+    w.box(-9.56, 1.46, 0.37, 0.09, 2.92, 0.08, frameCol);
+    w.box(-8.24, 1.46, 0.37, 0.09, 2.92, 0.08, frameCol);
+    w.box(-8.52, 1.08, 0.42, 0.04, 0.24, 0.05, frameCol);
+
+    // Left 2-pane display window bank (u = -8.2..-4.0): warm transom glow + mullions
+    w.glow(-6.1, 2.69, 0.325, 4.02, 0.40, 0.03, transomGlow);
+    w.box(-6.1, 1.78, 0.365, 0.07, 2.26, 0.07, frameCol);  // center vertical mullion
+    w.box(-6.1, 2.48, 0.365, 4.18, 0.06, 0.07, frameCol);  // upper transom bar
+    w.box(-4.04, 1.46, 0.38, 0.12, 2.92, 0.18, frameCol);  // north alcove corner post
+
+    // Recessed entry alcove (u = -4.0..-1.0)
+    w.box(-1.04, 1.46, 0.38, 0.12, 2.92, 0.18, frameCol);  // south alcove corner post
+    w.box(-2.5, 0.02, 0.36, 2.96, 0.08, 0.56, '#393734');  // concrete threshold slab
+    w.box(-2.5, 0.045, 0.44, 1.75, 0.03, 0.62, '#22252a'); // dark walk-off entry mat
+    w.glow(-2.5, 2.90, 0.38, 0.52, 0.03, 0.24, '#ffe3ab'); // recessed soffit downlight
+    // Recessed aluminum-framed glass door & sidelights (d = 0.25..0.30)
+    w.glow(-2.5, 2.69, 0.24, 2.74, 0.40, 0.03, '#a9957a'); // warm alcove transom glow
+    w.box(-2.5, 2.48, 0.28, 2.86, 0.08, 0.08, frameCol);   // door transom bar
+    w.box(-3.16, 1.24, 0.28, 0.08, 2.48, 0.08, frameCol);  // left sidelight stile
+    w.box(-1.84, 1.24, 0.28, 0.08, 2.48, 0.08, frameCol);  // right sidelight stile
+    w.box(-2.5, 0.16, 0.28, 1.28, 0.30, 0.08, '#9aa3ac');  // aluminum door kickplate
+    w.box(-2.5, 1.06, 0.33, 1.16, 0.055, 0.04, '#e3e8ed'); // horizontal push bar
+    w.box(-2.00, 1.12, 0.36, 0.04, 0.38, 0.05, '#e3e8ed'); // vertical pull handle
+
+    // Right 4-pane continuous display window bank (u = -1.0..+9.6)
+    w.glow(4.3, 2.69, 0.325, 10.36, 0.40, 0.03, transomGlow);
+    w.box(4.3, 2.48, 0.365, 10.52, 0.06, 0.07, frameCol);  // upper transom bar
+    for (const mu of [1.65, 4.30, 6.95]) {
+      w.box(mu, 1.78, 0.365, 0.07, 2.26, 0.07, frameCol);  // vertical mullions dividing 4 bays
+    }
+    w.box(9.55, 1.46, 0.37, 0.12, 2.92, 0.14, frameCol);   // south end jamb clear of Greyhouse
+
+    // Mounted fascia signboards proud of clapboard battens (d = 0.46, clean backing trim at d = 0.45)
+    w.box(-2.5, 3.27, 0.448, 3.08, 0.56, 0.025, '#1e2e3a');
+    w.sign(-2.5, 3.27, 0.464, 3.02, 0.52, (ctx, W, H) => {
+      ctx.fillStyle = friezeCol;
       ctx.fillRect(0, 0, W, H);
-      ctx.strokeStyle = '#ffdf78';
+      ctx.strokeStyle = periCol;
       ctx.lineWidth = 4;
       ctx.strokeRect(8, 8, W - 16, H - 16);
-      paintText(ctx, 'MAD MUSHROOM PIZZA', W / 2, H * 0.52, 36, '#ffee95', 'system-ui', '900');
+      paintText(ctx, 'HUB CHAUNCEY', W / 2, H * 0.41, 44, '#f5f8fc', 'system-ui', '900');
+      paintText(ctx, 'LEASING OFFICE  ·  108 NORTHWESTERN', W / 2, H * 0.78, 20, '#c0cff4', 'system-ui', '700');
     });
-    // Flanking Pierce St west display window return (clear of State St storefront at x=403.15+)
-    const pierceFace = k.wall(402.28, y, 496.8, -1.567);
-    k.cornerBayWindow(pierceFace, 0, 2.55, 0.40, 2.75, '#261e26', '#3c2938', '#dd9344');
+    w.box(4.3, 3.27, 0.448, 3.36, 0.50, 0.025, '#1e2e3a');
+    w.sign(4.3, 3.27, 0.464, 3.30, 0.46, (ctx, W, H) => {
+      ctx.fillStyle = friezeCol;
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = 'rgba(180, 198, 240, 0.45)';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(8, 8, W - 16, H - 16);
+      paintText(ctx, 'HUB ON CAMPUS  ·  WEST LAFAYETTE', W / 2, H * 0.52, 25, '#eef3fa', 'system-ui', '800');
+    });
+
+    // Left 2-pane glass interiors + periwinkle corner decals (no mullions crossing text!)
+    w.sign(-7.17, 1.56, 0.34, 2.02, 1.78, (ctx, W, H) => {
+      paintPaneInterior(ctx, W, H, 2.02, 1.78, (c, LW, LH) => {
+        c.fillStyle = periCol;
+        c.beginPath(); c.moveTo(0, 0); c.lineTo(44, 0); c.quadraticCurveTo(18, 18, 0, 44); c.closePath(); c.fill();
+        paintFitted(c, 'HUB', LW * 0.52, LH * 0.44, 34, '#ffffff', LW * 0.84, '900');
+        paintFitted(c, 'CHAUNCEY', LW * 0.52, LH * 0.67, 13, '#cad8ff', LW * 0.84, '700');
+      });
+    });
+    w.sign(-5.08, 1.56, 0.34, 1.94, 1.78, (ctx, W, H) => {
+      paintPaneInterior(ctx, W, H, 1.94, 1.78, (c, LW, LH) => {
+        c.fillStyle = periCol;
+        c.beginPath(); c.moveTo(LW, LH); c.lineTo(LW - 44, LH); c.quadraticCurveTo(LW - 18, LH - 18, LW, LH - 44); c.closePath(); c.fill();
+        paintFitted(c, 'LIVE NEW', LW * 0.48, LH * 0.44, 22, '#ffffff', LW * 0.84, '900');
+        paintFitted(c, 'NOW LEASING', LW * 0.48, LH * 0.66, 13, '#cad8ff', LW * 0.84, '700');
+      });
+    });
+
+    // Recessed entry alcove glass door & sidelights (clean aspect-corrected vinyls)
+    w.sign(-2.5, 1.38, 0.258, 2.74, 2.12, (ctx, W, H) => {
+      paintPaneInterior(ctx, W, H, 2.74, 2.12, (c, LW, LH) => {
+        // Left sidelight stacked HUB outline
+        c.strokeStyle = 'rgba(255,255,255,0.72)';
+        c.lineWidth = 1.6;
+        c.font = '900 18px system-ui';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        for (const ry of [0.24, 0.44, 0.64]) c.strokeText('HUB', LW * 0.13, LH * ry);
+        // Center door shield & leasing hours
+        c.strokeStyle = '#ffffff';
+        c.lineWidth = 2.4;
+        c.strokeRect(LW * 0.32, LH * 0.16, LW * 0.36, LH * 0.46);
+        paintFitted(c, 'HUB', LW * 0.50, LH * 0.31, 20, '#ffffff', LW * 0.32, '900');
+        paintFitted(c, 'LEASING OFFICE', LW * 0.50, LH * 0.48, 8.5, '#cad8ff', LW * 0.32, '700');
+        paintFitted(c, 'M-F 10-7 · SAT 10-5', LW * 0.50, LH * 0.57, 7, '#eef3fa', LW * 0.32, '600');
+        // Right sidelight periwinkle corner accent
+        c.fillStyle = periCol;
+        c.beginPath(); c.moveTo(LW, 0); c.lineTo(LW - 26, 0); c.lineTo(LW, 26); c.closePath(); c.fill();
+      });
+    });
+
+    // Right 4-pane window bank — 4 individual panes, zero mullions crossing text!
+    w.sign(0.32, 1.56, 0.34, 2.54, 1.78, (ctx, W, H) => {
+      paintPaneInterior(ctx, W, H, 2.54, 1.78, (c, LW, LH) => {
+        c.fillStyle = periCol;
+        c.fillRect(8, 18, 5, LH - 36);
+        paintFitted(c, 'NEW APARTMENTS', LW * 0.53, LH * 0.38, 17, '#ffffff', LW * 0.86, '900');
+        paintFitted(c, 'FALL 2027', LW * 0.53, LH * 0.58, 22, '#cad8ff', LW * 0.86, '900');
+      });
+    });
+    w.sign(2.98, 1.56, 0.34, 2.54, 1.78, (ctx, W, H) => {
+      paintPaneInterior(ctx, W, H, 2.54, 1.78, (c, LW, LH) => {
+        paintFitted(c, 'FOLLOW ALONG', LW * 0.50, LH * 0.40, 14, '#cad8ff', LW * 0.86, '700');
+        paintFitted(c, '@hubchauncey', LW * 0.50, LH * 0.58, 20, '#ffffff', LW * 0.86, '800');
+      });
+    });
+    w.sign(5.62, 1.56, 0.34, 2.54, 1.78, (ctx, W, H) => {
+      paintPaneInterior(ctx, W, H, 2.54, 1.78, (c, LW, LH) => {
+        paintFitted(c, 'LIVE LIKE', LW * 0.50, LH * 0.36, 19, '#ffffff', LW * 0.86, '900');
+        paintFitted(c, 'A CLASSIC', LW * 0.50, LH * 0.56, 21, '#ffffff', LW * 0.86, '900');
+        paintFitted(c, 'hubchauncey.com', LW * 0.50, LH * 0.76, 13, '#cad8ff', LW * 0.86, '700');
+      });
+    });
+    w.sign(8.24, 1.56, 0.34, 2.48, 1.78, (ctx, W, H) => {
+      paintPaneInterior(ctx, W, H, 2.48, 1.78, (c, LW, LH) => {
+        // Signature periwinkle-blue Hub shield crest in right pane (matches Mar 2026 Street View)
+        const sx0 = LW * 0.50;
+        c.fillStyle = periCol;
+        c.beginPath();
+        c.moveTo(sx0 - 28, 22); c.lineTo(sx0 + 28, 22); c.lineTo(sx0 + 28, 66);
+        c.quadraticCurveTo(sx0, 98, sx0 - 28, 66); c.closePath(); c.fill();
+        paintFitted(c, 'H', sx0, 56, 30, '#ffffff', 44, '900');
+        paintFitted(c, 'TOUR TODAY', sx0, 108, 13, '#e4ecff', LW * 0.84, '800');
+      });
+    });
   }
+
+  // 2. MAD MUSHROOM PIZZA (320 W State St, ID 116427224) is now modeled in full by
+  // src/landmarks/state-street-commons.js (covered SW arcade, gooseneck signs, patio & balconies).
 
   // 3. CHAUNCEY HILL MALL / STRINGS RAMEN SE CORNER (135 S Chauncey Ave, ID 116427239)
   // Exact OSM 3.54m chamfered SE corner: [570.7, 504.0] -> [568.3, 506.6], mid = (569.50, 505.30), yaw = 0.825.
@@ -746,10 +1175,10 @@ export function buildCornerEntrances(scene, world) {
   scene.add(ubsGroup);
   clusters.push({ group: ubsGroup, x: 302.2, z: 497.8, ...ubsMats });
 
-  // Distance-culled updater (0 tris / 0 draw calls at Engineering Fountain on Low & Medium!)
+  // Distance-culled updater (0 tris / 0 draw calls at Engineering Fountain & occluded 210 W Wood St on Low & Medium!)
   let lastEvening = -1;
   return function updateCornerEntrances(px, pz, quality = 1, active = true) {
-    const radius = quality === 0 ? 195 : quality === 1 ? 265 : 420;
+    const radius = quality === 0 ? 185 : quality === 1 ? 210 : 420;
     const ev = world.evening?.value ?? 0.5;
     const dusk = Math.max(0, Math.min(1, (ev - 0.16) / 0.56));
     const tintDirty = Math.abs(ev - lastEvening) > 0.02;

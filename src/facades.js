@@ -51,11 +51,91 @@ const chaunceyStyles={
   1040689750:{...styles.brick,walls:['#9c5b46'],roof:'#4b5e54',floors:4.0,bay:2.6},   // 128 Pierce St (Red Wok, 2-story brick & stucco commercial)
 };
 
+// Waves 2 & 3 Google Maps 3D + Street View verified campus, residential & commercial calibrations
+const campusWaveStyles={
+  // Wave 2 — Central Academic Core & Grant St / Northwestern residential
+  117147173:{...styles.modern,walls:['#bcb5a5'],roof:'#b6b4ae',floors:4.0,bay:3.55},                           // Psychological Sciences Building (PSYC, 3-story precast)
+  117147167:{...campusStyles.historic,walls:['#7f463a'],roof:'#964a38',hip:true,roofRise:2.5,floors:3.65,bay:3.25}, // Schleman Hall (SCHM, 3-story red-brown brick, terracotta hip)
+  117146488:{...styles.modern,walls:['#cfcbc0'],roof:'#bcbab4',floors:4.2,bay:2.85},                           // Johnson Hall of Nursing (JNSN, 2-story ribbed precast)
+  332361174:{...campusStyles.institutional,walls:['#8b4d3e'],roof:'#c8c6c0',floors:4.1,bay:3.1},               // Ralph & Bettye Bailey Hall (2-story red-brown brick)
+  309492284:{...campusStyles.historic,walls:['#8a4f40'],roof:'#484d54',floors:3.85,bay:3.15},                  // Pierce Hall (PRCE, 3-story red-brown brick, dark charcoal roof)
+  301932788:{...styles.house,walls:['#9c6452'],roof:'#484b50',floors:2.9,bay:2.5,hip:true,roofRise:2.2,seed:.60},   // Grant St / NW residential (2.5-story brick, charcoal pitched roof)
+  301932789:{...styles.house,walls:['#b8ab96'],roof:'#4d4640',floors:2.9,bay:2.45,hip:true,roofRise:2.1,seed:.12},  // Grant St / NW residential (2.5-story siding, brown pitched roof)
+  301932790:{...styles.house,walls:['#965b4a'],roof:'#474a4f',floors:2.85,bay:2.45,hip:true,roofRise:2.0,seed:.64}, // Grant St / NW residential (2-story brick, charcoal pitched roof)
+  301932792:{...styles.house,walls:['#a3a6a0'],roof:'#524942',floors:2.85,bay:2.45,hip:true,roofRise:2.0,seed:.18}, // Grant St / NW residential (2-story siding, brown pitched roof)
+  301932785:{...styles.house,walls:['#b5a38e'],roof:'#494c51',floors:2.8,bay:2.4,hip:true,roofRise:1.9,seed:.22},   // Grant St / NW residential (2-story siding, charcoal pitched roof)
+  301932786:{...styles.house,walls:['#8f5748'],roof:'#4f4741',floors:2.8,bay:2.4,hip:true,roofRise:1.8,seed:.58},   // Grant St / NW residential (2-story brick, brown pitched roof)
+  // Wave 3 — Purdue West, West Res, Mitch Daniels Blvd & Discovery Park / Ag Campus
+  283526729:{...styles.limestone,walls:['#cbbda6'],roof:'#b8b6b0',floors:4.6,bay:3.2},                         // Purdue West retail strip (1-story tan EIFS)
+  283526730:{...styles.limestone,walls:['#cbbda6'],roof:'#b8b6b0',floors:4.8,bay:3.3},                         // Purdue West retail strip (1-story tan EIFS)
+  283526731:{...styles.limestone,walls:['#cbbda6'],roof:'#9a5543',floors:4.5,bay:3.2},                         // Purdue West retail strip (1-story tan EIFS, terracotta accent)
+  256639576:{...styles.limestone,walls:['#cbbda6'],roof:'#b8b6b0',floors:4.6,bay:3.2},                         // Purdue West retail strip (1-story tan EIFS)
+  14669620:{...styles.apartment,walls:['#62544c'],roof:'#c2c0ba',floors:3.55,bay:3.35},                        // Continuum Apartments (5-story mottled dark brown-gray brick)
+  327303064:{...campusStyles.research,walls:['#894e40'],roof:'#c6c4be',floors:3.9,bay:4.1},                    // Krach Leadership Center (4-story Purdue brick & silver glass)
+  158620074:{...campusStyles.historic,walls:['#6e3c32'],roof:'#c4c2bc',floors:4.4,bay:3.1},                    // Black Cultural Center (2 tall stories, dark patterned brick)
+  283275000:{...campusStyles.historic,walls:['#894d3f'],roof:'#984b39',hip:true,roofRise:2.3,floors:4.0,bay:3.25},  // Hanley Hall (2 tall stories, terracotta hipped roof)
+  158619961:{...campusStyles.institutional,walls:['#8b4e40'],roof:'#c4c2bc',floors:4.8,bay:3.2},               // Smalley Center (1 tall story, red-brown brick)
+  283275006:{...styles.service,walls:['#83483b'],roof:'#6e737a',floors:4.8,bay:3.8},                           // Northwest Chiller Plant (1 tall industrial brick bay, metal roof)
+  1558638276:{...styles.modern,walls:['#c8c2b4'],roof:'#cac8c2',floors:4.4,bay:2.95},                          // Nursing & Pharmacy Education Bldg (3-story limestone & glass)
+  886346925:{...campusStyles.research,walls:['#8b4d3e'],roof:'#52565c',floors:4.45,bay:3.85},                  // Creighton Hall of Animal Sciences (3-story brick, dark roof)
+  886348186:{...campusStyles.institutional,walls:['#8d5041'],roof:'#984b39',hip:true,roofRise:2.6,floors:3.85,bay:3.35}, // Lyles-Porter Hall (3-story brick & limestone, terracotta hip)
+  117396587:{...campusStyles.research,walls:['#8c4f40'],roof:'#bab8b2',floors:4.35,bay:3.75},                  // Philip E. Nelson Hall of Food Science (3-story brick)
+  117396598:{...campusStyles.historic,walls:['#874a3c'],roof:'#984a38',hip:true,roofRise:2.4,floors:3.6,bay:3.2},   // Smith Hall (3-story traditional brick, terracotta hipped roof)
+  117396629:{...campusStyles.institutional,walls:['#8b4e3f'],roof:'#984a38',hip:true,roofRise:2.8,floors:3.5,bay:3.45}, // Agricultural & Biological Engineering (4-story, terracotta hip)
+  117396622:{...styles.modern,walls:['#c2bbaa'],roof:'#bebcb6',floors:4.45,bay:3.1},                           // Martin C. Jischke Hall of BME (3-story light concrete/limestone)
+  550881239:{...campusStyles.research,walls:['#5e463e'],roof:'#c2c0ba',floors:4.3,bay:4.0},                    // Ray W. Herrick Labs New South Lab (3-story glass & dark brick)
+  117396601:{...campusStyles.institutional,walls:['#8a4d3f'],roof:'#864a3b',hip:true,roofRise:2.0,floors:3.1,bay:3.25}, // Ray W. Herrick Labs North Complex (1-2 story, terracotta/brown pitch)
+  12701379:{...campusStyles.research,walls:['#86493b'],roof:'#b8b6b0',floors:4.0,bay:3.6},                     // Hansen Hall (4-story vertical red-brown brick)
+  117396603:{...campusStyles.institutional,walls:['#8a4d3f'],roof:'#984b38',hip:true,roofRise:2.4,floors:3.65,bay:3.3}, // Biochemistry Building (3-story brick, terracotta pitched roof)
+  117396624:{...campusStyles.research,walls:['#8b4e40'],roof:'#52565c',floors:4.35,bay:3.8},                   // Lynn Hall Vet Med main U-wing (3-story brick, dark roof)
+  1106726513:{...campusStyles.institutional,walls:['#8d5042'],roof:'#964a38',hip:true,roofRise:2.2,floors:3.3,bay:3.35}, // Purdue Vet Med Hospital south wings (1-2 story, terracotta hip)
+  // Wave 4 — Athletics & North Campus
+  860918857:{...styles.brick,walls:['#c8bc9e'],roof:'#8f7a62',hip:true,roofRise:2.8,floors:4.4,bay:3.2},       // Unitarian Universalist Church (1-story + A-frame sanctuary)
+  1089874449:{...styles.brick,walls:['#8b4d3e'],roof:'#42464c',hip:true,roofRise:1.7,floors:3.7,bay:2.9},      // 714 Northwestern Ave / Purdue Book Store (1-story brick)
+  1089875810:{...styles.limestone,walls:['#d5cbb6'],roof:'#3d4148',hip:true,roofRise:2.8,floors:2.9,bay:2.6},  // 800 Northwestern Ave (2.5-3 story cream stucco Tudor)
+  869993662:{...styles.limestone,walls:['#c4b89f'],roof:'#454950',hip:true,roofRise:1.4,floors:3.4,bay:2.6},   // 715 Meridian St (1-story split-stone ranch)
+  1121116085:{...styles.house,walls:['#e4e0d6'],roof:'#41454b',hip:true,roofRise:1.9,floors:2.8,bay:2.4,seed:.11},  // Salisbury/Kent/N Chauncey Craftsman (white siding)
+  1121116087:{...styles.house,walls:['#dcd2be'],roof:'#43474d',hip:true,roofRise:2.1,floors:2.8,bay:2.45,seed:.19}, // Salisbury/Kent/N Chauncey Craftsman (cream siding)
+  1121116091:{...styles.house,walls:['#9ba89b'],roof:'#40444a',hip:true,roofRise:2.0,floors:2.8,bay:2.45,seed:.27}, // Salisbury/Kent/N Chauncey Craftsman (sage siding)
+  1121116098:{...styles.house,walls:['#5a6066'],roof:'#3d4147',hip:true,roofRise:1.9,floors:2.8,bay:2.4,seed:.34},  // Salisbury/Kent/N Chauncey Craftsman (charcoal siding)
+  // Wave 5 — The Island, Chauncey Village, Littleton/Salisbury & Wabash Landing
+  117147172:{...campusStyles.historic,walls:['#8b4c3d'],roof:'#984a38',hip:true,roofRise:2.5,floors:3.6,bay:3.25},  // Matthews Hall (3-story red brick, terracotta hip)
+  693623661:{...styles.modern,walls:['#cfd4d8'],roof:'#dadce0',floors:4.7,bay:2.35},                           // Bechtel Innovation Design Center (2-story silver metal)
+  960201468:{...styles.limestone,walls:['#b8ab96'],roof:'#44484f',floors:4.1,bay:3.1},                         // Marc & Sharon Hagle Hall (3-story buff limestone & brick)
+  301838026:{...styles.limestone,walls:['#b59a82'],roof:'#b8b6b0',floors:4.8,bay:3.0},                         // Hillel (1-story tan limestone & brick)
+  301838025:{...styles.brick,walls:['#8a4d3f'],roof:'#45484f',hip:true,roofRise:1.5,floors:4.0,bay:2.9},       // LDS Institute (1-story red brick, dark hip/mansard)
+  159752232:{...styles.modern,walls:['#c7bfb0'],roof:'#b8b6b0',floors:4.3,bay:2.95},                            // Telecom Bldg / Boilermaker Station (2-story cream precast)
+  301840871:{...styles.brick,walls:['#8b4e3f'],roof:'#43474e',hip:true,roofRise:2.6,floors:2.9,bay:2.65},      // Waldron/Russell hall (3-story red brick, steep dark roof)
+  301840870:{...styles.house,walls:['#cbc9c2'],roof:'#585d64',hip:true,roofRise:2.4,floors:2.85,bay:2.5,seed:.15},  // Waldron/Russell hall (3-story pale gray siding)
+  301836568:{...styles.house,walls:['#d8d0be'],roof:'#44484e',hip:true,roofRise:2.2,floors:2.85,bay:2.45,seed:.21}, // Waldron/Russell hall (2.5-story cream clapboard)
+  301838781:{...styles.brick,walls:['#8b4e3f'],roof:'#b4b2ac',floors:3.8,bay:2.75},                            // Waldron/Russell hall (2-story red brick, flat roof)
+  301838782:{...styles.house,walls:['#c7bca6'],roof:'#6d5748',hip:true,roofRise:2.3,floors:2.9,bay:2.55,seed:.29},  // Waldron/Russell apt (3-story tan siding, brown pitch)
+  159752237:{...campusStyles.historic,walls:['#8e4c3d'],roof:'#9a9892',floors:5.0,bay:3.3},                    // Margerum City Hall / Morton School (2 tall historic stories)
+  116427240:{...styles.parking,walls:['#ccc6b8'],roof:'#a6a39b',floors:3.3,bay:6.4},                           // Columbia St West / Library Parking Garage (3 levels)
+  302408405:{...styles.parking,walls:['#c8c1b2'],roof:'#a3a097',floors:3.3,bay:6.4},                           // Columbia St East Parking Garage (4 levels)
+  71497499:{...styles.brick,walls:['#6e443a'],roof:'#4c5056',floors:3.8,bay:2.65},                             // State St Chauncey retail row (2-story dark brick)
+  116427245:{...styles.apartment,walls:['#beb4a4'],roof:'#bdbbb4',floors:3.3,bay:3.35},                        // 2 N River Rd / Rambler Riverfront (6-7 story podium apt)
+  283273591:{...styles.brick,walls:['#844f42'],roof:'#505359',hip:true,roofRise:2.2,floors:2.9,bay:2.75},      // Riverbend Apartments (3-story speckled brick, pitched roof)
+  1203330946:{...styles.service,walls:['#b9bdbb'],roof:'#9ea2a0',floors:3.4,bay:3.6},                          // WL Wastewater Treatment Plant ops (1-2 story industrial)
+  1203330947:{...styles.service,walls:['#b9bdbb'],roof:'#9ea2a0',floors:3.2,bay:3.5},                          // WL Wastewater Treatment Plant ops (1-2 story industrial)
+  581739532:{...styles.brick,walls:['#8d5243'],roof:'#484c52',hip:true,roofRise:2.3,floors:2.95,bay:2.8},      // River Rd / Fowler / Salisbury 3-story apt (red-brown brick)
+  581739533:{...styles.brick,walls:['#9b6a56'],roof:'#544840',hip:true,roofRise:2.2,floors:2.9,bay:2.8},       // River Rd / Fowler / Salisbury 3-story apt (tan-red brick)
+  581739534:{...styles.brick,walls:['#b49a80'],roof:'#464a50',hip:true,roofRise:2.2,floors:2.85,bay:2.8},      // River Rd / Fowler / Salisbury 3-story apt (tan brick)
+  581700404:{...styles.brick,walls:['#894f41'],roof:'#4c4742',hip:true,roofRise:2.2,floors:2.9,bay:2.8},       // River Rd / Fowler / Salisbury 3-story apt (red-brown brick)
+  283273602:{...styles.brick,walls:['#94594a'],roof:'#474b52',hip:true,roofRise:2.4,floors:3.0,bay:2.9},       // River Rd / Fowler / Salisbury 3-story apt (red-brown brick)
+  283273606:{...styles.house,walls:['#afa494'],roof:'#4e4741',hip:true,roofRise:2.1,floors:2.85,bay:2.65,seed:.16}, // River Rd / Fowler / Salisbury 3-story apt (taupe siding)
+  283273607:{...styles.brick,walls:['#935747'],roof:'#464a51',hip:true,roofRise:2.1,floors:2.85,bay:2.7},      // River Rd / Fowler / Salisbury 3-story apt (red-brown brick)
+  283273608:{...styles.house,walls:['#b5a896'],roof:'#4a4d53',hip:true,roofRise:2.1,floors:2.85,bay:2.65,seed:.24}, // River Rd / Fowler / Salisbury 3-story apt (tan siding)
+  764679346:{...styles.brick,walls:['#a37f67'],roof:'#524841',hip:true,roofRise:2.1,floors:2.85,bay:2.7},      // River Rd / Fowler / Salisbury 3-story apt (tan brick)
+  955889857:{...styles.house,walls:['#a89e90'],roof:'#474b51',hip:true,roofRise:2.0,floors:2.8,bay:2.65,seed:.31},  // River Rd / Fowler / Salisbury 3-story apt (taupe siding)
+};
+
 export function facadeStyle(id,name,type,box){
   const width=box[2]-box[0],depth=box[3]-box[1],span=Math.max(width,depth);
   const lower=(name||'').toLowerCase();
   if(id===604071163)return styles.rise;
   if(chaunceyStyles[id])return chaunceyStyles[id];
+  if(campusWaveStyles[id])return campusWaveStyles[id];
   if(academicStyles[id])return academicStyles[id];
   if(type==='parking'||/parking/.test(lower)||(/garage/.test(lower)&&span>=16))return styles.parking;
   if(/^(house|detached|semidetached_house|bungalow)$/.test(type)||(type==='terrace'&&span<18)||(type==='yes'&&span<16))return styles.house;
